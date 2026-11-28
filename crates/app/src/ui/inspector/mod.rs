@@ -1,6 +1,7 @@
 mod assembly;
 mod cam;
 mod constraints;
+mod design_table;
 mod drafting;
 mod fea;
 mod groom_panel;
@@ -23,6 +24,7 @@ mod volumetrics;
 pub use assembly::draw_assembly_panel;
 pub use cam::draw_cam_panel;
 pub use constraints::draw_constraints_panel;
+pub use design_table::draw_design_table_panel;
 pub use drafting::draw_drafting_panel;
 pub use fea::draw_fea_panel;
 pub use groom_panel::draw_groom_panel;
@@ -216,6 +218,16 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 state.inspector_tab = crate::types::InspectorTab::Cam;
             }
 
+            if ui
+                .selectable_label(
+                    state.inspector_tab == crate::types::InspectorTab::DesignTable,
+                    "Variables",
+                )
+                .clicked()
+            {
+                state.inspector_tab = crate::types::InspectorTab::DesignTable;
+            }
+
             if state.current_workspace != WorkspaceTemplate::Animation {
                 let tool_label = match state.current_workspace {
                     WorkspaceTemplate::Sculpting => "Brushes",
@@ -350,6 +362,9 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 crate::types::InspectorTab::Cam => {
                     draw_cam_panel(ui, state, actions, Some(sel_id));
                 }
+                crate::types::InspectorTab::DesignTable => {
+                    draw_design_table_panel(ui, state, actions);
+                }
             });
     } else if state.inspector_tab == crate::types::InspectorTab::Assembly {
         egui::ScrollArea::vertical()
@@ -386,6 +401,12 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 draw_cam_panel(ui, state, actions, None);
+            });
+    } else if state.inspector_tab == crate::types::InspectorTab::DesignTable {
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                draw_design_table_panel(ui, state, actions);
             });
     } else {
         ui.vertical_centered(|ui| {

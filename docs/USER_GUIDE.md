@@ -479,3 +479,41 @@ Accessed via the **CAM** tab in the Inspector or the Command Palette (`F3`):
   - In-app scrollable monospace G-code inspection.
   - 1-click clipboard copy and `.nc` file export.
   - Estimated cycle time (cutting feed time + rapid positioning time) and total travel distance (mm).
+
+## 26. Parametric Design Tables & Global Expression Variables
+
+Accessed via the **Variables** tab in the Inspector or the Command Palette (`F3`):
+
+### 1. Mathematical Expression Parser & Units
+- **Supported Operators**:
+  - Addition (`+`), Subtraction (`-`), Multiplication (`*`), Division (`/`), Exponentiation (`^`), Modulo (`%`).
+  - Parentheses grouping: `(Width + 10) * 0.5`.
+  - Built-in mathematical constants: `pi` ($\pi = 3.14159...$), `e` ($e = 2.71828...$).
+- **Built-in Functions**:
+  - Trigonometry: `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`.
+  - Algebraic: `sqrt`, `abs`, `floor`, `ceil`, `round`, `min`, `max`.
+  - Angle conversions: `deg(rad)` (radians to degrees), `rad(deg)` (degrees to radians).
+- **Physical Unit Suffixes**:
+  - Automatically converted into canonical internal units:
+    - Metric: `mm` ($1.0$), `cm` ($10.0\,\text{mm}$), `m` ($1000.0\,\text{mm}$).
+    - Imperial: `in` ($25.4\,\text{mm}$), `ft` ($304.8\,\text{mm}$).
+    - Angles: `deg` ($\frac{\pi}{180}\,\text{rad}$), `rad` ($1.0$).
+  - Example: `50mm + 2.5in * sin(rad(45))` evaluates automatically to exact millimeters.
+
+### 2. Dependency Hierarchy & Cycle Detection
+- **Topological Evaluation**:
+  - Variables can reference any other defined variable by name (e.g., `Thickness = 2.0`, `Width = Thickness * 10`).
+  - Evaluates expressions in topologically sorted order using Kahn's algorithm.
+- **Circular Dependency Guard**:
+  - Catches circular feedback loops (e.g. `A = B + 1`, `B = A * 2`) and marks variables with clear diagnostic error indicators without causing infinite recursion or crashes.
+
+### 3. Design Tables & Part Configurations
+- **Multi-Variant Configurations**:
+  - Manage families of parts (e.g., `Small`, `Medium`, `Large`, `M3`, `M4`, `M6`) in a single unified model.
+  - 1-click activation instantly propagates parameter values across the active scene.
+- **Bidirectional Spreadsheet Interchange**:
+  - **Export CSV**: Serializes table into standard RFC 4180 CSV text compatible with Microsoft Excel, Google Sheets, LibreOffice Calc, and ERP/PLM databases.
+  - **Import CSV**: Reads configuration matrices and populates parameter columns and variant rows automatically.
+- **Built-in Presets**:
+  - Quick-load Metric Fastener Tables (M3–M10 standard thread pitches, head diameters, and heights).
+  - Enclosure Box Families (parametric electronic enclosure dimensions).

@@ -466,4 +466,25 @@ pub const SCENE_COMMANDS: &[PaletteItem] = &[
             state.set_status_message("Switched to CAM Peck Drilling");
         }),
     },
+    // --- Parametric Design Tables & Global Expression Variables ---
+    PaletteItem {
+        name: "Design Tables: Parametric Part Configurations & Variables",
+        category: "CAD",
+        shortcut: "Inspector > Variables",
+        keywords: &["variables", "design table", "expressions", "parameters", "formulas", "configurations", "variants"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::DesignTable;
+            state.set_status_message("Switched to Design Tables & Variables Inspector");
+        }),
+    },
+    PaletteItem {
+        name: "Design Tables: Import CSV Part Family Table",
+        category: "CAD",
+        shortcut: "Inspector > Variables",
+        keywords: &["csv", "import", "design table", "part family", "configurations", "excel", "sheets"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::DesignTable;
+            state.set_status_message("Switched to Design Table CSV Import");
+        }),
+    },
 ];

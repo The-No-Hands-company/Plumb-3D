@@ -4,6 +4,30 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.14.0] - 2026-11-28 - Parametric Design Tables & Global Expression Variables
+
+### Added
+- **Mathematical Expression Parser & AST Evaluator**:
+  - Full recursive descent / precedence climbing expression parser for parametric CAD dimensions and formulas.
+  - Supports arithmetic operators (`+`, `-`, `*`, `/`, `^`, `%`), parenthesized sub-expressions, unary negation, and built-in constants (`pi`, `e`).
+  - Standard math functions: `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sqrt`, `abs`, `floor`, `ceil`, `round`, `min`, `max`, `deg`, `rad`.
+  - Automatic physical unit conversions: `mm`, `cm`, `m`, `in`, `ft`, `deg`, `rad` (e.g. `50mm + 2.5in`).
+- **Topological Dependency Graph & Cycle Detection**:
+  - Global `VariableEnvironment` managing dimension variables with dependency tracking.
+  - Kahn's topological sorting algorithm resolving inter-variable reference hierarchies (`Thickness = 2.0`, `Width = Thickness * 10`).
+  - Real-time cycle detection catching circular references (`A = B + 1`, `B = A * 2`) with descriptive diagnostic errors.
+- **Parametric Design Tables & Part Family Configurations**:
+  - Multi-configuration table manager (`DesignTable`) defining part families (e.g. `Small`, `Medium`, `Large`, `Heavy-Duty`).
+  - Instant configuration switching: activating a variant updates and propagates all bound variables across the model.
+  - Bidirectional RFC 4180 CSV / TSV table interchange for seamless spreadsheet workflows (Microsoft Excel, Google Sheets, PLM).
+- **Interactive Variables & Design Tables Inspector Panel**:
+  - Dedicated **Variables** Inspector tab with dual views: "Global Variables" & "Design Configurations".
+  - Live formula editor with evaluated value badges and validity indicators (`✔` / `✖`).
+  - Configuration variant grid with 1-click variant activation.
+  - Fastener library and enclosure box table presets.
+  - Undoable commands: `SetGlobalVariableCommand`, `ApplyConfigurationCommand`, `ImportDesignTableCsvCommand`.
+  - Command Palette shortcuts for instant variable and configuration management.
+
 ## [1.13.0] - 2026-11-28 - CAM & CNC G-Code Toolpath Generator (3-Axis Machining Subsystem)
 
 ### Added

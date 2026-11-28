@@ -17,6 +17,7 @@ pub mod assembly;
 pub mod boolean;
 pub mod cam;
 pub mod decimate;
+pub mod design_table;
 pub mod diagnostics;
 pub mod drafting;
 pub mod fea;
@@ -65,6 +66,10 @@ pub use cam::{
     GCodeDialect, GCodePostProcessor,
 };
 pub use decimate::{decimate_mesh, DecimateModifier, SymmQuadric};
+pub use design_table::{
+    BinaryOp, DesignConfiguration, DesignTable, Expr, ExpressionError, Lexer, LexerError, Parser,
+    Token, UnaryOp, UnitType, VariableDefinition, VariableEnvironment,
+};
 pub use diagnostics::{
     ContinuityClass, CurvatureColorMap, CurvatureNeedle, SeamContinuityReport,
     SurfaceCurvatureSample,
