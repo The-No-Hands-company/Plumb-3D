@@ -425,4 +425,45 @@ pub const SCENE_COMMANDS: &[PaletteItem] = &[
             state.set_status_message("Switched to FEA Structural Simulation Inspector");
         }),
     },
+    // --- CAM & CNC G-Code Toolpath Generator ---
+    PaletteItem {
+        name: "CAM: CNC G-Code Toolpath Generator",
+        category: "Manufacturing",
+        shortcut: "Inspector > CAM",
+        keywords: &["cam", "cnc", "gcode", "g-code", "toolpath", "mill", "milling", "router", "post-processor"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::Cam;
+            state.set_status_message("Switched to CAM & CNC Toolpath Inspector");
+        }),
+    },
+    PaletteItem {
+        name: "CAM: 3D Contoured Ball-End Surfacing",
+        category: "Manufacturing",
+        shortcut: "Inspector > CAM",
+        keywords: &["surfacing", "ball mill", "3d surfacing", "scallop", "contour", "finish pass"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::Cam;
+            state.set_status_message("Switched to CAM 3D Contoured Surfacing");
+        }),
+    },
+    PaletteItem {
+        name: "CAM: 2.5D Adaptive Clearing Roughing",
+        category: "Manufacturing",
+        shortcut: "Inspector > CAM",
+        keywords: &["adaptive", "clearing", "roughing", "pocket", "stepdown", "stepover"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::Cam;
+            state.set_status_message("Switched to CAM 2.5D Adaptive Roughing");
+        }),
+    },
+    PaletteItem {
+        name: "CAM: Peck Drilling Canned Cycle",
+        category: "Manufacturing",
+        shortcut: "Inspector > CAM",
+        keywords: &["drill", "drilling", "peck", "canned cycle", "g83", "hole"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::Cam;
+            state.set_status_message("Switched to CAM Peck Drilling");
+        }),
+    },
 ];

@@ -1,4 +1,5 @@
 mod assembly;
+mod cam;
 mod constraints;
 mod drafting;
 mod fea;
@@ -20,6 +21,7 @@ mod vertex_groups;
 mod volumetrics;
 
 pub use assembly::draw_assembly_panel;
+pub use cam::draw_cam_panel;
 pub use constraints::draw_constraints_panel;
 pub use drafting::draw_drafting_panel;
 pub use fea::draw_fea_panel;
@@ -204,6 +206,16 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 state.inspector_tab = crate::types::InspectorTab::Fea;
             }
 
+            if ui
+                .selectable_label(
+                    state.inspector_tab == crate::types::InspectorTab::Cam,
+                    "CAM",
+                )
+                .clicked()
+            {
+                state.inspector_tab = crate::types::InspectorTab::Cam;
+            }
+
             if state.current_workspace != WorkspaceTemplate::Animation {
                 let tool_label = match state.current_workspace {
                     WorkspaceTemplate::Sculpting => "Brushes",
@@ -335,6 +347,9 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 crate::types::InspectorTab::Fea => {
                     draw_fea_panel(ui, state, actions, Some(sel_id));
                 }
+                crate::types::InspectorTab::Cam => {
+                    draw_cam_panel(ui, state, actions, Some(sel_id));
+                }
             });
     } else if state.inspector_tab == crate::types::InspectorTab::Assembly {
         egui::ScrollArea::vertical()
@@ -365,6 +380,12 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 draw_fea_panel(ui, state, actions, None);
+            });
+    } else if state.inspector_tab == crate::types::InspectorTab::Cam {
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                draw_cam_panel(ui, state, actions, None);
             });
     } else {
         ui.vertical_centered(|ui| {

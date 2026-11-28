@@ -15,6 +15,7 @@
 pub mod analysis;
 pub mod assembly;
 pub mod boolean;
+pub mod cam;
 pub mod decimate;
 pub mod diagnostics;
 pub mod drafting;
@@ -57,6 +58,12 @@ pub use assembly::{
     MateAlignment, MateConnector, MateType,
 };
 pub use boolean::BooleanOp;
+pub use cam::{
+    generate_3d_surfacing_toolpath, generate_adaptive_roughing_toolpath,
+    generate_drilling_toolpath, generate_facing_toolpath, CamOpSettings, CamOperationType,
+    CncMotionType, CncTool, CncToolType, CncToolpath, CncToolpathPoint, GCodeConfig,
+    GCodeDialect, GCodePostProcessor,
+};
 pub use decimate::{decimate_mesh, DecimateModifier, SymmQuadric};
 pub use diagnostics::{
     ContinuityClass, CurvatureColorMap, CurvatureNeedle, SeamContinuityReport,

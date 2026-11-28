@@ -1,5 +1,6 @@
 pub mod advanced_fillet;
 pub mod assembly_mate;
+pub mod cam;
 pub mod clash_detect;
 pub mod curves;
 pub mod deform;
@@ -21,6 +22,7 @@ pub mod topology;
 
 pub use advanced_fillet::*;
 pub use assembly_mate::*;
+pub use cam::*;
 pub use clash_detect::*;
 pub use curves::*;
 pub use deform::*;

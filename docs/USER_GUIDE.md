@@ -439,3 +439,43 @@ Accessed via the **FEA** tab in the Inspector or the Command Palette (`F3`):
   - Color-coded safety status: **SAFE** ($\text{FoS} \ge 2.0$), **MARGINAL YIELD** ($1.0 \le \text{FoS} < 2.0$), or **YIELD EXCEEDED / PLASTIC FAILURE** ($\text{FoS} < 1.0$).
 - **Deformation Displacement Overlay**:
   - Magnifies infinitesimal physical deflections by a parametric scale factor ($1\times - 1000\times$) to visualize structural flexure, bending modes, and compliance.
+
+## 25. CAM & CNC G-Code Toolpath Generator (3-Axis Machining)
+
+Accessed via the **CAM** tab in the Inspector or the Command Palette (`F3`):
+
+### 1. CNC Tooling & Machining Physics
+- **Supported Cutter Geometries**:
+  - **Flat End Mill**: Cylindrical flat bottom for face milling, rectangular pocketing, slotting, and 2.5D clearing.
+  - **Ball End Mill**: Hemispherical tip ($R = D / 2$) for 3D contoured surface finishing with minimal cusp/scallop height.
+  - **Bull Nose (Toroidal)**: Cylindrical body with corner radius ($R_c$) for high-feed roughing and fillet blending.
+  - **Chamfer Mill**: Conical cutter ($90^\circ$ / $45^\circ$) for deburring, edge beveling, and hole countersinking.
+  - **Twist Drill**: Conical tip drill ($118^\circ$ / $135^\circ$) for deep hole making.
+- **Machining Physics Readouts**:
+  - Surface Cutting Speed: $V_c = \frac{\pi \cdot D \cdot S}{1000}\,\text{m/min}$.
+  - Chip Load / Feed per Tooth: $f_z = \frac{F}{S \cdot z}\,\text{mm/tooth}$.
+
+### 2. Machining Strategies & Path Planning
+- **Planar Facing**:
+  - High-speed top face planar cleanup with bidirectional zigzag or unidirectional raster passes.
+  - Parametric stepover ($a_e$) and stepdown depth of cut ($a_p$).
+- **2.5D Adaptive Clearing Roughing**:
+  - Multi-level Z slicing clearing raw stock volume around solid part boundaries.
+  - Enforces radial and axial stock-to-leave allowances for subsequent finish operations.
+- **3D Contoured Surfacing**:
+  - Parallel raster finishing following 3D complex sculpts and NURBS surfaces.
+  - Downward raycasting height sampling with automatic ball end mill contact offset compensation.
+- **Peck Drilling (Canned Cycles)**:
+  - Deep hole drilling with incremental peck depth ($Q$) and retractions to the retract plane for chip breaking and evacuation.
+
+### 3. Post-Processor & Universal CNC Dialects
+- **Machine Controller Support**:
+  - **Standard RS-274 / ISO 6983**: Clean, universal G-code.
+  - **Fanuc 0i / 31i**: Line numbers (`N10`), program numbers (`O1001`), and standard safety blocks (`G90 G17 G21 G94 G40 G49 G80`).
+  - **LinuxCNC**: Native open-source motion control format.
+  - **GRBL / TinyG**: Compact 3-axis desktop router instructions.
+  - **Haas Automation**: VF-series formatting with `%` file wrapping and canned cycle blocks.
+- **Live G-Code Viewer & Export**:
+  - In-app scrollable monospace G-code inspection.
+  - 1-click clipboard copy and `.nc` file export.
+  - Estimated cycle time (cutting feed time + rapid positioning time) and total travel distance (mm).

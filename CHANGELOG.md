@@ -4,6 +4,31 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.0] - 2026-11-28 - CAM & CNC G-Code Toolpath Generator (3-Axis Machining Subsystem)
+
+### Added
+- **CNC Tooling Engine & Cutter Geometries**:
+  - Parametric tooling definitions covering Flat End Mills, Ball End Mills, Bull Nose (Corner Radius), Chamfer Mills, and Twist Drills.
+  - Machining physics calculation: Surface cutting speed ($V_c = \frac{\pi \cdot D \cdot S}{1000}\,\text{m/min}$) and chip load feed-per-tooth ($f_z = \frac{F}{S \cdot z}\,\text{mm/tooth}$).
+  - ATC tool numbering, usable flute length, flute count ($z$), default spindle RPM, cutting feed, and vertical plunge feed rates.
+- **2.5D & 3D Toolpath Generation Strategies**:
+  - **Planar Facing**: High-efficiency top face flattening with bidirectional zigzag passes, stepover spacing ($a_e$), and stepdown depth of cut ($a_p$).
+  - **2.5D Adaptive Clearing**: Multi-level Z roughing clearing raw stock volume around solid part boundaries with radial and axial stock-to-leave margins.
+  - **3D Contoured Surfacing**: Parallel raster finishing with ball end mills, height-tracing raycast surface compensation, and fine scallop stepover control.
+  - **Peck Drilling (Canned Cycles)**: Deep hole making with chip-breaking retractions ($Q$ peck depth) and clearance plane repositioning.
+- **RS-274 CNC Post-Processor & Universal G-Code Exporter**:
+  - Multi-dialect post-processing supporting Standard RS-274 / ISO 6983, Fanuc 0i / 31i, LinuxCNC, GRBL, and Haas Automation machining centers.
+  - Header safety blocks (`G90 G17 G21 G94 G40 G49 G80`), WCS coordinate systems (`G54`), tool changes (`T.. M06`), spindle commands (`S.. M03`), and flood coolant (`M08`).
+  - Modal coordinate compression for compact, noise-free numerical control instructions.
+  - Footer safe retracts (`G00 Z..`), coolant off (`M09`), spindle stop (`M05`), and program end (`M30` / `%`).
+  - Built-in G-Code syntax sanity validator.
+- **CAM Inspector Panel & Interactive Workspace UI**:
+  - Dedicated **CAM** Inspector tab with tool library presets, live cutting physics feedback ($V_c, f_z$), speeds/feeds controls, and dialect options.
+  - Interactive "Generate Toolpath & G-Code" action button with cycle time estimation and travel distance metrics.
+  - Monospace scrollable G-Code viewer with 1-click clipboard copy and `.nc` file export.
+  - `GenerateToolpathCommand` with full scene graph undo/redo support.
+  - Command Palette actions for instant CAM workflows.
+
 ## [1.12.0] - 2026-11-28 - Finite Element Analysis (FEA) Structural Simulation & Stress Tensor Heatmaps
 
 ### Added
