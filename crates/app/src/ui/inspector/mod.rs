@@ -12,6 +12,7 @@ mod mechanical;
 mod mesh_info;
 mod mesh_tools;
 mod modifiers;
+mod mold;
 mod motion_panel;
 pub mod paint;
 mod physics;
@@ -37,6 +38,7 @@ pub use mechanical::draw_mechanical_panel;
 pub use mesh_info::draw_mesh_info;
 pub use mesh_tools::draw_mesh_tools_panel;
 pub use modifiers::draw_modifiers_panel;
+pub use mold::draw_mold_panel;
 pub use motion_panel::draw_motion_panel;
 pub use paint::{draw_texture_paint_tools, draw_vertex_paint_tools};
 pub use physics::{draw_physics_panel, PhysicsSubTab};
@@ -252,6 +254,16 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 state.inspector_tab = crate::types::InspectorTab::CadAudit;
             }
 
+            if ui
+                .selectable_label(
+                    state.inspector_tab == crate::types::InspectorTab::Mold,
+                    "Mold",
+                )
+                .clicked()
+            {
+                state.inspector_tab = crate::types::InspectorTab::Mold;
+            }
+
             if state.current_workspace != WorkspaceTemplate::Animation {
                 let tool_label = match state.current_workspace {
                     WorkspaceTemplate::Sculpting => "Brushes",
@@ -395,6 +407,9 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 crate::types::InspectorTab::CadAudit => {
                     draw_cad_audit_panel(ui, state, actions, Some(sel_id));
                 }
+                crate::types::InspectorTab::Mold => {
+                    draw_mold_panel(ui, state, actions, Some(sel_id));
+                }
             });
     } else if state.inspector_tab == crate::types::InspectorTab::Assembly {
         egui::ScrollArea::vertical()
@@ -449,6 +464,12 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 draw_cad_audit_panel(ui, state, actions, None);
+            });
+    } else if state.inspector_tab == crate::types::InspectorTab::Mold {
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                draw_mold_panel(ui, state, actions, None);
             });
     } else {
         ui.vertical_centered(|ui| {

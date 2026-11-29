@@ -4,6 +4,26 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.0] - 2026-11-29 - Injection Mold Tooling Design, Draft Diagnostics & Core/Cavity Mold Splitter
+
+### Added
+- **Draft Angle Analysis & False-Color Diagnostics Engine**:
+  - Analytical face draft angle evaluation relative to draw vector: $\theta = \arcsin(\mathbf{n} \cdot \mathbf{d}_{pull})$.
+  - Categorization into Positive Draft ($\theta \ge \theta_{min}$), Zero Draft Warning ($|\theta| \le \theta_{tol}$), and Undercut Negative Draft ($\theta < -\theta_{tol}$).
+  - Real-time false-color RGB surface heatmap tints (Green: positive, Yellow: zero warning, Red: undercut).
+  - Surface area and percentage metrics with direct demoldability determination.
+- **Silhouette Parting Line & Loop Extraction**:
+  - Detects silhouette horizon edges where adjacent surface normals cross the parting draw direction: $(\mathbf{n}_1 \cdot \mathbf{d}) \cdot (\mathbf{n}_2 \cdot \mathbf{d}) \le 0$.
+  - Continuous topological chaining of silhouette edges into closed 3D parting loops with perimeter calculations.
+- **Parametric Core & Cavity Mold Block Splitter**:
+  - Generates A-Side Cavity Plate (cosmetic exterior) and B-Side Core Plate (structural ribs/bosses).
+  - Thermoplastic volumetric thermal shrinkage compensation factors for ABS ($0.6\%$), PP ($1.8\%$), PC ($0.7\%$), PA66 ($1.5\%$), HDPE ($2.0\%$), POM ($2.0\%$), and custom rates.
+  - Interactive parting stroke ejection spacing separating upper and lower mold blocks for internal cavity inspection.
+- **Dedicated Mold Inspector Panel & Scene Commands**:
+  - Interactive **Mold** tab in the Inspector panel with draw vector selector ($\pm Z, \pm X, \pm Y$), draft angle slider, 1-click silhouette parting line extractor, and 1-click mold plate generator.
+  - Undoable commands: `RunDraftAnalysisCommand`, `ExtractPartingLineCommand`, and `SplitMoldCoreCavityCommand`.
+  - Command Palette shortcuts for mold diagnostics, parting line extraction, and tooling block generation.
+
 ## [1.16.0] - 2026-11-29 - 100% CAD Modeler Feature Completeness, Universal Interop Certification & Performance Benchmarking
 
 ### Added

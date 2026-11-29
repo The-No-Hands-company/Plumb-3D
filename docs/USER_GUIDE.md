@@ -583,3 +583,38 @@ Accessed via the **Audit** tab in the Inspector or the Command Palette (`F3`):
 
 ### 4. Geometric Kernel Benchmark Telemetry
 - Standardized micro-benchmark execution measuring microseconds and throughput for BMesh synthesis, FEA PCG linear elasticity, CAM toolpath motion planning, and SIMP topology optimization.
+
+## 29. Mold & Die Tooling Design (Draft Diagnostics & Core/Cavity Mold Splitter)
+
+Accessed via the **Mold** tab in the Inspector or the Command Palette (`F3`):
+
+### 1. Draft Angle Analysis & Diagnostics
+- **Draft Angle Formulation**:
+  - Evaluates per-face draft angle $\theta = \arcsin(\mathbf{n} \cdot \mathbf{d}_{pull})$ relative to the mold draw vector ($\pm Z, \pm X, \pm Y$).
+- **Color-Coded Diagnostic Heatmaps**:
+  - **Positive Draft (Green)**: $\theta \ge \theta_{min}$ (e.g. $1.5^\circ$). Surfaces release cleanly from the mold cavity during part ejection without scuffing or drag marks.
+  - **Zero Draft Warning (Yellow)**: $|\theta| \le \theta_{tol}$. Near-vertical walls where lack of draft angle poses risk of friction, part sticking, and surface blemishes.
+  - **Undercut Negative Draft (Red)**: $\theta < -\theta_{tol}$. Geometric features trapped in the mold block requiring secondary mechanical actuation (side-action slides, angled lifters, or collapsible cores).
+- **Direct Demoldability Verification**:
+  - Automatically assesses whether the part can be fabricated in an economical straight-pull 2-plate mold or requires complex tooling actions.
+
+### 2. Silhouette Parting Line Extraction
+- **Parting Boundary Detection**:
+  - Identifies silhouette horizon edges where adjacent surface normals cross the draw vector: $(\mathbf{n}_1 \cdot \mathbf{d}_{pull}) \cdot (\mathbf{n}_2 \cdot \mathbf{d}_{pull}) \le 0$.
+- **Continuous 3D Loop Chaining**:
+  - Automatically stitches silhouette edges into closed 3D parting loops and calculates total parting perimeter length for mold sealing face machining.
+
+### 3. Core & Cavity Mold Block Generation
+- **A-Side Cavity & B-Side Core Splitting**:
+  - Automatically generates upper Cavity Plate and lower Core Plate mold blocks based on the part geometry and customizable mold base margins.
+- **Thermoplastic Volumetric Thermal Shrinkage Compensation**:
+  - Scales tooling cavities larger to guarantee exact nominal part dimensions after cooling and volumetric contraction:
+    - ABS: $+0.6\%$
+    - Polypropylene (PP): $+1.8\%$
+    - Polycarbonate (PC): $+0.7\%$
+    - Nylon 66 (PA66): $+1.5\%$
+    - High-Density Polyethylene (HDPE): $+2.0\%$
+    - Acetal (POM): $+2.0\%$
+    - Custom shrinkage rate support
+- **Ejection Stroke Separation**:
+  - Interactive parting stroke slider separating Cavity and Core blocks along the draw axis for internal inspection of mold shutoffs and core pins.

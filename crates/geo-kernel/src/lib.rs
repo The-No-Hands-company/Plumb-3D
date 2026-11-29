@@ -32,6 +32,7 @@ pub mod lsystem;
 pub mod mechanical;
 pub mod mesh;
 pub mod modifiers;
+pub mod mold;
 pub mod multires;
 pub mod openvdb;
 pub mod operators;
@@ -118,6 +119,11 @@ pub use modifiers::{
     SkinModifier, SmoothModifier, SolidifyModifier, SubdivideModifier, TaperModifier,
     TransformModifier, TriangulateModifier, WeightedNormalMode, WeightedNormalModifier,
     WeldModifier, WireframeModifier,
+};
+pub use mold::{
+    analyze_draft_angles, extract_parting_lines, generate_mold_plates, DraftAnalysisReport,
+    DraftClassification, FaceDraftInfo, MoldSplitResult, MoldToolingConfig, PartingLineReport,
+    PartingLoop, PlasticShrinkageMaterial,
 };
 pub use multires::{MultiresLevel, MultiresMesh};
 pub use openvdb::{VdbGrid, VdbLeafBrick, VolumeGenerators, VolumetricSample};

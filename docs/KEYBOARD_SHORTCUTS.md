@@ -119,4 +119,5 @@ This document provides a comprehensive index of all default keyboard shortcuts, 
 | `Inspector > Variables` | **Design Tables & Formulas** | Dimension expression parser, unit conversions, variable dependencies, and CSV configuration tables. |
 | `Inspector > Generative` | **Generative Design & SIMP** | Topology optimization, compliance minimization, volume fraction constraint, organic mesh reconstruction. |
 | `Inspector > Audit` | **CAD Solid Certification** | 2-Manifold watertightness verification, exact mass properties & inertia tensors, Grübler-Kutzbach mobility. |
+| `Inspector > Mold` | **Mold & Die Tooling** | Draft angle heatmaps, silhouette parting lines, shrinkage compensation, and Core/Cavity mold splitting. |
 | `Inspector > Diagnostics` | **Class-A Diagnostics** | Dynamic Zebra reflection striping, Gaussian & Mean curvature heatmaps, porcupine curvature combs. |

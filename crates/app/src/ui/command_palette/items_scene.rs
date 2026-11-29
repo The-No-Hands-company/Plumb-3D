@@ -560,4 +560,36 @@ pub const SCENE_COMMANDS: &[PaletteItem] = &[
             state.set_status_message("Switched to Kernel Benchmark Telemetry");
         }),
     },
+
+    // --- Mold & Die Tooling Design ---
+    PaletteItem {
+        name: "Mold: Draft Angle Analysis & Diagnostics",
+        category: "Tooling",
+        shortcut: "Inspector > Mold",
+        keywords: &["mold", "draft", "angle", "die", "undercut", "tooling", "injection"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::Mold;
+            state.set_status_message("Switched to Mold Draft Angle Inspector");
+        }),
+    },
+    PaletteItem {
+        name: "Mold: Extract Silhouette Parting Lines",
+        category: "Tooling",
+        shortcut: "Inspector > Mold",
+        keywords: &["parting", "line", "silhouette", "split", "mold", "loop"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::Mold;
+            state.set_status_message("Switched to Parting Line Extractor");
+        }),
+    },
+    PaletteItem {
+        name: "Mold: Generate Core & Cavity Mold Plates",
+        category: "Tooling",
+        shortcut: "Inspector > Mold",
+        keywords: &["core", "cavity", "mold", "plates", "shrinkage", "ejection", "die"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::Mold;
+            state.set_status_message("Switched to Core & Cavity Mold Block Splitter");
+        }),
+    },
 ];

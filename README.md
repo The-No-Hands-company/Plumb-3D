@@ -9,7 +9,7 @@
 [![CI/CD Build & Test](https://github.com/The-No-Hands-company/Plumb-3D/actions/workflows/ci.yml/badge.svg)](https://github.com/The-No-Hands-company/Plumb-3D/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Pure Safe Rust](https://img.shields.io/badge/Rust-100%25%20Safe-brightgreen.svg)](#architectural-compliance--quality-standards)
-[![Tests Passing](https://img.shields.io/badge/Tests-441%20Passed-success.svg)](#architectural-compliance--quality-standards)
+[![Tests Passing](https://img.shields.io/badge/Tests-446%20Passed-success.svg)](#architectural-compliance--quality-standards)
 [![Zero Clippy Warnings](https://img.shields.io/badge/Clippy-0%20Warnings-success.svg)](#architectural-compliance--quality-standards)
 
 </div>
@@ -37,9 +37,9 @@ Inspired by the precision modeling workflows of **Plasticity**, the topological 
 
 ---
 
-## Key Highlights & Subsystem Architecture (29 Hardened Domains)
+## Key Highlights & Subsystem Architecture (30 Hardened Domains)
 
-Plumb 3D is hardened across **29 systematic subsystems** with full unit test coverage and production UI integration:
+Plumb 3D is hardened across **30 systematic subsystems** with full unit test coverage and production UI integration:
 
 ### 1. Mesh Primitives & Parametric Generators
 - 10 Parametric Primitives: Cube, Cylinder, Cone, UV Sphere, IcoSphere, Torus, Planar Grid, Pyramid, Capsule, and the mascot Plumb Bob.
@@ -215,6 +215,11 @@ Plumb 3D is hardened across **29 systematic subsystems** with full unit test cov
 - **Spatial Grübler-Kutzbach Mobility**: Multi-body assembly mobility criterion $M = 6(N - N_g) - \sum(6 - f_i)$ diagnosing movable mechanisms, isostatic structures, and hyperstatic over-constraints with per-component DOFs.
 - **Kernel Performance Telemetry**: Standardized micro-benchmark suite measuring throughput and latency across BMesh generation, FEA PCG solves, CAM toolpath planning, and SIMP topology optimization.
 
+### 30. Injection Mold Tooling Design, Draft Diagnostics & Core/Cavity Mold Splitter
+- **Draft Angle Diagnostics & Heatmaps**: Evaluates surface normal draft angle $\theta = \arcsin(\mathbf{n} \cdot \mathbf{d}_{pull})$ relative to draw vector, with false-color RGB heatmaps for positive draft, zero-draft vertical wall warnings, and undercut zones.
+- **Silhouette Parting Line Extraction**: Automatic detection and topological chaining of silhouette edges $(\mathbf{n}_1 \cdot \mathbf{d}) \cdot (\mathbf{n}_2 \cdot \mathbf{d}) \le 0$ into closed 3D parting loops.
+- **Core & Cavity Mold Block Splitter**: Automatic generation of A-Side Cavity and B-Side Core mold blocks, with thermoplastic volumetric thermal shrinkage scale factors (ABS, PP, PC, Nylon 66, HDPE, POM) and parting stroke ejection spacing.
+
 ---
 
 ## Workspace Architecture
@@ -238,7 +243,7 @@ The codebase is organized into 7 decoupled, pure-Rust crates under `crates/`:
 - **100% Pure Safe Rust**: Zero `unsafe` code blocks across the entire codebase (`zero unsafe` policy).
 - **Zajfan Engineering Standard**: Every single `.rs` file strictly adheres to the $\le 630$ line ceiling. Monolithic files are broken into clean, cohesive submodules.
 - **Zero Warnings**: Compiles completely clean under `cargo clippy --workspace -- -D warnings`.
-- **Comprehensive Verification**: **441 passing unit and integration tests** verifying geometry invariants, CAD precision, path tracing, and scene graph evaluation.
+- **Comprehensive Verification**: **446 passing unit and integration tests** verifying geometry invariants, CAD precision, path tracing, and scene graph evaluation.
 - **Clean Typography**: 100% 7-bit ASCII typography throughout the entire UI subsystem, preventing font fallback tofu glyphs.
 
 ---
@@ -314,6 +319,7 @@ cargo run -p app --release
 | | `Inspector > Variables` | Parametric Design Tables & Global Variable Formulas |
 | | `Inspector > Generative` | SIMP Topology Optimization & Organic Boundary Smoothing |
 | | `Inspector > Audit` | 2-Manifold Certification, Mass Properties & Kinematic Mobility |
+| | `Inspector > Mold` | Draft Angle Heatmaps, Parting Lines & Core/Cavity Mold Split |
 | **Windows & Studio** | `F1` | In-Software User Manual & Tutorials Hub |
 | | `F2` | Welcome & Quick-Start Project Hub |
 | | `F3` / `Ctrl + K` | Omnipresent Command Palette search |
@@ -344,10 +350,11 @@ Plumb 3D enforces a strict separation of concerns across major product generatio
 - **v1.13.0 (CAM & CNC G-Code Toolpath Generator)**: Planar facing, 2.5D adaptive clearing roughing, 3D contoured ball-end surfacing, peck drilling canned cycles, and RS-274 / Fanuc / Haas / LinuxCNC / GRBL G-code post-processing.
 - **v1.14.0 (Parametric Design Tables & Global Expression Variables)**: Mathematical expression parser for dimensions (`Width * 0.5 + 2.0`), topological dependency graph with cycle detection, and CSV/TSV configuration tables for part families.
 - **v1.15.0 (Generative Design & SIMP Topology Optimization)**: SIMP material penalization method, compliance minimization under volume constraints, spatial sensitivity convolution filtering, organic boundary reconstruction, and load-path lattice generation.
-- **v1.16.0 (100% CAD Modeler Feature Completeness & Interop Certification)**: Comprehensive CAD solid watertightness certification, exact mass properties & inertia tensors via Divergence Theorem, 3D spatial Grübler-Kutzbach assembly mobility solver, and geometric kernel performance benchmark suite — achieving 100% feature completeness for the v1.x Modeler.
+- **v1.16.0 (100% CAD Modeler Feature Completeness & Interop Certification)**: Comprehensive CAD solid watertightness certification, exact mass properties & inertia tensors via Divergence Theorem, 3D spatial Grübler-Kutzbach assembly mobility solver, and geometric kernel performance benchmark suite.
+- **v1.17.0 (Injection Mold Tooling Design, Draft Diagnostics & Core/Cavity Mold Splitter)**: Draft angle diagnostics with false-color heatmaps (positive/zero/undercut), silhouette parting line loop extraction, thermoplastic thermal shrinkage compensation (ABS, PP, PC, Nylon, HDPE, POM), and automated Core & Cavity mold block generation with ejection parting strokes.
 
-### Milestone Achieved: 100% CAD Modeler Feature Completeness (v1.16.0)
-Plumb 3D has achieved full 100% CAD Modeler feature completeness across 29 hardened engineering domains, establishing a zero-compromise precision modeling platform. All upcoming development transitions to the long-term DCC & animation roadmap.
+### Milestone Achieved: Advanced Industrial Tooling (v1.17.0)
+Plumb 3D delivers end-to-end injection mold and die tooling capabilities across 30 hardened engineering domains.
 
 ### Long-Term Generational Roadmap (v2.0+)
 - **Plumb 3D v2.0: The Animator & DCC Suite** — Digital Clay Sculpting Engine, Armature skeletal hierarchies, 2-Bone/CCD IK solvers, weight painting, NLA clip mixing, dope sheet, and direct MP4/H.264 video container export.
