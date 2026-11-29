@@ -88,7 +88,7 @@ Future-generation 3D creation is moving beyond vertex-pushing polygon modeling i
 
 1. **Exact Analytical CAD (B-Rep / Trimmed NURBS)**: Continuous mathematical surfaces without tessellation artifacts, providing certified watertight solids, exact STEP/IGES interop, and industrial mold/CAM toolpath generation.
 2. **Implicit Fields & Signed Distance Fields (SDFs)**: Continuous volumetric distance functions ($f(\mathbf{p}) \le 0$) evaluated via sphere tracing and converted to polygons via Dual Contouring / Marching Cubes. Guarantees failure-proof booleans and organic blending without topological slivers.
-3. **3D Gaussian Splatting (3DGS) & Radiance Fields**: Hybrid viewport integration allowing captured or neural radiance fields to coexist directly alongside CAD solids and polygon meshes in the same rasterization and path-tracing passes.
-4. **GPU-Driven Meshlet Cluster Pipeline (Nanite-style)**: Spatial cluster partitioning (64/128-triangle bounds) with bounding spheres, cone culling, and two-pass GPU occlusion culling in `render-viewport` to eliminate manual LOD creation.
+3. **3D Gaussian Splatting (3DGS) & Radiance Fields**: Fully implemented in v1.20.0 with real-time WGPU viewport rasterization, EWA projective covariance math, and unified depth-buffer occlusion directly alongside CAD solids and BMesh polygons.
+4. **GPU-Driven Meshlet Cluster Pipeline (Nanite-style)**: Spatial cluster partitioning (64/128-triangle bounds) with bounding spheres, cone culling, and two-pass GPU occlusion culling in `render-viewport` to eliminate manual LOD creation (scheduled for v1.21.0).
 5. **AI-Native & Agent Integration (Deferred / Long-Term Evaluation)**: Intentionally deferred to the final roadmap phase pending design evaluation. The engine core remains 100% deterministic, human-driven, and algorithmically pure. Rhai scripting serves as the primary automation engine.
 

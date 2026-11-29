@@ -31,6 +31,13 @@ pub struct AppState {
     pub lock_camera_to_view: bool,
     pub gpu_mesh_cache: HashMap<NodeId, GpuMesh>,
     pub gpu_texture_bind_groups: HashMap<String, wgpu::BindGroup>,
+    // 3D Gaussian Radiance Splatting
+    pub gaussian_pipeline: Option<render_viewport::GaussianPipeline>,
+    pub active_gaussian_cloud: Option<render_viewport::GpuGaussianCloud>,
+    pub show_gaussian_splats: bool,
+    pub gaussian_splat_scale: f32,
+    pub gaussian_opacity_scale: f32,
+    pub gaussian_depth_sort: bool,
     // 3D Transform Gizmo
     pub gizmo: TransformGizmo,
     pub transform_orientation: TransformOrientation,
@@ -510,6 +517,8 @@ impl AppState {
             selected_faces.insert(fk);
         }
 
+        let gaussian_pipeline = Some(renderer.create_gaussian_pipeline(surface_format));
+
         let mut app_state = Self {
             window,
             device,
@@ -524,6 +533,12 @@ impl AppState {
             lock_camera_to_view: false,
             gpu_mesh_cache: HashMap::new(),
             gpu_texture_bind_groups: HashMap::new(),
+            gaussian_pipeline,
+            active_gaussian_cloud: None,
+            show_gaussian_splats: true,
+            gaussian_splat_scale: 1.0,
+            gaussian_opacity_scale: 1.0,
+            gaussian_depth_sort: true,
             gizmo: TransformGizmo::new(),
             transform_orientation: TransformOrientation::Global,
             hovered_gizmo_axis: None,

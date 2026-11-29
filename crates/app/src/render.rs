@@ -420,6 +420,33 @@ pub fn render_frame(state: &mut AppState) {
         cavity,
     );
 
+    // 1b. Real-Time 3D Gaussian Splatting Radiance Pass
+    if state.show_gaussian_splats {
+        if let (Some(pipeline), Some(cloud)) =
+            (&state.gaussian_pipeline, &mut state.active_gaussian_cloud)
+        {
+            if state.gaussian_depth_sort {
+                cloud.sort_and_upload(
+                    &state.renderer.device,
+                    &state.renderer.queue,
+                    state.camera.eye_position(),
+                    state.camera.forward(),
+                );
+            }
+            state.renderer.render_gaussian_splats(
+                &view,
+                &state.depth_view,
+                pipeline,
+                &state.camera,
+                &[cloud],
+                state.gaussian_splat_scale,
+                state.gaussian_opacity_scale,
+                state.surface_config.width as f32,
+                state.surface_config.height as f32,
+            );
+        }
+    }
+
     // 2. Scene Actor Glyphs Pass (Lights, Cameras, Bones, Curves)
     state.renderer.render_actor_glyphs(
         &view,

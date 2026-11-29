@@ -9,6 +9,8 @@
 //! - **Sub-Element Selection Overlays**: Vertex points, active edges, creased boundaries, and soft-selection heatmaps.
 
 pub mod camera;
+pub mod gaussian_pipeline;
+pub mod gaussian_render;
 pub mod gizmo;
 pub mod gizmo_render;
 pub mod glyph_render;
@@ -23,6 +25,9 @@ pub mod ssr_dof;
 pub mod types;
 
 pub use camera::{CameraProjection, StandardView, ViewportCamera};
+pub use gaussian_pipeline::{
+    GaussianParamsUniform, GaussianPipeline, GpuGaussianCloud, GpuGaussianInstance,
+};
 pub use gizmo::{GizmoAxis, GizmoMode, TransformGizmo, TransformOrientation};
 pub use npr::{NprPipeline, NprSettings};
 pub use renderer::ViewportRenderer;

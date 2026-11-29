@@ -122,4 +122,5 @@ This document provides a comprehensive index of all default keyboard shortcuts, 
 | `Inspector > Mold` | **Mold & Die Tooling** | Draft angle heatmaps, silhouette parting lines, shrinkage compensation, and Core/Cavity mold splitting. |
 | `Inspector > SDF` | **SDF Implicit Modeling** | Continuous distance primitives, smooth $C^1$ CSG booleans, and Adaptive Dual Contouring (QEF). |
 | `Inspector > Clay` | **Corner-Table DynTopo** | Flat-array digital clay sculpting, $O(1)$ edge splitting, and 75% memory footprint reduction for dense meshes. |
+| `Inspector > Splat` | **3D Gaussian Radiance** | Real-time viewport radiance rasterizer, depth occlusion against CAD solids, dynamic depth sorting. |
 | `Inspector > Diagnostics` | **Class-A Diagnostics** | Dynamic Zebra reflection striping, Gaussian & Mean curvature heatmaps, porcupine curvature combs. |

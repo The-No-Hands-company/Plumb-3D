@@ -4,6 +4,28 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.20.0] - 2026-11-29 - Real-Time WGPU Viewport 3D Gaussian Splat Rasterizer & Depth-Sort Pass
+
+### Added
+- **Real-Time WGPU 3D Gaussian Splatting Rasterizer**:
+  - Direct rendering of 3D Gaussian Radiance Clouds in the interactive WGPU viewport (`render-viewport`).
+  - Elliptical Weighted Average (EWA) projective Jacobian approximation computing 2D screen covariance matrix $\mathbf{V}_{2D} = \mathbf{J} \mathbf{\Sigma}_{3D} \mathbf{J}^T + 0.3 \mathbf{I}$.
+  - Analytical $2 \times 2$ inverse matrix evaluation yielding conic coefficients $(A, B, C)$ and quadratic Mahalanobis form $P = \frac{1}{2}(A \Delta x^2 + C \Delta y^2) + B \Delta x \Delta y$.
+  - Exact anisotropic Gaussian exponential bell-curve alpha falloff: $\alpha = \alpha_0 \exp(-P)$ with hardware alpha blending (`SrcAlpha` / `OneMinusSrcAlpha`).
+- **Unified Depth-Buffer Pass with CAD Solid Occlusion**:
+  - Gaussian Splat rasterization pass runs with `depth_compare: LessEqual` and `depth_write_enabled: false` on the active scene depth texture.
+  - Opaque CAD B-Rep solids, analytic NURBS patches, and polygonal BMesh geometry seamlessly occlude radiance splats behind them while allowing front splats to blend smoothly.
+- **Dynamic Camera Depth-Sorting Pass**:
+  - Parallel back-to-front depth sorting relative to camera eye distance and forward view vector: $d = (\mathbf{p} - \mathbf{E}) \cdot \mathbf{v}$.
+  - Dynamic GPU instance buffer update guaranteeing strict order-dependent alpha compositing without halo artifacts.
+- **Mesh-to-Splat Radiance Synthesis & PLY Interoperability**:
+  - Procedural synthesis operator (`GaussianCloud::from_mesh`) generating normal-aligned anisotropic Gaussian ellipsoids over polygonal and CAD surfaces.
+  - Standard 3DGS ASCII/Binary PLY importer and exporter with element vertex header parsing and color/scale/quaternion attribute recovery.
+- **Dedicated Splat Inspector & Command Palette Integration**:
+  - Interactive **Splat** tab in Inspector header providing real-time splat count telemetry, VRAM footprint calculation, and centroid bounding box dimensions.
+  - Interactive controls: Splat Scale multiplier, Opacity Scale multiplier, Dynamic Depth Sorting toggle, and Mesh-to-Splat synthesis radius.
+  - Command Palette actions: `3D Gaussian Splats: Open Splat Inspector`, `3D Gaussian Splats: Synthesize from Active Mesh`, and `3D Gaussian Splats: Toggle Viewport Visibility`.
+
 ## [1.19.0] - 2026-11-29 - Dedicated Corner-Table Topology & High-Density Sculpting Kernel
 
 ### Added

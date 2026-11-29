@@ -6,6 +6,7 @@ mod corner_table;
 mod design_table;
 mod drafting;
 mod fea;
+mod gaussian;
 mod generative;
 mod groom_panel;
 mod materials;
@@ -34,6 +35,7 @@ pub use corner_table::draw_corner_table_panel;
 pub use design_table::draw_design_table_panel;
 pub use drafting::draw_drafting_panel;
 pub use fea::draw_fea_panel;
+pub use gaussian::draw_gaussian_panel;
 pub use generative::draw_generative_panel;
 pub use groom_panel::draw_groom_panel;
 pub use materials::draw_materials_panel;
@@ -288,6 +290,16 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 state.inspector_tab = crate::types::InspectorTab::CornerTable;
             }
 
+            if ui
+                .selectable_label(
+                    state.inspector_tab == crate::types::InspectorTab::GaussianSplat,
+                    "Splat",
+                )
+                .clicked()
+            {
+                state.inspector_tab = crate::types::InspectorTab::GaussianSplat;
+            }
+
             if state.current_workspace != WorkspaceTemplate::Animation {
                 let tool_label = match state.current_workspace {
                     WorkspaceTemplate::Sculpting => "Brushes",
@@ -440,6 +452,9 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 crate::types::InspectorTab::CornerTable => {
                     draw_corner_table_panel(ui, state, actions, Some(sel_id));
                 }
+                crate::types::InspectorTab::GaussianSplat => {
+                    draw_gaussian_panel(ui, state, actions, Some(sel_id));
+                }
             });
     } else if state.inspector_tab == crate::types::InspectorTab::Assembly {
         egui::ScrollArea::vertical()
@@ -512,6 +527,13 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 draw_corner_table_panel(ui, state, actions, None);
+            });
+    } else if state.inspector_tab == crate::types::InspectorTab::GaussianSplat {
+        let sel = state.selected_node;
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                draw_gaussian_panel(ui, state, actions, sel);
             });
     } else {
         ui.vertical_centered(|ui| {

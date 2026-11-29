@@ -694,4 +694,30 @@ Accessed via the **Clay** tab in the Inspector panel or the Command Palette (`F3
 - **Uniform Refinement**:
   - Global one-click surface refinement subdividing all edges exceeding a user-defined threshold.
 
+## 32. 3D Gaussian Splatting & Viewport Radiance Field Rasterizer
+
+Accessed via the **Splat** tab in the Inspector panel or the Command Palette (`F3 > 3D Gaussian Splats`):
+
+### 1. Unified Depth-Buffer Radiance Rasterization
+- **CAD & Polygonal Occlusion**:
+  - The Gaussian Splat rasterization pass executes directly in the WGPU viewport pipeline with depth testing against the active depth buffer (`depth_compare: LessEqual`, `depth_write_enabled: false`).
+  - Opaque CAD B-Rep solids, analytic NURBS patches, and polygonal BMesh geometry naturally and crisply occlude splats located behind them, while splats in front blend with smooth radiance accumulation.
+- **Elliptical Weighted Average (EWA) Projective Math**:
+  - The vertex shader evaluates the 2D projective Jacobian matrix $\mathbf{J}$ to transform 3D covariance ellipsoids $\mathbf{\Sigma}_{3D} = \mathbf{R} \mathbf{S} \mathbf{S}^T \mathbf{R}^T$ into 2D screen covariance $\mathbf{V}_{2D} = \mathbf{J} \mathbf{\Sigma}_{3D} \mathbf{J}^T + 0.3 \mathbf{I}$.
+  - Computes exact inverse matrix conic coefficients $(A, B, C)$ and expands billboard bounding quads by $3\sigma$ in screen space.
+- **Fragment Exponential Falloff**:
+  - Fragment shader computes the quadratic Mahalanobis distance $P = \frac{1}{2}(A \Delta x^2 + C \Delta y^2) + B \Delta x \Delta y$.
+  - Fragments with $P > 4.5$ or alpha $< 1/255$ are discarded.
+  - Passes accumulated color and alpha to hardware blending with `SrcAlpha` and `OneMinusSrcAlpha`.
+
+### 2. Dynamic Depth Sorting
+- Real-time parallel camera depth sorting ($d = (\mathbf{p} - \mathbf{E}) \cdot \mathbf{v}$) orders splats back-to-front relative to camera eye distance on every frame, eliminating alpha sorting popping.
+
+### 3. Mesh-to-Splat Radiance Synthesis & PLY Interop
+- **1-Click Mesh Synthesis**:
+  - Converts active CAD or polygon meshes into 3D Gaussian Splat clouds with anisotropic ellipsoids oriented along local surface normals.
+- **3DGS PLY Support**:
+  - Imports and exports standard ASCII and binary 3D Gaussian Splatting `.ply` point cloud files with full position, color, opacity, scale, and quaternion orientation preservation.
+
+
 
