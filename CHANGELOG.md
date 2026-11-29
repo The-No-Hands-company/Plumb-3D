@@ -4,6 +4,40 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.23.0] - 2026-11-29 - Volumetric Polyhedral Cell Mesh (Half-Face / OpenVolumeMesh) & 3D Voronoi Solid Fracture
+
+### Added
+- **Volumetric Polyhedral Cell Mesh (Half-Face / OpenVolumeMesh Kernel) (`geo-kernel`)**:
+  - `HalfFaceMesh`: Extends topological boundary representation to 3D volumetric polyhedral cells (tetrahedra, hexahedra, prisms, Voronoi polyhedral cells, and arbitrary non-manifold cell complexes).
+  - Strongly typed handle arenas: `CellHandle`, `HalfFaceHandle`, `FaceHandle`, `HalfEdgeHandle`, `VertexHandle` providing $O(1)$ topological traversals.
+  - Directional half-face pairing: Internal polygonal faces between adjacent 3D cells are represented by two directed opposite half-faces ($2f$ and $2f+1$) with opposite orientations, while boundary half-faces have no adjacent cell (`None`).
+  - `HalfFaceBuilder`: High-level volumetric construction primitives for single tetrahedra, hexahedral bricks, and multi-cell regular hexahedral grids.
+  - Cyclic shift matching in `add_polygon_half_face`: Automatically detects shared internal faces regardless of vertex cyclic permutation or winding order.
+- **Volumetric Boundary Surface & Shard Extraction**:
+  - `VolumetricBoundaryExtractor`: Extracts outer 2-manifold boundary surfaces (`BMesh`) from 3D volumetric cell complexes by isolating boundary half-faces (where `hf.cell.is_none()`).
+  - `extract_cells_as_bmeshes`: Converts individual volumetric cells into independent closed manifold boundary meshes.
+  - Shard explosion displacement: Displaces disconnected fracture shards along radial centroid vectors ($\mathbf{p}' = \mathbf{p} + \hat{\mathbf{v}} \cdot d$) for physical fracture visualization and destruction simulation.
+- **3D Voronoi Solid Fracture Engine (`VoronoiFractureEngine`)**:
+  - 3D cellular decomposition using iterative half-space bisector plane clipping ($\mathbf{n}_{ij} = \hat{\mathbf{s}}_j - \hat{\mathbf{s}}_i$, plane midpoint $\mathbf{m} = \frac{\mathbf{s}_i + \mathbf{s}_j}{2}$).
+  - Seed distribution modes:
+    - **Uniform Random**: Homogeneous volumetric fragmentation with configurable random seed.
+    - **Poisson Disk**: Minimum distance relaxation producing organic, uniform-sized structural fracture shards.
+    - **Impact Center**: Clustered radial density concentration around a focal point $\mathbf{p}_{\text{impact}}$ (e.g. projectile, hammer, or collision point), generating high-density micro-fragments at the epicentre transitioning smoothly to large slabs at the exterior.
+- **Structure-of-Arrays Indexed Face Set (`IndexedFaceSet`) & Lazy Adjacency Cache**:
+  - High-throughput flat array geometry representation (`vertices`, `indices`, `face_offsets`, `normals`, `uvs`) for zero-copy GPU staging, serialization, and modifier evaluation.
+  - `IfsAdjacencyCache`: On-demand lazy topological acceleration structure calculating half-edge connectivity, vertex-to-face fan maps, and face-to-face adjacency on demand without memory bloat.
+  - Round-trip conversions between `BMesh` and `IndexedFaceSet`.
+- **Studio Application & UI Integration (`app`)**:
+  - `VoronoiFractureCommand`: Fully non-destructive, undoable/redoable solid fracture command generating exploded scene hierarchy shards while preserving the original solid.
+  - Dedicated **Fracture** Inspector tab (`InspectorTab::Fracture`):
+    - Shard count slider (2–64 cells).
+    - Seed distribution selector (Uniform, Poisson Disk, Impact Center).
+    - Explosion distance slider (0.0–2.0 units) with real-time radial shard offset.
+    - Randomize seed button for instant procedural variation.
+  - Omnipresent Command Palette shortcuts:
+    - `Fracture: Open Voronoi Fracture Inspector` (`Alt+F R`).
+    - `Fracture: 3D Voronoi Solid Fracture Active Mesh` (`Shift+Alt+F`).
+
 ## [1.22.0] - 2026-11-29 - Hierarchical Meshlet DAG & Continuous Virtualized LOD (Nanite Stage 2)
 
 ### Added

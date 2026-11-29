@@ -126,4 +126,7 @@ This document provides a comprehensive index of all default keyboard shortcuts, 
 | `Inspector > Meshlet` | **Meshlet Clusters & DAG** | GPU-driven meshlet clustering (64v/128t), bounding sphere frustum culling, normal cone backface culling, hierarchical DAG continuous LOD. |
 | `Ctrl + Alt + M` | **Build Meshlet DAG** | Build Hierarchical Meshlet DAG (Nanite-style multi-level continuous LOD) for active mesh. |
 | `Alt + M D` | **Cycle Meshlet Shading** | Cycle meshlet shading mode: Standard Shaded, Cluster ID Hash, Hierarchical LOD Level Tint. |
+| `Inspector > Fracture` | **Voronoi Solid Fracture** | 3D volumetric Voronoi fracturing, Uniform / Poisson / Impact Center seeds, radial shard explosion, Half-Face cell mesh. |
+| `Alt + F R` | **Open Fracture Panel** | Switch to the Voronoi Fracture Inspector panel. |
+| `Shift + Alt + F` | **3D Voronoi Solid Fracture** | Execute 3D Voronoi solid fracture on the active solid mesh. |
 | `Inspector > Diagnostics` | **Class-A Diagnostics** | Dynamic Zebra reflection striping, Gaussian & Mean curvature heatmaps, porcupine curvature combs. |

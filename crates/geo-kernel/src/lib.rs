@@ -27,6 +27,7 @@ pub mod fluid_sph;
 pub mod gaussian_splat;
 pub mod generative;
 pub mod groom;
+pub mod half_face;
 pub mod io;
 pub mod kitbash;
 pub mod lsystem;
@@ -103,6 +104,12 @@ pub use generative::{
     SimpOptimizer, SpatialSensitivityFilter, TopologyOptimizationConfig, TopologyOptimizationReport,
 };
 pub use groom::{GroomBrush, GroomSettings, GroomSystem, HairGuide, HairStrand};
+pub use half_face::{
+    CellHandle, FaceHandle, HalfEdgeHandle, HalfFaceBuilder, HalfFaceHandle, HalfFaceMesh,
+    IfsAdjacencyCache, IndexedFaceSet, SeedDistribution, VertexHandle, VolumetricBoundaryExtractor,
+    VolumetricCell, VolumetricHalfEdge, VolumetricHalfFace, VolumetricVertex, VoronoiFractureConfig,
+    VoronoiFractureEngine,
+};
 pub use io::{PlmbMetadata, PlmbVersion, PLMB_MAGIC};
 pub use kitbash::{Kitbash, KitbashHardwareType};
 pub use lsystem::{LSystem, LSystemPreset};

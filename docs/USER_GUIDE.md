@@ -29,6 +29,16 @@ Welcome to the **Plumb 3D User Guide**! This comprehensive manual walks you thro
 22. [Gestural Modeling & 8-Directional Radial Pie Menu](#22-gestural-modeling--8-directional-radial-pie-menu)
 23. [Mechanical Part Generators, Fasteners & Involute Gears](#23-mechanical-part-generators-fasteners--involute-gears)
 24. [Finite Element Analysis (FEA) Structural Simulation](#24-finite-element-analysis-fea-structural-simulation)
+25. [CAM & CNC G-Code Toolpath Generator (3-Axis Machining)](#25-cam--cnc-g-code-toolpath-generator-3-axis-machining)
+26. [Parametric Design Tables & Global Expression Variables](#26-parametric-design-tables--global-expression-variables)
+27. [Generative Design & SIMP Topology Optimization](#27-generative-design--simp-topology-optimization)
+28. [CAD Solid Certification, Physical Mass Properties & Kinematic Mobility](#28-cad-solid-certification-physical-mass-properties--kinematic-mobility)
+29. [Mold & Die Tooling Design (Draft Diagnostics & Core/Cavity Mold Splitter)](#29-mold--die-tooling-design-draft-diagnostics--corecavity-mold-splitter)
+30. [Implicit Distance Fields & Dual Contouring (SDF Modeling Kernel)](#30-implicit-distance-fields--dual-contouring-sdf-modeling-kernel)
+31. [Corner-Table Topology & High-Density Sculpting Kernel](#31-corner-table-topology--high-density-sculpting-kernel)
+32. [3D Gaussian Splatting & Viewport Radiance Field Rasterizer](#32-3d-gaussian-splatting--viewport-radiance-field-rasterizer)
+33. [GPU-Driven Meshlet Cluster Pipeline & Virtualized Geometry](#33-gpu-driven-meshlet-cluster-pipeline--virtualized-geometry)
+34. [Volumetric Polyhedral Cell Mesh (Half-Face) & 3D Voronoi Solid Fracture](#34-volumetric-polyhedral-cell-mesh-half-face--3d-voronoi-solid-fracture)
 
 ---
 
@@ -761,6 +771,41 @@ Accessed via the **Meshlet** tab in the Inspector panel or the Command Palette (
     - **Level 2 (75% Decimated)**: Yellow
     - **Level 3 (87.5% Decimated)**: Orange
     - **Level 4+ (Root Clusters)**: Magenta
+
+## 34. Volumetric Polyhedral Cell Mesh (Half-Face) & 3D Voronoi Solid Fracture
+
+Accessed via the **Fracture** tab in the Inspector panel or the Command Palette (`F3 > Fracture`):
+
+### 1. Volumetric Half-Face Kernel (`HalfFaceMesh`)
+- **Topological 3D Cell Representation**:
+  - Represents arbitrary 3D volumetric polyhedral meshes (tetrahedral, hexahedral, and arbitrary Voronoi cells) extending surface boundary representations into true 3D spatial volumes.
+  - Strongly typed handle arenas: `CellHandle`, `HalfFaceHandle`, `FaceHandle`, `HalfEdgeHandle`, and `VertexHandle` allow constant-time $O(1)$ topological traversals.
+  - Paired Half-Faces: Internal faces between adjoining cells are split into two directed opposite half-faces ($2f$ and $2f+1$). External boundary half-faces have no cell neighbor (`None`), forming the outer skin.
+- **Volumetric Primitives & Hexahedral Grids**:
+  - `HalfFaceBuilder` provides procedural volumetric construction for single tetrahedra, single hexahedral bricks, and multi-cell connected hexahedral blocks.
+- **Boundary Surface Extraction (`VolumetricBoundaryExtractor`)**:
+  - Extracts clean 2-manifold surface boundary meshes (`BMesh`) from any volumetric cell mesh by filtering isolated boundary half-faces.
+  - Automatically isolates each cell into an independent closed polygonal solid for physical simulation or visual rendering.
+
+### 2. 3D Voronoi Solid Fracture Engine (`VoronoiFractureEngine`)
+- **Bisector Plane Half-Space Clipping**:
+  - Computes 3D Voronoi cellular decompositions by iteratively clipping volumetric cells against pairwise perpendicular bisector planes between seed points:
+    $$\mathbf{n}_{ij} = \frac{\mathbf{s}_j - \mathbf{s}_i}{\|\mathbf{s}_j - \mathbf{s}_i\|}, \quad \mathbf{m}_{ij} = \frac{\mathbf{s}_i + \mathbf{s}_j}{2}$$
+- **Seed Distribution Modes**:
+  - **Uniform Random**: Disperses seeds evenly throughout the solid's oriented bounding box with configurable pseudo-random seed generation.
+  - **Poisson Disk**: Enforces minimum Euclidean clearance distance between adjacent seeds, producing uniform, high-fidelity structural masonry and concrete fragments.
+  - **Impact Center**: Biases seed sampling heavily toward a designated focal point $\mathbf{p}_{\text{impact}}$ (e.g. projectile or collision point), creating micro-shards at the epicenter and progressively larger slabs toward the exterior.
+- **Interactive Explosion Distance**:
+  - Displaces disconnected shards outward along the vector from the object's center of mass to each shard's centroid:
+    $$\mathbf{p}' = \mathbf{p} + \hat{\mathbf{v}} \cdot d$$
+  - Real-time displacement slider (0.0 to 2.0 units) allows previewing internal shard topology and physical fracture dynamics.
+
+### 3. Structure-of-Arrays Indexed Face Set (`IndexedFaceSet`)
+- **High-Throughput Flat Storage**:
+  - Stores geometry as flat contiguous SoA arrays (`vertices`, `indices`, `face_offsets`, `normals`, `uvs`) optimized for memory bandwidth, fast Vulkan/WGPU buffer uploads, and serialization.
+- **Lazy On-Demand Adjacency Cache (`IfsAdjacencyCache`)**:
+  - Computes directed half-edge indices, vertex-to-face adjacency maps, and face-to-face neighbors on demand, avoiding the persistent memory footprint of pointer-based half-edge structures during passive rendering or modifier passes.
+
 
 
 
