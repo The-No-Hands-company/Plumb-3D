@@ -12,7 +12,14 @@ pub fn draw_sculpt_tools(
     sym_z: &mut bool,
     actions: &mut UiActions,
 ) {
-    ui.heading("Sculpt Brushes (Blender / ZBrush)");
+    ui.heading("Sculpt Brushes (Digital Clay)");
+    ui.label(
+        egui::RichText::new("Decoupling for v2.0: The Dedicated Sculptor")
+            .small()
+            .italics()
+            .color(egui::Color32::from_rgb(140, 180, 240)),
+    );
+    ui.add_space(2.0);
     ui.horizontal_wrapped(|ui| {
         let b = sculpt_settings.brush;
         if ui

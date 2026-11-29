@@ -4,6 +4,22 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.1] - 2026-11-29 - Modeler LTS Hardening & Sculpting Decoupling Phase 1
+
+### Changed
+- **Generational Product Roadmap Realignment**:
+  - Formally elevated **The Sculptor to Version 2.0** as its own dedicated ground-up major generation (ZBrush-class digital clay, Multi-Resolution Levels 1–8, Sculpt Layers, 16-bit Alpha Stencils, LazyMouse spring-damper stroke stabilizer, Sculpt Mask extraction, and High-to-Low Displacement & Normal Map baking).
+  - Re-sequenced **The Animator to Version 3.0** (Armature skeletal hierarchies, 2-Bone/CCD IK solvers, vertex skinning & harmonic weight painting, NLA track mixing, and dopesheet).
+  - Re-sequenced **The Renderer to Version 4.0** (OpenPBR procedural shading DAG, hardware DXR/Vulkan ray tracing) and **The Simulator to Version 5.0** (XPBD cloth/soft-body tearing, FLIP liquids).
+- **Sculpting Engine Decoupling (Phase 1)**:
+  - Formally demarcated the discrete BMesh / CAD modeling engine from organic clay sculpting.
+  - Added LTS status notices and workspace telemetry in `crates/app/src/ui/inspector/sculpt.rs` and `workspaces.rs` preparing for v2.0 standalone digital clay engine extraction.
+
+### Fixed
+- **Universal Multi-Kernel Geometry Bridge Defensive Guards (`geo-kernel/src/kernel_bridge/`)**:
+  - Guarded `convert_bmesh_to_container` against zero-vertex and zero-face degenerate mesh inputs across all 7 kernel representations.
+  - Added vertex position telemetry check to Meshlet DAG boundary mesh reconstruction (`dag.positions.is_empty()` guard).
+
 ## [1.27.0] - 2026-11-29 - Universal Multi-Kernel Geometry Bridge & v1.x Modeler LTS Grand Finale
 
 ### Added

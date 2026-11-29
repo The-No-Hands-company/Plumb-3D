@@ -125,7 +125,9 @@ impl WorkspaceTemplate {
             Self::CadPrecision => {
                 "Precision CAD drafting with grid snapping, dimensions, and calipers"
             }
-            Self::Sculpting => "High-detail digital sculpting canvas with MatCap clay shading",
+            Self::Sculpting => {
+                "Digital clay sculpting canvas (Decoupling for v2.0: The Dedicated Sculptor)"
+            }
             Self::UvRetopo => "Side-by-side UV unwrapping, seam tagging, and retopology",
             Self::LookDev => "Physically-based materials, lighting lookdev, and path tracing",
             Self::Animation => "Keyframing, timeline transport, dope sheet, and curve graphs",

@@ -106,5 +106,22 @@ Future-generation 3D creation is moving beyond vertex-pushing polygon modeling i
 7. **OpenVDB Sparse Volumetric Grid Modeling, NanoVDB GPU Layout & Level Set CSG**: Fully implemented in v1.25.0 with hierarchical 8×8×8 leaf bricks, narrow-band level set Signed Distance Fields ($-\gamma \le \phi \le +\gamma$), continuous trilinear sampling, central-difference gradient evaluation, failure-proof volumetric Booleans (Union, Intersection, Difference, Smooth Union), morphological dilation/erosion/Laplacian smoothing filters, and Ken Museth's NanoVDB `.nvdb` contiguous linear memory layout for GPU ray marching and isosurface evaluation.
 8. **Discrete Differential Geometry (DDG) & Keenan Crane Geodesic Heat Method**: Fully implemented in v1.26.0 with Cotangent-Laplacian operator $L$, lumped Voronoi mass matrix $M$, Crane's 3-step heat method for exact curved-surface geodesic distances, 3D geodesic contour isolines, Dirichlet harmonic scalar fields, and volume-preserving Mean Curvature Flow surface smoothing.
 9. **Universal Multi-Kernel Geometry Bridge & Cross-Representation Matrix (v1.x Modeler LTS Grand Finale)**: Fully implemented in v1.27.0 with unified bidirectional 1-click conversion across all 7 geometric modeling paradigms (BMesh Half-Edge, Corner-Table DynTopo, Weiler Radial-Edge, Baumgart Winged-Edge, Volumetric Polyhedral Half-Face, OpenVDB/NanoVDB Level Sets, and Nanite-style Meshlet DAGs, plus Trimmed NURBS), rigorous topological invariant certification ($\chi = V - E + F$, 2-manifold verification, fidelity scoring), and cross-kernel memory delta comparison.
-10. **AI-Native & Agent Integration (Deferred / Long-Term Evaluation)**: Intentionally deferred to the final roadmap phase pending design evaluation. The engine core remains 100% deterministic, human-driven, and algorithmically pure. Rhai scripting serves as the primary automation engine.
+10. **AI-Native & Agent Integration (Deferred / Long-Term Evaluation)**: Intentionally deferred to the final roadmap phase pending design evaluation. The engine core remains 100% deterministic, human-directed, and algorithmically pure. Rhai scripting serves as the primary automation engine.
+
+## 6. Generational Product Roadmap
+
+Plumb 3D strictly enforces separation of concerns across major product generations:
+
+- **v1.x: The Modeler (LTS)** — Hard-surface modeling, exact analytical B-Rep CAD, 7-paradigm kernels, discrete topology, CAM, FEA, Sheet Metal, Technical Drafting, and the Universal Geometry Bridge.
+- **v2.0: The Sculptor (Next Major Milestone)** — Dedicated from-the-ground-up Digital Clay Sculpting Suite:
+  - Multi-Resolution Subdivision Engine (Levels 1–8 with bidirectional detail propagation).
+  - Non-Destructive Sculpt Layers with opacity sliders.
+  - 16-bit Alpha Stencil displacement stamps.
+  - LazyMouse spring-damper stroke stabilizer.
+  - Sculpt Masking & dynamic shell extraction.
+  - High-to-Low 32-bit Displacement & Tangent Normal Map Baker.
+- **v3.0: The Animator** — Armature skeletal hierarchies, 2-Bone/CCD IK solvers, vertex skinning & harmonic weight painting, NLA clip mixing, dope sheet, timeline transport, and direct MP4/H.264 video container export.
+- **v4.0: The Renderer** — Procedural material shading DAG node network (OpenPBR standard) and hardware GPU ray tracing pipeline (Vulkan RT / DXR).
+- **v5.0: The Simulator** — XPBD cloth & soft-body tearing, rigid-body fracturing, and FLIP liquid solvers.
+- **v6.0: The Studio Suite** — Pixar OpenUSD Stage referencing, Alembic point cache streaming, and multi-user collaborative networking.
 

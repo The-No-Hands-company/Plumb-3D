@@ -439,16 +439,19 @@ Plumb 3D enforces a strict separation of concerns across major product generatio
 - **v1.26.0 (Discrete Differential Geometry, Cotangent-Laplacian & Keenan Crane Geodesic Heat Method)**: Discrete Laplace-Beltrami operator ($L$) with cotangent angle weights, positive-definite lumped Voronoi mass matrix ($M$), Crane's 3-step heat method for exact curved-surface geodesic distance computation, 3D distance contour isolines, Dirichlet harmonic scalar fields, and volume-preserving Mean Curvature Flow surface smoothing.
 - **v1.27.0 (Universal Multi-Kernel Geometry Bridge & v1.x Modeler LTS Grand Finale)**: Universal multi-kernel bridge and bidirectional 1-click cross-conversion matrix across all 7 geometric modeling paradigms (BMesh Half-Edge, Corner-Table DynTopo, Weiler Radial-Edge, Baumgart Winged-Edge, Volumetric Polyhedral Cells, OpenVDB/NanoVDB Level Sets, and Nanite Meshlet DAGs, plus Trimmed NURBS), rigorous topological invariant certification ($\chi = V - E + F$, 2-manifold verification, fidelity scoring), and real-time cross-kernel memory delta comparison.
 
-### Milestone Achieved: The Modeler Complete & LTS Certification (v1.27.0)
-With v1.27.0, **Version 1.x (The Modeler)** is officially complete and certified for Long-Term Support (LTS). Plumb 3D delivers end-to-end CAD B-Rep solids, exact implicit signed distance fields, pointerless Corner-Table sculpting, real-time 3D Gaussian Splatting, GPU-driven virtualized meshlets with continuous DAG LOD, volumetric polyhedral half-face fracturing, Weiler non-manifold radial-edge topology, OpenVDB sparse volumetric grids with NanoVDB GPU buffers, Keenan Crane's discrete differential geodesic heat method, and the Universal Multi-Kernel Geometry Bridge across **40 hardened engineering domains** with **514+ passing unit and integration tests** under 100% pure safe Rust (`zero unsafe`). The foundation is complete, hardened, and ready for Version 2.0 (The Animator).
+### Milestone Achieved: The Modeler Complete & LTS Certification (v1.27.x)
+With v1.27.0, **Version 1.x (The Modeler)** is officially complete and certified for Long-Term Support (LTS). Plumb 3D delivers end-to-end CAD B-Rep solids, exact implicit signed distance fields, pointerless Corner-Table sculpting, real-time 3D Gaussian Splatting, GPU-driven virtualized meshlets with continuous DAG LOD, volumetric polyhedral half-face fracturing, Weiler non-manifold radial-edge topology, OpenVDB sparse volumetric grids with NanoVDB GPU buffers, Keenan Crane's discrete differential geodesic heat method, and the Universal Multi-Kernel Geometry Bridge across **40 hardened engineering domains** with **514+ passing unit and integration tests** under 100% pure safe Rust (`zero unsafe`). 
+
+The v1.27.x LTS patch series systematically decouples the discrete CAD/polygonal modeling engine to establish the ground for **Version 2.0: The Dedicated Sculptor**.
 
 *(Note: AI-Native MCP Co-Modeling Integration is intentionally quarantined and deferred to the long-term exploration phase pending final evaluation; the modeling engine remains 100% human-directed, deterministic, and algorithmically pure).*
 
 ### Long-Term Generational Roadmap (v2.0+)
-- **Plumb 3D v2.0: The Animator & DCC Suite** — Digital Clay Sculpting Engine, Armature skeletal hierarchies, 2-Bone/CCD IK solvers, weight painting, NLA clip mixing, dope sheet, and direct MP4/H.264 video container export.
-- **Plumb 3D v3.0: The Renderer** — Full procedural material shading DAG node network (OpenPBR standard) and hardware GPU ray tracing pipeline (Vulkan RT / DXR).
-- **Plumb 3D v4.0: The Simulator** — XPBD cloth & soft-body tearing, rigid-body fracturing, and FLIP liquid solvers.
-- **Plumb 3D v5.0: The Studio Suite** — Pixar OpenUSD Stage referencing, Alembic point cache streaming, and multi-user collaborative networking.
+- **Plumb 3D v2.0: The Sculptor** — Ground-up Digital Clay Sculpting Suite (Multi-Resolution SubD Levels 1–8 with bidirectional detail propagation, Non-Destructive Sculpt Layers, 16-bit Alpha Stencil stamps, LazyMouse spring-damper stabilizer, Sculpt Mask extraction, and High-to-Low 32-bit Displacement & Normal Map baking).
+- **Plumb 3D v3.0: The Animator** — Armature skeletal hierarchies, 2-Bone/CCD IK solvers, vertex skinning & harmonic weight painting, NLA clip mixing, dope sheet, timeline transport, and direct MP4/H.264 video container export.
+- **Plumb 3D v4.0: The Renderer** — Full procedural material shading DAG node network (OpenPBR standard) and hardware GPU ray tracing pipeline (Vulkan RT / DXR).
+- **Plumb 3D v5.0: The Simulator** — XPBD cloth & soft-body tearing, rigid-body fracturing, and FLIP liquid solvers.
+- **Plumb 3D v6.0: The Studio Suite** — Pixar OpenUSD Stage referencing, Alembic point cache streaming, and multi-user collaborative networking.
 
 ---
 

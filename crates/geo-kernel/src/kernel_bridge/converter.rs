@@ -53,6 +53,10 @@ impl UniversalGeometryBridge {
         target_rep: KernelRepresentation,
         options: &BridgeOptions,
     ) -> Result<BridgeContainer, String> {
+        if mesh.vertices.is_empty() || mesh.faces.is_empty() {
+            return Err("Cannot convert empty mesh with zero vertices or faces".to_string());
+        }
+
         match target_rep {
             KernelRepresentation::BMeshHalfEdge => Ok(BridgeContainer::BMesh(mesh.clone())),
             KernelRepresentation::CornerTable => {
@@ -162,6 +166,9 @@ impl UniversalGeometryBridge {
                 Ok(remeshed)
             }
             BridgeContainer::MeshletDag(dag) => {
+                if dag.positions.is_empty() {
+                    return Err("Meshlet DAG does not contain vertex position data for boundary reconstruction".to_string());
+                }
                 let mut mesh = Mesh::new();
                 let mut idx_to_vk = std::collections::HashMap::new();
 
