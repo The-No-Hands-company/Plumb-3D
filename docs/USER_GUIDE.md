@@ -546,3 +546,40 @@ Accessed via the **Generative** tab in the Inspector or the Command Palette (`F3
   - Multi-iteration Laplacian smoothing converting discrete tetrahedral faceting into flowing, biomimetic cast/additive contours.
 - **Load-Path Aligned Lattice Struts**:
   - Generates organic porous lattice networks within intermediate density regions ($\rho_{void} \le \rho \le \rho_{solid}$) for ultra-lightweight aerospace cores.
+
+## 28. CAD Solid Certification, Physical Mass Properties & Kinematic Mobility
+
+Accessed via the **Audit** tab in the Inspector or the Command Palette (`F3`):
+
+### 1. Topological Watertightness & 3-Tier Certification
+- **Manifold Verification**:
+  - Validates BMesh 2-manifold invariants: zero non-manifold edges, zero bowtie vertices, and Euler-Poincaré invariant ($\chi = V - E + F = 2 - 2g - B$).
+  - Detects open boundary (naked) edges, closed boundary loops, high-aspect-ratio sliver faces, and collapsed zero-area degenerate elements.
+- **Certification Grades**:
+  - **Grade A (Certified Watertight Solid)**: Complete 2-manifold closed shell with positive volume, suitable for CNC 5-axis machining, precision casting, and 3D printing.
+  - **Grade B (Valid Open Surface Sheet)**: Continuous orientable surface with clean boundary loops, suitable for sheet metal forming and aerodynamic lofting.
+  - **Grade F (Defective / Non-Manifold)**: Geometry requiring remeshing or topological cleanup before manufacturing export.
+
+### 2. Exact Physical Mass Properties via Divergence Theorem
+- **Polyhedral Simplex Integration**:
+  - Exact polyhedral volume $V = \frac{1}{6} \sum (\mathbf{p}_0 \cdot (\mathbf{p}_1 \times \mathbf{p}_2))$ and surface area $A$.
+  - Center of Mass / Centroid $\mathbf{C} = \frac{1}{4V} \sum v (\mathbf{p}_0 + \mathbf{p}_1 + \mathbf{p}_2)$.
+- **Second-Order Inertia Tensor Matrix**:
+  - Exact $3 \times 3$ moments and products of inertia about the local origin:
+    $$I_{xx} = \rho \int (y^2 + z^2) dV, \quad I_{xy} = -\rho \int xy \, dV$$
+  - Steiner's Parallel Axis Theorem shifts to the Center of Mass:
+    $$I_{xx}^{(c)} = I_{xx} - M(C_y^2 + C_z^2), \quad I_{xy}^{(c)} = I_{xy} + M C_x C_y$$
+  - Principal Moments of Inertia ($I_1 \le I_2 \le I_3$) and Radii of Gyration ($k_x, k_y, k_z$) evaluated across 8 engineering material presets (Steel, Aluminum 6061, Titanium, Brass, Cast Iron, ABS, PLA, Carbon Fiber).
+
+### 3. Spatial Grübler-Kutzbach Kinematic Mobility
+- **Degrees of Freedom Criterion**:
+  - Spatial mechanism mobility formula:
+    $$M = 6(N - N_g) - \sum_{i=1}^J (6 - f_i)$$
+    where $N$ = rigid bodies, $N_g$ = grounded bodies, $J$ = kinematic joints, and $f_i$ = joint degrees of freedom.
+- **Classification**:
+  - **Movable Mechanism ($M > 0$)**: Displays independent system degrees of freedom.
+  - **Isostatic Rigid Structure ($M = 0$)**: Statically determinate, exactly constrained.
+  - **Hyperstatic Over-Constrained ($M < 0$)**: Diagnoses $|M|$ redundant constraints that could cause mechanical binding.
+
+### 4. Geometric Kernel Benchmark Telemetry
+- Standardized micro-benchmark execution measuring microseconds and throughput for BMesh synthesis, FEA PCG linear elasticity, CAM toolpath motion planning, and SIMP topology optimization.

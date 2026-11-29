@@ -9,6 +9,7 @@
 pub mod clash;
 pub mod exploded_view;
 pub mod mate;
+pub mod mobility;
 pub mod solver;
 
 pub use clash::{
@@ -16,6 +17,9 @@ pub use clash::{
 };
 pub use exploded_view::{ExplodedStep, ExplodedTrailLine, ExplodedView};
 pub use mate::{KinematicMate, MateAlignment, MateConnector, MateType};
+pub use mobility::{
+    analyze_assembly_mobility, AssemblyMobilityReport, BodyKinematicStatus, MobilityClassification,
+};
 pub use solver::{AssemblyBody, AssemblySolver};
 
 #[cfg(test)]

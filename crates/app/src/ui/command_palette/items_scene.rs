@@ -518,4 +518,46 @@ pub const SCENE_COMMANDS: &[PaletteItem] = &[
             state.set_status_message("Switched to Generative Lattice Extraction");
         }),
     },
+
+    // --- CAD Certification & Quality Audit ---
+    PaletteItem {
+        name: "CAD: Solid Certification & Watertightness Audit",
+        category: "CAD Audit",
+        shortcut: "Inspector > Audit",
+        keywords: &["cad", "audit", "certify", "watertight", "manifold", "quality", "sliver"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::CadAudit;
+            state.set_status_message("Switched to CAD Solid Certification Inspector");
+        }),
+    },
+    PaletteItem {
+        name: "CAD: Physical Mass Properties & Inertia Tensor",
+        category: "CAD Audit",
+        shortcut: "Inspector > Audit",
+        keywords: &["mass", "volume", "inertia", "center of mass", "cog", "weight", "density"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::CadAudit;
+            state.set_status_message("Switched to CAD Mass Properties Inspector");
+        }),
+    },
+    PaletteItem {
+        name: "CAD: Analyze Assembly Kinematic Mobility",
+        category: "Assembly",
+        shortcut: "Inspector > Audit",
+        keywords: &["mobility", "grubler", "kutzbach", "dof", "degrees of freedom", "mechanism"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::CadAudit;
+            state.set_status_message("Switched to Kinematic Mobility Analysis");
+        }),
+    },
+    PaletteItem {
+        name: "CAD: Run Geometric Kernel Benchmark Telemetry",
+        category: "Diagnostics",
+        shortcut: "Inspector > Audit",
+        keywords: &["benchmark", "telemetry", "performance", "speed", "fea", "cam", "simp"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::CadAudit;
+            state.set_status_message("Switched to Kernel Benchmark Telemetry");
+        }),
+    },
 ];

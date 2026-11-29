@@ -109,6 +109,7 @@ pub enum InspectorTab {
     Cam,
     DesignTable,
     Generative,
+    CadAudit,
 }
 
 /// Recorded parameters of the most recent modeling operation for the interactive "Adjust Last Operation" panel (Blender F9).

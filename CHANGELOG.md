@@ -4,6 +4,33 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.16.0] - 2026-11-29 - 100% CAD Modeler Feature Completeness, Universal Interop Certification & Performance Benchmarking
+
+### Added
+- **Universal CAD Model Quality & Watertightness Certification Engine**:
+  - Analytical topological inspection verifying closed 2-manifold BMesh invariants, Euler-Poincaré formula ($\chi = V - E + F$), and topological genus ($g = 1 - \frac{\chi - B}{2}$).
+  - Detection and classification of naked boundary edges, closed boundary loops, non-manifold edges/vertices, sliver faces, and collapsed zero-area degenerate elements.
+  - Automated 3-tier CAD certification grading:
+    - `Grade A`: Certified Watertight Solid (ready for 5-axis CNC machining, additive manufacturing, injection molding).
+    - `Grade B`: Valid Open Surface Sheet (suitable for sheet metal and aerodynamic lofting).
+    - `Grade F`: Defective / Non-Manifold Geometry (alerting user to non-manifold fans, bowties, or self-intersections).
+- **Physical Mass Properties & Second-Order Inertia Tensor Calculator**:
+  - Exact polyhedral volume, surface area, and center-of-mass (CoG) integration via the Divergence Theorem (Mirtich-Eberly formulation).
+  - Material density presets for Structural Steel ($7850\text{ kg/m}^3$), Aluminum 6061-T6 ($2700\text{ kg/m}^3$), Titanium Ti-6Al-4V ($4430\text{ kg/m}^3$), Brass ($8500\text{ kg/m}^3$), Cast Iron ($7200\text{ kg/m}^3$), ABS ($1040\text{ kg/m}^3$), PLA ($1240\text{ kg/m}^3$), and Carbon Fiber ($1600\text{ kg/m}^3$).
+  - Full $3 \times 3$ Inertia Tensor relative to local origin and center of mass via Steiner's Parallel Axis Theorem.
+  - Analytical diagonalization of symmetric inertia matrices yielding Principal Moments of Inertia ($I_1 \le I_2 \le I_3$) and Radii of Gyration ($k_x, k_y, k_z$).
+- **Multi-Body Kinematic Mobility & Spatial Grübler-Kutzbach Solver**:
+  - Analytical Grübler-Kutzbach spatial criterion: $M = 6(N - N_g) - \sum (6 - f_i)$ computing global mechanism degrees of freedom.
+  - Classification into Movable Mechanisms ($M > 0$), Statically Determinate Isostatic Structures ($M = 0$), and Over-Constrained Hyperstatic Assemblies ($M < 0$) with redundant constraint diagnosis.
+  - Per-component translation and rotation degree-of-freedom tracker.
+- **Geometric Kernel Telemetry Benchmark Suite**:
+  - Standardized micro-benchmark harness measuring latency (microseconds) and throughput across BMesh synthesis, FEA linear elasticity PCG solves, CAM 3-axis toolpath motion planning, and SIMP topology optimization iterations.
+  - Live composite benchmark performance score calculation.
+- **Dedicated CAD Certification Inspector Panel & Scene Commands**:
+  - Interactive **Audit** tab in the Inspector panel with 1-click audit execution, certification badge, mass properties grid, mobility diagnosis, and benchmark telemetry runner.
+  - Undoable commands: `RunCadAuditCommand`, `ComputeMassPropertiesCommand`, and `AnalyzeAssemblyMobilityCommand`.
+  - Command Palette shortcuts for instant CAD health audits, mass property queries, mobility analyses, and kernel telemetry.
+
 ## [1.15.0] - 2026-11-29 - Generative Design & SIMP Topology Optimization
 
 ### Added

@@ -15,6 +15,7 @@
 pub mod analysis;
 pub mod assembly;
 pub mod boolean;
+pub mod cad_audit;
 pub mod cam;
 pub mod decimate;
 pub mod design_table;
@@ -55,11 +56,17 @@ pub mod xpbd_cloth;
 
 pub use analysis::MeshAnalysisReport;
 pub use assembly::{
-    check_mesh_clash, triangle_triangle_intersection, AssemblyBody, AssemblySolver, ClashResult,
-    ClashType, CollisionMesh, ExplodedStep, ExplodedTrailLine, ExplodedView, KinematicMate,
-    MateAlignment, MateConnector, MateType,
+    analyze_assembly_mobility, check_mesh_clash, triangle_triangle_intersection, AssemblyBody,
+    AssemblyMobilityReport, AssemblySolver, BodyKinematicStatus, ClashResult, ClashType,
+    CollisionMesh, ExplodedStep, ExplodedTrailLine, ExplodedView, KinematicMate, MateAlignment,
+    MateConnector, MateType, MobilityClassification,
 };
 pub use boolean::BooleanOp;
+pub use cad_audit::{
+    audit_cad_model, audit_mesh_topology, compute_mass_properties, run_kernel_benchmarks,
+    CadAuditConfig, CadAuditReport, CadBenchmarkReport, CadCertificationGrade, CadMassProperties,
+    CadTopologyAudit, MaterialDensity, SubsystemBenchmarkMetric,
+};
 pub use cam::{
     generate_3d_surfacing_toolpath, generate_adaptive_roughing_toolpath,
     generate_drilling_toolpath, generate_facing_toolpath, CamOpSettings, CamOperationType,
