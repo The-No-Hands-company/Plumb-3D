@@ -1,4 +1,5 @@
 mod assembly;
+mod bridge;
 mod cad_audit;
 mod cam;
 mod constraints;
@@ -31,38 +32,19 @@ mod transform;
 mod vertex_groups;
 mod volumetrics;
 
-pub use assembly::draw_assembly_panel;
-pub use cad_audit::draw_cad_audit_panel;
-pub use cam::draw_cam_panel;
-pub use constraints::draw_constraints_panel;
-pub use corner_table::draw_corner_table_panel;
-pub use design_table::draw_design_table_panel;
-pub use differential::draw_differential_panel;
-pub use drafting::draw_drafting_panel;
-pub use fea::draw_fea_panel;
-pub use fracture::draw_fracture_panel;
-pub use gaussian::draw_gaussian_panel;
-pub use generative::draw_generative_panel;
-pub use groom_panel::draw_groom_panel;
-pub use materials::draw_materials_panel;
-pub use mechanical::draw_mechanical_panel;
-pub use mesh_info::draw_mesh_info;
-pub use mesh_tools::draw_mesh_tools_panel;
-pub use meshlet::draw_meshlet_panel;
-pub use modifiers::draw_modifiers_panel;
-pub use mold::draw_mold_panel;
-pub use motion_panel::draw_motion_panel;
-pub use paint::{draw_texture_paint_tools, draw_vertex_paint_tools};
-pub use physics::{draw_physics_panel, PhysicsSubTab};
-pub use radial::draw_radial_panel;
-pub use scene_nodes::draw_scene_nodes_panel;
-pub use sculpt::draw_sculpt_tools;
-pub use sdf::draw_sdf_panel;
-pub use sheet_metal::draw_sheet_metal_panel;
-pub use topology_cad::draw_topology_cad_panel;
-pub use transform::draw_transform_panel;
-pub use vertex_groups::draw_vertex_groups_panel;
-pub use volumetrics::draw_volumetrics_panel;
+pub use {
+    assembly::draw_assembly_panel, bridge::draw_bridge_panel, cad_audit::draw_cad_audit_panel, cam::draw_cam_panel,
+    constraints::draw_constraints_panel, corner_table::draw_corner_table_panel, design_table::draw_design_table_panel,
+    differential::draw_differential_panel, drafting::draw_drafting_panel, fea::draw_fea_panel, fracture::draw_fracture_panel,
+    gaussian::draw_gaussian_panel, generative::draw_generative_panel, groom_panel::draw_groom_panel,
+    materials::draw_materials_panel, mechanical::draw_mechanical_panel, mesh_info::draw_mesh_info,
+    mesh_tools::draw_mesh_tools_panel, meshlet::draw_meshlet_panel, modifiers::draw_modifiers_panel,
+    mold::draw_mold_panel, motion_panel::draw_motion_panel, paint::{draw_texture_paint_tools, draw_vertex_paint_tools},
+    physics::{draw_physics_panel, PhysicsSubTab}, radial::draw_radial_panel, scene_nodes::draw_scene_nodes_panel,
+    sculpt::draw_sculpt_tools, sdf::draw_sdf_panel, sheet_metal::draw_sheet_metal_panel,
+    topology_cad::draw_topology_cad_panel, transform::draw_transform_panel, vertex_groups::draw_vertex_groups_panel,
+    volumetrics::draw_volumetrics_panel,
+};
 
 use crate::state::AppState;
 use crate::ui::actions::UiActions;
@@ -328,6 +310,16 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 state.inspector_tab = crate::types::InspectorTab::Differential;
             }
 
+            if ui
+                .selectable_label(
+                    state.inspector_tab == crate::types::InspectorTab::Bridge,
+                    "Bridge",
+                )
+                .clicked()
+            {
+                state.inspector_tab = crate::types::InspectorTab::Bridge;
+            }
+
             if state.current_workspace != WorkspaceTemplate::Animation {
                 let tool_label = match state.current_workspace {
                     WorkspaceTemplate::Sculpting => "Brushes",
@@ -498,6 +490,9 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 crate::types::InspectorTab::Differential => {
                     draw_differential_panel(ui, state, actions, Some(sel_id));
                 }
+                crate::types::InspectorTab::Bridge => {
+                    draw_bridge_panel(ui, state, actions, Some(sel_id));
+                }
             });
     } else if state.inspector_tab == crate::types::InspectorTab::Assembly {
         egui::ScrollArea::vertical()
@@ -611,6 +606,13 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 draw_differential_panel(ui, state, actions, sel);
+            });
+    } else if state.inspector_tab == crate::types::InspectorTab::Bridge {
+        let sel = state.selected_node;
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                draw_bridge_panel(ui, state, actions, sel);
             });
     } else {
         ui.vertical_centered(|ui| {

@@ -55,6 +55,7 @@ impl MeshletDagBuilder {
         let mut dag = MeshletDag::new();
         dag.base_triangles = triangles.len();
         dag.base_vertices = positions.len();
+        dag.positions = positions.to_vec();
 
         let mut level0_ids = Vec::with_capacity(base_cluster_mesh.meshlets.len());
         for (i, m) in base_cluster_mesh.meshlets.into_iter().enumerate() {

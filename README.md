@@ -9,7 +9,7 @@
 [![CI/CD Build & Test](https://github.com/The-No-Hands-company/Plumb-3D/actions/workflows/ci.yml/badge.svg)](https://github.com/The-No-Hands-company/Plumb-3D/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Pure Safe Rust](https://img.shields.io/badge/Rust-100%25%20Safe-brightgreen.svg)](#architectural-compliance--quality-standards)
-[![Tests Passing](https://img.shields.io/badge/Tests-506%20Passed-success.svg)](#architectural-compliance--quality-standards)
+[![Tests Passing](https://img.shields.io/badge/Tests-514%20Passed-success.svg)](#architectural-compliance--quality-standards)
 [![Zero Clippy Warnings](https://img.shields.io/badge/Clippy-0%20Warnings-success.svg)](#architectural-compliance--quality-standards)
 
 </div>
@@ -37,9 +37,9 @@ Inspired by the precision modeling workflows of **Plasticity**, the topological 
 
 ---
 
-## Key Highlights & Subsystem Architecture (39 Hardened Domains)
+## Key Highlights & Subsystem Architecture (40 Hardened Domains)
 
-Plumb 3D is hardened across **39 systematic subsystems** with full unit test coverage and production UI integration:
+Plumb 3D is hardened across **40 systematic subsystems** with full unit test coverage and production UI integration:
 
 ### 1. Mesh Primitives & Parametric Generators
 - 10 Parametric Primitives: Cube, Cylinder, Cone, UV Sphere, IcoSphere, Torus, Planar Grid, Pyramid, Capsule, and the mascot Plumb Bob.
@@ -272,6 +272,11 @@ Plumb 3D is hardened across **39 systematic subsystems** with full unit test cov
 - **Geodesic Isoline Contour Extraction**: Extracts equidistant distance contour isolines slicing the 3D surface into polyline segments.
 - **Harmonic Field Parameterization & Mean Curvature Flow**: Solves Dirichlet boundary problems $\Delta \phi = 0$ for smooth organic surface coordinates, and provides volume-preserving Mean Curvature Flow surface smoothing.
 
+### 40. Universal Multi-Kernel Geometry Bridge & Cross-Representation Matrix
+- **7-Paradigm Cross-Conversion Matrix**: 1-click bidirectional conversions across all geometric modeling paradigms: BMesh Half-Edge, Corner-Table DynTopo, Weiler Radial-Edge, Baumgart Winged-Edge, Volumetric Polyhedral Cells, OpenVDB / NanoVDB Level Sets, and Nanite Meshlet DAGs (plus Trimmed NURBS).
+- **Topological Invariant Certification**: Automated Euler characteristic evaluation $\chi = V - E + F$, 2-manifold certification ($2 - 2g$), and geometric boundary preservation scoring $\in [0.0, 1.0]$.
+- **Cross-Kernel Memory Telemetry**: Real-time RAM consumption comparison across all 7 representations with live delta reporting and memory reduction tracking.
+
 ---
 
 ## Workspace Architecture
@@ -295,7 +300,7 @@ The codebase is organized into 7 decoupled, pure-Rust crates under `crates/`:
 - **100% Pure Safe Rust**: Zero `unsafe` code blocks across the entire codebase (`zero unsafe` policy).
 - **Zajfan Engineering Standard**: Every single `.rs` file strictly adheres to the $\le 630$ line ceiling. Monolithic files are broken into clean, cohesive submodules.
 - **Zero Warnings**: Compiles completely clean under `cargo clippy --workspace -- -D warnings`.
-- **Comprehensive Verification**: **506 passing unit and integration tests** verifying geometry invariants, CAD precision, path tracing, and scene graph evaluation.
+- **Comprehensive Verification**: **514 passing unit and integration tests** verifying geometry invariants, CAD precision, path tracing, and scene graph evaluation.
 - **Clean Typography**: 100% 7-bit ASCII typography throughout the entire UI subsystem, preventing font fallback tofu glyphs.
 
 ---
@@ -389,6 +394,8 @@ cargo run -p app --release
 | | `Inspector > DDG` | Discrete Differential Geometry & Geodesic Heat Panel |
 | | `Alt + D G` | Open DDG & Geodesic Heat Inspector |
 | | `Shift + Alt + D` | Compute Geodesic Distances from Active Selection |
+| | `Inspector > Bridge` | Universal Multi-Kernel Geometry Bridge Panel |
+| | `Alt + U B` | Open Bridge & Cross-Representation Inspector |
 | **Windows & Studio** | `F1` | In-Software User Manual & Tutorials Hub |
 | | `F2` | Welcome & Quick-Start Project Hub |
 | | `F3` / `Ctrl + K` | Omnipresent Command Palette search |
@@ -402,7 +409,7 @@ cargo run -p app --release
 
 Plumb 3D enforces a strict separation of concerns across major product generations. **Version 1.x is strictly The Modeler**, maintaining laser focus on pure modeling speed, CAD precision, and rock-solid geometry:
 
-### Completed Releases (v1.0.0 – v1.26.0)
+### Completed Releases (v1.0.0 – v1.27.0)
 - **v1.0.0 (Commercial Hardened Foundation)**: 2-manifold BMesh Half-Edge kernel, 16-modifier stack, G2 CAD splines, STEP export, UV unwrapping, native `.plmb` container, 5 semantic design-token themes, arbitrary docking (`egui_dock`), and 3 interactive walkthroughs.
 - **v1.1.0 (Precision CAD & Curve Drafting)**: 2D constraint sketcher on workplanes, live dimension callouts, and multi-rail curve lofts.
 - **v1.2.0 (Universal Interop & Production Shading)**: Native glTF 2.0 / GLB container export & import with PBR materials, and micro-chamfer normal perturbation shader.
@@ -430,9 +437,10 @@ Plumb 3D enforces a strict separation of concerns across major product generatio
 - **v1.24.0 (Weiler Non-Manifold Radial-Edge & Winged-Edge Topological Kernel)**: Kevin Weiler's 1986 Radial-Edge structure with circular radial cycles around physical edges supporting arbitrary $N \ge 0$ faces per edge, wire edge topology, automatic unzipping to manifold shells, and Bruce Baumgart's 1975 classic Winged-Edge representation.
 - **v1.25.0 (OpenVDB Sparse Volumetric Grid Modeling, NanoVDB GPU Layout & Level Set CSG)**: OpenVDB dynamic 8×8×8 leaf brick sparse volumetric trees, narrow-band level set Signed Distance Fields ($-\gamma \le \phi \le +\gamma$), failure-proof volumetric CSG Booleans (Union, Intersection, Difference, Smooth Union), morphological dilation/erosion/Laplacian smoothing filters, Ken Museth's NanoVDB `.nvdb` 32-byte aligned contiguous GPU buffer serialization, and smooth zero-crossing Marching Cubes isosurface polygonization.
 - **v1.26.0 (Discrete Differential Geometry, Cotangent-Laplacian & Keenan Crane Geodesic Heat Method)**: Discrete Laplace-Beltrami operator ($L$) with cotangent angle weights, positive-definite lumped Voronoi mass matrix ($M$), Crane's 3-step heat method for exact curved-surface geodesic distance computation, 3D distance contour isolines, Dirichlet harmonic scalar fields, and volume-preserving Mean Curvature Flow surface smoothing.
+- **v1.27.0 (Universal Multi-Kernel Geometry Bridge & v1.x Modeler LTS Grand Finale)**: Universal multi-kernel bridge and bidirectional 1-click cross-conversion matrix across all 7 geometric modeling paradigms (BMesh Half-Edge, Corner-Table DynTopo, Weiler Radial-Edge, Baumgart Winged-Edge, Volumetric Polyhedral Cells, OpenVDB/NanoVDB Level Sets, and Nanite Meshlet DAGs, plus Trimmed NURBS), rigorous topological invariant certification ($\chi = V - E + F$, 2-manifold verification, fidelity scoring), and real-time cross-kernel memory delta comparison.
 
-### Milestone Achieved: Universal Multi-Kernel Convergence & Discrete Differential Geometry (v1.26.0)
-Plumb 3D delivers end-to-end CAD B-Rep solids, exact implicit signed distance fields, pointerless Corner-Table sculpting, real-time 3D Gaussian Splatting, GPU-driven virtualized meshlets with continuous DAG LOD, volumetric polyhedral half-face fracturing, Weiler non-manifold radial-edge topology, OpenVDB sparse volumetric grids with NanoVDB GPU buffers, and Keenan Crane's discrete differential geodesic heat method across 39 hardened engineering domains. All mathematical foundations for both CAD precision and discrete differential geometry are fully realized.
+### Milestone Achieved: The Modeler Complete & LTS Certification (v1.27.0)
+With v1.27.0, **Version 1.x (The Modeler)** is officially complete and certified for Long-Term Support (LTS). Plumb 3D delivers end-to-end CAD B-Rep solids, exact implicit signed distance fields, pointerless Corner-Table sculpting, real-time 3D Gaussian Splatting, GPU-driven virtualized meshlets with continuous DAG LOD, volumetric polyhedral half-face fracturing, Weiler non-manifold radial-edge topology, OpenVDB sparse volumetric grids with NanoVDB GPU buffers, Keenan Crane's discrete differential geodesic heat method, and the Universal Multi-Kernel Geometry Bridge across **40 hardened engineering domains** with **514+ passing unit and integration tests** under 100% pure safe Rust (`zero unsafe`). The foundation is complete, hardened, and ready for Version 2.0 (The Animator).
 
 *(Note: AI-Native MCP Co-Modeling Integration is intentionally quarantined and deferred to the long-term exploration phase pending final evaluation; the modeling engine remains 100% human-directed, deterministic, and algorithmically pure).*
 

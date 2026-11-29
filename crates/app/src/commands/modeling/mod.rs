@@ -1,5 +1,6 @@
 pub mod advanced_fillet;
 pub mod assembly_mate;
+pub mod bridge;
 pub mod cad_audit;
 pub mod cam;
 pub mod clash_detect;
@@ -35,6 +36,7 @@ pub mod vdb;
 
 pub use advanced_fillet::*;
 pub use assembly_mate::*;
+pub use bridge::*;
 pub use cad_audit::*;
 pub use cam::*;
 pub use clash_detect::*;

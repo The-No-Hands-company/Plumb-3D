@@ -78,6 +78,8 @@ pub struct MeshletDag {
     pub base_triangles: usize,
     /// Total vertices in the original unsimplified mesh
     pub base_vertices: usize,
+    /// Shared 3D vertex positions referenced by meshlet clusters
+    pub positions: Vec<Vec3>,
 }
 
 impl MeshletDag {
@@ -89,6 +91,7 @@ impl MeshletDag {
             leaf_nodes: Vec::new(),
             base_triangles: 0,
             base_vertices: 0,
+            positions: Vec::new(),
         }
     }
 

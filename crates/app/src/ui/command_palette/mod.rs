@@ -1,4 +1,5 @@
 pub mod items;
+pub mod items_bridge;
 pub mod items_differential;
 pub mod items_fracture;
 pub mod items_gaussian;

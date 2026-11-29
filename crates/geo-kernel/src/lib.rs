@@ -30,6 +30,7 @@ pub mod generative;
 pub mod groom;
 pub mod half_face;
 pub mod io;
+pub mod kernel_bridge;
 pub mod kitbash;
 pub mod lsystem;
 pub mod mechanical;
@@ -117,6 +118,9 @@ pub use half_face::{
     VoronoiFractureEngine,
 };
 pub use io::{PlmbMetadata, PlmbVersion, PLMB_MAGIC};
+pub use kernel_bridge::{
+    BridgeAuditReport, BridgeContainer, BridgeOptions, KernelRepresentation, UniversalGeometryBridge,
+};
 pub use kitbash::{Kitbash, KitbashHardwareType};
 pub use lsystem::{LSystem, LSystemPreset};
 pub use mechanical::{

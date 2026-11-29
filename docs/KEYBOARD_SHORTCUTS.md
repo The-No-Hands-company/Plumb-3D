@@ -138,4 +138,9 @@ This document provides a comprehensive index of all default keyboard shortcuts, 
 | `Inspector > DDG` | **Differential Geometry & Geodesic** | Keenan Crane Heat Method, exact surface geodesics, Cotangent-Laplacian, Mean Curvature Flow, harmonic fields. |
 | `Alt + D G` | **Open DDG Inspector** | Switch to the Differential Geometry (DDG) Inspector panel. |
 | `Shift + Alt + D` | **Compute Geodesic Distances** | Solve Keenan Crane Geodesic Heat Method from active selection. |
+| `Inspector > Bridge` | **Universal Geometry Bridge** | Universal multi-kernel bridge, cross-representation matrix (7 paradigms), topological certification, memory telemetry. |
+| `Alt + U B` | **Open Bridge Inspector** | Switch to the Universal Multi-Kernel Geometry Bridge Inspector panel. |
+| `Shift + Alt + B C` | **Convert to Corner-Table** | Convert active geometry to Szymczak & Rossignac Corner-Table DynTopo representation. |
+| `Shift + Alt + B V` | **Convert to OpenVDB / NanoVDB** | Convert active geometry to OpenVDB / NanoVDB Level Set Signed Distance Field. |
+| `Shift + Alt + B M` | **Convert to Meshlet DAG** | Convert active geometry to Hierarchical Meshlet DAG (Nanite continuous LOD). |
 | `Inspector > Diagnostics` | **Class-A Diagnostics** | Dynamic Zebra reflection striping, Gaussian & Mean curvature heatmaps, porcupine curvature combs. |

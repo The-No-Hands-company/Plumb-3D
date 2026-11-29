@@ -5,7 +5,7 @@
 //! suitable for direct GPU compute buffers, Vulkan/WGPU shader storage, and zero-copy streaming.
 
 use core_math::Vec3;
-use super::grid::{VdbGrid, VdbGridType, BRICK_DIM, BRICK_SIZE};
+use super::grid::{VdbGrid, VdbGridType, VdbLeafBrick, BRICK_DIM, BRICK_SIZE};
 
 /// Magic number for NanoVDB files ('Nano').
 pub const NANOVDB_MAGIC: u32 = 0x4e616e6f;
@@ -237,5 +237,24 @@ impl NanoGridBuffer {
         }
 
         Ok(Self { header, bricks })
+    }
+
+    /// Unpacks the contiguous `NanoGridBuffer` back into an in-memory sparse `VdbGrid`.
+    pub fn to_vdb_grid(&self) -> VdbGrid {
+        let grid_type = if self.header.grid_type == 0 {
+            VdbGridType::Density
+        } else {
+            VdbGridType::LevelSetSdf
+        };
+        let mut grid = VdbGrid::new("unpacked", self.header.voxel_size);
+        grid.grid_type = grid_type;
+        grid.background_value = self.header.background_value;
+        for b in &self.bricks {
+            let brick = VdbLeafBrick {
+                values: b.values,
+            };
+            grid.bricks.insert((b.bx, b.by, b.bz), brick);
+        }
+        grid
     }
 }
