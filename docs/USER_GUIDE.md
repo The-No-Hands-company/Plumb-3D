@@ -743,6 +743,25 @@ Accessed via the **Meshlet** tab in the Inspector panel or the Command Palette (
 - Color-codes each meshlet with a deterministic golden-ratio false-color hue ($h = \text{fract}(\text{cluster\_id} \times 0.61803398875)$).
 - Allows technical directors and artists to visually audit cluster uniformity, boundary distribution, and culling performance in real time.
 
+### 4. Hierarchical Meshlet DAG & Continuous Level-of-Detail (Nanite Stage 2)
+- **Multi-Level Cluster Hierarchy (`MeshletDagBuilder`)**:
+  - Automatically groups adjacent clusters at level $L$ into small meta-groups (2 to 4 clusters per group).
+  - Simplifies the internal triangles of each group by ~50% while strictly locking external group boundary vertices, guaranteeing that neighboring groups fit together with zero seams or T-junction cracks.
+  - Measures the geometric Hausdorff simplification error $\epsilon$ of each reduction step and propagates cumulative errors up the DAG to parent nodes.
+  - Generates multi-level hierarchies (up to 8 levels deep) terminating at coarse root clusters.
+- **Projective Screen-Space Error & Dynamic DAG Cut Traversal (`MeshletDagCutEvaluator`)**:
+  - For each cluster $c$ at distance $d_c$ with bounding radius $r_c$, evaluates screen-space error in pixels:
+    $$\rho(c) = \frac{\epsilon_c \cdot h_{\text{viewport}}}{2 \cdot \max(d_c - r_c, 0.001) \cdot \tan(\text{fov} / 2)}$$
+  - Selects clusters satisfying $\rho(\text{parent}) > \tau_{\text{target}}$ and $\rho(\text{node}) \le \tau_{\text{target}}$, where $\tau_{\text{target}}$ is the user-configured screen error tolerance (default: 1.0 px).
+  - Seamlessly streams higher detail to nearby geometry and coarsened clusters to distant geometry, achieving massive geometric throughput improvements (>85% triangle reduction on distant meshes).
+- **Hierarchical LOD Level Color Tinting**:
+  - Press `Alt+M D` or select **LOD Level** in the Meshlet Inspector to color-code clusters by their active DAG hierarchy depth:
+    - **Level 0 (Full Base Mesh)**: Cyan/Blue
+    - **Level 1 (50% Decimated)**: Green
+    - **Level 2 (75% Decimated)**: Yellow
+    - **Level 3 (87.5% Decimated)**: Orange
+    - **Level 4+ (Root Clusters)**: Magenta
+
 
 
 

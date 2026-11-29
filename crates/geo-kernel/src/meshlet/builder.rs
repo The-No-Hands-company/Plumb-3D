@@ -208,7 +208,7 @@ impl MeshletBuilder {
     }
 
     /// Extracts triangulated positions and index triplets from a Mesh
-    fn extract_triangles(mesh: &Mesh) -> (Vec<Vec3>, Vec<[u32; 3]>) {
+    pub fn extract_triangles(mesh: &Mesh) -> (Vec<Vec3>, Vec<[u32; 3]>) {
         let mut positions = Vec::with_capacity(mesh.vertices.len());
         let mut key_to_idx = HashMap::new();
 

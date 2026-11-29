@@ -4,6 +4,29 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.22.0] - 2026-11-29 - Hierarchical Meshlet DAG & Continuous Virtualized LOD (Nanite Stage 2)
+
+### Added
+- **Hierarchical Meshlet Directed Acyclic Graph (DAG) Engine (`geo-kernel`)**:
+  - `MeshletDagBuilder`: Multi-level hierarchical clustering engine grouping adjacent base clusters at level $L$ into meta-groups (2–4 clusters per group).
+  - **Boundary-Locked Group Decimation**: Simplifies internal edges within each cluster group while strictly locking external group boundary vertices, guaranteeing zero T-junction cracks or seams between adjacent clusters across all levels of detail.
+  - **Geometric Error Tracking**: Computes Hausdorff simplification displacement $\epsilon$ per cluster step, propagating maximum cumulative child error up the DAG to parent nodes.
+  - Generates multi-level cluster hierarchies up to 8 levels deep, terminating at coarsened root clusters.
+- **Projective Screen-Space Error Metric & Dynamic DAG Cut Traversal**:
+  - `MeshletDagCutEvaluator`: Evaluates camera-dependent screen-space error in pixels: $\rho(c) = \frac{\epsilon_c \cdot h_{\text{viewport}}}{2 \cdot \max(d_c - r_c, 0.001) \cdot \tan(\text{fov} / 2)}$.
+  - Dynamic DAG cut selection condition: selects clusters where $\rho(\text{parent}) > \tau_{\text{target}}$ and $\rho(\text{node}) \le \tau_{\text{target}}$, delivering continuous, smooth, crack-free geometric level of detail.
+  - Active cut telemetry: active micro-triangles, base triangles, triangle reduction percentage (e.g. 85%+ reduction for distant geometry), and per-level cluster distribution histogram.
+- **WGPU Multi-Mode Cluster Shading & LOD Level Tinting (`render-viewport`)**:
+  - Extended `MESHLET_RASTER_SHADER` with 3 discrete visual modes:
+    - Mode 0: Standard Studio / PBR 3-point shaded lighting.
+    - Mode 1: Nanite golden-ratio false-color cluster ID hash ($h = \text{fract}(\text{cluster\_id} \times 0.61803398875)$).
+    - Mode 2: **Hierarchical LOD Level Color Tinting** (Level 0: Cyan/Blue, Level 1: Green, Level 2: Yellow, Level 3: Orange, Level 4+: Magenta).
+  - `GpuMeshletMesh::from_dag_cut`: Fast streaming buffer builder creating contiguous GPU descriptors and vertex/index slices for the dynamically selected DAG cut.
+- **Studio UI & Command Palette Integration (`app`)**:
+  - Enhanced `InspectorTab::Meshlet` with Hierarchical DAG builder controls, Max Levels slider (2–8), Screen Error Tolerance slider (0.2–5.0 px), and shading mode selector.
+  - Live virtualized geometry telemetry: active vs total clusters, visible vs culled, active triangles, triangle reduction percentage, and active DAG levels.
+  - Command palette actions: `Meshlets: Build Hierarchical Meshlet DAG (Nanite LOD)` (`Ctrl+Alt+M`) and `Meshlets: Cycle Display Mode (Shaded / Cluster ID / LOD Level)` (`Alt+M D`).
+
 ## [1.21.0] - 2026-11-29 - GPU-Driven Meshlet Cluster Pipeline & Virtualized Geometry
 
 ### Added

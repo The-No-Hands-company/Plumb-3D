@@ -82,6 +82,7 @@ mod tests {
             frustum_culled: 2,
             cone_culled: 1,
             culling_rate: 30.0,
+            ..Default::default()
         };
         assert_eq!(tel.total_clusters, 10);
         assert_eq!(tel.visible_clusters, 7);

@@ -90,8 +90,19 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let n = normalize(in.world_normal);
     let view_dir = normalize(camera.eye_pos.xyz - in.world_pos);
 
-    // If cluster visualization is enabled, shade with high-contrast false colors
-    if (meshlet_params.cluster_id.y > 0.5 || model.material.w > 0.5) {
+    // If cluster visualization is enabled:
+    // mode 1.0 = Cluster ID False Color
+    // mode 2.0 = LOD Level Tinting
+    if (meshlet_params.cluster_id.y > 1.5) {
+        let lod = u32(meshlet_params.cluster_id.z + 0.1);
+        var lod_col = vec3<f32>(0.2, 0.6, 1.0); // Level 0: Cyan-Blue
+        if (lod == 1u) { lod_col = vec3<f32>(0.2, 0.85, 0.3); } // Level 1: Green
+        else if (lod == 2u) { lod_col = vec3<f32>(0.95, 0.85, 0.1); } // Level 2: Yellow
+        else if (lod == 3u) { lod_col = vec3<f32>(1.0, 0.5, 0.1); } // Level 3: Orange
+        else if (lod >= 4u) { lod_col = vec3<f32>(0.9, 0.2, 0.7); } // Level 4+: Magenta
+        let diff = max(dot(n, normalize(vec3<f32>(0.5, 0.8, 0.3))), 0.0) * 0.7 + 0.3;
+        return vec4<f32>(lod_col * diff, 1.0);
+    } else if (meshlet_params.cluster_id.y > 0.5 || model.material.w > 0.5) {
         let false_col = cluster_false_color(meshlet_params.cluster_id.x);
         let diff = max(dot(n, normalize(vec3<f32>(0.5, 0.8, 0.3))), 0.0) * 0.7 + 0.3;
         return vec4<f32>(false_col * diff, 1.0);

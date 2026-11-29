@@ -155,15 +155,16 @@ impl MeshletPipeline {
         &self,
         device: &wgpu::Device,
         cluster_id: u32,
-        visualize_clusters: bool,
+        color_mode: u32,
+        lod_level: u32,
     ) -> (wgpu::Buffer, wgpu::BindGroup) {
         use wgpu::util::DeviceExt;
         let uniform = GpuMeshletParamsUniform {
             cluster_color: [0.0; 4],
             cluster_id: [
                 cluster_id as f32,
-                if visualize_clusters { 1.0 } else { 0.0 },
-                0.0,
+                color_mode as f32,
+                lod_level as f32,
                 0.0,
             ],
         };

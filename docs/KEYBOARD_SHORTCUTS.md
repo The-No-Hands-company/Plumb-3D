@@ -123,5 +123,7 @@ This document provides a comprehensive index of all default keyboard shortcuts, 
 | `Inspector > SDF` | **SDF Implicit Modeling** | Continuous distance primitives, smooth $C^1$ CSG booleans, and Adaptive Dual Contouring (QEF). |
 | `Inspector > Clay` | **Corner-Table DynTopo** | Flat-array digital clay sculpting, $O(1)$ edge splitting, and 75% memory footprint reduction for dense meshes. |
 | `Inspector > Splat` | **3D Gaussian Radiance** | Real-time viewport radiance rasterizer, depth occlusion against CAD solids, dynamic depth sorting. |
-| `Inspector > Meshlet` | **Meshlet Clusters** | GPU-driven meshlet clustering (64v/128t), bounding sphere frustum culling, normal cone backface culling, Nanite false-color display. |
+| `Inspector > Meshlet` | **Meshlet Clusters & DAG** | GPU-driven meshlet clustering (64v/128t), bounding sphere frustum culling, normal cone backface culling, hierarchical DAG continuous LOD. |
+| `Ctrl + Alt + M` | **Build Meshlet DAG** | Build Hierarchical Meshlet DAG (Nanite-style multi-level continuous LOD) for active mesh. |
+| `Alt + M D` | **Cycle Meshlet Shading** | Cycle meshlet shading mode: Standard Shaded, Cluster ID Hash, Hierarchical LOD Level Tint. |
 | `Inspector > Diagnostics` | **Class-A Diagnostics** | Dynamic Zebra reflection striping, Gaussian & Mean curvature heatmaps, porcupine curvature combs. |

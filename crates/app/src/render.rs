@@ -459,28 +459,71 @@ pub fn render_frame(state: &mut AppState) {
             let mut tel = render_viewport::MeshletTelemetry::default();
             for &(m_id, m_mat, m_col, m_pbr) in &meshlets_to_render {
                 if let Some(meshlet) = state.meshlet_cache.get(&m_id) {
+                    let active_meshlet = if let Some(dag) = state.meshlet_dag_cache.get(&m_id) {
+                        let view_params = geo_kernel::MeshletViewParams {
+                            eye_pos: state.camera.eye_position(),
+                            fov_y_rad: state.camera.fov_y,
+                            viewport_height_px: state.surface_config.height as f32,
+                            target_error_px: state.meshlet_target_error_px,
+                        };
+                        let cut = geo_kernel::MeshletDagCutEvaluator::evaluate_cut(dag, &view_params);
+                        if let Some(node) = state.scene.nodes.get(m_id) {
+                            if let NodeData::Mesh { base_mesh, .. } = &node.data {
+                                let render_mesh = base_mesh.to_render_mesh(geo_kernel::ShadingMode::Flat);
+                                Some(render_viewport::GpuMeshletMesh::from_dag_cut(
+                                    &state.renderer.device,
+                                    &render_mesh,
+                                    dag,
+                                    &cut,
+                                ))
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    };
+
+                    let meshlet_ref = active_meshlet.as_ref().unwrap_or(meshlet);
+                    let color_mode = if state.meshlet_color_mode > 0 {
+                        state.meshlet_color_mode
+                    } else if state.meshlet_visualize_clusters {
+                        1
+                    } else {
+                        0
+                    };
+
                     let sub_tel = state.renderer.render_meshlets(
                         &view,
                         &state.depth_view,
                         &state.camera,
                         pipeline,
-                        meshlet,
+                        meshlet_ref,
                         m_mat,
                         m_col,
                         m_pbr,
                         state.meshlet_frustum_culling,
                         state.meshlet_cone_culling,
-                        state.meshlet_visualize_clusters,
+                        color_mode,
                     );
                     tel.total_clusters += sub_tel.total_clusters;
                     tel.visible_clusters += sub_tel.visible_clusters;
                     tel.frustum_culled += sub_tel.frustum_culled;
                     tel.cone_culled += sub_tel.cone_culled;
+                    tel.active_triangles += sub_tel.active_triangles;
+                    tel.base_triangles += sub_tel.base_triangles;
+                    tel.active_dag_levels = tel.active_dag_levels.max(sub_tel.active_dag_levels);
                 }
             }
             if tel.total_clusters > 0 {
                 let culled = tel.total_clusters.saturating_sub(tel.visible_clusters);
                 tel.culling_rate = (culled as f32 / tel.total_clusters as f32) * 100.0;
+            }
+            if tel.base_triangles > 0 {
+                let saved = tel.base_triangles.saturating_sub(tel.active_triangles);
+                tel.triangle_reduction_rate = (saved as f32 / tel.base_triangles as f32) * 100.0;
             }
             state.meshlet_telemetry = tel;
         }

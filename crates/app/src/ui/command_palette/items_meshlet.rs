@@ -7,7 +7,7 @@ pub static MESHLET_COMMANDS: &[PaletteItem] = &[
         name: "Meshlets: Open Meshlet Inspector",
         category: "Rendering",
         shortcut: "Alt+M L",
-        keywords: &["meshlet", "cluster", "nanite", "virtualized", "culling"],
+        keywords: &["meshlet", "cluster", "nanite", "virtualized", "culling", "dag", "lod"],
         action: PaletteAction::TriggerAction(|state, _| {
             state.inspector_tab = crate::types::InspectorTab::Meshlet;
             state.show_inspector = true;
@@ -15,7 +15,50 @@ pub static MESHLET_COMMANDS: &[PaletteItem] = &[
         }),
     },
     PaletteItem {
-        name: "Meshlets: Partition Active Mesh (64v / 128t)",
+        name: "Meshlets: Build Hierarchical Meshlet DAG (Nanite LOD)",
+        category: "Modeling",
+        shortcut: "Ctrl+Alt+M",
+        keywords: &["meshlet", "dag", "lod", "nanite", "hierarchy", "virtualized"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            if let Some(target) = state.selected_node {
+                let mut cmd = crate::commands::modeling::meshlet_dag::BuildMeshletDagCommand::new(
+                    target,
+                    state.meshlet_max_levels,
+                    state.meshlet_target_error_px,
+                );
+                if let Err(e) = cmd.execute(state) {
+                    state.set_status_message(format!("DAG build failed: {e}"));
+                } else {
+                    let levels = state
+                        .meshlet_dag_cache
+                        .get(&target)
+                        .map(|d| d.level_count())
+                        .unwrap_or(0);
+                    state.set_status_message(format!("Built Hierarchical Meshlet DAG with {levels} levels"));
+                }
+            } else {
+                state.set_status_message("Select a mesh node to build hierarchical meshlet DAG");
+            }
+        }),
+    },
+    PaletteItem {
+        name: "Meshlets: Cycle Display Mode (Shaded / Cluster ID / LOD Level)",
+        category: "View",
+        shortcut: "Alt+M D",
+        keywords: &["meshlet", "display", "color", "tint", "lod", "level"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.meshlet_color_mode = (state.meshlet_color_mode + 1) % 3;
+            let mode_str = match state.meshlet_color_mode {
+                0 => "Standard Shaded",
+                1 => "Cluster ID Hash (Nanite)",
+                2 => "Hierarchical LOD Level Tinting",
+                _ => "Unknown",
+            };
+            state.set_status_message(format!("Meshlet Color Mode: {mode_str}"));
+        }),
+    },
+    PaletteItem {
+        name: "Meshlets: Partition Active Mesh (Leaf Only)",
         category: "Modeling",
         shortcut: "Shift+Alt+M",
         keywords: &["meshlet", "partition", "cluster", "nanite", "culling"],
@@ -48,20 +91,6 @@ pub static MESHLET_COMMANDS: &[PaletteItem] = &[
                 "Meshlet Pipeline: Enabled"
             } else {
                 "Meshlet Pipeline: Disabled (Standard Rasterizer)"
-            });
-        }),
-    },
-    PaletteItem {
-        name: "Meshlets: Toggle False-Color Cluster Display",
-        category: "View",
-        shortcut: "Alt+M C",
-        keywords: &["meshlet", "cluster", "color", "false", "nanite", "visualize"],
-        action: PaletteAction::TriggerAction(|state, _| {
-            state.meshlet_visualize_clusters = !state.meshlet_visualize_clusters;
-            state.set_status_message(if state.meshlet_visualize_clusters {
-                "Meshlet False-Color Display: ON"
-            } else {
-                "Meshlet False-Color Display: OFF"
             });
         }),
     },

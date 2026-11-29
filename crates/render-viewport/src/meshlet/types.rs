@@ -56,6 +56,10 @@ pub struct MeshletTelemetry {
     pub frustum_culled: usize,
     pub cone_culled: usize,
     pub culling_rate: f32,
+    pub active_triangles: usize,
+    pub base_triangles: usize,
+    pub triangle_reduction_rate: f32,
+    pub active_dag_levels: usize,
 }
 
 impl Default for MeshletTelemetry {
@@ -66,6 +70,10 @@ impl Default for MeshletTelemetry {
             frustum_culled: 0,
             cone_culled: 0,
             culling_rate: 0.0,
+            active_triangles: 0,
+            base_triangles: 0,
+            triangle_reduction_rate: 0.0,
+            active_dag_levels: 0,
         }
     }
 }

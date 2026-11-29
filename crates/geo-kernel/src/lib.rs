@@ -116,7 +116,8 @@ pub use mesh::{
 };
 pub use meshlet::{
     FrustumPlanes, Meshlet, MeshletBuilder, MeshletClusterMesh, MeshletConfig, MeshletCuller,
-    MeshletStats,
+    MeshletDag, MeshletDagBuilder, MeshletDagConfig, MeshletDagCut, MeshletDagCutEvaluator,
+    MeshletDagLevel, MeshletDagNode, MeshletStats, MeshletViewParams,
 };
 pub use modifiers::{
     ArrayMode, ArrayModifier, BevelModifier, BooleanModifier, ClothModifier, ClothParticle,
