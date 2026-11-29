@@ -592,4 +592,26 @@ pub const SCENE_COMMANDS: &[PaletteItem] = &[
             state.set_status_message("Switched to Core & Cavity Mold Block Splitter");
         }),
     },
+
+    // --- SDF Implicit Modeling & Dual Contouring ---
+    PaletteItem {
+        name: "SDF: Implicit Distance Field Modeler",
+        category: "Modeling",
+        shortcut: "Inspector > SDF",
+        keywords: &["sdf", "implicit", "distance", "field", "csg", "smooth", "boolean"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::Sdf;
+            state.set_status_message("Switched to SDF Implicit Modeler");
+        }),
+    },
+    PaletteItem {
+        name: "SDF: Dual Contouring Isosurface Extraction",
+        category: "Modeling",
+        shortcut: "Inspector > SDF",
+        keywords: &["dual", "contouring", "qef", "sharp", "features", "isosurface", "mesh"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::Sdf;
+            state.set_status_message("Switched to Dual Contouring Settings");
+        }),
+    },
 ];

@@ -4,6 +4,25 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.18.0] - 2026-11-29 - Interactive Signed Distance Fields (SDF) & Adaptive Dual Contouring
+
+### Added
+- **Exact Signed Distance Field Primitives**:
+  - Continuous mathematical evaluation of exact distance functions $f(\mathbf{p}) \le 0$ for Sphere, Box, Cylinder, Torus, Capsule, and Plane.
+  - Zero-tessellation analytical representation eliminating boundary faceting artifacts.
+- **Failure-Proof Smooth $C^1$ CSG Booleans & Domain Warping**:
+  - Polynomial $C^1$ smooth minimum blending (Quilez formulation) with configurable smoothing radius $k$.
+  - Exact and smooth boolean operators: `SmoothUnion`, `SmoothDifference`, `SmoothIntersection`.
+  - Continuous domain operations: affine spatial transforms, axis twist, bend, elongation, rounding offset, and solid shelling.
+- **Adaptive Dual Contouring Isosurface Extractor**:
+  - Real-time extraction of watertight 2-manifold polygon meshes from implicit SDF trees (Ju et al. 2002).
+  - Quadric Error Function (QEF) solver minimizing $\sum_i (\mathbf{n}_i \cdot (\mathbf{x} - \mathbf{p}_i))^2$ with Tikhonov regularization toward mass points for sharp edges and corners.
+  - Consistent outward-oriented dual quad/triangle face generation for intersected grid edges.
+- **Dedicated SDF Inspector Panel & Undoable Scene Commands**:
+  - Interactive **SDF** tab in the Inspector panel with primitive selector, dimension sliders, CSG boolean operator picker, and Dual Contouring resolution controls.
+  - Undoable commands: `SpawnSdfPrimitiveCommand` and `ApplySdfBooleanCommand` with full scene graph rollback.
+  - Command Palette shortcuts for implicit modeling and Dual Contouring extraction.
+
 ## [1.17.0] - 2026-11-29 - Injection Mold Tooling Design, Draft Diagnostics & Core/Cavity Mold Splitter
 
 ### Added

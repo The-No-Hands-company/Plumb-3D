@@ -618,3 +618,43 @@ Accessed via the **Mold** tab in the Inspector or the Command Palette (`F3`):
     - Custom shrinkage rate support
 - **Ejection Stroke Separation**:
   - Interactive parting stroke slider separating Cavity and Core blocks along the draw axis for internal inspection of mold shutoffs and core pins.
+
+## 30. Implicit Distance Fields & Dual Contouring (SDF Modeling Kernel)
+
+Accessed via the **SDF** tab in the Inspector panel or the Command Palette (`F3`):
+
+### 1. Mathematical Implicit Primitives
+- **Zero-Tessellation Analytic Fields**:
+  - Evaluates exact mathematical distance functions $f(\mathbf{p}) \le 0$ without polygon approximation or discrete vertex limitations.
+  - Supported primitives:
+    - **Sphere**: Defined by radius $r$, evaluating $\|\mathbf{p}\| - r$.
+    - **Box**: Defined by half-extents $(h_x, h_y, h_z)$ with exact interior and exterior signed Euclidean distances.
+    - **Cylinder**: Defined by radius $r$ and half-height $h$.
+    - **Torus**: Defined by major radius $R$ and minor tube radius $r$.
+    - **Capsule**: Continuous segment between points $A$ and $B$ swept with radius $r$.
+    - **Plane**: Infinite planar half-space defined by normal $\mathbf{n}$ and signed offset.
+
+### 2. Failure-Proof Smooth $C^1$ CSG Booleans
+- **Polynomial $C^1$ Smooth Blending**:
+  - Continuous minimum and maximum blending functions with adjustable smoothing parameter $k$:
+    $$h = \operatorname{clamp}\left(0.5 + 0.5 \frac{d_2 - d_1}{k}, 0.0, 1.0\right)$$
+    $$\operatorname{smin}(d_1, d_2, k) = (1 - h) d_2 + h d_1 - k h (1 - h)$$
+- **Supported Operations**:
+  - **Smooth Union (Fillet)**: Seamlessly merges two solids with tangent organic filleting.
+  - **Smooth Difference**: Carves cavities and subtracts features with smooth blended bevels.
+  - **Smooth Intersection**: Produces smooth intersecting volumes without sharp creases.
+  - **Exact Boolean Operations**: Classical non-smoothed union ($\min$), difference ($\max(d_1, -d_2)$), and intersection ($\max(d_1, d_2)$).
+- **Domain Warping**:
+  - Continuous affine transformations, twisting along axes, spatial bending, elongation, and uniform solid shelling offsets.
+
+### 3. Adaptive Dual Contouring (QEF Solver)
+- **Sharp-Feature-Preserving Mesh Extraction**:
+  - Based on the seminal Dual Contouring algorithm (Ju et al. 2002).
+  - Collects Hermite intersection data $(\mathbf{p}_i, \mathbf{n}_i)$ along all grid cell edges crossing the zero isosurface.
+  - Solves the Quadric Error Function (QEF) minimizing:
+    $$E(\mathbf{x}) = \sum_i (\mathbf{n}_i \cdot (\mathbf{x} - \mathbf{p}_i))^2$$
+    via regularized normal equations $(\mathbf{A}^T \mathbf{A} + \lambda \mathbf{I}) \mathbf{x} = \mathbf{A}^T \mathbf{b} + \lambda \bar{\mathbf{p}}$, automatically reconstructing crisp sharp edges, corners, and flat planes.
+- **Configurable Extraction Resolution**:
+  - Real-time grid resolution slider from $8^3$ to $64^3$ grid divisions.
+  - Emits watertight, 2-manifold polygonal meshes ready for rendering, path tracing, and export.
+

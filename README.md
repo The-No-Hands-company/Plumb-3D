@@ -9,7 +9,7 @@
 [![CI/CD Build & Test](https://github.com/The-No-Hands-company/Plumb-3D/actions/workflows/ci.yml/badge.svg)](https://github.com/The-No-Hands-company/Plumb-3D/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Pure Safe Rust](https://img.shields.io/badge/Rust-100%25%20Safe-brightgreen.svg)](#architectural-compliance--quality-standards)
-[![Tests Passing](https://img.shields.io/badge/Tests-446%20Passed-success.svg)](#architectural-compliance--quality-standards)
+[![Tests Passing](https://img.shields.io/badge/Tests-453%20Passed-success.svg)](#architectural-compliance--quality-standards)
 [![Zero Clippy Warnings](https://img.shields.io/badge/Clippy-0%20Warnings-success.svg)](#architectural-compliance--quality-standards)
 
 </div>
@@ -39,7 +39,7 @@ Inspired by the precision modeling workflows of **Plasticity**, the topological 
 
 ## Key Highlights & Subsystem Architecture (30 Hardened Domains)
 
-Plumb 3D is hardened across **30 systematic subsystems** with full unit test coverage and production UI integration:
+Plumb 3D is hardened across **31 systematic subsystems** with full unit test coverage and production UI integration:
 
 ### 1. Mesh Primitives & Parametric Generators
 - 10 Parametric Primitives: Cube, Cylinder, Cone, UV Sphere, IcoSphere, Torus, Planar Grid, Pyramid, Capsule, and the mascot Plumb Bob.
@@ -220,6 +220,11 @@ Plumb 3D is hardened across **30 systematic subsystems** with full unit test cov
 - **Silhouette Parting Line Extraction**: Automatic detection and topological chaining of silhouette edges $(\mathbf{n}_1 \cdot \mathbf{d}) \cdot (\mathbf{n}_2 \cdot \mathbf{d}) \le 0$ into closed 3D parting loops.
 - **Core & Cavity Mold Block Splitter**: Automatic generation of A-Side Cavity and B-Side Core mold blocks, with thermoplastic volumetric thermal shrinkage scale factors (ABS, PP, PC, Nylon 66, HDPE, POM) and parting stroke ejection spacing.
 
+### 31. Implicit Signed Distance Fields (SDF) & Adaptive Dual Contouring
+- **Continuous Mathematical Distance Fields**: Exact analytic distance functions $f(\mathbf{p}) \le 0$ for Sphere, Box, Cylinder, Torus, Capsule, and Plane, eliminating polygon boundary faceting artifacts.
+- **Failure-Proof Smooth $C^1$ CSG Booleans**: Polynomial smooth minimum blending (Quilez formulation) with continuous smoothing parameter $k$ for organic filleted unions, hollow subtractions, and intersections.
+- **Sharp-Feature-Preserving Adaptive Dual Contouring**: Quadric Error Function (QEF) solver minimizing $\sum_i (\mathbf{n}_i \cdot (\mathbf{x} - \mathbf{p}_i))^2$ with Tikhonov regularization toward mass points, generating watertight 2-manifold polygonal meshes with crisp reconstructed sharp corners and edges.
+
 ---
 
 ## Workspace Architecture
@@ -243,7 +248,7 @@ The codebase is organized into 7 decoupled, pure-Rust crates under `crates/`:
 - **100% Pure Safe Rust**: Zero `unsafe` code blocks across the entire codebase (`zero unsafe` policy).
 - **Zajfan Engineering Standard**: Every single `.rs` file strictly adheres to the $\le 630$ line ceiling. Monolithic files are broken into clean, cohesive submodules.
 - **Zero Warnings**: Compiles completely clean under `cargo clippy --workspace -- -D warnings`.
-- **Comprehensive Verification**: **446 passing unit and integration tests** verifying geometry invariants, CAD precision, path tracing, and scene graph evaluation.
+- **Comprehensive Verification**: **453 passing unit and integration tests** verifying geometry invariants, CAD precision, path tracing, and scene graph evaluation.
 - **Clean Typography**: 100% 7-bit ASCII typography throughout the entire UI subsystem, preventing font fallback tofu glyphs.
 
 ---
@@ -333,7 +338,7 @@ cargo run -p app --release
 
 Plumb 3D enforces a strict separation of concerns across major product generations. **Version 1.x is strictly The Modeler**, maintaining laser focus on pure modeling speed, CAD precision, and rock-solid geometry:
 
-### Completed Releases (v1.0.0 – v1.17.0)
+### Completed Releases (v1.0.0 – v1.18.0)
 - **v1.0.0 (Commercial Hardened Foundation)**: 2-manifold BMesh Half-Edge kernel, 16-modifier stack, G2 CAD splines, STEP export, UV unwrapping, native `.plmb` container, 5 semantic design-token themes, arbitrary docking (`egui_dock`), and 3 interactive walkthroughs.
 - **v1.1.0 (Precision CAD & Curve Drafting)**: 2D constraint sketcher on workplanes, live dimension callouts, and multi-rail curve lofts.
 - **v1.2.0 (Universal Interop & Production Shading)**: Native glTF 2.0 / GLB container export & import with PBR materials, and micro-chamfer normal perturbation shader.
@@ -352,12 +357,12 @@ Plumb 3D enforces a strict separation of concerns across major product generatio
 - **v1.15.0 (Generative Design & SIMP Topology Optimization)**: SIMP material penalization method, compliance minimization under volume constraints, spatial sensitivity convolution filtering, organic boundary reconstruction, and load-path lattice generation.
 - **v1.16.0 (100% CAD Modeler Feature Completeness & Interop Certification)**: Comprehensive CAD solid watertightness certification, exact mass properties & inertia tensors via Divergence Theorem, 3D spatial Grübler-Kutzbach assembly mobility solver, and geometric kernel performance benchmark suite.
 - **v1.17.0 (Injection Mold Tooling Design, Draft Diagnostics & Core/Cavity Mold Splitter)**: Draft angle diagnostics with false-color heatmaps (positive/zero/undercut), silhouette parting line loop extraction, thermoplastic thermal shrinkage compensation (ABS, PP, PC, Nylon, HDPE, POM), and automated Core & Cavity mold block generation with ejection parting strokes.
+- **v1.18.0 (Interactive Signed Distance Fields & Adaptive Dual Contouring)**: First-class implicit modeling kernel with mathematical distance primitives (Sphere, Box, Cylinder, Torus, Capsule, Plane), failure-proof $C^1$ smooth CSG booleans (smooth union, subtraction, intersection), and real-time sharp-feature-preserving Adaptive Dual Contouring (QEF solver).
 
-### Milestone Achieved: Advanced Industrial Tooling (v1.17.0)
-Plumb 3D delivers end-to-end injection mold and die tooling capabilities across 30 hardened engineering domains.
+### Milestone Achieved: Advanced Industrial Tooling & Implicit Modeling (v1.18.0)
+Plumb 3D delivers end-to-end injection mold and die tooling alongside exact implicit signed distance fields across 31 hardened engineering domains.
 
 ### Upcoming Architectural Releases (The Next-Gen Multi-Kernel Frontier)
-- **v1.18.0 (Interactive Signed Distance Fields & Adaptive Dual Contouring)**: First-class implicit modeling kernel with mathematical distance primitives (Sphere, Box, Cylinder, Torus, Cone, Plane), failure-proof $C^1$ smooth CSG booleans (smooth union, subtraction, intersection), and real-time sharp-feature-preserving Adaptive Dual Contouring (QEF solver).
 - **v1.19.0 (Corner-Table Topology & High-Density Sculpting Kernel)**: Pointerless $V$ and $O$ (vertex and opposite corner) flat-array structure designed specifically to bypass half-edge memory overhead, powering 10M+ dense triangle dynamic topology (DynTopo) brush operations.
 - **v1.20.0 (Real-Time WGPU Viewport 3D Gaussian Splat Rasterizer)**: Tile-based 2D projection and depth-sorting compute pipeline in `render-viewport` rendering 3D Gaussian Splat clouds directly alongside CAD/BMesh geometry in a unified depth-buffer pass.
 - **v1.21.0 (GPU-Driven Meshlet Cluster Pipeline & Virtualized Geometry)**: Runtime meshlet clustering (64/128-triangle clusters) with bounding spheres and normal cones, cluster cone culling, and two-pass GPU occlusion culling in `render-viewport`.

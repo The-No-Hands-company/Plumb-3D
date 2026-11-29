@@ -18,6 +18,7 @@ pub mod paint;
 mod physics;
 mod scene_nodes;
 pub mod sculpt;
+mod sdf;
 mod sheet_metal;
 mod topology_cad;
 mod transform;
@@ -44,6 +45,7 @@ pub use paint::{draw_texture_paint_tools, draw_vertex_paint_tools};
 pub use physics::{draw_physics_panel, PhysicsSubTab};
 pub use scene_nodes::draw_scene_nodes_panel;
 pub use sculpt::draw_sculpt_tools;
+pub use sdf::draw_sdf_panel;
 pub use sheet_metal::draw_sheet_metal_panel;
 pub use topology_cad::draw_topology_cad_panel;
 pub use transform::draw_transform_panel;
@@ -264,6 +266,16 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 state.inspector_tab = crate::types::InspectorTab::Mold;
             }
 
+            if ui
+                .selectable_label(
+                    state.inspector_tab == crate::types::InspectorTab::Sdf,
+                    "SDF",
+                )
+                .clicked()
+            {
+                state.inspector_tab = crate::types::InspectorTab::Sdf;
+            }
+
             if state.current_workspace != WorkspaceTemplate::Animation {
                 let tool_label = match state.current_workspace {
                     WorkspaceTemplate::Sculpting => "Brushes",
@@ -410,6 +422,9 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 crate::types::InspectorTab::Mold => {
                     draw_mold_panel(ui, state, actions, Some(sel_id));
                 }
+                crate::types::InspectorTab::Sdf => {
+                    draw_sdf_panel(ui, state, actions, Some(sel_id));
+                }
             });
     } else if state.inspector_tab == crate::types::InspectorTab::Assembly {
         egui::ScrollArea::vertical()
@@ -470,6 +485,12 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 draw_mold_panel(ui, state, actions, None);
+            });
+    } else if state.inspector_tab == crate::types::InspectorTab::Sdf {
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                draw_sdf_panel(ui, state, actions, None);
             });
     } else {
         ui.vertical_centered(|ui| {
