@@ -112,6 +112,7 @@ pub enum InspectorTab {
     CadAudit,
     Mold,
     Sdf,
+    CornerTable,
 }
 
 /// Recorded parameters of the most recent modeling operation for the interactive "Adjust Last Operation" panel (Blender F9).

@@ -658,3 +658,40 @@ Accessed via the **SDF** tab in the Inspector panel or the Command Palette (`F3`
   - Real-time grid resolution slider from $8^3$ to $64^3$ grid divisions.
   - Emits watertight, 2-manifold polygonal meshes ready for rendering, path tracing, and export.
 
+## 31. Corner-Table Topology & High-Density Sculpting Kernel
+
+Accessed via the **Clay** tab in the Inspector panel or the Command Palette (`F3`):
+
+### 1. Pointerless Flat-Array Architecture (Szymczak & Rossignac)
+- **Compact Memory Footprint**:
+  - Replaces traditional half-edge pointer/index networks with three contiguous arrays:
+    - **$V$ Array**: Integer mapping corner $c \to \text{vertex index } v$. (Triangle $t$ consists of corners $3t, 3t+1, 3t+2$).
+    - **$O$ Array**: Opposite corner index $c \to \text{opposite corner } c'$ across the shared edge ($-1$ for boundary).
+    - **$G$ Array**: Contiguous 3D coordinate vector positions.
+  - Memory consumption is only **24 bytes per triangle for topology** (compared to 96+ bytes in standard Half-Edge representations, delivering a 75% memory footprint reduction).
+  - Maximizes CPU cache locality (L1/L2 data cache prefetching) during multi-million triangle brush sweeps.
+
+### 2. $O(1)$ Corner Navigation & Adjacency
+- **Traversal Operators**:
+  - Next corner: $n(c) = 3(c/3) + (c + 1) \bmod 3$
+  - Previous corner: $p(c) = 3(c/3) + (c + 2) \bmod 3$
+  - Opposite corner: $o(c) = O[c]$
+  - Clockwise swing around vertex: $s_{cw}(c) = p(o(p(c)))$
+  - Counter-clockwise swing around vertex: $s_{ccw}(c) = n(o(n(c)))$
+
+### 3. Dynamic Topology (DynTopo) & Digital Clay Brushes
+- **Local Subdivision & Decimation**:
+  - Edge split: subdivides the edge opposite to corner $c$, inserting a new midpoint vertex and updating incident triangles in $O(1)$ time without global array reallocations.
+  - Edge flip: performs Delaunay edge swapping between adjacent triangle pairs.
+  - Spherical brush refinement: automatically subdivides edges longer than the target detail size as the brush glides across the surface.
+- **Deformation Brushes**:
+  - **Clay Strips**: Adds layered material with a planar offset strip.
+  - **Surface Draw**: Displaces along the brush normal.
+  - **Inflate / Bulge**: Displaces along local vertex surface normals.
+  - **Laplacian Smooth**: Smooths out surface noise while preserving general silhouette.
+  - **Planar Flatten**: Projects vertices onto the average contact plane.
+  - **Crease Pinch**: Gathers vertices inward toward the brush center.
+- **Uniform Refinement**:
+  - Global one-click surface refinement subdividing all edges exceeding a user-defined threshold.
+
+

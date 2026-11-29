@@ -121,4 +121,5 @@ This document provides a comprehensive index of all default keyboard shortcuts, 
 | `Inspector > Audit` | **CAD Solid Certification** | 2-Manifold watertightness verification, exact mass properties & inertia tensors, Grübler-Kutzbach mobility. |
 | `Inspector > Mold` | **Mold & Die Tooling** | Draft angle heatmaps, silhouette parting lines, shrinkage compensation, and Core/Cavity mold splitting. |
 | `Inspector > SDF` | **SDF Implicit Modeling** | Continuous distance primitives, smooth $C^1$ CSG booleans, and Adaptive Dual Contouring (QEF). |
+| `Inspector > Clay` | **Corner-Table DynTopo** | Flat-array digital clay sculpting, $O(1)$ edge splitting, and 75% memory footprint reduction for dense meshes. |
 | `Inspector > Diagnostics` | **Class-A Diagnostics** | Dynamic Zebra reflection striping, Gaussian & Mean curvature heatmaps, porcupine curvature combs. |

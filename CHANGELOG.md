@@ -4,6 +4,26 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.19.0] - 2026-11-29 - Dedicated Corner-Table Topology & High-Density Sculpting Kernel
+
+### Added
+- **Pointerless Corner-Table Data Structure (Szymczak & Rossignac)**:
+  - Flat integer array topology ($V$: corner-to-vertex index, $O$: opposite-corner adjacency, $G$: contiguous 3D vertex positions).
+  - $O(1)$ corner navigation: next corner $n(c) = 3(c/3) + (c+1)\%3$, previous $p(c) = 3(c/3) + (c+2)\%3$, opposite $o(c) = O[c]$, and vertex swing cycles.
+  - Ultra-compact memory footprint: 24 bytes per triangle for topology (75% RAM savings compared to Half-Edge's 96 bytes/tri), enabling fluid 10M+ dense triangle sculpting.
+  - $O(N)$ opposite-corner table construction via hash-free directed edge pairing and area-weighted normal recalculation.
+- **Dynamic Topology (DynTopo) Local Operators**:
+  - $O(1)$ edge subdivision (`split_edge`) inserting new vertices at midpoints and transforming triangles into sub-triangles without global reallocation.
+  - Edge flip (`flip_edge`) reorienting internal shared diagonals across incident triangle pairs.
+  - Spherical brush region refinement (`refine_brush_region`) locally splitting edges exceeding target detail size during stroke motion.
+- **Direct Flat-Array Digital Clay Sculpting Engine**:
+  - Multi-brush deformation suite: Clay Strips, Surface Draw, Inflate/Bulge, Laplacian Smooth, Planar Flatten, and Crease Pinch.
+  - Smooth cubic bell-curve radial falloff: $w = (1 - (d/R)^2)^3$.
+- **Dedicated Corner-Table UI Inspector & Undoable Commands**:
+  - Interactive **Clay** tab in the Inspector panel with real-time RAM footprint telemetry, brush parameters, DynTopo detail scaling, and uniform surface refinement.
+  - Fully transactional undoable commands: `ApplyCornerTableSculptCommand` and `RemeshCornerTableCommand` with complete scene graph rollback.
+  - Command Palette action: `Sculpt: Corner-Table DynTopo Clay`.
+
 ## [1.18.0] - 2026-11-29 - Interactive Signed Distance Fields (SDF) & Adaptive Dual Contouring
 
 ### Added

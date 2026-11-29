@@ -17,6 +17,7 @@ pub mod assembly;
 pub mod boolean;
 pub mod cad_audit;
 pub mod cam;
+pub mod corner_table;
 pub mod decimate;
 pub mod design_table;
 pub mod diagnostics;
@@ -75,6 +76,7 @@ pub use cam::{
     CncMotionType, CncTool, CncToolType, CncToolpath, CncToolpathPoint, GCodeConfig,
     GCodeDialect, GCodePostProcessor,
 };
+pub use corner_table::{CornerBrushType, CornerSculptBrush, CornerTable};
 pub use decimate::{decimate_mesh, DecimateModifier, SymmQuadric};
 pub use design_table::{
     BinaryOp, DesignConfiguration, DesignTable, Expr, ExpressionError, Lexer, LexerError, Parser,

@@ -614,4 +614,16 @@ pub const SCENE_COMMANDS: &[PaletteItem] = &[
             state.set_status_message("Switched to Dual Contouring Settings");
         }),
     },
+
+    // --- Corner-Table Sculpting & DynTopo ---
+    PaletteItem {
+        name: "Sculpt: Corner-Table DynTopo Clay",
+        category: "Sculpting",
+        shortcut: "Inspector > Clay",
+        keywords: &["corner", "table", "dyntopo", "clay", "sculpt", "dense", "remesh"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::CornerTable;
+            state.set_status_message("Switched to Corner-Table DynTopo Sculpting");
+        }),
+    },
 ];
