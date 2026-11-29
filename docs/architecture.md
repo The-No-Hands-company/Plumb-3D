@@ -64,3 +64,28 @@ The geometric kernel is organized into modular mathematical engines:
 | `mold/` | Injection mold & die tooling design: Draft angle diagnostics with false-color heatmaps (positive/zero/undercut), silhouette parting line loop extraction, thermoplastic thermal shrinkage compensation (ABS, PP, PC, Nylon, HDPE, POM), and automated Core & Cavity mold block generation with ejection parting strokes. |
 | `io/` | Universal CAD and DCC interop: ISO 10303-21 STEP, ANSI/USAF IGES 5.3, native glTF 2.0 / GLB, USDA, native binary `.plmb` container, OBJ, STL, and PLY. |
 | `modifiers/` | Non-destructive 16-modifier stack: Bevel, Solidify, Mirror, Array, Boolean (BSP), Subdivide, Displace, Shrinkwrap, Curve, Lattice, Remesh, and Weighted Normals. |
+
+## 5. Hybrid Multi-Representation & Multi-Kernel Paradigm
+
+Legacy 3D DCCs from the 1990s and 2000s were architected around a single, monolithic, heap-pointer-chasing mesh structure (e.g., raw C-pointer BMesh or heavy DAG objects). Plumb 3D rejects this monolithic legacy. Modern hardware (SIMD, cache hierarchies, GPU compute) and contemporary workflows require separating representations by functional domain, while unifying exact analytical CAD, arena-backed polygon topology, implicit fields (SDFs), and radiance fields under a single engine.
+
+### 5.1 The Four-Tier Geometry Representation Matrix
+
+In Plumb 3D, no single mesh representation is forced onto every subsystem:
+
+| DCC Pipeline Role | Optimal Data Structure | Memory & Invariant Characteristics |
+| :--- | :--- | :--- |
+| **Interactive Edit Mode** | **Arena-Backed Radial / Surface-Mesh** (Typed 32-bit generational indices) | Supports temporary non-manifold states, wire edges, and arbitrary $N$-gons without raw pointer chasing. $O(1)$ adjacency traversal. Trivial serialization and zero pointer fixups across Undo/Redo. |
+| **Digital Sculpting & Dense Remesh** | **Corner-Table** ($V$ and $O$ arrays) & BVH Spatial Clusters | Minimal RAM footprint. Flat arrays mapping vertex indices and opposing corners. Eliminates all struct/pointer overhead for multi-million polygon dynamic topology. |
+| **Modifier & Node Evaluation (`geo-nodes`)** | **Indexed Face Set (IFS)** with Lazy Adjacency Caches | Structure-of-Arrays (SoA) layout. High-throughput streaming for deformation, transforms, and array operations at memory bandwidth limits without constructing unused half-edges. |
+| **Viewport & Path Tracing (`render-viewport`, `render-pathtracer`)** | **Contiguous Flat Interleaved Buffers & Meshlets** | Direct Vulkan/WGPU GPU uploads, hardware ray tracing TLAS/BLAS descriptor packing, and cluster/cone culling. |
+
+### 5.2 Beyond Polygons: Multi-Kernel Convergence
+
+Future-generation 3D creation is moving beyond vertex-pushing polygon modeling into a multi-kernel continuum:
+
+1. **Exact Analytical CAD (B-Rep / Trimmed NURBS)**: Continuous mathematical surfaces without tessellation artifacts, providing certified watertight solids, exact STEP/IGES interop, and industrial mold/CAM toolpath generation.
+2. **Implicit Fields & Signed Distance Fields (SDFs)**: Continuous volumetric distance functions ($f(\mathbf{p}) \le 0$) evaluated via sphere tracing and converted to polygons via Dual Contouring / Marching Cubes. Guarantees failure-proof booleans and organic blending without topological slivers.
+3. **3D Gaussian Splatting (3DGS) & Radiance Fields**: Hybrid viewport integration allowing captured or neural radiance fields to coexist directly alongside CAD solids and polygon meshes in the same rasterization and path-tracing passes.
+4. **AI-Native & Agent-Orchestrated Modeling (MCP)**: Native integration with the Model Context Protocol (MCP) and agentic APIs, enabling AI co-modelers to perform parametric synthesis, automated retopology, and design exploration while the artist retains deterministic topological control.
+
