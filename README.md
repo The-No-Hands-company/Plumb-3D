@@ -333,7 +333,7 @@ cargo run -p app --release
 
 Plumb 3D enforces a strict separation of concerns across major product generations. **Version 1.x is strictly The Modeler**, maintaining laser focus on pure modeling speed, CAD precision, and rock-solid geometry:
 
-### Completed Releases (v1.0.0 – v1.12.0)
+### Completed Releases (v1.0.0 – v1.17.0)
 - **v1.0.0 (Commercial Hardened Foundation)**: 2-manifold BMesh Half-Edge kernel, 16-modifier stack, G2 CAD splines, STEP export, UV unwrapping, native `.plmb` container, 5 semantic design-token themes, arbitrary docking (`egui_dock`), and 3 interactive walkthroughs.
 - **v1.1.0 (Precision CAD & Curve Drafting)**: 2D constraint sketcher on workplanes, live dimension callouts, and multi-rail curve lofts.
 - **v1.2.0 (Universal Interop & Production Shading)**: Native glTF 2.0 / GLB container export & import with PBR materials, and micro-chamfer normal perturbation shader.
@@ -355,6 +355,14 @@ Plumb 3D enforces a strict separation of concerns across major product generatio
 
 ### Milestone Achieved: Advanced Industrial Tooling (v1.17.0)
 Plumb 3D delivers end-to-end injection mold and die tooling capabilities across 30 hardened engineering domains.
+
+### Upcoming Architectural Releases (The Next-Gen Multi-Kernel Frontier)
+- **v1.18.0 (Interactive Signed Distance Fields & Adaptive Dual Contouring)**: First-class implicit modeling kernel with mathematical distance primitives (Sphere, Box, Cylinder, Torus, Cone, Plane), failure-proof $C^1$ smooth CSG booleans (smooth union, subtraction, intersection), and real-time sharp-feature-preserving Adaptive Dual Contouring (QEF solver).
+- **v1.19.0 (Corner-Table Topology & High-Density Sculpting Kernel)**: Pointerless $V$ and $O$ (vertex and opposite corner) flat-array structure designed specifically to bypass half-edge memory overhead, powering 10M+ dense triangle dynamic topology (DynTopo) brush operations.
+- **v1.20.0 (Real-Time WGPU Viewport 3D Gaussian Splat Rasterizer)**: Tile-based 2D projection and depth-sorting compute pipeline in `render-viewport` rendering 3D Gaussian Splat clouds directly alongside CAD/BMesh geometry in a unified depth-buffer pass.
+- **v1.21.0 (GPU-Driven Meshlet Cluster Pipeline & Virtualized Geometry)**: Runtime meshlet clustering (64/128-triangle clusters) with bounding spheres and normal cones, cluster cone culling, and two-pass GPU occlusion culling in `render-viewport`.
+
+*(Note: AI-Native MCP Co-Modeling Integration is intentionally deferred to the long-term exploration phase pending final evaluation; the modeling engine remains 100% human-directed, deterministic, and algorithmically pure).*
 
 ### Long-Term Generational Roadmap (v2.0+)
 - **Plumb 3D v2.0: The Animator & DCC Suite** — Digital Clay Sculpting Engine, Armature skeletal hierarchies, 2-Bone/CCD IK solvers, weight painting, NLA clip mixing, dope sheet, and direct MP4/H.264 video container export.
