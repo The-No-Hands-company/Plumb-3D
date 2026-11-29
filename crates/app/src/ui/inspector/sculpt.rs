@@ -3,6 +3,7 @@ use geo_kernel::{
     BrushAlphaTexture, BrushFalloff, DyntopoMode, DyntopoSettings, SculptBrush, SculptSettings,
 };
 
+#[allow(dead_code)]
 pub fn draw_sculpt_tools(
     ui: &mut egui::Ui,
     sculpt_settings: &mut SculptSettings,

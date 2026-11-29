@@ -8,6 +8,7 @@ use egui::Ui;
 use geo_kernel::{GroomBrush, GroomSettings, GroomSystem};
 use graph_engine::{NodeData, NodeId, SceneNode};
 
+#[allow(dead_code)]
 pub fn draw_groom_panel(ui: &mut Ui, state: &mut AppState, sel_id: NodeId) {
     ui.heading("Hair & Fur Grooming Studio");
     ui.label(

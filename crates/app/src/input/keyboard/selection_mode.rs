@@ -37,14 +37,10 @@ pub fn handle_selection_mode_key(state: &mut AppState, key_code: KeyCode) -> boo
             }
             state.interaction_mode = match state.interaction_mode {
                 InteractionMode::Object => InteractionMode::Edit,
-                InteractionMode::Edit => InteractionMode::Sculpt,
-                InteractionMode::Sculpt => InteractionMode::WeightPaint,
-                InteractionMode::WeightPaint => InteractionMode::VertexPaint,
-                InteractionMode::VertexPaint => InteractionMode::TexturePaint,
-                InteractionMode::TexturePaint => InteractionMode::Pose,
-                InteractionMode::Pose => InteractionMode::Object,
+                InteractionMode::Edit => InteractionMode::Object,
                 InteractionMode::CurveEdit => InteractionMode::Object,
                 InteractionMode::Sketch => InteractionMode::Object,
+                _ => InteractionMode::Object,
             };
             if let Some(sel_id) = state.selected_node {
                 state.scene.mark_dirty(sel_id);

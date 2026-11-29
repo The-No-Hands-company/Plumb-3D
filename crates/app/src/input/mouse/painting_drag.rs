@@ -5,8 +5,7 @@ use graph_engine::NodeData;
 use winit::dpi::PhysicalPosition;
 
 pub fn handle_painting_cursor_moved(state: &mut AppState, position: PhysicalPosition<f64>) -> bool {
-    if state.interaction_mode != InteractionMode::Sculpt
-        && state.interaction_mode != InteractionMode::WeightPaint
+    if state.interaction_mode != InteractionMode::WeightPaint
         && state.interaction_mode != InteractionMode::VertexPaint
     {
         return false;
@@ -25,19 +24,7 @@ pub fn handle_painting_cursor_moved(state: &mut AppState, position: PhysicalPosi
         }
     }
 
-    if state.interaction_mode == InteractionMode::Sculpt && state.is_sculpting {
-        let motion_delta = if let Some((last_x, last_y)) = state.last_mouse_pos {
-            let dx = (position.x - last_x) as f32;
-            let dy = (position.y - last_y) as f32;
-            let forward = (state.camera.target - state.camera.eye_position()).normalize();
-            let right = forward.cross(Vec3::Y).normalize();
-            let up = right.cross(forward).normalize();
-            Some((right * dx - up * dy) * 0.01)
-        } else {
-            None
-        };
-        state.sculpt_step(position.x, position.y, motion_delta);
-    } else if state.interaction_mode == InteractionMode::WeightPaint {
+    if state.interaction_mode == InteractionMode::WeightPaint {
         if state.weight_paint_tool == WeightPaintTool::LinearGradient
             && state.weight_gradient_start.is_some()
         {
@@ -81,6 +68,7 @@ pub fn handle_painting_cursor_moved(state: &mut AppState, position: PhysicalPosi
 }
 
 impl AppState {
+    #[allow(dead_code)]
     pub fn sculpt_step(&mut self, x: f64, y: f64, motion_delta: Option<Vec3>) {
         let ray = self.get_screen_ray(x, y);
         if let Some(sel_id) = self.selected_node {

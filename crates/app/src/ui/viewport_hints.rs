@@ -48,12 +48,6 @@ pub fn draw_viewport_hints(state: &mut AppState) {
             "Drag: Adjust Semi-Sharp Corner Weight (OpenSubdiv)",
             "Enter / LMB: Confirm  |  Esc / RMB: Cancel",
         )
-    } else if state.interaction_mode == InteractionMode::Sculpt {
-        (
-            "SCULPT",
-            "Drag: Sculpt Stroke  |  Ctrl+Drag: Invert (Sub)  |  Shift+Drag: Smooth",
-            "[/]: Brush Radius  |  Shift+F: Brush Strength",
-        )
     } else if state.interaction_mode == InteractionMode::CurveEdit {
         (
             "CURVE",

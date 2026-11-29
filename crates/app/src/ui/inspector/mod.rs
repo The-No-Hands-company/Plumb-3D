@@ -36,12 +36,12 @@ pub use {
     assembly::draw_assembly_panel, bridge::draw_bridge_panel, cad_audit::draw_cad_audit_panel, cam::draw_cam_panel,
     constraints::draw_constraints_panel, corner_table::draw_corner_table_panel, design_table::draw_design_table_panel,
     differential::draw_differential_panel, drafting::draw_drafting_panel, fea::draw_fea_panel, fracture::draw_fracture_panel,
-    gaussian::draw_gaussian_panel, generative::draw_generative_panel, groom_panel::draw_groom_panel,
+    gaussian::draw_gaussian_panel, generative::draw_generative_panel,
     materials::draw_materials_panel, mechanical::draw_mechanical_panel, mesh_info::draw_mesh_info,
     mesh_tools::draw_mesh_tools_panel, meshlet::draw_meshlet_panel, modifiers::draw_modifiers_panel,
     mold::draw_mold_panel, motion_panel::draw_motion_panel, paint::{draw_texture_paint_tools, draw_vertex_paint_tools},
     physics::{draw_physics_panel, PhysicsSubTab}, radial::draw_radial_panel, scene_nodes::draw_scene_nodes_panel,
-    sculpt::draw_sculpt_tools, sdf::draw_sdf_panel, sheet_metal::draw_sheet_metal_panel,
+    sdf::draw_sdf_panel, sheet_metal::draw_sheet_metal_panel,
     topology_cad::draw_topology_cad_panel, transform::draw_transform_panel, vertex_groups::draw_vertex_groups_panel,
     volumetrics::draw_volumetrics_panel,
 };
@@ -322,7 +322,6 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
 
             if state.current_workspace != WorkspaceTemplate::Animation {
                 let tool_label = match state.current_workspace {
-                    WorkspaceTemplate::Sculpting => "Brushes",
                     WorkspaceTemplate::UvRetopo => "UV Tools",
                     _ => "Tools",
                 };
@@ -393,30 +392,12 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                     draw_materials_panel(ui, state, actions, sel_id);
                 }
                 crate::types::InspectorTab::Tools => {
-                    if state.interaction_mode == crate::types::InteractionMode::Sculpt {
-                        draw_sculpt_tools(
-                            ui,
-                            &mut state.sculpt_settings,
-                            &mut state.dyntopo,
-                            &mut state.sculpt_symmetry_x,
-                            &mut state.sculpt_symmetry_y,
-                            &mut state.sculpt_symmetry_z,
-                            actions,
-                        );
-                        ui.separator();
-                    }
                     if state.interaction_mode == crate::types::InteractionMode::VertexPaint {
                         draw_vertex_paint_tools(ui, state, actions);
                         ui.separator();
                     }
                     if state.interaction_mode == crate::types::InteractionMode::TexturePaint {
                         draw_texture_paint_tools(ui, state);
-                        ui.separator();
-                    }
-                    if state.current_workspace == WorkspaceTemplate::Sculpting {
-                        draw_groom_panel(ui, state, sel_id);
-                        ui.separator();
-                        draw_volumetrics_panel(ui, state);
                         ui.separator();
                     }
                     if state.current_workspace == WorkspaceTemplate::UvRetopo

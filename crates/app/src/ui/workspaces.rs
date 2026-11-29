@@ -17,10 +17,9 @@ pub enum StudioDomain {
 }
 
 impl StudioDomain {
-    pub const ALL: [StudioDomain; 4] = [
+    pub const ALL: [StudioDomain; 3] = [
         Self::HardSurfaceCad,
         Self::Animation,
-        Self::Sculpting,
         Self::CompleteSuite,
     ];
 
@@ -28,7 +27,7 @@ impl StudioDomain {
         match self {
             Self::HardSurfaceCad => "Hard-Surface & CAD",
             Self::Animation => "Animation & Rigging",
-            Self::Sculpting => "Digital Sculpting",
+            Self::Sculpting => "Digital Sculpting (v2.0 Preview)",
             Self::CompleteSuite => "Complete Suite",
         }
     }
@@ -48,7 +47,6 @@ impl StudioDomain {
                 WorkspaceTemplate::General,
             ],
             Self::Sculpting => &[
-                WorkspaceTemplate::Sculpting,
                 WorkspaceTemplate::LookDev,
                 WorkspaceTemplate::General,
             ],
@@ -60,7 +58,7 @@ impl StudioDomain {
         match self {
             Self::HardSurfaceCad => WorkspaceTemplate::HardSurface,
             Self::Animation => WorkspaceTemplate::Animation,
-            Self::Sculpting => WorkspaceTemplate::Sculpting,
+            Self::Sculpting => WorkspaceTemplate::General,
             Self::CompleteSuite => WorkspaceTemplate::HardSurface,
         }
     }
@@ -96,11 +94,10 @@ pub enum WorkspaceTemplate {
 }
 
 impl WorkspaceTemplate {
-    pub const ALL: [WorkspaceTemplate; 7] = [
+    pub const ALL: [WorkspaceTemplate; 6] = [
         Self::General,
         Self::HardSurface,
         Self::CadPrecision,
-        Self::Sculpting,
         Self::UvRetopo,
         Self::LookDev,
         Self::Animation,
@@ -187,7 +184,7 @@ pub fn apply_workspace(state: &mut AppState, workspace: WorkspaceTemplate) {
             state.inspector_tab = InspectorTab::Transform;
         }
         WorkspaceTemplate::Sculpting => {
-            state.interaction_mode = InteractionMode::Sculpt;
+            state.interaction_mode = InteractionMode::Edit;
             state.viewport_shading = ViewportShadingMode::MatCapClay;
             state.show_wireframe = false;
             state.show_outliner = false;
@@ -309,7 +306,7 @@ mod tests {
 
     #[test]
     fn test_studio_domain_metadata() {
-        assert_eq!(StudioDomain::ALL.len(), 4);
+        assert_eq!(StudioDomain::ALL.len(), 3);
         for d in StudioDomain::ALL {
             assert!(!d.label().is_empty());
             assert!(!d.workspaces().is_empty());
@@ -318,7 +315,7 @@ mod tests {
 
     #[test]
     fn test_workspace_template_metadata() {
-        assert_eq!(WorkspaceTemplate::ALL.len(), 7);
+        assert_eq!(WorkspaceTemplate::ALL.len(), 6);
         for w in WorkspaceTemplate::ALL {
             assert!(!w.label().is_empty());
             assert!(!w.tooltip().is_empty());

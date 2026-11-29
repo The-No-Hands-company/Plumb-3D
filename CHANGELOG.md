@@ -4,6 +4,22 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.2] - 2026-11-29 - Sculpting Separation Patch - Modeler Purity Phase 2
+
+### Removed
+- **Sculpting Contamination Decoupled from v1 Modeler UI**:
+  - Removed `InteractionMode::Sculpt` from active selection cycling (`Tab` key strictly toggles between Object and Edit modeling modes).
+  - Removed `WorkspaceTemplate::Sculpting` from the main studio workspace ribbon bar (`WorkspaceTemplate::ALL`), reserving the studio ribbon for pure modeling workflows (Layout, Hard-Surface, CAD Precision, UV & Retopo, LookDev).
+  - Removed Sculpt Mode options from Top Ribbon Mode selector and Quick Controls bar.
+  - Removed Sculpt Brush button from Viewport Left Overlay Toolbar.
+  - Removed Sculpt Mode Context Menu from viewport right-click handler.
+  - Removed Sculpt / Grooming panel sections from Inspector Tools tab and mesh tools.
+  - Disconnected `is_sculpting` stroke hooks from mouse button and drag listeners, making mouse drag purely dedicated to modeling, transform gizmos, sketch drafting, and vertex/face selections.
+
+### Changed
+- **Modeler LTS Domain Purity**:
+  - Isolated the 40 geometric modeling domains so that v1 strictly contains discrete CAD, B-Rep, and polygonal modeling tools, eliminating cross-domain coupling with the upcoming **v2.0: The Sculptor**.
+
 ## [1.27.1] - 2026-11-29 - Modeler LTS Hardening & Sculpting Decoupling Phase 1
 
 ### Changed

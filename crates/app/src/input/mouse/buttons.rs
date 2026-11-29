@@ -74,18 +74,6 @@ pub fn handle_mouse_left_down(state: &mut AppState) {
             state.measure_points.push(pt);
             state.window.request_redraw();
         }
-    } else if state.interaction_mode == InteractionMode::Sculpt {
-        state.is_sculpting = true;
-        if let Some(sel_id) = state.selected_node {
-            if let Some(node) = state.scene.nodes.get(sel_id) {
-                if let NodeData::Mesh { base_mesh, .. } = &node.data {
-                    state.sculpt_stroke_start_mesh = Some(base_mesh.clone());
-                }
-            }
-        }
-        if let Some((x, y)) = state.last_mouse_pos {
-            state.sculpt_step(x, y, None);
-        }
     } else if state.interaction_mode == InteractionMode::WeightPaint {
         if state.weight_paint_tool == WeightPaintTool::LinearGradient {
             if let Some((x, y)) = state.last_mouse_pos {
@@ -171,25 +159,7 @@ pub fn handle_mouse_left_up(state: &mut AppState) {
         state.window.request_redraw();
         return;
     }
-    if state.is_sculpting {
-        state.is_sculpting = false;
-        if let (Some(old_m), Some(sel_id)) =
-            (state.sculpt_stroke_start_mesh.take(), state.selected_node)
-        {
-            if let Some(node) = state.scene.nodes.get(sel_id) {
-                if let NodeData::Mesh { base_mesh, .. } = &node.data {
-                    let brush_name = format!("Sculpt {:?}", state.sculpt_settings.brush);
-                    let cmd = Box::new(SculptStrokeCommand {
-                        node_id: sel_id,
-                        brush_name,
-                        old_mesh: old_m,
-                        new_mesh: base_mesh.clone(),
-                    });
-                    let _ = state.history.execute(cmd, &mut state.scene);
-                }
-            }
-        }
-    } else if state.interaction_mode == InteractionMode::WeightPaint {
+    if state.interaction_mode == InteractionMode::WeightPaint {
         if state.weight_paint_tool == WeightPaintTool::LinearGradient {
             if let (Some(start), Some(end)) = (
                 state.weight_gradient_start.take(),

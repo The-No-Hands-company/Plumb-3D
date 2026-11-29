@@ -3,12 +3,10 @@ use geo_kernel::Mesh;
 
 use crate::state::AppState;
 use crate::types::*;
-use crate::ui::workspaces::WorkspaceTemplate;
 
 pub fn render(state: &mut AppState) {
-    // 1. Render Sculpt / Weight Paint Brush Circular Overlay
-    if state.interaction_mode == InteractionMode::Sculpt
-        || state.interaction_mode == InteractionMode::WeightPaint
+    // 1. Render Weight / Vertex Paint Brush Circular Overlay
+    if state.interaction_mode == InteractionMode::WeightPaint
         || state.interaction_mode == InteractionMode::VertexPaint
         || state.interaction_mode == InteractionMode::TexturePaint
     {
@@ -16,14 +14,12 @@ pub fn render(state: &mut AppState) {
             let width = state.surface_config.width as f32;
             let height = state.surface_config.height as f32;
             let radius = match state.interaction_mode {
-                InteractionMode::Sculpt => state.sculpt_settings.radius,
                 InteractionMode::WeightPaint => state.weight_brush_radius,
                 InteractionMode::VertexPaint => state.vertex_paint_radius,
                 InteractionMode::TexturePaint => state.texture_paint_brush.radius,
                 _ => 0.5,
             };
             let stroke_color = match state.interaction_mode {
-                InteractionMode::Sculpt => egui::Color32::from_rgb(255, 120, 60),
                 InteractionMode::WeightPaint => {
                     if state.weight_paint_tool == crate::types::WeightPaintTool::NormalizeBrush {
                         egui::Color32::from_rgb(0, 220, 255)
@@ -67,36 +63,6 @@ pub fn render(state: &mut AppState) {
                         radius_screen,
                         egui::Stroke::new(1.5_f32, stroke_color),
                     );
-
-                    if state.interaction_mode == InteractionMode::Sculpt {
-                        let mut sym_points = Vec::new();
-                        if state.sculpt_symmetry_x {
-                            sym_points.push(Vec3::new(-hit_pos.x, hit_pos.y, hit_pos.z));
-                        }
-                        if state.sculpt_symmetry_y {
-                            sym_points.push(Vec3::new(hit_pos.x, -hit_pos.y, hit_pos.z));
-                        }
-                        if state.sculpt_symmetry_z {
-                            sym_points.push(Vec3::new(hit_pos.x, hit_pos.y, -hit_pos.z));
-                        }
-
-                        let sym_stroke =
-                            egui::Stroke::new(1.2_f32, egui::Color32::from_rgb(255, 180, 80));
-                        for p in sym_points {
-                            if let Some(s_center) = state.camera.world_to_screen(p, width, height) {
-                                painter.circle_stroke(
-                                    egui::pos2(s_center.x, s_center.y),
-                                    radius_screen,
-                                    sym_stroke,
-                                );
-                                painter.circle_filled(
-                                    egui::pos2(s_center.x, s_center.y),
-                                    2.0_f32,
-                                    egui::Color32::from_rgb(255, 180, 80),
-                                );
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -566,11 +532,6 @@ pub fn render(state: &mut AppState) {
                     }
                     if ui.selectable_label(state.kitbash_modal.is_some(), "Kit").on_hover_text("Hardware Kitbash Tool (K / Shift+K)").clicked() {
                         toggle_kitbash = true;
-                    }
-                    if state.current_workspace == WorkspaceTemplate::Sculpting || state.interaction_mode == InteractionMode::Sculpt {
-                        if ui.selectable_label(state.interaction_mode == InteractionMode::Sculpt, "Brush").on_hover_text("Sculpt Brush").clicked() {
-                            state.interaction_mode = InteractionMode::Sculpt;
-                        }
                     }
                     if ui.selectable_label(state.curve_pen_active, "Pen").on_hover_text("Bezier Curve Pen Tool (P)").clicked() {
                         state.curve_pen_active = !state.curve_pen_active;

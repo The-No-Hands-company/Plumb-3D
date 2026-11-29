@@ -332,72 +332,7 @@ pub fn draw_context_menu(state: &mut AppState, actions: &mut UiActions) {
                     }
 
                     // ==========================================
-                    // 3. SCULPT MODE CONTEXT MENU
-                    // ==========================================
-                    InteractionMode::Sculpt => {
-                        ui.label(egui::RichText::new("Sculpt Brush Context").strong().color(egui::Color32::from_rgb(255, 120, 60)));
-                        ui.separator();
-                        ui.horizontal(|ui| {
-                            ui.label("Radius:");
-                            ui.add(egui::Slider::new(&mut state.sculpt_settings.radius, 0.05..=3.0));
-                        });
-                        ui.horizontal(|ui| {
-                            ui.label("Strength:");
-                            ui.add(egui::Slider::new(&mut state.sculpt_settings.strength, 0.05..=2.0));
-                        });
-                        ui.separator();
-                        ui.label(egui::RichText::new("SWITCH BRUSH").small().color(egui::Color32::GRAY));
-                        if ui.selectable_label(state.sculpt_settings.brush == geo_kernel::SculptBrush::Draw, "Draw").clicked() {
-                            state.sculpt_settings.brush = geo_kernel::SculptBrush::Draw;
-                            close_menu = true;
-                        }
-                        if ui.selectable_label(state.sculpt_settings.brush == geo_kernel::SculptBrush::Clay, "Clay").clicked() {
-                            state.sculpt_settings.brush = geo_kernel::SculptBrush::Clay;
-                            close_menu = true;
-                        }
-                        if ui.selectable_label(state.sculpt_settings.brush == geo_kernel::SculptBrush::Inflate, "Inflate").clicked() {
-                            state.sculpt_settings.brush = geo_kernel::SculptBrush::Inflate;
-                            close_menu = true;
-                        }
-                        if ui.selectable_label(state.sculpt_settings.brush == geo_kernel::SculptBrush::Smooth, "Smooth").clicked() {
-                            state.sculpt_settings.brush = geo_kernel::SculptBrush::Smooth;
-                            close_menu = true;
-                        }
-                        if ui.selectable_label(state.sculpt_settings.brush == geo_kernel::SculptBrush::Grab, "Grab / Move").clicked() {
-                            state.sculpt_settings.brush = geo_kernel::SculptBrush::Grab;
-                            close_menu = true;
-                        }
-                        if ui.selectable_label(state.sculpt_settings.brush == geo_kernel::SculptBrush::SnakeHook, "Snake Hook").clicked() {
-                            state.sculpt_settings.brush = geo_kernel::SculptBrush::SnakeHook;
-                            close_menu = true;
-                        }
-                        if ui.selectable_label(state.sculpt_settings.brush == geo_kernel::SculptBrush::Mask, "Mask (M)").clicked() {
-                            state.sculpt_settings.brush = geo_kernel::SculptBrush::Mask;
-                            close_menu = true;
-                        }
-                        ui.separator();
-                        ui.label(egui::RichText::new("MASK OPERATIONS").small().color(egui::Color32::GRAY));
-                        if ui.button("Invert Mask (Ctrl+I)").clicked() {
-                            actions.trigger_invert_sculpt_mask = true;
-                            close_menu = true;
-                        }
-                        if ui.button("Clear Mask (Alt+M)").clicked() {
-                            actions.trigger_clear_sculpt_mask = true;
-                            close_menu = true;
-                        }
-                        if ui.button("Smooth Mask").clicked() {
-                            actions.trigger_smooth_sculpt_mask = true;
-                            close_menu = true;
-                        }
-                        ui.separator();
-                        if ui.button("Exit to Object Mode (Tab)").clicked() {
-                            state.interaction_mode = InteractionMode::Object;
-                            close_menu = true;
-                        }
-                    }
-
-                    // ==========================================
-                    // 4. CURVE EDIT MODE CONTEXT MENU
+                    // 3. CURVE EDIT MODE CONTEXT MENU
                     // ==========================================
                     InteractionMode::CurveEdit => {
                         ui.label(egui::RichText::new("Curve Spline Context").strong().color(egui::Color32::from_rgb(100, 230, 200)));

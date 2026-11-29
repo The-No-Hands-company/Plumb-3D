@@ -36,19 +36,6 @@ pub fn draw_mode_menu(state: &mut AppState, ui: &mut egui::Ui) {
         }
         if ui
             .selectable_label(
-                state.interaction_mode == InteractionMode::Sculpt,
-                "Sculpt Mode",
-            )
-            .clicked()
-        {
-            state.interaction_mode = InteractionMode::Sculpt;
-            if let Some(sel_id) = state.selected_node {
-                state.scene.mark_dirty(sel_id);
-            }
-            ui.close_menu();
-        }
-        if ui
-            .selectable_label(
                 state.interaction_mode == InteractionMode::WeightPaint,
                 "Weight Paint Mode",
             )

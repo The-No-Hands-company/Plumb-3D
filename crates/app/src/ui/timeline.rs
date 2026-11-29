@@ -22,11 +22,6 @@ pub fn draw_status_bar(state: &mut AppState) {
                         .strong()
                         .color(egui::Color32::from_rgb(255, 150, 70))
                 }
-                InteractionMode::Sculpt => {
-                    egui::RichText::new(format!("SCULPT MODE: {:?}", state.sculpt_settings.brush))
-                        .strong()
-                        .color(egui::Color32::from_rgb(255, 90, 90))
-                }
                 InteractionMode::WeightPaint => {
                     let group = state.active_vertex_group.as_deref().unwrap_or("None");
                     let tool_str = match state.weight_paint_tool {
@@ -66,6 +61,7 @@ pub fn draw_status_bar(state: &mut AppState) {
                 InteractionMode::Sketch => egui::RichText::new("2D CAD SKETCH MODE")
                     .strong()
                     .color(egui::Color32::from_rgb(0, 240, 255)),
+                _ => egui::RichText::new("").color(egui::Color32::WHITE),
             };
             ui.label(mode_label);
             ui.separator();

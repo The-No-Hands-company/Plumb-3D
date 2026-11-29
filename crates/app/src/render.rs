@@ -658,20 +658,18 @@ pub fn render_frame(state: &mut AppState) {
     }
 
     // 4. 3D Transform Gizmo Pass (Rendered at object or sub-element origin)
-    if state.interaction_mode != InteractionMode::Sculpt {
-        if let Some(pos) = gizmo_pos {
-            let gizmo_orient = state.get_gizmo_orientation();
-            let active_axis = state.active_gizmo_axis.or(state.hovered_gizmo_axis);
-            state.renderer.render_gizmo(
-                &view,
-                &state.depth_view,
-                &state.camera,
-                pos,
-                gizmo_orient,
-                state.gizmo.mode,
-                active_axis,
-            );
-        }
+    if let Some(pos) = gizmo_pos {
+        let gizmo_orient = state.get_gizmo_orientation();
+        let active_axis = state.active_gizmo_axis.or(state.hovered_gizmo_axis);
+        state.renderer.render_gizmo(
+            &view,
+            &state.depth_view,
+            &state.camera,
+            pos,
+            gizmo_orient,
+            state.gizmo.mode,
+            active_axis,
+        );
     }
 
     // 5. Egui GUI Overlay Pass

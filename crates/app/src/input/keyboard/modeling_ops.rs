@@ -119,22 +119,6 @@ pub fn handle_modeling_key(state: &mut AppState, key_code: KeyCode) -> bool {
             state.window.request_redraw();
             true
         }
-        KeyCode::KeyR
-            if state.ctrl_pressed && state.interaction_mode == InteractionMode::Sculpt =>
-        {
-            if let Some(sel_id) = state.selected_node {
-                let cmd = Box::new(crate::commands::VoxelRemeshCommand {
-                    node_id: sel_id,
-                    voxel_size: 0.08,
-                    old_mesh: None,
-                });
-                let _ = state.history.execute(cmd, &mut state.scene);
-                state.window.request_redraw();
-                true
-            } else {
-                false
-            }
-        }
         KeyCode::KeyR if state.ctrl_pressed && state.interaction_mode == InteractionMode::Edit => {
             state.loop_cut_active = !state.loop_cut_active;
             state.loop_cut_sliding = false;
@@ -373,28 +357,6 @@ pub fn handle_modeling_key(state: &mut AppState, key_code: KeyCode) -> bool {
             state.window.request_redraw();
             true
         }
-        KeyCode::KeyM if state.interaction_mode == InteractionMode::Sculpt => {
-            if state.alt_pressed {
-                if let Some(sel_id) = state.selected_node {
-                    if let Some(node) = state.scene.nodes.get_mut(sel_id) {
-                        if let NodeData::Mesh {
-                            base_mesh,
-                            cached_render_mesh,
-                            ..
-                        } = &mut node.data
-                        {
-                            base_mesh.clear_sculpt_mask();
-                            *cached_render_mesh = None;
-                            state.scene.mark_dirty(sel_id);
-                        }
-                    }
-                }
-            } else {
-                state.sculpt_settings.brush = geo_kernel::SculptBrush::Mask;
-            }
-            state.window.request_redraw();
-            true
-        }
         KeyCode::KeyM if state.interaction_mode == InteractionMode::Edit => {
             if let Some(sel_id) = state.selected_node {
                 let target_verts: Vec<VertexKey> = if !state.selected_vertices.is_empty() {
@@ -452,22 +414,7 @@ pub fn handle_modeling_key(state: &mut AppState, key_code: KeyCode) -> bool {
             true
         }
         KeyCode::KeyI => {
-            if state.ctrl_pressed && state.interaction_mode == InteractionMode::Sculpt {
-                if let Some(sel_id) = state.selected_node {
-                    if let Some(node) = state.scene.nodes.get_mut(sel_id) {
-                        if let NodeData::Mesh {
-                            base_mesh,
-                            cached_render_mesh,
-                            ..
-                        } = &mut node.data
-                        {
-                            base_mesh.invert_sculpt_mask();
-                            *cached_render_mesh = None;
-                            state.scene.mark_dirty(sel_id);
-                        }
-                    }
-                }
-            } else if state.ctrl_pressed && state.interaction_mode == InteractionMode::Edit {
+            if state.ctrl_pressed && state.interaction_mode == InteractionMode::Edit {
                 if let Some(sel_id) = state.selected_node {
                     if let Some(node) = state.scene.nodes.get(sel_id) {
                         if let NodeData::Mesh { base_mesh, .. } = &node.data {

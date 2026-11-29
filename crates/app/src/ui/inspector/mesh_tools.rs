@@ -610,18 +610,6 @@ pub fn draw_mesh_tools_panel(
             ui.separator();
         }
 
-        if state.interaction_mode == InteractionMode::Sculpt {
-            super::sculpt::draw_sculpt_tools(
-                ui,
-                &mut state.sculpt_settings,
-                &mut state.dyntopo,
-                &mut state.sculpt_symmetry_x,
-                &mut state.sculpt_symmetry_y,
-                &mut state.sculpt_symmetry_z,
-                actions,
-            );
-        }
-
         if state.interaction_mode == InteractionMode::WeightPaint {
             ui.heading("Weight Paint Tools");
 
