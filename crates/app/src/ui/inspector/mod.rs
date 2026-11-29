@@ -273,7 +273,7 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
             if ui
                 .selectable_label(
                     state.inspector_tab == crate::types::InspectorTab::CornerTable,
-                    "Clay",
+                    "Corner Table",
                 )
                 .clicked()
             {
@@ -298,6 +298,36 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 .clicked()
             {
                 state.inspector_tab = crate::types::InspectorTab::Meshlet;
+            }
+
+            if ui
+                .selectable_label(
+                    state.inspector_tab == crate::types::InspectorTab::Fracture,
+                    "Fracture",
+                )
+                .clicked()
+            {
+                state.inspector_tab = crate::types::InspectorTab::Fracture;
+            }
+
+            if ui
+                .selectable_label(
+                    state.inspector_tab == crate::types::InspectorTab::Radial,
+                    "Radial",
+                )
+                .clicked()
+            {
+                state.inspector_tab = crate::types::InspectorTab::Radial;
+            }
+
+            if ui
+                .selectable_label(
+                    state.inspector_tab == crate::types::InspectorTab::OpenVdb,
+                    "OpenVDB",
+                )
+                .clicked()
+            {
+                state.inspector_tab = crate::types::InspectorTab::OpenVdb;
             }
 
             if ui

@@ -4,6 +4,24 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.4] - 2026-11-29 - Modeler UI Connection & Inspector Restoration Patch
+
+### Added
+- **Top Menu "CAD & Tools" Master Dropdown**:
+  - Added a dedicated top-level menu bar entry connecting all 28 modeling engines directly to the UI without requiring command palette searches:
+    - *Solid & CAD B-Rep*: 2D CAD Sketcher, Sheet Metal & Edge Flange, Mechanical Fasteners & Gears, Kinematic Assembly Mates, 2D Orthographic Drafting Sheet.
+    - *Mesh Topology & Surgery*: Voronoi Fracture & Shatter, Radial Ribs & Structural Webs, OpenVDB Level-Set & Remesh, Corner Table Topological Surgery, Differential Geometry (Laplace-Beltrami), Multi-Kernel Geometry Bridge, Meshlet Cluster DAG.
+    - *Engineering & Quality Audit*: CAD Quality Audit & Mass Properties, Mold Draft Angle & Parting Line, FEA Structural Stress Simulation, CAM 3-Axis Toolpath & G-Code, Generative Design & Topology Optimization, Parametric Design Tables & Variables.
+- **Inspector Tab Ribbon Restoration**:
+  - Restored missing tab buttons for `Fracture`, `Radial`, and `OpenVDB` to the Inspector ribbon bar.
+  - Renamed the "Clay" tab button to **"Corner Table"** to reflect its true manifold geometry representation.
+
+### Fixed
+- **Live FEA Solver Binding (`fea.rs`)**:
+  - Connected the FEA inspection panel directly to the live `FeaReport` computed by `RunFeaSimulationCommand`, replacing hardcoded placeholder values with real peak Von Mises equivalent stress (MPa), true node displacements (mm), exact Factor of Safety (FoS), and elastic/plastic failure diagnostics.
+- **Strict Line Limit Compliance**:
+  - Cleaned out residual non-modeling blocks from `crates/app/src/ui/inspector/mesh_tools.rs`, reducing it from 767 lines down to 588 lines (strictly complying with $\le 630$ lines).
+
 ## [1.27.3] - 2026-11-29 - Animation & Rigging Separation Patch - Modeler Purity Phase 3 (Final)
 
 ### Removed

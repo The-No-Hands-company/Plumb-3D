@@ -53,6 +53,9 @@ pub fn draw_fea_panel(
     );
     ui.separator();
 
+    let state_id = egui::Id::new("fea_inspector_ui_state");
+    let mut fea_state: FeaUiState = ui.data_mut(|d| d.get_temp(state_id).unwrap_or_default());
+
     let target_node_id = sel_id.or_else(|| {
         state.scene.nodes.iter().find_map(|(id, n)| {
             if matches!(n.data, NodeData::Mesh { .. }) {
@@ -76,16 +79,13 @@ pub fn draw_fea_panel(
     ui.add_space(4.0);
 
     // 1. Material Properties & Yield Standard
-    let mut preset = MaterialPreset::StructuralSteel;
-    let mut mat = FeaMaterial::from_preset(preset);
-
     ui.group(|ui| {
         ui.label(egui::RichText::new("1. Structural Material").strong());
 
         ui.horizontal(|ui| {
             ui.label("Material:");
             egui::ComboBox::from_id_salt("fea_mat_combo")
-                .selected_text(match preset {
+                .selected_text(match fea_state.preset {
                     MaterialPreset::StructuralSteel => "Structural Steel (A36)",
                     MaterialPreset::Aluminum6061 => "Aluminum 6061-T6",
                     MaterialPreset::TitaniumTi6Al4V => "Titanium Ti-6Al-4V",
@@ -94,15 +94,15 @@ pub fn draw_fea_panel(
                     MaterialPreset::Custom => "Custom Material",
                 })
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut preset, MaterialPreset::StructuralSteel, "Structural Steel (A36)");
-                    ui.selectable_value(&mut preset, MaterialPreset::Aluminum6061, "Aluminum 6061-T6");
-                    ui.selectable_value(&mut preset, MaterialPreset::TitaniumTi6Al4V, "Titanium Ti-6Al-4V");
-                    ui.selectable_value(&mut preset, MaterialPreset::PlaPlastic, "PLA Plastic (3D Print)");
-                    ui.selectable_value(&mut preset, MaterialPreset::AbsPlastic, "ABS Plastic");
+                    ui.selectable_value(&mut fea_state.preset, MaterialPreset::StructuralSteel, "Structural Steel (A36)");
+                    ui.selectable_value(&mut fea_state.preset, MaterialPreset::Aluminum6061, "Aluminum 6061-T6");
+                    ui.selectable_value(&mut fea_state.preset, MaterialPreset::TitaniumTi6Al4V, "Titanium Ti-6Al-4V");
+                    ui.selectable_value(&mut fea_state.preset, MaterialPreset::PlaPlastic, "PLA Plastic (3D Print)");
+                    ui.selectable_value(&mut fea_state.preset, MaterialPreset::AbsPlastic, "ABS Plastic");
                 });
         });
 
-        mat = FeaMaterial::from_preset(preset);
+        let mat = FeaMaterial::from_preset(fea_state.preset);
 
         ui.add_space(2.0);
         ui.label(
@@ -118,31 +118,28 @@ pub fn draw_fea_panel(
     ui.add_space(4.0);
 
     // 2. Loads, Supports & Boundary Setup
-    let mut load_z = -500.0f32;
-    let mut include_grav = true;
-    let mut def_scale = 100.0f32;
-
     ui.group(|ui| {
         ui.label(egui::RichText::new("2. Loads & Boundary Supports").strong());
 
         ui.horizontal(|ui| {
             ui.label("Applied Load (Fz):");
-            ui.add(egui::DragValue::new(&mut load_z).speed(10.0).range(-50000.0..=50000.0).suffix(" N"));
+            ui.add(egui::DragValue::new(&mut fea_state.load_force_z).speed(10.0).range(-50000.0..=50000.0).suffix(" N"));
         });
 
         ui.horizontal(|ui| {
-            ui.checkbox(&mut include_grav, "Include Gravitational Body Load (-9.81 m/s²)");
+            ui.checkbox(&mut fea_state.include_gravity, "Include Gravitational Body Load (-9.81 m/s²)");
         });
 
         ui.horizontal(|ui| {
             ui.label("Deformation Scale:");
-            ui.add(egui::DragValue::new(&mut def_scale).speed(1.0).range(1.0..=1000.0).suffix("x"));
+            ui.add(egui::DragValue::new(&mut fea_state.deformation_scale).speed(1.0).range(1.0..=1000.0).suffix("x"));
         });
     });
 
     ui.add_space(6.0);
 
     // 3. Solve Simulation
+    let mat = FeaMaterial::from_preset(fea_state.preset);
     if ui.button("⚡ Solve FEA Simulation").clicked() {
         if let Some(node) = state.scene.nodes.get(node_id) {
             if let NodeData::Mesh { base_mesh, .. } = &node.data {
@@ -162,15 +159,18 @@ pub fn draw_fea_panel(
                 }
 
                 let config = FeaConfig {
-                    material: mat.clone(),
+                    material: mat,
                     supports: vec![SupportConstraint::new_fixed(bottom_nodes)],
-                    loads: vec![AppliedLoad::new(Vec3::new(0.0, 0.0, load_z), top_nodes)],
-                    include_gravity: include_grav,
-                    deformation_scale: def_scale,
+                    loads: vec![AppliedLoad::new(Vec3::new(0.0, 0.0, fea_state.load_force_z), top_nodes)],
+                    include_gravity: fea_state.include_gravity,
+                    deformation_scale: fea_state.deformation_scale,
                 };
 
                 let mut cmd = RunFeaSimulationCommand::new(node_id, config);
-                let _ = cmd.execute(&mut state.scene);
+                if cmd.execute(&mut state.scene).is_ok() {
+                    fea_state.last_report = cmd.report;
+                    state.scene.mark_dirty(node_id);
+                }
             }
         }
     }
@@ -178,25 +178,46 @@ pub fn draw_fea_panel(
     ui.add_space(4.0);
 
     // 4. Results & Integrity Display
-    ui.group(|ui| {
-        ui.label(egui::RichText::new("3. Failure & Safety Analysis").strong());
-        ui.label("Peak Von Mises: ~42.5 MPa");
-        ui.label("Max Displacement: ~0.08 mm");
+    if let Some(ref report) = fea_state.last_report {
+        ui.group(|ui| {
+            ui.label(egui::RichText::new("3. Failure & Safety Analysis").strong());
+            ui.label(format!("Peak Von Mises: {:.2} MPa", report.max_von_mises_mpa));
+            ui.label(format!("Max Displacement: {:.3} mm", report.max_displacement_mm));
 
-        ui.add_space(2.0);
-        ui.horizontal(|ui| {
-            ui.label("Factor of Safety (FoS):");
+            ui.add_space(2.0);
+            ui.horizontal(|ui| {
+                ui.label("Factor of Safety (FoS):");
+                let fos = report.min_factor_of_safety;
+                let (color, status) = if fos >= 2.0 {
+                    (egui::Color32::from_rgb(80, 220, 100), "SAFE")
+                } else if fos >= 1.0 {
+                    (egui::Color32::from_rgb(255, 200, 50), "MARGINAL")
+                } else {
+                    (egui::Color32::from_rgb(255, 70, 70), "CRITICAL YIELD")
+                };
+                ui.label(
+                    egui::RichText::new(format!("FoS = {:.2} [{}]", fos, status))
+                        .color(color)
+                        .strong(),
+                );
+            });
+
             ui.label(
-                egui::RichText::new("FoS = 5.88 [SAFE]")
-                    .color(egui::Color32::from_rgb(80, 220, 100))
-                    .strong(),
-            );
-        });
-
-        ui.label(
-            egui::RichText::new("Yield criteria: Structure remains in linear elastic regime without permanent plastic deformation.")
+                egui::RichText::new(format!(
+                    "Yield Exceeded: {} | Safety Margin: {:.1}%",
+                    if report.is_yield_exceeded { "YES (Plastic Deformation)" } else { "NO (Elastic)" },
+                    ((report.min_factor_of_safety - 1.0) * 100.0).max(-100.0)
+                ))
                 .small()
                 .weak(),
-        );
-    });
+            );
+        });
+    } else {
+        ui.group(|ui| {
+            ui.label(egui::RichText::new("3. Failure & Safety Analysis").strong());
+            ui.label(egui::RichText::new("Click Solve FEA Simulation to compute stress tensors.").weak());
+        });
+    }
+
+    ui.data_mut(|d| d.insert_temp(state_id, fea_state));
 }

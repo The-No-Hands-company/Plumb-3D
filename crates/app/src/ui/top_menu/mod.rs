@@ -1,8 +1,10 @@
+pub mod menus_cad_tools;
 pub mod menus_file_edit;
 pub mod menus_view;
 pub mod quick_controls;
 pub mod render_menu;
 
+pub use menus_cad_tools::*;
 pub use menus_file_edit::*;
 pub use menus_view::*;
 pub use quick_controls::*;
@@ -53,6 +55,7 @@ pub fn draw_top_menu(state: &mut AppState, actions: &mut UiActions) {
                     draw_file_menu(state, actions, ui);
                     draw_edit_menu(state, actions, ui);
                     draw_add_menu(actions, ui);
+                    draw_cad_tools_menu(state, actions, ui);
                     draw_render_menu(state, ui);
                     draw_window_menu(state, ui);
                     draw_help_menu(state, ui);
