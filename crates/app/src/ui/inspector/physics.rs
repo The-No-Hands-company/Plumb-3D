@@ -19,6 +19,7 @@ pub enum PhysicsSubTab {
     CatenaryCables,
 }
 
+#[allow(dead_code)]
 pub fn draw_physics_panel(ui: &mut Ui, state: &mut AppState, sel_id: NodeId) {
     ui.heading("Dynamics & Simulation Hub");
     ui.separator();

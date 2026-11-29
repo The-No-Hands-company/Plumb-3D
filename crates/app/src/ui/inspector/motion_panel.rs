@@ -6,6 +6,7 @@ use crate::state::AppState;
 use core_math::vec2;
 use egui::Ui;
 
+#[allow(dead_code)]
 pub fn draw_motion_panel(ui: &mut Ui, state: &mut AppState) {
     ui.heading("Motion Matching Locomotion Pad");
     ui.label(

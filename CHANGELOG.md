@@ -4,6 +4,22 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.3] - 2026-11-29 - Animation & Rigging Separation Patch - Modeler Purity Phase 3 (Final)
+
+### Removed
+- **Animation & Rigging Decoupled from v1 Modeler UI**:
+  - Quarantined `WorkspaceTemplate::Animation` out of `WorkspaceTemplate::ALL`, solidifying the studio workspace ribbon into 5 pure modeling environments (Layout, Hard-Surface, CAD Precision, UV & Retopo, LookDev).
+  - Quarantined `StudioDomain::Animation` out of `StudioDomain::ALL`, focusing the domain selector strictly on Hard-Surface/CAD and Complete Suite.
+  - Removed "Rigging" (`InspectorTab::Constraints`) and "Physics" (`InspectorTab::Physics`) tabs from the Inspector tab ribbon, reserving the inspector exclusively for geometry transformations, modifiers, materials, and CAD/mesh operations.
+  - Removed `InteractionMode::Pose` (Rigging) and `InteractionMode::WeightPaint` from the View Menu mode switcher.
+  - Removed `DockTab::Timeline` from the default dock area bottom tab group.
+  - Gated animation keyboard hotkeys in `handle_animation_key` so that Spacebar playback and timeline frame scrubbing are suppressed unless the timeline is explicitly active.
+
+### Changed
+- **Modeler LTS Final Purity Certification**:
+  - Decoupled kinematics, skeletal armatures, and XPBD simulation hooks, cleanly isolating them for the upcoming **v3.0: The Animator** and **v5.0: The Simulator** major releases.
+  - Plumb 3D Modeler v1.x is now 100% pure modeling: discrete CAD B-Rep, 7-paradigm kernels, procedural geometry nodes, parametric design tables, and mechanical engineering tools.
+
 ## [1.27.2] - 2026-11-29 - Sculpting Separation Patch - Modeler Purity Phase 2
 
 ### Removed

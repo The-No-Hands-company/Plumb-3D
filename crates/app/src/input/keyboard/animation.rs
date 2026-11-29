@@ -5,6 +5,11 @@ use crate::state::AppState;
 use crate::types::InteractionMode;
 
 pub fn handle_animation_key(state: &mut AppState, key_code: KeyCode) -> bool {
+    // In pure Modeler mode, timeline transport keys are suppressed unless timeline is explicitly active
+    if !state.timeline_expanded {
+        return false;
+    }
+
     match key_code {
         KeyCode::Space => {
             state.animation.is_playing = !state.animation.is_playing;

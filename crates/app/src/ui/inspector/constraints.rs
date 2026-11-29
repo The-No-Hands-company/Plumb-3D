@@ -6,6 +6,7 @@ use graph_engine::{
     AimConstraint, Constraint, IkConstraint, NodeId, ParentConstraint, PathConstraint,
 };
 
+#[allow(dead_code)]
 pub fn draw_constraints_panel(
     ui: &mut egui::Ui,
     state: &mut AppState,

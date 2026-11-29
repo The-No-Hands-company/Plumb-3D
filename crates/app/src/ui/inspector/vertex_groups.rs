@@ -2,6 +2,7 @@ use crate::state::AppState;
 use crate::ui::actions::UiActions;
 use graph_engine::{NodeData, NodeId};
 
+#[allow(dead_code)]
 pub fn draw_vertex_groups_panel(
     ui: &mut egui::Ui,
     state: &mut AppState,

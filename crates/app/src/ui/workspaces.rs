@@ -17,16 +17,15 @@ pub enum StudioDomain {
 }
 
 impl StudioDomain {
-    pub const ALL: [StudioDomain; 3] = [
+    pub const ALL: [StudioDomain; 2] = [
         Self::HardSurfaceCad,
-        Self::Animation,
         Self::CompleteSuite,
     ];
 
     pub fn label(&self) -> &'static str {
         match self {
             Self::HardSurfaceCad => "Hard-Surface & CAD",
-            Self::Animation => "Animation & Rigging",
+            Self::Animation => "Animation & Rigging (v3.0 Preview)",
             Self::Sculpting => "Digital Sculpting (v2.0 Preview)",
             Self::CompleteSuite => "Complete Suite",
         }
@@ -42,7 +41,6 @@ impl StudioDomain {
                 WorkspaceTemplate::General,
             ],
             Self::Animation => &[
-                WorkspaceTemplate::Animation,
                 WorkspaceTemplate::LookDev,
                 WorkspaceTemplate::General,
             ],
@@ -57,7 +55,7 @@ impl StudioDomain {
     pub fn default_workspace(&self) -> WorkspaceTemplate {
         match self {
             Self::HardSurfaceCad => WorkspaceTemplate::HardSurface,
-            Self::Animation => WorkspaceTemplate::Animation,
+            Self::Animation => WorkspaceTemplate::General,
             Self::Sculpting => WorkspaceTemplate::General,
             Self::CompleteSuite => WorkspaceTemplate::HardSurface,
         }
@@ -94,13 +92,12 @@ pub enum WorkspaceTemplate {
 }
 
 impl WorkspaceTemplate {
-    pub const ALL: [WorkspaceTemplate; 6] = [
+    pub const ALL: [WorkspaceTemplate; 5] = [
         Self::General,
         Self::HardSurface,
         Self::CadPrecision,
         Self::UvRetopo,
         Self::LookDev,
-        Self::Animation,
     ];
 
     pub fn label(&self) -> &'static str {
@@ -127,7 +124,9 @@ impl WorkspaceTemplate {
             }
             Self::UvRetopo => "Side-by-side UV unwrapping, seam tagging, and retopology",
             Self::LookDev => "Physically-based materials, lighting lookdev, and path tracing",
-            Self::Animation => "Keyframing, timeline transport, dope sheet, and curve graphs",
+            Self::Animation => {
+                "Keyframing, timeline transport, dope sheet (Decoupling for v3.0: The Animator)"
+            }
         }
     }
 }
@@ -135,9 +134,8 @@ impl WorkspaceTemplate {
 /// Applies a declarative workspace template to the active application state.
 pub fn apply_workspace(state: &mut AppState, workspace: WorkspaceTemplate) {
     state.current_workspace = workspace;
-    if workspace != WorkspaceTemplate::Animation
-        && (state.inspector_tab == InspectorTab::Constraints
-            || state.inspector_tab == InspectorTab::Physics)
+    if state.inspector_tab == InspectorTab::Constraints
+        || state.inspector_tab == InspectorTab::Physics
     {
         state.inspector_tab = InspectorTab::Transform;
     }
@@ -225,7 +223,7 @@ pub fn apply_workspace(state: &mut AppState, workspace: WorkspaceTemplate) {
             state.show_inspector = true;
             state.show_left_toolbar = true;
             state.inspector_tab = InspectorTab::Transform;
-            state.timeline_expanded = true;
+            state.timeline_expanded = false;
             state.show_uv_editor = false;
             state.show_node_editor = false;
         }
@@ -306,7 +304,7 @@ mod tests {
 
     #[test]
     fn test_studio_domain_metadata() {
-        assert_eq!(StudioDomain::ALL.len(), 3);
+        assert_eq!(StudioDomain::ALL.len(), 2);
         for d in StudioDomain::ALL {
             assert!(!d.label().is_empty());
             assert!(!d.workspaces().is_empty());
@@ -315,7 +313,7 @@ mod tests {
 
     #[test]
     fn test_workspace_template_metadata() {
-        assert_eq!(WorkspaceTemplate::ALL.len(), 6);
+        assert_eq!(WorkspaceTemplate::ALL.len(), 5);
         for w in WorkspaceTemplate::ALL {
             assert!(!w.label().is_empty());
             assert!(!w.tooltip().is_empty());

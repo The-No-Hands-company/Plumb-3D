@@ -335,27 +335,6 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                     state.inspector_tab = crate::types::InspectorTab::Tools;
                 }
             }
-
-            if state.current_workspace == WorkspaceTemplate::Animation {
-                if ui
-                    .selectable_label(
-                        state.inspector_tab == crate::types::InspectorTab::Constraints,
-                        "Rigging",
-                    )
-                    .clicked()
-                {
-                    state.inspector_tab = crate::types::InspectorTab::Constraints;
-                }
-                if ui
-                    .selectable_label(
-                        state.inspector_tab == crate::types::InspectorTab::Physics,
-                        "Physics",
-                    )
-                    .clicked()
-                {
-                    state.inspector_tab = crate::types::InspectorTab::Physics;
-                }
-            }
         });
         ui.separator();
 
@@ -408,14 +387,9 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                     }
                     draw_mesh_tools_panel(ui, state, actions, sel_id);
                 }
-                crate::types::InspectorTab::Constraints => {
-                    draw_vertex_groups_panel(ui, state, actions, sel_id);
-                    draw_constraints_panel(ui, state, actions, sel_id);
-                }
-                crate::types::InspectorTab::Physics => {
-                    draw_physics_panel(ui, state, sel_id);
-                    ui.separator();
-                    draw_motion_panel(ui, state);
+                crate::types::InspectorTab::Constraints | crate::types::InspectorTab::Physics => {
+                    // Decoupled for v3.0 (The Animator) and v5.0 (The Simulator)
+                    draw_transform_panel(ui, state, sel_id);
                 }
                 crate::types::InspectorTab::Assembly => {
                     draw_assembly_panel(ui, state, actions, Some(sel_id));

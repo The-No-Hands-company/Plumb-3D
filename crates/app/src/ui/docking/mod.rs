@@ -30,12 +30,11 @@ impl Default for AppDockState {
                 .main_surface_mut()
                 .split_right(center, 0.75, vec![DockTab::Inspector]);
 
-        // Split below center pane: Timeline, Geometry Nodes, UV Editor, Console
+        // Split below center pane: Geometry Nodes, UV Editor, Console
         dock_state.main_surface_mut().split_below(
             center_pane,
             0.70,
             vec![
-                DockTab::Timeline,
                 DockTab::NodeEditor,
                 DockTab::UvEditor,
                 DockTab::ScriptConsole,
