@@ -487,4 +487,35 @@ pub const SCENE_COMMANDS: &[PaletteItem] = &[
             state.set_status_message("Switched to Design Table CSV Import");
         }),
     },
+    // --- Generative Design & Topology Optimization ---
+    PaletteItem {
+        name: "Generative: SIMP Topology Optimization",
+        category: "Generative",
+        shortcut: "Inspector > Generative",
+        keywords: &["generative", "topology optimization", "simp", "compliance", "lightweight", "weight reduction"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::Generative;
+            state.set_status_message("Switched to Generative Design Inspector");
+        }),
+    },
+    PaletteItem {
+        name: "Generative: Extract Organic Solid Mesh",
+        category: "Generative",
+        shortcut: "Inspector > Generative",
+        keywords: &["reconstruct", "organic", "solid", "iso-surface", "smooth", "bracket"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::Generative;
+            state.set_status_message("Switched to Generative Solid Mesh Extraction");
+        }),
+    },
+    PaletteItem {
+        name: "Generative: Extract Organic Lattice Struts",
+        category: "Generative",
+        shortcut: "Inspector > Generative",
+        keywords: &["lattice", "infill", "struts", "gyroid", "porous", "lightweight"],
+        action: PaletteAction::TriggerAction(|state, _| {
+            state.inspector_tab = crate::types::InspectorTab::Generative;
+            state.set_status_message("Switched to Generative Lattice Extraction");
+        }),
+    },
 ];

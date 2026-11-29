@@ -4,6 +4,29 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.15.0] - 2026-11-29 - Generative Design & SIMP Topology Optimization
+
+### Added
+- **SIMP (Solid Isotropic Material with Penalization) Engine**:
+  - Compliance minimization optimizer $\min c(\boldsymbol{\rho}) = \mathbf{U}^T \mathbf{K} \mathbf{U}$ subject to global volume fraction constraints $V(\boldsymbol{\rho}) \le V_f$.
+  - Continuous penalization power interpolation $E_e(\rho_e) = E_{min} + \rho_e^p (E_0 - E_{min})$ driving intermediate pseudo-densities towards binary $0$ (void) and $1$ (solid).
+  - Optimality Criteria (OC) update scheme with move limits and bisection search for the Lagrange volume multiplier $\lambda$.
+  - Preconditioned Conjugate Gradient (PCG) linear elasticity solver for large sparse finite element systems.
+- **Mesh-Independent Spatial Sensitivity Convolution Filter**:
+  - Spatial neighbor weighting $H_{ei} = \max(0, R_{min} - \|\mathbf{x}_e - \mathbf{x}_i\|)$ enforcing minimum geometric member size and eliminating numerical checkerboard instabilities.
+- **Preserve Non-Design Keep-In Regions**:
+  - Support for fixed mounting anchors, load introduction bosses, and non-design boundary zones clamped to 100% solid density ($\rho_e = 1.0$).
+- **Organic Boundary Surface Reconstruction & Lattice Generator**:
+  - Watertight 2-manifold BMesh HalfEdge boundary surface extraction from tetrahedral density fields.
+  - Multi-iteration Laplacian surface smoothing rounding discrete tetrahedral faceting into organic, biomimetic cast/machined forms.
+  - Porous organic lattice strut network generation within intermediate stress-transition density regimes ($\rho \in [\rho_{void}, \rho_{solid}]$).
+- **Interactive Generative Design Inspector Panel & Commands**:
+  - Dedicated **Generative** Inspector tab with target volume fraction slider ($10\% - 80\%$), SIMP power ($p$), filter radius ($R_{min}$), max iterations, and material presets.
+  - Live convergence readouts: Initial vs Final Compliance, Achieved Volume Fraction, Mass Reduction percentage, and step count.
+  - 1-click "Extract Optimized Solid Mesh" and "Extract Organic Lattice Struts" scene spawners.
+  - Undoable commands: `RunTopologyOptimizationCommand` and `ExtractGenerativeMeshCommand`.
+  - Command Palette actions for instant generative design workflows.
+
 ## [1.14.0] - 2026-11-28 - Parametric Design Tables & Global Expression Variables
 
 ### Added

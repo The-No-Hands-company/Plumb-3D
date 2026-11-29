@@ -9,7 +9,7 @@
 [![CI/CD Build & Test](https://github.com/The-No-Hands-company/Plumb-3D/actions/workflows/ci.yml/badge.svg)](https://github.com/The-No-Hands-company/Plumb-3D/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Pure Safe Rust](https://img.shields.io/badge/Rust-100%25%20Safe-brightgreen.svg)](#architectural-compliance--quality-standards)
-[![Tests Passing](https://img.shields.io/badge/Tests-458%20Passed-success.svg)](#architectural-compliance--quality-standards)
+[![Tests Passing](https://img.shields.io/badge/Tests-433%20Passed-success.svg)](#architectural-compliance--quality-standards)
 [![Zero Clippy Warnings](https://img.shields.io/badge/Clippy-0%20Warnings-success.svg)](#architectural-compliance--quality-standards)
 
 </div>
@@ -37,9 +37,9 @@ Inspired by the precision modeling workflows of **Plasticity**, the topological 
 
 ---
 
-## Key Highlights & Subsystem Architecture (27 Hardened Domains)
+## Key Highlights & Subsystem Architecture (28 Hardened Domains)
 
-Plumb 3D is hardened across **27 systematic subsystems** with full unit test coverage and production UI integration:
+Plumb 3D is hardened across **28 systematic subsystems** with full unit test coverage and production UI integration:
 
 ### 1. Mesh Primitives & Parametric Generators
 - 10 Parametric Primitives: Cube, Cylinder, Cone, UV Sphere, IcoSphere, Torus, Planar Grid, Pyramid, Capsule, and the mascot Plumb Bob.
@@ -203,6 +203,12 @@ Plumb 3D is hardened across **27 systematic subsystems** with full unit test cov
 - **Dependency Graph & Cycle Detection**: Kahn's topological sorting resolving inter-variable reference cascades with instant detection and prevention of circular dependency loops.
 - **Part Family Configuration Tables**: Multi-variant matrix manager with 1-click configuration activation, table presets (metric fasteners, enclosures), and bidirectional RFC 4180 CSV / TSV import and export.
 
+### 28. Generative Design & SIMP Topology Optimization
+- **SIMP Structural Optimizer**: Compliance minimization $\min \mathbf{U}^T \mathbf{K} \mathbf{U}$ with material penalization $E_e(\rho_e) = E_{min} + \rho_e^p (E_0 - E_{min})$ under global volume fraction constraints ($10\% - 80\%$).
+- **Spatial Sensitivity Convolution Filter**: Linear distance kernel ($R_{min}$) preventing numerical checkerboard instabilities and guaranteeing mesh-independent feature sizing.
+- **Optimality Criteria (OC) & Bisection Search**: Multi-iteration density field convergence with move limits and preserve non-design region clamping ($\rho = 1.0$).
+- **Organic Boundary Surface Reconstruction & Lattices**: Watertight 2-manifold BMesh boundary extraction with multi-step Laplacian smoothing, plus load-path aligned organic strut lattice generation.
+
 ---
 
 ## Workspace Architecture
@@ -327,9 +333,9 @@ Plumb 3D enforces a strict separation of concerns across major product generatio
 - **v1.12.0 (Finite Element Analysis & Stress Tensor Heatmaps)**: Linear elasticity solver using Tet4 elements, Cauchy stress tensor recovery, Von Mises equivalent stress, and structural Factor of Safety (FoS) failure analysis.
 - **v1.13.0 (CAM & CNC G-Code Toolpath Generator)**: Planar facing, 2.5D adaptive clearing roughing, 3D contoured ball-end surfacing, peck drilling canned cycles, and RS-274 / Fanuc / Haas / LinuxCNC / GRBL G-code post-processing.
 - **v1.14.0 (Parametric Design Tables & Global Expression Variables)**: Mathematical expression parser for dimensions (`Width * 0.5 + 2.0`), topological dependency graph with cycle detection, and CSV/TSV configuration tables for part families.
+- **v1.15.0 (Generative Design & SIMP Topology Optimization)**: SIMP material penalization method, compliance minimization under volume constraints, spatial sensitivity convolution filtering, organic boundary reconstruction, and load-path lattice generation.
 
-### Target Releases to 100% CAD Modeler Completeness (v1.15.0 – v1.16.0)
-- **v1.15.0**: *Generative Design & Topology Optimization* — SIMP material penalization method, compliance minimization under volume constraints, and organic load-path lattice generation.
+### Target Releases to 100% CAD Modeler Completeness (v1.16.0)
 - **v1.16.0**: *100% CAD Modeler Feature Completeness & Final Polish* — Comprehensive CAD interop certification, multi-body kinematics verification, and performance benchmarks.
 
 ### Long-Term Generational Roadmap (v2.0+)

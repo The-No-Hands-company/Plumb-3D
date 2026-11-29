@@ -517,3 +517,32 @@ Accessed via the **Variables** tab in the Inspector or the Command Palette (`F3`
 - **Built-in Presets**:
   - Quick-load Metric Fastener Tables (M3–M10 standard thread pitches, head diameters, and heights).
   - Enclosure Box Families (parametric electronic enclosure dimensions).
+
+## 27. Generative Design & SIMP Topology Optimization
+
+Accessed via the **Generative** tab in the Inspector or the Command Palette (`F3`):
+
+### 1. Mathematical Formulation & SIMP Method
+- **Objective Function**:
+  - Compliance minimization: $\min_{\boldsymbol{\rho}} c(\boldsymbol{\rho}) = \mathbf{U}^T \mathbf{K}(\boldsymbol{\rho}) \mathbf{U} = \sum_{e=1}^{N_e} (E_{min} + \rho_e^p (E_0 - E_{min})) \mathbf{u}_e^T \mathbf{k}_0 \mathbf{u}_e$.
+- **Volume Fraction Constraint**:
+  - Target solid volume fraction: $\frac{\sum_e \rho_e v_e}{\sum_e v_e} \le V_f$ (e.g. $V_f = 0.40$ reduces part weight by 60%).
+- **Material Penalization ($p$)**:
+  - Penalizes intermediate densities ($p = 3.0$) so that intermediate values become mechanically inefficient, forcing elements to converge towards true solid ($\rho = 1.0$) or void ($\rho = 0.001$).
+- **Optimality Criteria (OC) Update**:
+  - Sensitivities: $\frac{\partial c}{\partial \rho_e} = -p \rho_e^{p-1} (E_0 - E_{min}) \mathbf{u}_e^T \mathbf{k}_0 \mathbf{u}_e$.
+  - Bisection root-finding on the Lagrange multiplier $\lambda$ combined with move limits ($m = 0.20$) to guarantee numerical stability.
+
+### 2. Sensitivity Filtering & Non-Design Preserves
+- **Mesh-Independent Convolution Filter**:
+  - Eliminates checkerboard patterns and mesh-size dependency using spatial distance weighting:
+    $$\widehat{\frac{\partial c}{\partial \rho_e}} = \frac{1}{\rho_e \sum_i H_{ei}} \sum_i H_{ei} \rho_i \frac{\partial c}{\partial \rho_i}, \quad H_{ei} = \max(0, R_{min} - \|\mathbf{x}_e - \mathbf{x}_i\|)$$
+- **Preserve Non-Design Regions**:
+  - Preserves critical functional mounting bosses, fastener holes, bearing seats, and load introduction points by clamping their element densities to $100\%$ solid ($\rho = 1.0$).
+
+### 3. Reconstruction & Organic Lattice Infill
+- **Organic Boundary Surface Extraction**:
+  - Watertight 2-manifold BMesh HalfEdge boundary surface extraction using density cutoff thresholding ($\rho \ge \rho_{threshold}$).
+  - Multi-iteration Laplacian smoothing converting discrete tetrahedral faceting into flowing, biomimetic cast/additive contours.
+- **Load-Path Aligned Lattice Struts**:
+  - Generates organic porous lattice networks within intermediate density regions ($\rho_{void} \le \rho \le \rho_{solid}$) for ultra-lightweight aerospace cores.

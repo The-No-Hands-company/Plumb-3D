@@ -59,5 +59,6 @@ The geometric kernel is organized into modular mathematical engines:
 | `fea/` | Finite element linear elasticity solver, 4-node tetrahedral (Tet4) formulation, material models, Cauchy stress recovery, Von Mises yield criteria, and Factor of Safety (FoS). |
 | `cam/` | CAM & CNC toolpath generation: Flat/Ball/Bull/Chamfer/Drill tooling, speeds & feeds physics ($V_c, f_z$), 2.5D facing, adaptive clearing, 3D contoured surfacing, peck drilling canned cycles, and RS-274 / Fanuc / Haas / LinuxCNC / GRBL post-processor. |
 | `design_table/` | Parametric design tables & expression variables: Recursive descent formula parser, unit conversions, topological dependency evaluation, cycle detection, configuration families, and CSV/TSV interchange. |
+| `generative/` | Generative design & SIMP topology optimization: Compliance minimization, volume fraction constraints, spatial sensitivity convolution filtering, organic boundary reconstruction, and load-path lattice infill. |
 | `io/` | Universal CAD and DCC interop: ISO 10303-21 STEP, ANSI/USAF IGES 5.3, native glTF 2.0 / GLB, USDA, native binary `.plmb` container, OBJ, STL, and PLY. |
 | `modifiers/` | Non-destructive 16-modifier stack: Bevel, Solidify, Mirror, Array, Boolean (BSP), Subdivide, Displace, Shrinkwrap, Curve, Lattice, Remesh, and Weighted Normals. |

@@ -23,6 +23,7 @@ pub mod drafting;
 pub mod fea;
 pub mod fluid_sph;
 pub mod gaussian_splat;
+pub mod generative;
 pub mod groom;
 pub mod io;
 pub mod kitbash;
@@ -85,6 +86,10 @@ pub use fea::{
 };
 pub use fluid_sph::{FluidParticle, SphFluidSimulator, SphSettings};
 pub use gaussian_splat::{GaussianCloud, GaussianSplat};
+pub use generative::{
+    FilterNeighbor, GenerativeReconstructor, LatticeConfig, LatticeType, OptimizationStepRecord,
+    SimpOptimizer, SpatialSensitivityFilter, TopologyOptimizationConfig, TopologyOptimizationReport,
+};
 pub use groom::{GroomBrush, GroomSettings, GroomSystem, HairGuide, HairStrand};
 pub use io::{PlmbMetadata, PlmbVersion, PLMB_MAGIC};
 pub use kitbash::{Kitbash, KitbashHardwareType};
