@@ -622,5 +622,6 @@ pub static COMMAND_LIST: std::sync::LazyLock<Vec<PaletteItem>> = std::sync::Lazy
     list.extend_from_slice(super::items_fracture::FRACTURE_COMMANDS);
     list.extend_from_slice(super::items_radial::RADIAL_COMMANDS);
     list.extend_from_slice(super::items_vdb::VDB_COMMANDS);
+    list.extend_from_slice(super::items_differential::DIFFERENTIAL_COMMANDS);
     list
 });

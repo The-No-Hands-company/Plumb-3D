@@ -4,6 +4,36 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.26.0] - 2026-11-29 - Discrete Differential Geometry, Cotangent-Laplacian & Keenan Crane Geodesic Heat Method
+
+### Added
+- **Discrete Differential Geometry (DDG) Mathematical Core (`geo-kernel/src/differential/`)**:
+  - `CotangentWeights`: Accurate discrete Laplace-Beltrami operator evaluation with edge cotangent weights:
+    $$w_{ij} = \frac{1}{2}(\cot \alpha_{ij} + \cot \beta_{ij})$$
+  - Positive-definite lumped Voronoi / barycentric mass matrix $M_i = \frac{1}{3} \sum_{f \in \text{star}(i)} \text{Area}(f)$.
+  - `SparseSymMatrix`: High-performance sparse symmetric matrix storage with built-in Jacobi Preconditioned Conjugate Gradient (PCG) linear solver.
+- **Keenan Crane's Geodesic Heat Method (`GeodesicHeatSolver`)**:
+  - Exact curved-surface geodesic distance computation (Crane, Weischedel, Wardetzky 2013) on arbitrary 2-manifold triangle meshes:
+    - Heat diffusion step: $(M - t L) \mathbf{u} = \boldsymbol{\delta}_s$ with diffusion time step $t = m \cdot h^2$ (mean edge length $h$).
+    - Vector field gradient step: evaluates $\nabla u = \frac{1}{2 A} \mathbf{n} \times \sum u_k \mathbf{e}_k$ on each face and normalizes $\mathbf{X} = -\frac{\nabla u}{\|\nabla u\|}$.
+    - Divergence Poisson step: $-L \phi = \nabla \cdot \mathbf{X}$ recovering exact Euclidean surface distances $\phi(\mathbf{x})$.
+  - Single-source and multi-source geodesic distance queries with automatic source zero-pinning.
+  - 3D geodesic contour isoline extraction (`extract_isolines`) slicing equidistant distance intervals into 3D polyline segments.
+- **Harmonic Field Parameterization & Mean Curvature Flow (`HarmonicFieldSolver`, `MeanCurvatureFlow`)**:
+  - Dirichlet boundary problem solver: solves $\Delta \phi = 0$ between arbitrary boundary sets A and B, producing smooth harmonic coordinates $\phi \in [0.0, 1.0]$.
+  - Discrete Mean Curvature Flow surface smoother: evaluates mean curvature normals $H \mathbf{n} = \frac{1}{2 M_i} \sum w_{ij} (\mathbf{p}_i - \mathbf{p}_j)$ and attenuates high-frequency surface noise while preserving mesh volume and centroid variance.
+- **Studio Application & UI Integration (`app`)**:
+  - `GeodesicHeatCommand` & `MeanCurvatureSmoothCommand` with full transactional undo/redo and scene graph integration.
+  - Dedicated **Differential Geometry (DDG)** Inspector panel (`InspectorTab::Differential`):
+    - Geodesic Heat Method controls: time factor slider, isoline spacing slider, "Compute Geodesic Distances" button.
+    - Live geodesic telemetry: min distance, max distance, mean edge length, and isoline segment count.
+    - Mean Curvature Flow smoothing controls: iteration count, lambda step size $\lambda$, volume preservation toggle, and 1-click smoothing button.
+    - Harmonic scalar field solver button (Pole A to Pole B) with automatic DCC heatmap visualization.
+  - Omnipresent Command Palette shortcuts:
+    - `Differential: Open Differential Geometry & Geodesic Inspector` (`Alt+D G`).
+    - `Differential: Compute Geodesic Distance from Active Selection` (`Shift+Alt+D`).
+    - `Differential: Apply Mean Curvature Flow Smoothing`.
+
 ## [1.25.0] - 2026-11-29 - OpenVDB Sparse Volumetric Grid Modeling, NanoVDB GPU Layout & Level Set CSG
 
 ### Added

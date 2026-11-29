@@ -21,6 +21,7 @@ pub mod corner_table;
 pub mod decimate;
 pub mod design_table;
 pub mod diagnostics;
+pub mod differential;
 pub mod drafting;
 pub mod fea;
 pub mod fluid_sph;
@@ -88,6 +89,10 @@ pub use design_table::{
 pub use diagnostics::{
     ContinuityClass, CurvatureColorMap, CurvatureNeedle, SeamContinuityReport,
     SurfaceCurvatureSample,
+};
+pub use differential::{
+    CotangentWeights, GeodesicDistanceResult, GeodesicHeatSolver, HarmonicFieldSolver,
+    MeanCurvatureFlow, SparseSymMatrix,
 };
 pub use drafting::{
     CenterMark, DiameterDimension, DrawingSheet, DrawingView, FeatureControlFrame,

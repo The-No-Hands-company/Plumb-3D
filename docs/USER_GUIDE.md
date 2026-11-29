@@ -875,6 +875,43 @@ Accessed via the **OpenVDB** tab in the Inspector panel or the Command Palette (
 - **Standardized Serialization**:
   - Full binary export and import via `to_bytes` and `from_bytes` matching Ken Museth's NanoVDB standard format.
 
+## 37. Discrete Differential Geometry (DDG), Cotangent-Laplacian & Keenan Crane Geodesic Heat Method
+
+Accessed via the **DDG** tab in the Inspector panel or the Command Palette (`F3 > Differential`, `Alt+D G`, or `Shift+Alt+D`):
+
+### 1. Discrete Cotangent-Laplacian Operator & Lumped Mass Matrix
+- **Cotangent Angle Weight Formulation**:
+  - Implements the standard discrete Laplace-Beltrami operator $L$ on triangle meshes:
+    $$w_{ij} = \frac{1}{2}(\cot \alpha_{ij} + \cot \beta_{ij})$$
+  - Handles boundary edges with single-sided incident angles and clamps weights to non-negative values to prevent non-physical negative heat flow on obtuse triangles.
+- **Positive-Definite Lumped Mass Matrix ($M$)**:
+  - Computes diagonal barycentric dual-cell masses:
+    $$M_i = \frac{1}{3} \sum_{f \in \text{star}(i)} \text{Area}(f)$$
+  - Unconditionally positive and diagonal, enabling preconditioning for iterative solvers.
+- **Jacobi-Preconditioned Conjugate Gradient (PCG)**:
+  - Custom pure-safe Rust sparse symmetric matrix solver (`SparseSymMatrix`) solving $A \mathbf{x} = \mathbf{b}$ in linear $O(N)$ time per iteration without external BLAS/LAPACK C dependencies.
+
+### 2. Keenan Crane's Geodesic Heat Method (`GeodesicHeatSolver`)
+- **Exact Curved-Surface Geodesic Distances**:
+  - Implements Crane, Weischedel, and Wardetzky's 2013 Heat Method for geodesic distance evaluation:
+    1. **Heat Diffusion**: Solves $(M - t L) \mathbf{u} = \boldsymbol{\delta}_s$ with diffusion time $t = m \cdot h^2$ where $h$ is average edge length.
+    2. **Vector Field Normalization**: Evaluates the temperature gradient on each face:
+       $$\nabla u = \frac{1}{2 A} \mathbf{n} \times [ u_0 \mathbf{e}_{12} + u_1 \mathbf{e}_{20} + u_2 \mathbf{e}_{01} ]$$
+       and normalizes $\mathbf{X} = -\frac{\nabla u}{\|\nabla u\|}$.
+    3. **Poisson Reconstruction**: Solves $-L \phi = \nabla \cdot \mathbf{X}$ with pinned source Dirichlet constraints to recover the exact surface distance $\phi(\mathbf{x}) \ge 0$.
+- **Geodesic Isoline Contour Extraction**:
+  - `extract_isolines`: Slices the distance field $\phi$ at equidistant intervals into 3D line segment polylines for visualization and contour-guided modeling.
+
+### 3. Harmonic Field Parameterization & Mean Curvature Flow
+- **Dirichlet Harmonic Scalar Fields (`HarmonicFieldSolver`)**:
+  - Solves $\Delta \phi = 0$ between boundary sets A and B with Dirichlet boundary constraints $\phi(A) = 0, \phi(B) = 1$.
+  - Essential foundation for smooth organic surface parameterization and v2.0 skeletal bone weight skinning.
+- **Mean Curvature Flow Surface Smoothing (`MeanCurvatureFlow`)**:
+  - Displaces vertices along discrete mean curvature normal vectors:
+    $$H \mathbf{n}_i = \frac{1}{2 M_i} \sum_{j \in N(i)} w_{ij} (\mathbf{p}_i - \mathbf{p}_j)$$
+  - Attenuates high-frequency surface noise while preserving bounding volume and centroid variance.
+
+
 
 
 

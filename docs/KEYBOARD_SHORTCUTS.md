@@ -135,4 +135,7 @@ This document provides a comprehensive index of all default keyboard shortcuts, 
 | `Inspector > OpenVDB` | **OpenVDB Sparse Volumetrics** | Hierarchical 8x8x8 leaf brick grid, narrow-band level set CSG, smooth Booleans, morphological filters, NanoVDB (.nvdb) GPU export. |
 | `Alt + V B` | **Open OpenVDB Inspector** | Switch to the OpenVDB Volumetrics Inspector panel. |
 | `Shift + Alt + V` | **Level Set Remesh** | Voxelize active mesh into OpenVDB narrow-band level set and extract smooth isosurface. |
+| `Inspector > DDG` | **Differential Geometry & Geodesic** | Keenan Crane Heat Method, exact surface geodesics, Cotangent-Laplacian, Mean Curvature Flow, harmonic fields. |
+| `Alt + D G` | **Open DDG Inspector** | Switch to the Differential Geometry (DDG) Inspector panel. |
+| `Shift + Alt + D` | **Compute Geodesic Distances** | Solve Keenan Crane Geodesic Heat Method from active selection. |
 | `Inspector > Diagnostics` | **Class-A Diagnostics** | Dynamic Zebra reflection striping, Gaussian & Mean curvature heatmaps, porcupine curvature combs. |

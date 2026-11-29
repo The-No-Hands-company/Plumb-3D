@@ -4,6 +4,7 @@ mod cam;
 mod constraints;
 mod corner_table;
 mod design_table;
+mod differential;
 mod drafting;
 mod fea;
 mod fracture;
@@ -36,6 +37,7 @@ pub use cam::draw_cam_panel;
 pub use constraints::draw_constraints_panel;
 pub use corner_table::draw_corner_table_panel;
 pub use design_table::draw_design_table_panel;
+pub use differential::draw_differential_panel;
 pub use drafting::draw_drafting_panel;
 pub use fea::draw_fea_panel;
 pub use fracture::draw_fracture_panel;
@@ -316,6 +318,16 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 state.inspector_tab = crate::types::InspectorTab::Meshlet;
             }
 
+            if ui
+                .selectable_label(
+                    state.inspector_tab == crate::types::InspectorTab::Differential,
+                    "DDG",
+                )
+                .clicked()
+            {
+                state.inspector_tab = crate::types::InspectorTab::Differential;
+            }
+
             if state.current_workspace != WorkspaceTemplate::Animation {
                 let tool_label = match state.current_workspace {
                     WorkspaceTemplate::Sculpting => "Brushes",
@@ -483,6 +495,9 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 crate::types::InspectorTab::OpenVdb => {
                     draw_volumetrics_panel(ui, state);
                 }
+                crate::types::InspectorTab::Differential => {
+                    draw_differential_panel(ui, state, actions, Some(sel_id));
+                }
             });
     } else if state.inspector_tab == crate::types::InspectorTab::Assembly {
         egui::ScrollArea::vertical()
@@ -589,6 +604,13 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 draw_volumetrics_panel(ui, state);
+            });
+    } else if state.inspector_tab == crate::types::InspectorTab::Differential {
+        let sel = state.selected_node;
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                draw_differential_panel(ui, state, actions, sel);
             });
     } else {
         ui.vertical_centered(|ui| {
