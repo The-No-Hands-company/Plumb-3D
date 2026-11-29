@@ -143,7 +143,13 @@ pub use mold::{
     PartingLoop, PlasticShrinkageMaterial,
 };
 pub use multires::{MultiresLevel, MultiresMesh};
-pub use openvdb::{VdbGrid, VdbLeafBrick, VolumeGenerators, VolumetricSample};
+pub use openvdb::{
+    create_level_set_box, create_level_set_sphere, mesh_to_level_set, vdb_csg_boolean,
+    vdb_dilate, vdb_erode, vdb_smooth_filter, LevelSetConfig, NanoGridBuffer, NanoGridHeader,
+    NanoPackedBrick, VdbBooleanOp, VdbGrid, VdbGridType, VdbLeafBrick, VolumeGenerators,
+    VolumetricSample, BRICK_DIM, BRICK_SIZE, NANOVDB_MAGIC, NANOVDB_VERSION_MAJOR,
+    NANOVDB_VERSION_MINOR,
+};
 pub use operators::{
     bevel::BevelProfile, CableGenerator, CoonsPatchType, CurvatureTensor, CutPoint,
     FieldRemeshSettings, FilletContinuity, FilletMode, NgonMethod, QuadMethod,

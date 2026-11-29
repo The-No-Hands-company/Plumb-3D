@@ -4,6 +4,7 @@ pub mod items_gaussian;
 pub mod items_meshlet;
 pub mod items_radial;
 pub mod items_scene;
+pub mod items_vdb;
 
 use crate::state::AppState;
 use crate::ui::actions::UiActions;

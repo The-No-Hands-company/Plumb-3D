@@ -117,6 +117,7 @@ pub enum InspectorTab {
     Meshlet,
     Fracture,
     Radial,
+    OpenVdb,
 }
 
 /// Recorded parameters of the most recent modeling operation for the interactive "Adjust Last Operation" panel (Blender F9).

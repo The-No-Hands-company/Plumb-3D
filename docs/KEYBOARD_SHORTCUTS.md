@@ -132,4 +132,7 @@ This document provides a comprehensive index of all default keyboard shortcuts, 
 | `Inspector > Radial` | **Radial-Edge & Non-Manifold** | Weiler non-manifold radial-edge inspection, wire edge analysis, manifold shell splitting, Baumgart winged-edge. |
 | `Alt + R E` | **Open Radial Inspector** | Switch to the Weiler Radial-Edge Inspector panel. |
 | `Shift + Alt + R` | **Audit Non-Manifold Edges** | Run Weiler topological audit classifying manifold, boundary, non-manifold, and wire edges. |
+| `Inspector > OpenVDB` | **OpenVDB Sparse Volumetrics** | Hierarchical 8x8x8 leaf brick grid, narrow-band level set CSG, smooth Booleans, morphological filters, NanoVDB (.nvdb) GPU export. |
+| `Alt + V B` | **Open OpenVDB Inspector** | Switch to the OpenVDB Volumetrics Inspector panel. |
+| `Shift + Alt + V` | **Level Set Remesh** | Voxelize active mesh into OpenVDB narrow-band level set and extract smooth isosurface. |
 | `Inspector > Diagnostics` | **Class-A Diagnostics** | Dynamic Zebra reflection striping, Gaussian & Mean curvature heatmaps, porcupine curvature combs. |

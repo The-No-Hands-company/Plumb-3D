@@ -4,6 +4,50 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.25.0] - 2026-11-29 - OpenVDB Sparse Volumetric Grid Modeling, NanoVDB GPU Layout & Level Set CSG
+
+### Added
+- **OpenVDB Dynamic Sparse Volumetric Tree Architecture (`geo-kernel`)**:
+  - `VdbGrid` & `VdbLeafBrick`: High-performance sparse voxel grid engine utilizing hierarchical 8×8×8 leaf bricks (512 voxels per brick) storing only active/narrow-band voxels.
+  - Voxel coordinate transforms: Bidirectional mapping between continuous world space ($\mathbb{R}^3$) and integer index space ($\mathbb{Z}^3$) via voxel size $s$ and transform origin.
+  - Trilinear volume sampling (`sample_trilinear`): Continuous $C^0$ interpolation across voxel cells.
+  - Analytical central-difference gradient computation (`compute_gradient`): Evaluates $\nabla \phi = (\frac{\partial \phi}{\partial x}, \frac{\partial \phi}{\partial y}, \frac{\partial \phi}{\partial z})$ for accurate surface normal evaluation.
+  - Analytical signed distance volume generators: `VolumeGenerators::sphere`, `box`, `torus`, and `cylinder`.
+- **Narrow-Band Level Set Signed Distance Field Engine**:
+  - `mesh_to_level_set`: Fast voxelization of arbitrary triangle meshes into signed distance field level sets ($-\gamma \le \phi \le +\gamma$) with user-defined narrow-band half-width $\gamma = n \cdot s$.
+  - Exact point-to-triangle distance evaluation: Clamps distances into narrow bands and tracks interior negative signs with clamped deep interior voxels.
+  - Primitives: `create_level_set_sphere` and `create_level_set_box`.
+- **Level Set CSG Booleans & Morphological Filtering**:
+  - `vdb_csg_boolean`: Robust volumetric Boolean operations bypassing non-manifold B-Rep failure:
+    - **Union**: $\phi_{A \cup B} = \min(\phi_A, \phi_B)$.
+    - **Intersection**: $\phi_{A \cap B} = \max(\phi_A, \phi_B)$.
+    - **Difference**: $\phi_{A \setminus B} = \max(\phi_A, -\phi_B)$.
+    - **Polynomial Smooth Union**: $\phi_{\text{smooth}} = \text{smin}(\phi_A, \phi_B, k)$ using polynomial $C^1$ smooth blending parameter $k$.
+  - Morphological surface filtering:
+    - Dilation (`vdb_dilate`): Surface expansion $\phi' = \phi - r$.
+    - Erosion (`vdb_erode`): Surface retraction $\phi' = \phi + r$.
+    - Spatial Laplacian smoothing (`vdb_smooth_filter`): 6-neighbor spatial diffusion smoothing out high-frequency voxel noise.
+- **Ken Museth's NanoVDB GPU Contiguous Buffer Architecture**:
+  - `NanoGridBuffer`, `NanoGridHeader`, `NanoPackedBrick`: Flattened, self-contained, 32-byte aligned linear byte stream layout matching the industry-standard `.nvdb` specification.
+  - Zero-copy binary serialization (`to_bytes`) and deserialization (`from_bytes`) with standard magic numbers (`0x30424456` "NVDB") and grid metadata.
+  - Fast $O(\log N)$ binary search voxel sampling directly over packed memory buffers without dynamic pointer dereferencing or hash lookups.
+- **High-Fidelity Isosurface Polygonization**:
+  - `extract_isosurface`: Adaptive Marching Cubes extracting zero-crossing level set surfaces ($\phi = 0$) with linear edge interpolation and analytical gradient surface normals.
+- **Studio Application & UI Integration (`app`)**:
+  - `VdbBooleanCommand` & `VdbRemeshCommand`: Full undo/redo integration for level set remeshing and volumetric CSG.
+  - Dedicated **OpenVDB** Inspector tab (`InspectorTab::OpenVdb`):
+    - Real-time active voxel count, leaf brick memory usage, and memory efficiency telemetry.
+    - CSG Boolean mode selector (Union, Intersection, Difference, Smooth Union) and blend radius $k$.
+    - Level set remeshing controls with voxel size and narrow-band half-width controls.
+    - Morphological filtering controls (Dilation, Erosion, Laplacian Smoothing).
+    - NanoVDB `.nvdb` binary export action.
+  - Omnipresent Command Palette shortcuts:
+    - `OpenVDB: Open OpenVDB Volumetrics Inspector` (`Alt+V B`).
+    - `OpenVDB: Level Set Remesh Selected Mesh` (`Shift+Alt+V`).
+    - `OpenVDB: Volumetric CSG Union`.
+    - `OpenVDB: Volumetric CSG Difference`.
+    - `OpenVDB: Export to NanoVDB Contiguous Buffer (.nvdb)`.
+
 ## [1.24.0] - 2026-11-29 - Weiler Non-Manifold Radial-Edge & Winged-Edge Topological Kernel
 
 ### Added

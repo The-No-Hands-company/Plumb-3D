@@ -480,6 +480,9 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 crate::types::InspectorTab::Radial => {
                     draw_radial_panel(ui, state, actions, Some(sel_id));
                 }
+                crate::types::InspectorTab::OpenVdb => {
+                    draw_volumetrics_panel(ui, state);
+                }
             });
     } else if state.inspector_tab == crate::types::InspectorTab::Assembly {
         egui::ScrollArea::vertical()
@@ -580,6 +583,12 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 draw_radial_panel(ui, state, actions, sel);
+            });
+    } else if state.inspector_tab == crate::types::InspectorTab::OpenVdb {
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                draw_volumetrics_panel(ui, state);
             });
     } else {
         ui.vertical_centered(|ui| {

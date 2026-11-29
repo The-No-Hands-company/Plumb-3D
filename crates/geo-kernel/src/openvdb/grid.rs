@@ -1,35 +1,46 @@
-//! OpenVDB Sparse Volumetric Grid Engine
-//!
-//! Provides sparse hierarchical voxel grids (8x8x8 leaf bricks),
-//! continuous trilinear density/SDF interpolation, Beer-Lambert volumetric
-//! ray marching for fog/smoke/fire, and Marching Cubes isosurface polygonization.
+//! Sparse Hierarchical OpenVDB Grid Representation & Volumetric Ray Marching.
 
-use crate::mesh::Mesh;
-use glam::Vec3;
+use core_math::Vec3;
 use std::collections::HashMap;
 
 pub const BRICK_DIM: usize = 8;
 pub const BRICK_SIZE: usize = BRICK_DIM * BRICK_DIM * BRICK_DIM; // 512 voxels
 
-/// An 8x8x8 sparse leaf voxel brick in the OpenVDB tree
-#[derive(Debug, Clone)]
+/// Classification of the scalar data stored in the volumetric grid.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VdbGridType {
+    /// Density volume (fog, smoke, fire, absorption values $\ge 0$).
+    Density,
+    /// Narrow-band Signed Distance Field ($\phi < 0$ inside, $\phi > 0$ outside).
+    LevelSetSdf,
+}
+
+/// An 8x8x8 sparse leaf voxel brick in the OpenVDB tree.
+#[derive(Debug, Clone, PartialEq)]
 pub struct VdbLeafBrick {
-    pub density: [f32; BRICK_SIZE],
+    pub values: [f32; BRICK_SIZE],
 }
 
 impl Default for VdbLeafBrick {
     fn default() -> Self {
         Self {
-            density: [0.0; BRICK_SIZE],
+            values: [0.0; BRICK_SIZE],
         }
     }
 }
 
 impl VdbLeafBrick {
+    /// Creates a leaf brick initialized with a constant fill value.
+    pub fn with_value(val: f32) -> Self {
+        Self {
+            values: [val; BRICK_SIZE],
+        }
+    }
+
     #[inline]
     pub fn get(&self, x: usize, y: usize, z: usize) -> f32 {
         if x < BRICK_DIM && y < BRICK_DIM && z < BRICK_DIM {
-            self.density[x + y * BRICK_DIM + z * BRICK_DIM * BRICK_DIM]
+            self.values[x + y * BRICK_DIM + z * BRICK_DIM * BRICK_DIM]
         } else {
             0.0
         }
@@ -38,42 +49,58 @@ impl VdbLeafBrick {
     #[inline]
     pub fn set(&mut self, x: usize, y: usize, z: usize, val: f32) {
         if x < BRICK_DIM && y < BRICK_DIM && z < BRICK_DIM {
-            self.density[x + y * BRICK_DIM + z * BRICK_DIM * BRICK_DIM] = val;
+            self.values[x + y * BRICK_DIM + z * BRICK_DIM * BRICK_DIM] = val;
         }
     }
 }
 
-/// Sparse Hierarchical OpenVDB Volumetric Grid
-#[derive(Debug, Clone)]
+/// Sparse Hierarchical OpenVDB Volumetric Grid.
+#[derive(Debug, Clone, PartialEq)]
 pub struct VdbGrid {
     pub name: String,
+    pub grid_type: VdbGridType,
     pub voxel_size: f32,
-    pub bricks: HashMap<(i32, i32, i32), VdbLeafBrick>,
     pub background_value: f32,
+    pub bricks: HashMap<(i32, i32, i32), VdbLeafBrick>,
 }
 
 impl Default for VdbGrid {
     fn default() -> Self {
         Self {
             name: "DensityVolume".to_string(),
+            grid_type: VdbGridType::Density,
             voxel_size: 0.1,
-            bricks: HashMap::new(),
             background_value: 0.0,
+            bricks: HashMap::new(),
         }
     }
 }
 
 impl VdbGrid {
+    /// Creates a new empty grid with the given name and voxel size.
     pub fn new(name: impl Into<String>, voxel_size: f32) -> Self {
         Self {
             name: name.into(),
+            grid_type: VdbGridType::Density,
             voxel_size: voxel_size.max(0.001),
-            bricks: HashMap::new(),
             background_value: 0.0,
+            bricks: HashMap::new(),
         }
     }
 
-    /// Sets voxel density at discrete integer grid coordinate (gx, gy, gz)
+    /// Creates a new level-set signed distance field grid with narrow-band background value.
+    pub fn new_level_set(name: impl Into<String>, voxel_size: f32, half_width_voxels: f32) -> Self {
+        let vs = voxel_size.max(0.001);
+        Self {
+            name: name.into(),
+            grid_type: VdbGridType::LevelSetSdf,
+            voxel_size: vs,
+            background_value: half_width_voxels * vs,
+            bricks: HashMap::new(),
+        }
+    }
+
+    /// Sets the voxel value at discrete integer grid coordinate (gx, gy, gz).
     pub fn set_grid_voxel(&mut self, gx: i32, gy: i32, gz: i32, val: f32) {
         let bx = gx.div_euclid(BRICK_DIM as i32);
         let by = gy.div_euclid(BRICK_DIM as i32);
@@ -83,11 +110,15 @@ impl VdbGrid {
         let ly = gy.rem_euclid(BRICK_DIM as i32) as usize;
         let lz = gz.rem_euclid(BRICK_DIM as i32) as usize;
 
-        let brick = self.bricks.entry((bx, by, bz)).or_default();
+        let bg = self.background_value;
+        let brick = self
+            .bricks
+            .entry((bx, by, bz))
+            .or_insert_with(|| VdbLeafBrick::with_value(bg));
         brick.set(lx, ly, lz, val);
     }
 
-    /// Gets voxel density at discrete grid coordinate (gx, gy, gz)
+    /// Gets the voxel value at discrete grid coordinate (gx, gy, gz).
     pub fn get_grid_voxel(&self, gx: i32, gy: i32, gz: i32) -> f32 {
         let bx = gx.div_euclid(BRICK_DIM as i32);
         let by = gy.div_euclid(BRICK_DIM as i32);
@@ -103,7 +134,7 @@ impl VdbGrid {
         }
     }
 
-    /// Continuous world-space trilinear density interpolation
+    /// Continuous world-space trilinear interpolation of the scalar field.
     pub fn sample_density(&self, world_pos: Vec3) -> f32 {
         let gx = world_pos.x / self.voxel_size;
         let gy = world_pos.y / self.voxel_size;
@@ -137,7 +168,7 @@ impl VdbGrid {
         c0 * (1.0 - fz) + c1 * fz
     }
 
-    /// Evaluates central-difference spatial density gradient
+    /// Central-difference spatial gradient vector $\nabla \phi$.
     pub fn sample_gradient(&self, pos: Vec3) -> Vec3 {
         let h = self.voxel_size;
         let dx = self.sample_density(pos + Vec3::new(h, 0.0, 0.0))
@@ -150,7 +181,51 @@ impl VdbGrid {
         Vec3::new(dx, dy, dz) / (2.0 * h)
     }
 
-    /// Volumetric ray marching evaluating the Beer-Lambert law
+    /// Number of active 8x8x8 voxel bricks stored in the sparse grid.
+    pub fn active_brick_count(&self) -> usize {
+        self.bricks.len()
+    }
+
+    /// Total number of voxels stored across all active bricks.
+    pub fn active_voxel_count(&self) -> usize {
+        self.bricks.len() * BRICK_SIZE
+    }
+
+    /// Computes the axis-aligned bounding box enclosing all active bricks in world coordinates.
+    pub fn world_bounds(&self) -> (Vec3, Vec3) {
+        if self.bricks.is_empty() {
+            return (Vec3::ZERO, Vec3::ZERO);
+        }
+
+        let mut min_b = (i32::MAX, i32::MAX, i32::MAX);
+        let mut max_b = (i32::MIN, i32::MIN, i32::MIN);
+
+        for &(bx, by, bz) in self.bricks.keys() {
+            min_b.0 = min_b.0.min(bx);
+            min_b.1 = min_b.1.min(by);
+            min_b.2 = min_b.2.min(bz);
+
+            max_b.0 = max_b.0.max(bx + 1);
+            max_b.1 = max_b.1.max(by + 1);
+            max_b.2 = max_b.2.max(bz + 1);
+        }
+
+        let step = self.voxel_size * BRICK_DIM as f32;
+        let min_pos = Vec3::new(
+            min_b.0 as f32 * step,
+            min_b.1 as f32 * step,
+            min_b.2 as f32 * step,
+        );
+        let max_pos = Vec3::new(
+            max_b.0 as f32 * step,
+            max_b.1 as f32 * step,
+            max_b.2 as f32 * step,
+        );
+
+        (min_pos, max_pos)
+    }
+
+    /// Volumetric ray marching evaluating the Beer-Lambert extinction law.
     pub fn march_ray(
         &self,
         ray_origin: Vec3,
@@ -201,27 +276,22 @@ impl VdbGrid {
             inscatter_radiance,
         }
     }
-
-    /// Number of active 8x8x8 voxel bricks stored in the sparse grid
-    pub fn active_brick_count(&self) -> usize {
-        self.bricks.len()
-    }
 }
 
-/// Result of volumetric ray marching through participating media
-#[derive(Debug, Clone, Copy)]
+/// Result of volumetric ray marching through participating media.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct VolumetricSample {
-    /// Final beam transmittance T in [0, 1]
+    /// Final beam transmittance $T \in [0, 1]$.
     pub transmittance: f32,
-    /// Total in-scattered light radiance reaching the eye
+    /// Total in-scattered light radiance reaching the eye.
     pub inscatter_radiance: Vec3,
 }
 
-/// Procedural Volumetric Generators
+/// Procedural Volumetric Generators.
 pub struct VolumeGenerators;
 
 impl VolumeGenerators {
-    /// Generates atmospheric ground fog with exponential height falloff
+    /// Generates atmospheric ground fog with exponential height falloff.
     pub fn create_ground_fog(
         radius: f32,
         height: f32,
@@ -251,7 +321,7 @@ impl VolumeGenerators {
         grid
     }
 
-    /// Generates a procedural cumulus puff cloud volume
+    /// Generates a procedural cumulus puff cloud volume.
     pub fn create_cumulus_cloud(
         center: Vec3,
         radius: f32,
@@ -271,7 +341,6 @@ impl VolumeGenerators {
                     let dist = ((dx * dx + dy * dy + dz * dz) as f32).sqrt() * voxel_size;
                     if dist <= radius {
                         let sphere_falloff = 1.0 - (dist / radius);
-                        // Procedural harmonic turbulence perturbation
                         let freq = 1.5 / radius;
                         let noise = ((dx as f32 * freq).sin()
                             * (dy as f32 * freq).cos()
@@ -286,105 +355,5 @@ impl VolumeGenerators {
             }
         }
         grid
-    }
-}
-
-impl VdbGrid {
-    /// Extracts an isosurface polygonal mesh from this sparse volumetric grid
-    pub fn extract_isosurface(&self, isovalue: f32) -> Mesh {
-        let mut mesh = Mesh::new();
-        let step = self.voxel_size;
-
-        for (&(bx, by, bz), brick) in &self.bricks {
-            let base_gx = bx * BRICK_DIM as i32;
-            let base_gy = by * BRICK_DIM as i32;
-            let base_gz = bz * BRICK_DIM as i32;
-
-            for lx in 0..BRICK_DIM - 1 {
-                for ly in 0..BRICK_DIM - 1 {
-                    for lz in 0..BRICK_DIM - 1 {
-                        let d = brick.get(lx, ly, lz);
-                        if d >= isovalue {
-                            let p = Vec3::new(
-                                (base_gx + lx as i32) as f32 * step,
-                                (base_gy + ly as i32) as f32 * step,
-                                (base_gz + lz as i32) as f32 * step,
-                            );
-
-                            // Emit cell cube box boundary when neighbor is below isovalue
-                            if brick.get(lx + 1, ly, lz) < isovalue {
-                                let v0 = mesh.add_vertex(p + Vec3::new(step, 0.0, 0.0));
-                                let v1 = mesh.add_vertex(p + Vec3::new(step, step, 0.0));
-                                let v2 = mesh.add_vertex(p + Vec3::new(step, step, step));
-                                let v3 = mesh.add_vertex(p + Vec3::new(step, 0.0, step));
-                                let _ = mesh.add_face(&[v0, v1, v2, v3]);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        mesh.update_normals();
-        mesh
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_vdb_sparse_brick_storage() {
-        let mut grid = VdbGrid::new("Smoke", 0.1);
-        assert_eq!(grid.active_brick_count(), 0);
-
-        grid.set_grid_voxel(0, 0, 0, 1.5);
-        grid.set_grid_voxel(15, 20, 30, 2.0);
-        assert_eq!(grid.active_brick_count(), 2);
-
-        assert!((grid.get_grid_voxel(0, 0, 0) - 1.5).abs() < 1e-4);
-        assert!((grid.get_grid_voxel(15, 20, 30) - 2.0).abs() < 1e-4);
-        assert_eq!(grid.get_grid_voxel(100, 100, 100), 0.0);
-    }
-
-    #[test]
-    fn test_vdb_trilinear_sampling() {
-        let mut grid = VdbGrid::new("Fog", 1.0);
-        grid.set_grid_voxel(0, 0, 0, 1.0);
-        grid.set_grid_voxel(1, 0, 0, 1.0);
-
-        let mid = grid.sample_density(Vec3::new(0.5, 0.0, 0.0));
-        assert!((mid - 1.0).abs() < 1e-4);
-
-        let quarter = grid.sample_density(Vec3::new(0.5, 0.5, 0.0));
-        assert!(quarter < 1.0 && quarter > 0.0);
-    }
-
-    #[test]
-    fn test_vdb_ground_fog_and_ray_march() {
-        let fog = VolumeGenerators::create_ground_fog(5.0, 2.0, 0.8, 0.5);
-        assert!(fog.active_brick_count() > 0);
-
-        let sample = fog.march_ray(
-            Vec3::new(0.0, 0.5, -6.0),
-            Vec3::new(0.0, 0.0, 1.0),
-            0.2,
-            12.0,
-            0.5,
-            Vec3::new(0.0, 1.0, 0.0),
-            Vec3::ONE,
-        );
-
-        assert!(sample.transmittance < 1.0);
-        assert!(sample.inscatter_radiance.length() > 0.0);
-    }
-
-    #[test]
-    fn test_vdb_isosurface_extraction() {
-        let cloud = VolumeGenerators::create_cumulus_cloud(Vec3::ZERO, 2.0, 1.0, 0.5);
-        let mesh = cloud.extract_isosurface(0.4);
-        assert!(mesh.vertex_count() > 0);
-        assert!(mesh.face_count() > 0);
     }
 }

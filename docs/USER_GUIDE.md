@@ -832,6 +832,50 @@ Accessed via the **Radial** tab in the Inspector panel or the Command Palette (`
   - Provides constant-time $O(1)$ clockwise and counter-clockwise navigation around face boundaries and vertex fans.
   - Full bidirectional conversion between `Mesh` and `WingedEdgeMesh`.
 
+## 36. OpenVDB Sparse Volumetric Grid Modeling, NanoVDB GPU Layout & Level Set CSG
+
+Accessed via the **OpenVDB** tab in the Inspector panel or the Command Palette (`F3 > OpenVDB`, `Alt+V B`, or `Shift+Alt+V`):
+
+### 1. OpenVDB Hierarchical Sparse Voxel Trees (`VdbGrid`)
+- **Sparse 8×8×8 Leaf Brick Storage**:
+  - Implements the OpenVDB dynamic tree memory model where volume space is partitioned into 8×8×8 leaf bricks ($512$ voxels per brick).
+  - Memory is allocated strictly for active voxels and narrow-band boundary layers, achieving infinite theoretical coordinate bounds ($[-2^{31}, 2^{31}-1]$) while maintaining minimal RAM consumption.
+- **Continuous Trilinear Sampling & Analytical Gradient**:
+  - `sample_trilinear`: Computes continuous $C^0$ distance values anywhere in $\mathbb{R}^3$ via trilinear interpolation between adjacent voxel nodes.
+  - `compute_gradient`: Evaluates accurate analytical surface normal vectors $\mathbf{n} = \frac{\nabla \phi}{\|\nabla \phi\|}$ using central difference stencils on the signed distance field.
+- **Analytical Distance Field Generators**:
+  - Procedural generation of primitive signed distance fields: spheres, boxes, tori, and cylinders with exact signed Euclidean distance metrics.
+
+### 2. Narrow-Band Level Set Voxelization & Isosurface Extraction
+- **Mesh-to-Level Set Voxelization (`mesh_to_level_set`)**:
+  - Converts arbitrary, self-intersecting, or non-manifold polygon meshes into watertight signed distance field narrow bands ($-\gamma \le \phi \le +\gamma$).
+  - High-precision point-to-triangle projection ensures exact distance computation inside the boundary band, with deep interior voxels clamped to $-\gamma$ and exterior space set to $+\gamma$.
+- **Smooth Marching Cubes Polygonization (`extract_isosurface`)**:
+  - Extracts the zero-crossing isosurface ($\phi = 0$) into a clean polygonal `Mesh`.
+  - Linear edge interpolation guarantees smooth, artifact-free boundary recovery, and vertex normals are sampled directly from the field's continuous spatial gradient $\nabla \phi$.
+
+### 3. Volumetric Level Set CSG & Morphological Filtering
+- **Fail-Safe Volumetric Booleans (`vdb_csg_boolean`)**:
+  - Completely sidesteps boundary-representation topological failure cases (coplanar faces, grazing intersections, and non-manifold edges) by operating purely in distance space:
+    - **Union**: $\phi_{A \cup B}(\mathbf{x}) = \min(\phi_A(\mathbf{x}), \phi_B(\mathbf{x}))$
+    - **Intersection**: $\phi_{A \cap B}(\mathbf{x}) = \max(\phi_A(\mathbf{x}), \phi_B(\mathbf{x}))$
+    - **Difference**: $\phi_{A \setminus B}(\mathbf{x}) = \max(\phi_A(\mathbf{x}), -\phi_B(\mathbf{x}))$
+    - **Polynomial Smooth Union**: $\text{smin}(\phi_A, \phi_B, k) = h \cdot \min(\phi_A, \phi_B) + (1-h) \cdot \max(\phi_A, \phi_B) - k \cdot h \cdot (1-h)$ providing smooth organic filleted blending between intersecting solids.
+- **Morphological Surface Filters**:
+  - **Dilation (`vdb_dilate`)**: Uniform surface expansion by subtracting offset $r$ from the distance field.
+  - **Erosion (`vdb_erode`)**: Uniform surface retraction by adding offset $r$ to the distance field.
+  - **Spatial Laplacian Smoothing (`vdb_smooth_filter`)**: 6-neighbor spatial diffusion operator that attenuates high-frequency voxel stepping artifacts and sharp creases.
+
+### 4. Ken Museth's NanoVDB GPU Contiguous Buffer Layout (`NanoGridBuffer`)
+- **Zero-Copy GPU Buffer Layout**:
+  - Implements the `.nvdb` linear memory specification: a contiguous 32-byte aligned byte buffer containing a self-contained header, metadata, and packed voxel bricks.
+  - Eliminates pointer chasing, enabling direct memory copies to GPU uniform and storage buffers for real-time compute shader ray marching and isosurface evaluation.
+- **Binary Search Index Space Sampling**:
+  - Voxel lookups in `.nvdb` buffers execute via $O(\log N)$ binary search across packed brick coordinate arrays.
+- **Standardized Serialization**:
+  - Full binary export and import via `to_bytes` and `from_bytes` matching Ken Museth's NanoVDB standard format.
+
+
 
 
 

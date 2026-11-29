@@ -30,6 +30,7 @@ pub mod sheet_metal;
 pub mod sketch;
 pub mod subd_limit;
 pub mod topology;
+pub mod vdb;
 
 pub use advanced_fillet::*;
 pub use assembly_mate::*;
@@ -63,3 +64,4 @@ pub use sheet_metal::*;
 pub use sketch::*;
 pub use subd_limit::*;
 pub use topology::*;
+pub use vdb::*;
