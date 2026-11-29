@@ -20,6 +20,7 @@ mod mold;
 mod motion_panel;
 pub mod paint;
 mod physics;
+mod radial;
 mod scene_nodes;
 pub mod sculpt;
 mod sdf;
@@ -51,6 +52,7 @@ pub use mold::draw_mold_panel;
 pub use motion_panel::draw_motion_panel;
 pub use paint::{draw_texture_paint_tools, draw_vertex_paint_tools};
 pub use physics::{draw_physics_panel, PhysicsSubTab};
+pub use radial::draw_radial_panel;
 pub use scene_nodes::draw_scene_nodes_panel;
 pub use sculpt::draw_sculpt_tools;
 pub use sdf::draw_sdf_panel;
@@ -475,6 +477,9 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 crate::types::InspectorTab::Fracture => {
                     draw_fracture_panel(ui, state, actions, Some(sel_id));
                 }
+                crate::types::InspectorTab::Radial => {
+                    draw_radial_panel(ui, state, actions, Some(sel_id));
+                }
             });
     } else if state.inspector_tab == crate::types::InspectorTab::Assembly {
         egui::ScrollArea::vertical()
@@ -568,6 +573,13 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 draw_fracture_panel(ui, state, actions, sel);
+            });
+    } else if state.inspector_tab == crate::types::InspectorTab::Radial {
+        let sel = state.selected_node;
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                draw_radial_panel(ui, state, actions, sel);
             });
     } else {
         ui.vertical_centered(|ui| {

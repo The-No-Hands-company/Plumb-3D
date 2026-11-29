@@ -2,6 +2,7 @@ pub mod items;
 pub mod items_fracture;
 pub mod items_gaussian;
 pub mod items_meshlet;
+pub mod items_radial;
 pub mod items_scene;
 
 use crate::state::AppState;

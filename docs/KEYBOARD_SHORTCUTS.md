@@ -129,4 +129,7 @@ This document provides a comprehensive index of all default keyboard shortcuts, 
 | `Inspector > Fracture` | **Voronoi Solid Fracture** | 3D volumetric Voronoi fracturing, Uniform / Poisson / Impact Center seeds, radial shard explosion, Half-Face cell mesh. |
 | `Alt + F R` | **Open Fracture Panel** | Switch to the Voronoi Fracture Inspector panel. |
 | `Shift + Alt + F` | **3D Voronoi Solid Fracture** | Execute 3D Voronoi solid fracture on the active solid mesh. |
+| `Inspector > Radial` | **Radial-Edge & Non-Manifold** | Weiler non-manifold radial-edge inspection, wire edge analysis, manifold shell splitting, Baumgart winged-edge. |
+| `Alt + R E` | **Open Radial Inspector** | Switch to the Weiler Radial-Edge Inspector panel. |
+| `Shift + Alt + R` | **Audit Non-Manifold Edges** | Run Weiler topological audit classifying manifold, boundary, non-manifold, and wire edges. |
 | `Inspector > Diagnostics` | **Class-A Diagnostics** | Dynamic Zebra reflection striping, Gaussian & Mean curvature heatmaps, porcupine curvature combs. |

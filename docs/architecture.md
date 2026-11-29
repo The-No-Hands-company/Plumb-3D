@@ -65,6 +65,7 @@ The geometric kernel is organized into modular mathematical engines:
 | `sdf/` | Implicit Signed Distance Fields & Dual Contouring: Exact mathematical primitives (Sphere, Box, Cylinder, Torus, Capsule, Plane), $C^1$ smooth CSG booleans, domain warping (twist, bend, elongation), Quadric Error Function (QEF) solver, and sharp-feature-preserving Adaptive Dual Contouring. |
 | `corner_table/` | Pointerless Corner-Table topology (Szymczak & Rossignac): Flat integer arrays ($V, O, G$), 24 bytes/tri memory footprint, $O(1)$ edge split/flip/collapse, local DynTopo adaptive refinement, and direct digital clay sculpting. |
 | `half_face/` | Volumetric Polyhedral Cell Mesh (Half-Face / OpenVolumeMesh): 3D cellular topology (tetrahedra, hexahedra, Voronoi polyhedra), strongly typed handle arenas, 3D Voronoi Solid Fracture engine (Uniform, Poisson disk, Impact Center), 2-manifold boundary extraction, and SoA `IndexedFaceSet` with on-demand lazy adjacency cache. |
+| `radial_edge/` | Kevin Weiler's Non-Manifold Radial-Edge structure (1986) & Baumgart's Winged-Edge (1975): Arbitrary $N \ge 0$ faces per edge via circular radial cycles, wire edges, manifold shell unzipping, and classic winged adjacency. |
 | `meshlet/` | GPU-driven meshlet clustering & Hierarchical DAG: 64v/128t spatial partitioning, bounding spheres & normal cones, Gribb-Hartmann frustum culling, cone backface culling, boundary-locked group decimation, and screen-space projective error continuous LOD traversal. |
 | `io/` | Universal CAD and DCC interop: ISO 10303-21 STEP, ANSI/USAF IGES 5.3, native glTF 2.0 / GLB, USDA, native binary `.plmb` container, OBJ, STL, and PLY. |
 | `modifiers/` | Non-destructive 16-modifier stack: Bevel, Solidify, Mirror, Array, Boolean (BSP), Subdivide, Displace, Shrinkwrap, Curve, Lattice, Remesh, and Weighted Normals. |
@@ -73,14 +74,16 @@ The geometric kernel is organized into modular mathematical engines:
 
 Legacy 3D DCCs from the 1990s and 2000s were architected around a single, monolithic, heap-pointer-chasing mesh structure (e.g., raw C-pointer BMesh or heavy DAG objects). Plumb 3D rejects this monolithic legacy. Modern hardware (SIMD, cache hierarchies, GPU compute) and contemporary workflows require separating representations by functional domain, while unifying exact analytical CAD, arena-backed polygon topology, implicit fields (SDFs), and radiance fields under a single engine.
 
-### 5.1 The Six-Tier Geometry Representation Matrix
+### 5.1 The Universal Topology & Representation Matrix
 
-In Plumb 3D, no single mesh representation is forced onto every subsystem:
+In Plumb 3D, no single mesh representation is forced onto every subsystem. All 6 core topological structures known to geometric modeling are supported natively:
 
 | DCC Pipeline Role | Optimal Data Structure | Memory & Invariant Characteristics |
 | :--- | :--- | :--- |
-| **Interactive Edit Mode** | **Arena-Backed Radial / Surface-Mesh** (Typed 32-bit generational indices) | Supports temporary non-manifold states, wire edges, and arbitrary $N$-gons without raw pointer chasing. $O(1)$ adjacency traversal. Trivial serialization and zero pointer fixups across Undo/Redo. |
-| **Digital Sculpting & Dense Remesh** | **Corner-Table** ($V$ and $O$ arrays) & BVH Spatial Clusters | Minimal RAM footprint. Flat arrays mapping vertex indices and opposing corners. Eliminates all struct/pointer overhead for multi-million polygon dynamic topology. |
+| **Interactive Edit Mode** | **Arena-Backed Half-Edge / Surface Mesh** (Typed 32-bit generational indices) | $O(1)$ local Euler operators, Catmull-Clark subdivision stencils, semi-sharp creases, zero pointer fixups across Undo/Redo. |
+| **Non-Manifold & Complex B-Rep** | **Weiler Radial-Edge Structure** (1986) | Arbitrary $N \ge 0$ faces sharing an edge via circular radial cycles. Wire edges, book bindings, and automatic unzipping to manifold shells. |
+| **Historical & Classical Traversal** | **Baumgart Winged-Edge** (1975) | Edge-centric topological navigation with left/right face and predecessor/successor pointers. |
+| **Digital Sculpting & Dense Remesh** | **Corner-Table** ($V$ and $O$ arrays) & BVH Spatial Clusters | Minimal RAM footprint (24 bytes/tri). Flat arrays mapping vertex indices and opposing corners. Eliminates all struct/pointer overhead for 10M+ dynamic topology. |
 | **Modifier & Node Evaluation (`geo-nodes`)** | **Indexed Face Set (IFS)** with Lazy Adjacency Caches | Structure-of-Arrays (SoA) layout. High-throughput streaming for deformation, transforms, and array operations at memory bandwidth limits without constructing unused half-edges. |
 | **Volumetric Physics & Solid Fracture** | **Half-Face Mesh (OpenVolumeMesh)** | 3D volumetric polyhedral cells (tetrahedra, hexahedra, Voronoi shards). Directional half-face pairing ($2f, 2f+1$) for cellular topology, solid physics, and destructive cutting. |
 | **Viewport & Path Tracing (`render-viewport`, `render-pathtracer`)** | **Contiguous Flat Interleaved Buffers & Meshlets** | Direct Vulkan/WGPU GPU uploads, hardware ray tracing TLAS/BLAS descriptor packing, and cluster/cone culling. |
@@ -94,5 +97,6 @@ Future-generation 3D creation is moving beyond vertex-pushing polygon modeling i
 3. **3D Gaussian Splatting (3DGS) & Radiance Fields**: Fully implemented in v1.20.0 with real-time WGPU viewport rasterization, EWA projective covariance math, and unified depth-buffer occlusion directly alongside CAD solids and BMesh polygons.
 4. **GPU-Driven Meshlet Cluster Pipeline & Hierarchical DAG (Nanite-style Virtualized Geometry)**: Fully implemented in v1.21.0 & v1.22.0 with runtime 64v/128t cluster generation, bounding spheres, cluster normal cones, camera frustum extraction, GPU-driven culling, multi-level boundary-locked group decimation, projective screen-space error metric ($\rho \le \tau_{\text{target}}$), and active crack-free LOD DAG cuts in `render-viewport`.
 5. **Volumetric Polyhedral Cell Mesh (Half-Face / OpenVolumeMesh) & 3D Voronoi Solid Fracture**: Fully implemented in v1.23.0 with 3D cellular decomposition, uniform/Poisson/impact seed distributions, bisector clipping, exploded shard extraction, and SoA Indexed Face Sets with lazy adjacency acceleration.
-6. **AI-Native & Agent Integration (Deferred / Long-Term Evaluation)**: Intentionally deferred to the final roadmap phase pending design evaluation. The engine core remains 100% deterministic, human-driven, and algorithmically pure. Rhai scripting serves as the primary automation engine.
+6. **Weiler Non-Manifold Radial-Edge & Baumgart Winged-Edge Kernel**: Fully implemented in v1.24.0 completing all 6 fundamental mesh data structures in geometric modeling history, with circular radial cycles for arbitrary $N$-face edges, wire topology, and automated manifold shell decomposition.
+7. **AI-Native & Agent Integration (Deferred / Long-Term Evaluation)**: Intentionally deferred to the final roadmap phase pending design evaluation. The engine core remains 100% deterministic, human-driven, and algorithmically pure. Rhai scripting serves as the primary automation engine.
 

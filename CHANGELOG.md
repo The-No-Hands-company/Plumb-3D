@@ -4,6 +4,36 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.24.0] - 2026-11-29 - Weiler Non-Manifold Radial-Edge & Winged-Edge Topological Kernel
+
+### Added
+- **Kevin Weiler's Generalized Non-Manifold Radial-Edge Kernel (1986) (`geo-kernel`)**:
+  - `RadialEdgeMesh`: First-class topological mesh representation extending standard boundary representations to arbitrary non-manifold geometry without kernel crashes or topological corruption.
+  - Strongly typed handle arenas: `RadialVertexHandle`, `RadialEdgeHandle`, `RadialEdgeUseHandle`, `RadialLoopHandle`, `RadialFaceHandle`.
+  - Circular **radial cycles** around physical edges: Replaces the single twin half-edge pointer with a circular doubly linked list of directed edge-uses (`radial_next` and `radial_prev`), allowing an arbitrary number of faces ($N \ge 0$) to meet at any edge.
+  - Circular face boundary loops: Chains directed edge-uses around polygon boundaries (`next_in_loop` and `prev_in_loop`) supporting arbitrary $N$-gons.
+  - Native support for wire edges (edges with 0 faces) and isolated wire vertices.
+- **Topological Auditing & Non-Manifold Decomposition**:
+  - `RadialEdgeAudit`: Diagnostic classifier categorizing all physical edges into Manifold (2 faces), Boundary (1 face), Non-Manifold Junction (>2 faces), and Wire (0 faces).
+  - `split_to_manifold_shells`: Automatically unstiches non-manifold junction edges and unzips shared vertices, decomposing complex non-manifold assemblies into clean, independent 2-manifold `Mesh` shells.
+  - Bidirectional round-trip conversion between `Mesh` and `RadialEdgeMesh`.
+- **Baumgart's Classic Winged-Edge Data Structure (1975)**:
+  - `WingedEdgeMesh`: Complete implementation of Bruce Baumgart's 1975 winged-edge topology (`WingedVertex`, `WingedEdge`, `WingedFace`).
+  - Stores endpoint vertices, left/right incident faces, and 4 predecessor/successor neighbor edges (`e_pred_left`, `e_succ_left`, `e_pred_right`, `e_succ_right`).
+  - Face loop and vertex star traversal routines without pointer chasing.
+  - Bidirectional conversion between `Mesh` and `WingedEdgeMesh`.
+- **Studio Application & UI Integration (`app`)**:
+  - `SplitNonManifoldCommand` & `AddRadialRibCommand` with full transactional undo/redo and scene graph hierarchy integration.
+  - Dedicated **Radial-Edge** Inspector panel (`InspectorTab::Radial`):
+    - Live breakdown of manifold, boundary, non-manifold junction, and wire edges.
+    - 2-Manifold compliance badge (Strictly 2-Manifold vs Non-Manifold Active).
+    - 1-click action buttons: "Split Non-Manifold Shells", "Add Non-Manifold Rib", "Validate Baumgart Winged-Edge".
+  - Omnipresent Command Palette shortcuts:
+    - `Topology: Open Radial-Edge & Non-Manifold Inspector` (`Alt+R E`).
+    - `Topology: Audit Non-Manifold Radial Edges` (`Shift+Alt+R`).
+    - `Topology: Split Non-Manifold Edges to Manifold Shells`.
+    - `Topology: Add Non-Manifold Radial Rib`.
+
 ## [1.23.0] - 2026-11-29 - Volumetric Polyhedral Cell Mesh (Half-Face / OpenVolumeMesh) & 3D Voronoi Solid Fracture
 
 ### Added

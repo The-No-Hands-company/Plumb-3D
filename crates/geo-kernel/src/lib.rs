@@ -42,6 +42,7 @@ pub mod operators;
 pub mod plugin;
 pub mod primitives;
 pub mod quadriflow;
+pub mod radial_edge;
 pub mod raycast;
 pub mod sculpt;
 pub mod sculpt_dyntopo;
@@ -154,6 +155,12 @@ pub use plugin::{
 };
 pub use primitives::{CapFillType, Primitives};
 pub use quadriflow::{CrossField4RoSy, QuadriflowSettings};
+pub use radial_edge::{
+    RadialEdge, RadialEdgeAudit, RadialEdgeBuilder, RadialEdgeHandle, RadialEdgeMesh,
+    RadialEdgeUse, RadialEdgeUseHandle, RadialFace, RadialFaceHandle, RadialLoop,
+    RadialLoopHandle, RadialVertex, RadialVertexHandle, WingedEdge, WingedEdgeMesh,
+    WingedFace, WingedVertex,
+};
 pub use raycast::RaycastHit;
 pub use sculpt::{BrushAlphaTexture, BrushFalloff, SculptBrush, SculptSettings};
 pub use sculpt_dyntopo::{DyntopoDetailMode, DyntopoMode, DyntopoSettings, DyntopoStats};

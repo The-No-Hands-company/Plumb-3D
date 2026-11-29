@@ -39,6 +39,7 @@ Welcome to the **Plumb 3D User Guide**! This comprehensive manual walks you thro
 32. [3D Gaussian Splatting & Viewport Radiance Field Rasterizer](#32-3d-gaussian-splatting--viewport-radiance-field-rasterizer)
 33. [GPU-Driven Meshlet Cluster Pipeline & Virtualized Geometry](#33-gpu-driven-meshlet-cluster-pipeline--virtualized-geometry)
 34. [Volumetric Polyhedral Cell Mesh (Half-Face) & 3D Voronoi Solid Fracture](#34-volumetric-polyhedral-cell-mesh-half-face--3d-voronoi-solid-fracture)
+35. [Weiler Non-Manifold Radial-Edge & Baumgart Winged-Edge Kernel](#35-weiler-non-manifold-radial-edge--baumgart-winged-edge-kernel)
 
 ---
 
@@ -805,6 +806,32 @@ Accessed via the **Fracture** tab in the Inspector panel or the Command Palette 
   - Stores geometry as flat contiguous SoA arrays (`vertices`, `indices`, `face_offsets`, `normals`, `uvs`) optimized for memory bandwidth, fast Vulkan/WGPU buffer uploads, and serialization.
 - **Lazy On-Demand Adjacency Cache (`IfsAdjacencyCache`)**:
   - Computes directed half-edge indices, vertex-to-face adjacency maps, and face-to-face neighbors on demand, avoiding the persistent memory footprint of pointer-based half-edge structures during passive rendering or modifier passes.
+
+## 35. Weiler Non-Manifold Radial-Edge & Baumgart Winged-Edge Kernel
+
+Accessed via the **Radial** tab in the Inspector panel or the Command Palette (`F3 > Radial` or `Alt+R E`):
+
+### 1. Kevin Weiler's Radial-Edge Kernel (`RadialEdgeMesh`)
+- **Generalization Beyond Manifold Topology**:
+  - Classic Half-Edge (DCEL) structures enforce a strict 2-manifold restriction where an edge can only be shared by at most two twin half-edges.
+  - The `RadialEdgeMesh` implements Kevin Weiler's 1986 Radial-Edge topological structure, replacing the twin pointer with a circular doubly linked list of directed edge-uses (`radial_next` and `radial_prev`).
+  - Allows an arbitrary number of faces ($N \ge 0$) to meet at any edge without kernel panic or topological corruption:
+    - **Wire Edges ($N = 0$)**: Freeform 1D curve and antenna elements with zero incident faces.
+    - **Open Boundaries ($N = 1$)**: Exterior sheet edges.
+    - **Manifold Surfaces ($N = 2$)**: Standard two-faced interior edges.
+    - **Non-Manifold Junctions ($N \ge 3$)**: T-junctions, internal partition fins, and multi-sheet book bindings.
+- **Topological Auditing (`audit_topology`)**:
+  - Diagnoses whether an active mesh is strictly 2-manifold or contains non-manifold junctions or isolated wire edges.
+- **Automatic Manifold Shell Decomposition (`split_to_manifold_shells`)**:
+  - Unzips non-manifold junction edges and duplicates shared vertices, cleanly splitting complex non-manifold geometries into independent 2-manifold `Mesh` shells ready for Boolean operations or 3D printing.
+
+### 2. Baumgart's Classic Winged-Edge Structure (`WingedEdgeMesh`)
+- **Historical Foundation of Boundary Representation (1975)**:
+  - Bruce Baumgart's pioneering 1975 winged-edge topology stores all topological relations directly within the undirected edge records.
+  - Each winged-edge stores its two endpoint vertices (`v_start`, `v_end`), two incident faces (`f_left`, `f_right`), and four predecessor/successor edges (`e_pred_left`, `e_succ_left`, `e_pred_right`, `e_succ_right`).
+  - Provides constant-time $O(1)$ clockwise and counter-clockwise navigation around face boundaries and vertex fans.
+  - Full bidirectional conversion between `Mesh` and `WingedEdgeMesh`.
+
 
 
 
