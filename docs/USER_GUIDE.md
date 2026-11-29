@@ -719,5 +719,30 @@ Accessed via the **Splat** tab in the Inspector panel or the Command Palette (`F
 - **3DGS PLY Support**:
   - Imports and exports standard ASCII and binary 3D Gaussian Splatting `.ply` point cloud files with full position, color, opacity, scale, and quaternion orientation preservation.
 
+## 33. GPU-Driven Meshlet Cluster Pipeline & Virtualized Geometry
+
+Accessed via the **Meshlet** tab in the Inspector panel or the Command Palette (`F3 > Meshlets`):
+
+### 1. Meshlet Cluster Partitioning (Nanite-Style Virtualized Geometry)
+- **Topological Partitioning**:
+  - Meshes are partitioned into bounded spatial clusters (`Meshlet`) conforming to hardware mesh shading constraints (typically up to 64 unique vertices and 128 micro-triangles).
+  - Packed 8-bit local micro-indices `[u8; 3]` reference the unique cluster vertex array, significantly reducing memory footprint and maximizing GPU L1/L2 post-transform vertex cache reuse.
+- **Bounding Volume Hierarchy**:
+  - **Bounding Sphere**: Centroid $\mathbf{c} \in \mathbb{R}^3$ and radius $r \in \mathbb{R}$ used for $O(1)$ sphere-frustum intersection tests.
+  - **Cluster Normal Cone**: Axis unit vector $\mathbf{n} \in \mathbb{R}^3$ and cosine cutoff $\cos(\theta) \in [-1, 1]$ enclosing all triangle normals within the cluster.
+
+### 2. High-Performance Cluster Culling
+- **Frustum Culling**:
+  - Evaluates bounding spheres against the 6 normalized viewing frustum clipping planes (Gribb & Hartmann algorithm). Clusters outside the camera field of view are culled before rasterization.
+- **Cluster Normal Cone Backface Culling**:
+  - Tests whether the entire cluster faces away from the camera:
+    $$\frac{\mathbf{c} - \mathbf{E}}{\|\mathbf{c} - \mathbf{E}\|} \cdot \mathbf{n} \ge \sqrt{1 - \cos^2(\theta)}$$
+  - If satisfied, every triangle in the cluster is back-facing, completely eliminating overdraw and fragment rasterization for back-facing surfaces.
+
+### 3. Nanite False-Color Cluster Visualization
+- Color-codes each meshlet with a deterministic golden-ratio false-color hue ($h = \text{fract}(\text{cluster\_id} \times 0.61803398875)$).
+- Allows technical directors and artists to visually audit cluster uniformity, boundary distribution, and culling performance in real time.
+
+
 
 

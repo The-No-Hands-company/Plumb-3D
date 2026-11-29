@@ -13,6 +13,7 @@ mod materials;
 mod mechanical;
 mod mesh_info;
 mod mesh_tools;
+mod meshlet;
 mod modifiers;
 mod mold;
 mod motion_panel;
@@ -42,6 +43,7 @@ pub use materials::draw_materials_panel;
 pub use mechanical::draw_mechanical_panel;
 pub use mesh_info::draw_mesh_info;
 pub use mesh_tools::draw_mesh_tools_panel;
+pub use meshlet::draw_meshlet_panel;
 pub use modifiers::draw_modifiers_panel;
 pub use mold::draw_mold_panel;
 pub use motion_panel::draw_motion_panel;
@@ -300,6 +302,16 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 state.inspector_tab = crate::types::InspectorTab::GaussianSplat;
             }
 
+            if ui
+                .selectable_label(
+                    state.inspector_tab == crate::types::InspectorTab::Meshlet,
+                    "Meshlet",
+                )
+                .clicked()
+            {
+                state.inspector_tab = crate::types::InspectorTab::Meshlet;
+            }
+
             if state.current_workspace != WorkspaceTemplate::Animation {
                 let tool_label = match state.current_workspace {
                     WorkspaceTemplate::Sculpting => "Brushes",
@@ -455,6 +467,9 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                 crate::types::InspectorTab::GaussianSplat => {
                     draw_gaussian_panel(ui, state, actions, Some(sel_id));
                 }
+                crate::types::InspectorTab::Meshlet => {
+                    draw_meshlet_panel(ui, state, actions, Some(sel_id));
+                }
             });
     } else if state.inspector_tab == crate::types::InspectorTab::Assembly {
         egui::ScrollArea::vertical()
@@ -534,6 +549,13 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 draw_gaussian_panel(ui, state, actions, sel);
+            });
+    } else if state.inspector_tab == crate::types::InspectorTab::Meshlet {
+        let sel = state.selected_node;
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                draw_meshlet_panel(ui, state, actions, sel);
             });
     } else {
         ui.vertical_centered(|ui| {

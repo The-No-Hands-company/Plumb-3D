@@ -14,6 +14,7 @@ pub mod gaussian_render;
 pub mod gizmo;
 pub mod gizmo_render;
 pub mod glyph_render;
+pub mod meshlet;
 pub mod npr;
 pub mod overlay_render;
 pub mod pipeline;
@@ -29,6 +30,7 @@ pub use gaussian_pipeline::{
     GaussianParamsUniform, GaussianPipeline, GpuGaussianCloud, GpuGaussianInstance,
 };
 pub use gizmo::{GizmoAxis, GizmoMode, TransformGizmo, TransformOrientation};
+pub use meshlet::{GpuMeshletMesh, MeshletPipeline, MeshletTelemetry};
 pub use npr::{NprPipeline, NprSettings};
 pub use renderer::ViewportRenderer;
 pub use rtao::{RtaoKernel, RtaoSettings};

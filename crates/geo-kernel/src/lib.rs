@@ -32,6 +32,7 @@ pub mod kitbash;
 pub mod lsystem;
 pub mod mechanical;
 pub mod mesh;
+pub mod meshlet;
 pub mod modifiers;
 pub mod mold;
 pub mod multires;
@@ -112,6 +113,10 @@ pub use mechanical::{
 pub use mesh::{
     Edge, EdgeKey, Face, FaceKey, HalfEdge, HalfEdgeKey, Mesh, MeshError, MeshManifoldReport,
     Vertex, VertexGroup, VertexKey,
+};
+pub use meshlet::{
+    FrustumPlanes, Meshlet, MeshletBuilder, MeshletClusterMesh, MeshletConfig, MeshletCuller,
+    MeshletStats,
 };
 pub use modifiers::{
     ArrayMode, ArrayModifier, BevelModifier, BooleanModifier, ClothModifier, ClothParticle,

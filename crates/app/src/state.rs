@@ -38,6 +38,14 @@ pub struct AppState {
     pub gaussian_splat_scale: f32,
     pub gaussian_opacity_scale: f32,
     pub gaussian_depth_sort: bool,
+    // GPU-Driven Meshlet Cluster Pipeline & Virtualized Geometry
+    pub meshlet_pipeline: Option<render_viewport::MeshletPipeline>,
+    pub meshlet_cache: HashMap<NodeId, render_viewport::GpuMeshletMesh>,
+    pub enable_meshlet_pipeline: bool,
+    pub meshlet_frustum_culling: bool,
+    pub meshlet_cone_culling: bool,
+    pub meshlet_visualize_clusters: bool,
+    pub meshlet_telemetry: render_viewport::MeshletTelemetry,
     // 3D Transform Gizmo
     pub gizmo: TransformGizmo,
     pub transform_orientation: TransformOrientation,
@@ -518,6 +526,7 @@ impl AppState {
         }
 
         let gaussian_pipeline = Some(renderer.create_gaussian_pipeline(surface_format));
+        let meshlet_pipeline = Some(renderer.create_meshlet_pipeline(surface_format));
 
         let mut app_state = Self {
             window,
@@ -539,6 +548,13 @@ impl AppState {
             gaussian_splat_scale: 1.0,
             gaussian_opacity_scale: 1.0,
             gaussian_depth_sort: true,
+            meshlet_pipeline,
+            meshlet_cache: HashMap::new(),
+            enable_meshlet_pipeline: false,
+            meshlet_frustum_culling: true,
+            meshlet_cone_culling: true,
+            meshlet_visualize_clusters: false,
+            meshlet_telemetry: render_viewport::MeshletTelemetry::default(),
             gizmo: TransformGizmo::new(),
             transform_orientation: TransformOrientation::Global,
             hovered_gizmo_axis: None,

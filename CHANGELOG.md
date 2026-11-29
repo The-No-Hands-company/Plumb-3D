@@ -4,6 +4,28 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.21.0] - 2026-11-29 - GPU-Driven Meshlet Cluster Pipeline & Virtualized Geometry
+
+### Added
+- **Meshlet Cluster Topological Partitioning (Nanite-Style Virtualized Geometry)**:
+  - Runtime greedy topological clustering (`MeshletBuilder`) partitioning dense polygonal meshes into bounded clusters conforming to GPU mesh shader constraints ($V_{\max} = 64$ unique vertices, $T_{\max} = 128$ micro-triangles).
+  - Packed 8-bit local micro-indices `[u8; 3]` referencing unique cluster vertex lists for optimal cache reuse and minimal GPU memory footprint.
+  - Full cluster statistics engine: total clusters, min/max/average triangles per cluster, and vertex reuse metrics.
+- **Hierarchical Bounding Volumes & Analytical Culling**:
+  - **Cluster Bounding Spheres**: Centroid and minimal enclosing radius for $O(1)$ sphere-frustum intersection tests.
+  - **Cluster Normal Cones (Backface Culling)**: Normalized average cluster normal axis $\mathbf{n}$ and cutoff angle $\cos(\theta)$ evaluating cluster-level backface visibility before drawing: $\mathbf{d} \cdot \mathbf{n} \ge \sin(\theta)$.
+  - Eliminates drawing entire backside clusters with zero pixel fill rate waste.
+  - **Camera Frustum Plane Extraction**: Analytical extraction of the 6 normalized viewing frustum clipping planes (Gribb & Hartmann formulation) from the view-projection matrix.
+- **GPU Meshlet Rasterization & Compute Culling Pipeline (`render-viewport`)**:
+  - `GpuMeshletMesh`: Contiguous GPU buffers packing global vertices, micro-indices, and `GpuMeshletDescriptor`s.
+  - `MESHLET_RASTER_SHADER`: Hardware rasterizer with 3-point Studio/PBR lighting and **Nanite False-Color Cluster Visualization** (deterministic golden-ratio HSV-to-RGB hue mapping per cluster ID).
+  - `MESHLET_CULL_SHADER`: Compute shader evaluating bounding sphere frustum and normal cone backface culling in GPU workgroups of 64 threads.
+  - Real-time culling telemetry: Total clusters, visible clusters, frustum-culled clusters, cone-culled clusters, and culling percentage efficiency.
+- **Dedicated Meshlet Inspector & Command Palette Integration**:
+  - Interactive **Meshlet** tab in the Inspector panel with cluster culling telemetry, pipeline toggle, frustum culling toggle, normal cone culling toggle, and Nanite false-color display.
+  - Configurable cluster limits: Max Vertices (16–128) and Max Triangles (32–256).
+  - Command Palette actions: `Meshlets: Open Meshlet Inspector`, `Meshlets: Partition Active Mesh (64v / 128t)`, `Meshlets: Toggle Meshlet Pipeline`, `Meshlets: Toggle False-Color Cluster Display`, and `Meshlets: Toggle Normal Cone Backface Culling`.
+
 ## [1.20.0] - 2026-11-29 - Real-Time WGPU Viewport 3D Gaussian Splat Rasterizer & Depth-Sort Pass
 
 ### Added

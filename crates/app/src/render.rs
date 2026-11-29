@@ -224,6 +224,7 @@ pub fn render_frame(state: &mut AppState) {
     }
 
     let mut meshes_to_render = Vec::new();
+    let mut meshlets_to_render = Vec::new();
     let mut scene_gpu_lights = Vec::new();
     let mut light_glyphs = Vec::new();
     let mut camera_glyphs = Vec::new();
@@ -269,6 +270,11 @@ pub fn render_frame(state: &mut AppState) {
                         .get(&node_id)
                         .copied()
                         .unwrap_or([0.0, 0.5, 0.0, 0.0]);
+
+                    if state.enable_meshlet_pipeline && state.meshlet_cache.contains_key(&node_id) {
+                        meshlets_to_render.push((node_id, node.world_matrix, color, base_mat));
+                        continue;
+                    }
                     let sub_mats = submesh_materials_storage
                         .get(&node_id)
                         .map(|v| v.as_slice())
@@ -444,6 +450,39 @@ pub fn render_frame(state: &mut AppState) {
                 state.surface_config.width as f32,
                 state.surface_config.height as f32,
             );
+        }
+    }
+
+    // 1c. GPU-Driven Meshlet Cluster Pipeline Pass
+    if state.enable_meshlet_pipeline {
+        if let Some(pipeline) = &state.meshlet_pipeline {
+            let mut tel = render_viewport::MeshletTelemetry::default();
+            for &(m_id, m_mat, m_col, m_pbr) in &meshlets_to_render {
+                if let Some(meshlet) = state.meshlet_cache.get(&m_id) {
+                    let sub_tel = state.renderer.render_meshlets(
+                        &view,
+                        &state.depth_view,
+                        &state.camera,
+                        pipeline,
+                        meshlet,
+                        m_mat,
+                        m_col,
+                        m_pbr,
+                        state.meshlet_frustum_culling,
+                        state.meshlet_cone_culling,
+                        state.meshlet_visualize_clusters,
+                    );
+                    tel.total_clusters += sub_tel.total_clusters;
+                    tel.visible_clusters += sub_tel.visible_clusters;
+                    tel.frustum_culled += sub_tel.frustum_culled;
+                    tel.cone_culled += sub_tel.cone_culled;
+                }
+            }
+            if tel.total_clusters > 0 {
+                let culled = tel.total_clusters.saturating_sub(tel.visible_clusters);
+                tel.culling_rate = (culled as f32 / tel.total_clusters as f32) * 100.0;
+            }
+            state.meshlet_telemetry = tel;
         }
     }
 
