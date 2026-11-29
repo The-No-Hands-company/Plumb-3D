@@ -17,13 +17,12 @@ use std::time::Instant;
 use winit::window::Window;
 
 pub struct AppState {
-    pub window: Arc<Window>,
-    pub device: Arc<wgpu::Device>,
-    pub queue: Arc<wgpu::Queue>,
+    pub depth_view: wgpu::TextureView,
+    pub depth_texture: wgpu::Texture,
     pub surface: wgpu::Surface<'static>,
     pub surface_config: wgpu::SurfaceConfiguration,
-    pub depth_texture: wgpu::Texture,
-    pub depth_view: wgpu::TextureView,
+    pub queue: Arc<wgpu::Queue>,
+    pub device: Arc<wgpu::Device>,
 
     // Viewport Renderer & Camera
     pub renderer: ViewportRenderer,
@@ -401,6 +400,18 @@ pub struct AppState {
     // Timing
     pub last_frame_time: Instant,
     pub fps: f32,
+
+    // Native Window handle MUST be dropped LAST so that WGPU surface/swapchain
+    // teardown occurs while the native OS window and display connection are still valid.
+    pub window: Arc<Window>,
+}
+
+impl Drop for AppState {
+    fn drop(&mut self) {
+        // Clear all GPU bind groups and mesh buffers before surface and device teardown
+        self.gpu_texture_bind_groups.clear();
+        self.gpu_mesh_cache.clear();
+    }
 }
 
 impl AppState {

@@ -77,7 +77,7 @@ pub fn render_frame(state: &mut AppState) {
 
     let output = match state.surface.get_current_texture() {
         Ok(tex) => tex,
-        Err(wgpu::SurfaceError::Lost) => {
+        Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
             state
                 .surface
                 .configure(&state.device, &state.surface_config);
@@ -670,8 +670,8 @@ impl AppState {
             self.surface.configure(&self.device, &self.surface_config);
 
             let (d_tex, d_view) = Self::create_depth_texture(&self.device, &self.surface_config);
-            self.depth_texture = d_tex;
             self.depth_view = d_view;
+            self.depth_texture = d_tex;
 
             self.camera.aspect = new_size.width as f32 / new_size.height as f32;
         }

@@ -135,4 +135,9 @@ impl ApplicationHandler for App {
             _ => {}
         }
     }
+
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        // Explicitly tear down AppState while event loop and native OS windowing connections are still active
+        self.state.take();
+    }
 }
