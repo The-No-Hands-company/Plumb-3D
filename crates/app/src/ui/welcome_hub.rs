@@ -386,17 +386,17 @@ pub fn apply_project_template(state: &mut AppState, template: ProjectTemplate) {
             state.inspector_tab = InspectorTab::Transform;
         }
         ProjectTemplate::Sculpting => {
-            apply_studio_domain(state, StudioDomain::HardSurfaceCad);
-            apply_workspace(state, WorkspaceTemplate::HardSurface);
+            apply_studio_domain(state, StudioDomain::CompleteSuite);
+            apply_workspace(state, WorkspaceTemplate::Sculpting);
             let sphere = Primitives::create_uv_sphere(1.5, 32, 32);
             let node = SceneNode::new_mesh("ModelSphere", Transform::IDENTITY, sphere);
             let id = state.scene.add_node(node);
             state.selected_node = Some(id);
-            state.interaction_mode = InteractionMode::Edit;
-            state.viewport_shading = ViewportShadingMode::Studio;
-            state.show_wireframe = true;
+            state.interaction_mode = InteractionMode::Sculpt;
+            state.viewport_shading = ViewportShadingMode::MatCapClay;
+            state.show_wireframe = false;
             state.show_outliner = true;
-            state.inspector_tab = InspectorTab::Transform;
+            state.inspector_tab = InspectorTab::Tools;
         }
         ProjectTemplate::SciFiCrateTutorial => {
             apply_studio_domain(state, StudioDomain::HardSurfaceCad);

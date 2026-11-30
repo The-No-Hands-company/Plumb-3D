@@ -48,6 +48,7 @@ pub mod radial_edge;
 pub mod raycast;
 pub mod sculpt;
 pub mod sculpt_dyntopo;
+pub mod sculpt_layers;
 pub mod sdf;
 pub mod sheet_metal;
 pub mod sketch;
@@ -177,8 +178,9 @@ pub use radial_edge::{
     RadialVertex, RadialVertexHandle, WingedEdge, WingedEdgeMesh, WingedFace, WingedVertex,
 };
 pub use raycast::RaycastHit;
-pub use sculpt::{BrushAlphaTexture, BrushFalloff, SculptBrush, SculptSettings};
+pub use sculpt::{BrushAlphaTexture, BrushFalloff, LazyMouse, SculptBrush, SculptSettings};
 pub use sculpt_dyntopo::{DyntopoDetailMode, DyntopoMode, DyntopoSettings, DyntopoStats};
+pub use sculpt_layers::{SculptLayer, SculptLayerBlendMode, SculptLayerStack};
 pub use sdf::{
     smooth_difference, smooth_max, smooth_min, DualContouringConfig, DualContouringExtractor,
     HermitePoint, QefSolver, SdfBooleanOp, SdfDomainOp, SdfNode, SdfPrimitive,

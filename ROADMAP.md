@@ -35,7 +35,7 @@ These are direction only, not commitments.
 
 | Version | Theme | Scope |
 | :--- | :--- | :--- |
-| v2.0 | The Sculptor | Multi-resolution sculpting, sculpt layers, stencils, stabilized strokes, displacement/normal baking |
+| v2.0 | The Sculptor | 8-Pillar Digital Sculpting Suite: Hybrid Multi-Res & Dyntopo, Sculpt Layers, 30+ Master Brushes (Clay, Trim, Cloth, VDM), Lazy-Mouse Stabilizer, Cavity/Curvature Automasking, Stencils, Auto-Retopology, and High-to-Low MikkTSpace Baking |
 | v3.0 | The Animator | Armatures, IK, skinning and weight painting, NLA, timeline, video export |
 | v4.0 | The Renderer | Procedural material node graph, hardware ray tracing |
 | v5.0 | The Simulator | Cloth, soft body, rigid body fracture, fluids |

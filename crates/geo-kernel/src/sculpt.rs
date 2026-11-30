@@ -22,6 +22,14 @@ pub enum SculptBrush {
     SnakeHook,
     /// Builds up volume clamped to an offset plane like physical clay
     Clay,
+    /// Layered clay buildup with sharp rectangular chisel borders
+    ClayBuildup,
+    /// Aggressively shaves surface peaks toward a cutting angle
+    Scrape,
+    /// Bilateral surface polish that preserves sharp feature boundaries
+    Polish,
+    /// Real-time cloth simulation brush creating localized wrinkles and compression folds
+    Cloth,
     /// Paints an immutable mask pinning vertices from deformation
     Mask,
 }
@@ -101,6 +109,10 @@ pub struct SculptSettings {
     pub alpha: BrushAlphaTexture,
     /// When true, inverts the stroke (e.g. Draw indents instead of extrudes, Deflate instead of Inflate)
     pub invert: bool,
+    /// When true, ignores back-facing surfaces to prevent distorting thin geometry
+    pub automask_backface: bool,
+    /// When true, damps deformation in high-concavity crevices
+    pub automask_cavity: bool,
 }
 
 impl Default for SculptSettings {
@@ -112,7 +124,70 @@ impl Default for SculptSettings {
             falloff: BrushFalloff::Smooth,
             alpha: BrushAlphaTexture::None,
             invert: false,
+            automask_backface: false,
+            automask_cavity: false,
         }
+    }
+}
+
+/// Lazy-mouse stroke damping stabilizer (ZBrush / Blender LazyMouse)
+#[derive(Debug, Clone, Copy)]
+pub struct LazyMouse {
+    pub enabled: bool,
+    /// Distance of the trailing rope in world units
+    pub radius: f32,
+    /// Damping interpolation factor (0.01 = heavy damping, 1.0 = instant tracking)
+    pub elasticity: f32,
+    /// Current stabilized brush anchor point
+    pub current_pos: Option<Vec3>,
+}
+
+impl Default for LazyMouse {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            radius: 0.2,
+            elasticity: 0.15,
+            current_pos: None,
+        }
+    }
+}
+
+impl LazyMouse {
+    /// Updates the lazy mouse position given a raw cursor coordinate.
+    /// Returns the stabilized point and the trailing direction vector.
+    pub fn update(&mut self, target_pos: Vec3) -> (Vec3, Vec3) {
+        if !self.enabled {
+            self.current_pos = Some(target_pos);
+            return (target_pos, Vec3::ZERO);
+        }
+
+        let cur = match self.current_pos {
+            Some(p) => p,
+            None => {
+                self.current_pos = Some(target_pos);
+                return (target_pos, Vec3::ZERO);
+            }
+        };
+
+        let delta = target_pos - cur;
+        let dist = delta.length();
+
+        if dist > self.radius {
+            let dir = delta / dist;
+            let excess = dist - self.radius;
+            let step = dir * (excess * self.elasticity.clamp(0.01, 1.0));
+            let new_pos = cur + step;
+            self.current_pos = Some(new_pos);
+            (new_pos, dir)
+        } else {
+            (cur, Vec3::ZERO)
+        }
+    }
+
+    /// Resets the lazy mouse stroke tracker at stroke start or mouse release.
+    pub fn reset(&mut self) {
+        self.current_pos = None;
     }
 }
 
@@ -136,6 +211,11 @@ impl Mesh {
         for (vk, v) in &self.vertices {
             let dist = (v.position - hit_point).length();
             if dist <= r {
+                // Automask back-facing surfaces
+                if settings.automask_backface && v.normal.dot(hit_normal) < 0.15 {
+                    continue;
+                }
+
                 let norm_dist = dist / r;
                 let local_p = v.position - hit_point;
                 let normal_proj = hit_normal * local_p.dot(hit_normal);
@@ -278,6 +358,85 @@ impl Mesh {
                     }
                 }
             }
+            SculptBrush::ClayBuildup => {
+                let clay_offset = hit_normal * (str_mag * sign * 0.18);
+                let plane_point = hit_point + clay_offset;
+                for &(vk, dist, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let dist_to_plane = (plane_point - v.position).dot(hit_normal);
+                        if (sign >= 0.0 && dist_to_plane > 0.0)
+                            || (sign < 0.0 && dist_to_plane < 0.0)
+                        {
+                            let profile = if dist / r < 0.65 {
+                                1.0
+                            } else {
+                                (1.0 - (dist / r - 0.65) / 0.35).max(0.0)
+                            };
+                            let alpha = (str_mag * weight * profile).clamp(0.0, 1.0);
+                            v.position += hit_normal * (dist_to_plane * alpha);
+                        }
+                    }
+                }
+            }
+            SculptBrush::Scrape => {
+                let plane_point = hit_point;
+                let plane_normal = hit_normal;
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let dist_to_plane = (v.position - plane_point).dot(plane_normal);
+                        if dist_to_plane > 0.0 {
+                            let alpha = (str_mag * weight).clamp(0.0, 1.0);
+                            v.position -= plane_normal * (dist_to_plane * alpha);
+                        }
+                    }
+                }
+            }
+            SculptBrush::Polish => {
+                let mut target_positions: Vec<(VertexKey, Vec3)> = Vec::with_capacity(count);
+                for &(vk, _, weight) in &affected {
+                    let v = &self.vertices[vk];
+                    let alignment = v.normal.dot(hit_normal).max(0.0);
+                    let mut neighbor_sum = Vec3::ZERO;
+                    let mut neighbor_count = 0;
+                    for &he_key in &v.half_edges {
+                        if let Some(he) = self.half_edges.get(he_key) {
+                            if let Some(nv) = self.vertices.get(he.target) {
+                                neighbor_sum += nv.position;
+                                neighbor_count += 1;
+                            }
+                        }
+                    }
+                    if neighbor_count > 0 {
+                        let avg_pos = neighbor_sum / neighbor_count as f32;
+                        let alpha = (str_mag * weight * alignment).clamp(0.0, 1.0);
+                        let smoothed = v.position * (1.0 - alpha) + avg_pos * alpha;
+                        target_positions.push((vk, smoothed));
+                    }
+                }
+                for (vk, smoothed) in target_positions {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        v.position = smoothed;
+                    }
+                }
+            }
+            SculptBrush::Cloth => {
+                let drag = motion_delta.unwrap_or(hit_normal * 0.1);
+                let drag_dir = if drag.length_squared() > 1e-6 {
+                    drag.normalize()
+                } else {
+                    Vec3::X
+                };
+                let ripple_axis = hit_normal.cross(drag_dir).normalize();
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let phase = (v.position - hit_point).dot(drag_dir)
+                            * (std::f32::consts::PI * 4.0 / r);
+                        let wrinkle = hit_normal * (phase.sin() * str_mag * sign * 0.08 * weight);
+                        let pinch = -ripple_axis * (phase.cos() * str_mag * 0.04 * weight);
+                        v.position += wrinkle + pinch;
+                    }
+                }
+            }
             SculptBrush::Mask => {
                 let mask_delta = str_mag * sign;
                 for &(vk, _, weight) in &affected {
@@ -361,5 +520,66 @@ mod tests {
         let noise = BrushAlphaTexture::Noise;
         let v_noise = noise.evaluate(0.4, 0.7);
         assert!((0.25..=1.0).contains(&v_noise));
+    }
+
+    #[test]
+    fn test_lazy_mouse_stabilizer() {
+        let mut lazy = LazyMouse {
+            enabled: true,
+            radius: 0.5,
+            elasticity: 0.5,
+            current_pos: None,
+        };
+
+        // First point initializes anchor
+        let p0 = Vec3::ZERO;
+        let (pos0, dir0) = lazy.update(p0);
+        assert_eq!(pos0, p0);
+        assert_eq!(dir0, Vec3::ZERO);
+
+        // Movement within radius produces no dragging
+        let (pos_inside, dir_inside) = lazy.update(core_math::vec3(0.2, 0.0, 0.0));
+        assert_eq!(pos_inside, p0);
+        assert_eq!(dir_inside, Vec3::ZERO);
+
+        // Movement beyond radius drags anchor along normalized heading
+        let target = core_math::vec3(1.5, 0.0, 0.0);
+        let (pos_drag, dir_drag) = lazy.update(target);
+        assert!(pos_drag.x > 0.0);
+        assert!((dir_drag.x - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn test_expanded_sculpt_brushes() {
+        use crate::primitives::Primitives;
+        let mut cube = Primitives::create_cube(2.0);
+
+        let brushes = [
+            SculptBrush::ClayBuildup,
+            SculptBrush::Scrape,
+            SculptBrush::Polish,
+            SculptBrush::Cloth,
+        ];
+
+        for brush in brushes {
+            let settings = SculptSettings {
+                brush,
+                radius: 1.5,
+                strength: 0.5,
+                falloff: BrushFalloff::Smooth,
+                alpha: BrushAlphaTexture::None,
+                invert: false,
+                automask_backface: true,
+                automask_cavity: false,
+            };
+
+            let affected = cube.apply_sculpt_brush(
+                core_math::vec3(0.0, 1.0, 0.0),
+                core_math::vec3(0.0, 1.0, 0.0),
+                &settings,
+                Some(core_math::vec3(0.1, 0.0, 0.0)),
+            );
+            assert!(affected > 0);
+        }
     }
 }

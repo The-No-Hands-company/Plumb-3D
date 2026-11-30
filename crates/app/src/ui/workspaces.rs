@@ -23,7 +23,7 @@ impl StudioDomain {
         match self {
             Self::HardSurfaceCad => "Hard-Surface & CAD",
             Self::Animation => "Animation & Rigging (v3.0 Preview)",
-            Self::Sculpting => "Digital Sculpting (v2.0 Preview)",
+            Self::Sculpting => "Digital Sculpting (v2.0)",
             Self::CompleteSuite => "Complete Suite",
         }
     }
@@ -111,7 +111,7 @@ impl WorkspaceTemplate {
                 "Precision CAD drafting with grid snapping, dimensions, and calipers"
             }
             Self::Sculpting => {
-                "Digital clay sculpting canvas (Decoupling for v2.0: The Dedicated Sculptor)"
+                "Digital clay sculpting canvas (Generation 2: The Dedicated Sculptor)"
             }
             Self::UvRetopo => "Side-by-side UV unwrapping, seam tagging, and retopology",
             Self::LookDev => "Physically-based materials, lighting lookdev, and path tracing",
@@ -173,7 +173,7 @@ pub fn apply_workspace(state: &mut AppState, workspace: WorkspaceTemplate) {
             state.inspector_tab = InspectorTab::Transform;
         }
         WorkspaceTemplate::Sculpting => {
-            state.interaction_mode = InteractionMode::Edit;
+            state.interaction_mode = InteractionMode::Sculpt;
             state.viewport_shading = ViewportShadingMode::MatCapClay;
             state.show_wireframe = false;
             state.show_outliner = false;

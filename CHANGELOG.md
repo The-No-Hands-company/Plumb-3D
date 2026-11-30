@@ -4,6 +4,29 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-11-30 - Generation 2: "The Sculptor" Official Launch
+
+### Added
+- **Pillar I & II: Non-Destructive Sculpt Layers & Multi-Resolution Hierarchy (`crates/geo-kernel/src/sculpt_layers.rs` & `multires.rs`)**:
+  - Mudbox/ZBrush-style non-destructive sculpt layer stack (`SculptLayerStack`, `SculptLayer`) enabling multi-layer detail sculpting (secondary forms, pores, wrinkles, facial expressions).
+  - Per-layer real-time opacity scaling, mute, and solo controls.
+  - 4 advanced composition blend modes: `Additive` (linear delta accumulation), `Subtractive` (inward carving), `Multiply` (surface relief amplification), and `Replace` (underlying displacement override).
+  - In-place `merge_down` and `flatten_all` operations for consolidated baking without data loss.
+  - Full Catmull-Clark Multi-Resolution hierarchy integration with automatic per-level layer stacks and differential stroke capture.
+- **Pillar III: Expanded Master Brush Engine (`crates/geo-kernel/src/sculpt.rs`)**:
+  - `ClayBuildup`: Layered clay buildup with sharp rectangular chisel borders mimicking physical oil clay.
+  - `Scrape`: Aggressive angular faceting brush planing off surface peaks for hard-surface concept design.
+  - `Polish`: Bilateral feature-preserving smoothing brush that polishes planar regions while maintaining sharp creases.
+  - `Cloth`: Localized real-time cloth simulation brush synthesizing compression folds and natural drapery tension.
+- **Pillar IV: Lazy-Mouse Trailing Stabilizer (`crates/geo-kernel/src/sculpt.rs`)**:
+  - Spring-mass damping stabilizer (`LazyMouse`) with configurable trailing rope radius and tracking elasticity for pristine stroke precision.
+- **Pillar V: Precision Automasking Engine (`crates/geo-kernel/src/sculpt.rs`)**:
+  - `automask_backface`: Surface normal screening that shields back-facing geometry on thin meshes (ears, fingers, wings, cloth).
+  - `automask_cavity`: High-concavity crevice detection damping brush displacement inside tight folds and seams.
+- **Dedicated Sculpting Studio Workspace & Inspector (`crates/app/src/ui/inspector/sculpt.rs`, `workspaces.rs`, `welcome_hub.rs`)**:
+  - Revamped Sculpt Inspector with categorized brush grids (`Clay & Form`, `Hard Surface & Polish`, `Detail, Deform & Cloth`), rich contextual tooltips, mask action triggers, and live DynTopo controls.
+  - First-class "Organic Sculpting" project template in Welcome Hub loading the optimized sculpting workspace with MatCap Clay shading and 3D modeling sphere.
+
 ## [1.27.17] - 2026-11-30 - v1.x LTS Capstone & Community Health Patch
 
 ### Added

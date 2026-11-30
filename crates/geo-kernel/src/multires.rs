@@ -1,5 +1,6 @@
 use crate::mesh::{Mesh, MeshError, VertexKey};
 use crate::sculpt::SculptSettings;
+use crate::sculpt_layers::SculptLayerStack;
 use crate::subdivision::CatmullClarkModifier;
 use core_math::{vec3, Vec3};
 use std::collections::HashMap;
@@ -11,6 +12,8 @@ pub struct MultiresLevel {
     pub mesh: Mesh,
     /// High-frequency displacement delta vectors relative to the recursively subdivided base mesh
     pub displacement_deltas: HashMap<VertexKey, Vec3>,
+    /// Non-destructive sculpt layer stack managing differential details on this level
+    pub layers: SculptLayerStack,
 }
 
 /// Multi-Resolution hierarchical digital sculpting system (ZBrush Multires / Mudbox style)
@@ -38,6 +41,7 @@ impl MultiresMesh {
             level: 0,
             mesh: base_mesh,
             displacement_deltas: HashMap::new(),
+            layers: SculptLayerStack::new(),
         });
 
         // Pre-subdivide up to max_levels
@@ -49,6 +53,7 @@ impl MultiresMesh {
                 level: l,
                 mesh: sub_mesh,
                 displacement_deltas: HashMap::new(),
+                layers: SculptLayerStack::new(),
             });
         }
 
@@ -80,6 +85,21 @@ impl MultiresMesh {
         &mut self.levels[self.current_level].mesh
     }
 
+    /// Returns an immutable reference to the active level's sculpt layer stack
+    pub fn active_layers(&self) -> &SculptLayerStack {
+        &self.levels[self.current_level].layers
+    }
+
+    /// Returns a mutable reference to the active level's sculpt layer stack
+    pub fn active_layers_mut(&mut self) -> &mut SculptLayerStack {
+        &mut self.levels[self.current_level].layers
+    }
+
+    /// Adds a new non-destructive sculpt layer to the active level
+    pub fn add_sculpt_layer(&mut self, name: &str) -> u64 {
+        self.levels[self.current_level].layers.add_layer(name)
+    }
+
     /// Performs a digital sculpt stroke on the active multires level and updates high-frequency displacement deltas
     pub fn apply_sculpt_stroke(
         &mut self,
@@ -88,9 +108,34 @@ impl MultiresMesh {
         sculpt_settings: &SculptSettings,
         motion_delta: Option<Vec3>,
     ) -> usize {
-        let active = &mut self.levels[self.current_level].mesh;
-        let affected =
-            active.apply_sculpt_brush(hit_point, hit_normal, sculpt_settings, motion_delta);
+        let pre_positions: HashMap<VertexKey, Vec3> = self.levels[self.current_level]
+            .mesh
+            .vertices
+            .iter()
+            .map(|(k, v)| (k, v.position))
+            .collect();
+
+        let affected = self.levels[self.current_level].mesh.apply_sculpt_brush(
+            hit_point,
+            hit_normal,
+            sculpt_settings,
+            motion_delta,
+        );
+
+        if affected > 0 {
+            let active_level = &mut self.levels[self.current_level];
+            if let Some(active_layer) = active_level.layers.active_layer_mut() {
+                for (k, v) in &active_level.mesh.vertices {
+                    if let Some(&pre_pos) = pre_positions.get(&k) {
+                        let stroke_disp = v.position - pre_pos;
+                        if stroke_disp.length_squared() > 1e-12 {
+                            active_layer.add_delta(k, stroke_disp);
+                        }
+                    }
+                }
+            }
+        }
+
         self.extract_current_deltas();
         affected
     }
@@ -267,5 +312,32 @@ mod tests {
 
         let normal_map = multires.bake_tangent_normal_map(64, 64);
         assert_eq!(normal_map.len(), 64 * 64);
+    }
+
+    #[test]
+    fn test_multires_sculpt_layer_integration() {
+        let cube = Primitives::create_cube(2.0);
+        let mut multires = MultiresMesh::new(cube, 1).expect("Multires creation");
+        multires.set_active_level(1).expect("Switch level");
+
+        let layer_id = multires.add_sculpt_layer("Fine Pores");
+        assert_eq!(multires.active_layers().len(), 1);
+        assert_eq!(multires.active_layers().active_layer_id(), Some(layer_id));
+
+        let settings = SculptSettings {
+            brush: SculptBrush::Inflate,
+            radius: 1.2,
+            strength: 0.6,
+            falloff: BrushFalloff::Smooth,
+            invert: false,
+            ..Default::default()
+        };
+
+        let affected =
+            multires.apply_sculpt_stroke(vec3(0.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0), &settings, None);
+        assert!(affected > 0);
+
+        let active_layer = multires.active_layers().active_layer().unwrap();
+        assert!(!active_layer.deltas.is_empty());
     }
 }

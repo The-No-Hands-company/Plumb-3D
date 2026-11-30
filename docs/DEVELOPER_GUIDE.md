@@ -111,7 +111,7 @@ pub trait Modifier: std::fmt::Debug + Send + Sync {
 
 ## 4. Testing & Verification
 
-Plumb 3D maintains a rigorous test suite of **530 passing unit and integration tests**:
+Plumb 3D maintains a rigorous test suite of **547 passing unit and integration tests**:
 
 ```bash
 # Run all workspace unit & integration tests

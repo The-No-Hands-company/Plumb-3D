@@ -59,6 +59,7 @@ pub use {
     physics::{draw_physics_panel, PhysicsSubTab},
     radial::draw_radial_panel,
     scene_nodes::draw_scene_nodes_panel,
+    sculpt::draw_sculpt_tools,
     sdf::draw_sdf_panel,
     sheet_metal::draw_sheet_metal_panel,
     topology_cad::draw_topology_cad_panel,
@@ -253,6 +254,20 @@ fn draw_tab_panel(
         }
         (InspectorTab::Materials, Some(id)) => draw_materials_panel(ui, state, actions, id),
         (InspectorTab::Tools, Some(id)) => {
+            if state.interaction_mode == InteractionMode::Sculpt
+                || state.current_workspace == WorkspaceTemplate::Sculpting
+            {
+                draw_sculpt_tools(
+                    ui,
+                    &mut state.sculpt_settings,
+                    &mut state.dyntopo,
+                    &mut state.sculpt_symmetry_x,
+                    &mut state.sculpt_symmetry_y,
+                    &mut state.sculpt_symmetry_z,
+                    actions,
+                );
+                ui.separator();
+            }
             if state.interaction_mode == InteractionMode::VertexPaint {
                 draw_vertex_paint_tools(ui, state, actions);
                 ui.separator();
