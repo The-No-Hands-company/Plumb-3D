@@ -4,6 +4,20 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.7] - 2026-11-30 - CAD Mold Draft Angle Visual Heatmap Patch
+
+### Added
+- **CAD Mold Draft Angle Visual Heatmap Viewport Overlay (`mold_draft_overlay.rs`)**:
+  - Implemented 3D false-color diagnostics overlay evaluating draft angles across injection-molded parts:
+    - Positive draft surfaces ($\ge \theta_{\text{min}}$) rendered with green release markers.
+    - Zero/near-vertical draft drag surfaces ($|\theta| \le \epsilon$) rendered with warning yellow caution markers.
+    - Negative draft undercuts ($\theta < 0^\circ$) rendered with alert crimson indicators and floating dimension callouts (`∠ -X.X° Undercut`).
+  - Interactive 3D Mold Draw Direction Vector glyph showing the tooling parting and ejection vector.
+  - Floating Mold Tooling Telemetry HUD displaying minimum draft angle threshold, 2-plate demoldability verdict, positive/zero/undercut area percentages, and total surface area.
+- **Mold Inspector Heatmap Integration (`crates/app/src/ui/inspector/mold.rs`)**:
+  - Wired live `RunDraftAnalysisCommand` results directly to `state.draft_report` and `state.show_draft_heatmap`.
+  - Added "Viewport Draft Heatmap" toggle checkbox and "Clear Heatmap" button.
+
 ## [1.27.6] - 2026-11-30 - CAD Precision Caliper & Angle Overlays Patch
 
 ### Added

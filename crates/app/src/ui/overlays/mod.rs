@@ -5,6 +5,7 @@ pub mod cutter_overlay;
 pub mod hud;
 pub mod mesh_features;
 pub mod modals;
+pub mod mold_draft_overlay;
 pub mod operator_panel;
 pub mod pie_menu_overlay;
 pub mod push_pull_overlay;
@@ -23,6 +24,7 @@ pub fn draw_overlays(state: &mut AppState) {
     camera_gate::render(state);
     cutter_overlay::render(state);
     cam_toolpath_overlay::render(state);
+    mold_draft_overlay::render(state);
     selection_overlay::render_selection_overlay(state);
     tools::render(state);
     modals::render(state);

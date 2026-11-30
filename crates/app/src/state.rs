@@ -361,6 +361,11 @@ pub struct AppState {
     pub cam_toolpath: Option<geo_kernel::CncToolpath>,
     pub show_cam_toolpath: bool,
 
+    // Mold & Die Tooling Diagnostics & Viewport Heatmap
+    pub draft_report: Option<geo_kernel::DraftAnalysisReport>,
+    pub show_draft_heatmap: bool,
+    pub draft_node_id: Option<graph_engine::NodeId>,
+
     // Interactive 3D Bézier Curve Pen Tool (Plasticity / Illustrator Pen)
     pub curve_pen_active: bool,
     pub curve_pen_points: Vec<geo_kernel::BezierPoint>,
@@ -819,6 +824,9 @@ impl AppState {
             workplane: core_math::Workplane::default(),
             cam_toolpath: None,
             show_cam_toolpath: true,
+            draft_report: None,
+            show_draft_heatmap: false,
+            draft_node_id: None,
             curve_pen_active: false,
             curve_pen_points: Vec::new(),
             curve_pen_is_closed: false,

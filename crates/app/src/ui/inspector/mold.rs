@@ -69,6 +69,10 @@ pub fn draw_mold_panel(
         .data_mut(|d| d.get_temp::<MoldUiState>(state_id))
         .unwrap_or_default();
 
+    if mold_state.last_draft_report.is_none() && state.draft_report.is_some() {
+        mold_state.last_draft_report = state.draft_report.clone();
+    }
+
     let target_node_id = sel_id.or_else(|| {
         state.scene.nodes.iter().find_map(|(id, n)| {
             if matches!(n.data, NodeData::Mesh { .. }) {
@@ -140,10 +144,25 @@ pub fn draw_mold_panel(
                 };
                 let mut cmd = RunDraftAnalysisCommand::new(node_id, config);
                 if cmd.execute(&mut state.scene).is_ok() {
-                    mold_state.last_draft_report = cmd.report;
+                    mold_state.last_draft_report = cmd.report.clone();
+                    state.draft_report = cmd.report;
+                    state.draft_node_id = Some(node_id);
+                    state.show_draft_heatmap = true;
                     mold_state.status_message = Some("Draft angle analysis completed.".into());
                 }
             }
+        }
+
+        if state.draft_report.is_some() {
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut state.show_draft_heatmap, "Viewport Draft Heatmap");
+                if ui.button("Clear Heatmap").clicked() {
+                    state.draft_report = None;
+                    state.show_draft_heatmap = false;
+                    state.draft_node_id = None;
+                    mold_state.last_draft_report = None;
+                }
+            });
         }
 
         // Display Diagnostics
