@@ -366,6 +366,12 @@ pub struct AppState {
     pub show_draft_heatmap: bool,
     pub draft_node_id: Option<graph_engine::NodeId>,
 
+    // CAD Kinematic Assembly Mates & Exploded View Visualizer
+    pub active_mates: Vec<(graph_engine::NodeId, graph_engine::NodeId, geo_kernel::KinematicMate)>,
+    pub show_mate_connectors: bool,
+    pub exploded_trails: Vec<geo_kernel::ExplodedTrailLine>,
+    pub show_exploded_trails: bool,
+
     // Interactive 3D Bézier Curve Pen Tool (Plasticity / Illustrator Pen)
     pub curve_pen_active: bool,
     pub curve_pen_points: Vec<geo_kernel::BezierPoint>,
@@ -827,6 +833,10 @@ impl AppState {
             draft_report: None,
             show_draft_heatmap: false,
             draft_node_id: None,
+            active_mates: Vec::new(),
+            show_mate_connectors: true,
+            exploded_trails: Vec::new(),
+            show_exploded_trails: true,
             curve_pen_active: false,
             curve_pen_points: Vec::new(),
             curve_pen_is_closed: false,

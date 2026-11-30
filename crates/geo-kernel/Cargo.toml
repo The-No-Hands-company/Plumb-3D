@@ -1,6 +1,6 @@
 [package]
 name = "geo-kernel"
-version = "1.27.7"
+version = "1.27.8"
 edition = "2021"
 
 [lints]

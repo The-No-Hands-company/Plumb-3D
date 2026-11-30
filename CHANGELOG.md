@@ -4,6 +4,21 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.8] - 2026-11-30 - Assembly Kinematic Mate Connector Triads & Exploded Trails Patch
+
+### Added
+- **CAD Kinematic Mate Connector Triad Overlays (`assembly_mate_overlay.rs`)**:
+  - Implemented 3D RGB coordinate triad glyphs (Red = X tangent alignment axis, Green = Y binormal, Blue = Z mating axis) rendering at mate connector origins attached to parent and child bodies.
+  - Connector origin anchor halo discs and component name identifiers.
+  - Dashed kinematic joint relationship lines connecting mated bodies with floating constraint badges (`⚡ Revolute (Hinge)`, `⚡ Coincident (Planar)`, `⚡ Concentric (Axial)`, `⚡ Prismatic (Slider)`, `⚡ Cylindrical`, `⚡ Fixed Weld`) and alignment mode (`[Opposed]` / `[Flush]`).
+- **3D Exploded View Disassembly Trail Lines (`assembly_mate_overlay.rs`)**:
+  - Viewport visualization of 3D dashed trajectory lines connecting assembled origins to displaced component positions.
+  - Live distance dimension tags (e.g. `50.0mm Trail`) and origin/destination target markers.
+- **Assembly Inspector Full State Binding (`crates/app/src/ui/inspector/assembly.rs`)**:
+  - Bound parent/child body selectors, joint type dropdown, alignment radio buttons, and offset fields to persistent `AssemblyUiState`.
+  - Added live `active_mates` registry with dynamic constraint solving, viewport display toggle, and mate removal controls.
+  - Connected interactive exploded view displacement scrubber with live trail line updates and "Reset Assembly" recovery.
+
 ## [1.27.7] - 2026-11-30 - CAD Mold Draft Angle Visual Heatmap Patch
 
 ### Added

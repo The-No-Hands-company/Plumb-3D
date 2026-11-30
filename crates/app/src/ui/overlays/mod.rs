@@ -1,3 +1,4 @@
+pub mod assembly_mate_overlay;
 pub mod cam_toolpath_overlay;
 pub mod camera_gate;
 pub mod curvature_comb_overlay;
@@ -25,6 +26,7 @@ pub fn draw_overlays(state: &mut AppState) {
     cutter_overlay::render(state);
     cam_toolpath_overlay::render(state);
     mold_draft_overlay::render(state);
+    assembly_mate_overlay::render(state);
     selection_overlay::render_selection_overlay(state);
     tools::render(state);
     modals::render(state);

@@ -69,6 +69,11 @@ pub fn draw_assembly_panel(
     );
     ui.separator();
 
+    let state_id = ui.make_persistent_id("cad_assembly_ui_state");
+    let mut assem_state = ui
+        .data_mut(|d| d.get_temp::<AssemblyUiState>(state_id))
+        .unwrap_or_default();
+
     let mesh_nodes: Vec<(NodeId, String)> = state
         .scene
         .nodes
@@ -138,52 +143,121 @@ pub fn draw_assembly_panel(
             "Fixed (Rigid Weld)",
         ];
 
+        if mesh_nodes.len() >= 2 {
+            if assem_state.parent_node.is_none() || !mesh_nodes.iter().any(|(id, _)| Some(*id) == assem_state.parent_node) {
+                assem_state.parent_node = Some(mesh_nodes[0].0);
+            }
+            if assem_state.child_node.is_none() || !mesh_nodes.iter().any(|(id, _)| Some(*id) == assem_state.child_node) {
+                assem_state.child_node = Some(mesh_nodes[1].0);
+            }
+
+            ui.horizontal(|ui| {
+                ui.label("Parent Body:");
+                let parent_name = assem_state.parent_node
+                    .and_then(|id| mesh_nodes.iter().find(|(nid, _)| *nid == id).map(|(_, n)| n.as_str()))
+                    .unwrap_or("Select");
+                egui::ComboBox::from_id_salt("parent_body_combo")
+                    .selected_text(parent_name)
+                    .show_ui(ui, |ui| {
+                        for (nid, name) in &mesh_nodes {
+                            ui.selectable_value(&mut assem_state.parent_node, Some(*nid), name);
+                        }
+                    });
+            });
+
+            ui.horizontal(|ui| {
+                ui.label("Child Body:");
+                let child_name = assem_state.child_node
+                    .and_then(|id| mesh_nodes.iter().find(|(nid, _)| *nid == id).map(|(_, n)| n.as_str()))
+                    .unwrap_or("Select");
+                egui::ComboBox::from_id_salt("child_body_combo")
+                    .selected_text(child_name)
+                    .show_ui(ui, |ui| {
+                        for (nid, name) in &mesh_nodes {
+                            ui.selectable_value(&mut assem_state.child_node, Some(*nid), name);
+                        }
+                    });
+            });
+        }
+
         ui.horizontal(|ui| {
             ui.label("Joint Type:");
             egui::ComboBox::from_id_salt("mate_type_combo")
-                .selected_text(mate_types[0])
+                .selected_text(mate_types[assem_state.mate_type_idx.min(mate_types.len() - 1)])
                 .show_ui(ui, |ui| {
                     for (idx, name) in mate_types.iter().enumerate() {
-                        ui.selectable_value(&mut 0usize, idx, *name);
+                        ui.selectable_value(&mut assem_state.mate_type_idx, idx, *name);
                     }
                 });
         });
 
         ui.horizontal(|ui| {
             ui.label("Alignment:");
-            let mut anti = true;
-            ui.radio_value(&mut anti, true, "Face-to-Face (Opposed)");
-            ui.radio_value(&mut anti, false, "Flush (Aligned)");
+            ui.radio_value(&mut assem_state.is_anti_aligned, true, "Face-to-Face (Opposed)");
+            ui.radio_value(&mut assem_state.is_anti_aligned, false, "Flush (Aligned)");
         });
 
         ui.horizontal(|ui| {
             ui.label("Offset:");
-            let mut offset = 0.0f32;
-            ui.add(egui::DragValue::new(&mut offset).speed(0.5).suffix(" mm"));
+            ui.add(egui::DragValue::new(&mut assem_state.mate_offset).speed(0.5).suffix(" mm"));
         });
+
+        ui.checkbox(&mut state.show_mate_connectors, "Display Viewport Mate Triads");
 
         if mesh_nodes.len() >= 2 {
             if ui.button("⚡ Apply Mate Joint Constraint").clicked() {
-                let parent_id = mesh_nodes[0].0;
-                let child_id = mesh_nodes[1].0;
+                let parent_id = assem_state.parent_node.unwrap_or(mesh_nodes[0].0);
+                let child_id = assem_state.child_node.unwrap_or(mesh_nodes[1].0);
 
                 let conn0 = MateConnector::new(Vec3::ZERO, Vec3::Z, Vec3::X);
                 let conn1 = MateConnector::new(Vec3::ZERO, Vec3::Z, Vec3::X);
-                let mate = KinematicMate::new(
-                    0,
+                let mate_type = match assem_state.mate_type_idx {
+                    0 => MateType::Coincident,
+                    1 => MateType::Concentric { axial_lock: false },
+                    2 => MateType::Revolute { limits: None },
+                    3 => MateType::Prismatic { limits: None },
+                    4 => MateType::Cylindrical {
+                        linear_limits: None,
+                        angle_limits: None,
+                    },
+                    _ => MateType::Fixed,
+                };
+
+                let alignment = if assem_state.is_anti_aligned {
+                    geo_kernel::MateAlignment::AntiAligned
+                } else {
+                    geo_kernel::MateAlignment::Aligned
+                };
+
+                let mut mate = KinematicMate::new(
+                    state.active_mates.len(),
                     "AssemblyMate",
                     0,
                     conn0,
                     1,
                     conn1,
-                    MateType::Revolute { limits: None },
+                    mate_type,
                 );
+                mate.alignment = alignment;
+                mate.offset = assem_state.mate_offset / 1000.0;
 
-                let mut cmd = AddKinematicMateCommand::new(parent_id, child_id, mate);
-                let _ = cmd.execute(&mut state.scene);
+                let mut cmd = AddKinematicMateCommand::new(parent_id, child_id, mate.clone());
+                if cmd.execute(&mut state.scene).is_ok() {
+                    state.active_mates.push((parent_id, child_id, mate));
+                }
             }
         } else {
             ui.label(egui::RichText::new("Add at least 2 bodies to define a mate joint.").small().weak());
+        }
+
+        if !state.active_mates.is_empty() {
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.label(format!("Active Mates: {}", state.active_mates.len()));
+                if ui.button("Clear Mates").clicked() {
+                    state.active_mates.clear();
+                }
+            });
         }
     });
 
@@ -248,23 +322,84 @@ pub fn draw_assembly_panel(
     ui.group(|ui| {
         ui.label(egui::RichText::new("4. Exploded View & Disassembly Slider").strong());
 
-        let mut explosion_factor = 0.0f32;
         ui.horizontal(|ui| {
             ui.label("Explosion:");
-            ui.add(egui::Slider::new(&mut explosion_factor, 0.0..=1.0).custom_formatter(|n, _| format!("{:.0}%", n * 100.0)));
+            let resp = ui.add(
+                egui::Slider::new(&mut assem_state.explosion_factor, 0.0..=1.0)
+                    .custom_formatter(|n, _| format!("{:.0}%", n * 100.0)),
+            );
+            if resp.changed() && mesh_nodes.len() >= 2 {
+                let mut exp = ExplodedView::new("ExplodedAssembly");
+                exp.add_step(ExplodedStep::new(
+                    0,
+                    "ExplodeDisplace",
+                    vec![1],
+                    Vec3::Y,
+                    assem_state.explosion_distance,
+                ));
+                let mapping = vec![(0, mesh_nodes[0].0), (1, mesh_nodes[1].0)];
+                let mut cmd = ScrubExplodedViewCommand::new(
+                    exp,
+                    assem_state.explosion_factor,
+                    mapping,
+                );
+                if cmd.execute(&mut state.scene).is_ok() {
+                    state.exploded_trails = cmd.trail_lines;
+                }
+            }
         });
 
-        let mut trail_lines = true;
-        ui.checkbox(&mut trail_lines, "Show 3D Trail Lines");
+        ui.horizontal(|ui| {
+            ui.label("Displace Dist:");
+            ui.add(
+                egui::DragValue::new(&mut assem_state.explosion_distance)
+                    .speed(1.0)
+                    .range(5.0..=500.0)
+                    .suffix(" mm"),
+            );
+        });
 
-        if mesh_nodes.len() >= 2 && explosion_factor > 0.0 {
-            if ui.button("💥 Apply Exploded Offset").clicked() {
-                let mut exp = ExplodedView::new("ExplodedAssembly");
-                exp.add_step(ExplodedStep::new(0, "ExplodeDisplace", vec![1], Vec3::Y, 50.0));
-                let mapping = vec![(0, mesh_nodes[0].0), (1, mesh_nodes[1].0)];
-                let mut cmd = ScrubExplodedViewCommand::new(exp, explosion_factor, mapping);
-                let _ = cmd.execute(&mut state.scene);
-            }
+        ui.checkbox(&mut state.show_exploded_trails, "Display Viewport 3D Trail Lines");
+
+        if mesh_nodes.len() >= 2 {
+            ui.horizontal(|ui| {
+                if ui.button("💥 Apply Exploded Offset").clicked() {
+                    let mut exp = ExplodedView::new("ExplodedAssembly");
+                    exp.add_step(ExplodedStep::new(
+                        0,
+                        "ExplodeDisplace",
+                        vec![1],
+                        Vec3::Y,
+                        assem_state.explosion_distance,
+                    ));
+                    let mapping = vec![(0, mesh_nodes[0].0), (1, mesh_nodes[1].0)];
+                    let mut cmd = ScrubExplodedViewCommand::new(
+                        exp,
+                        assem_state.explosion_factor,
+                        mapping,
+                    );
+                    if cmd.execute(&mut state.scene).is_ok() {
+                        state.exploded_trails = cmd.trail_lines;
+                    }
+                }
+                if ui.button("Reset Assembly").clicked() {
+                    assem_state.explosion_factor = 0.0;
+                    let mut exp = ExplodedView::new("ExplodedAssembly");
+                    exp.add_step(ExplodedStep::new(
+                        0,
+                        "ExplodeDisplace",
+                        vec![1],
+                        Vec3::Y,
+                        assem_state.explosion_distance,
+                    ));
+                    let mapping = vec![(0, mesh_nodes[0].0), (1, mesh_nodes[1].0)];
+                    let mut cmd = ScrubExplodedViewCommand::new(exp, 0.0, mapping);
+                    let _ = cmd.execute(&mut state.scene);
+                    state.exploded_trails.clear();
+                }
+            });
         }
     });
+
+    ui.data_mut(|d| d.insert_temp(state_id, assem_state));
 }
