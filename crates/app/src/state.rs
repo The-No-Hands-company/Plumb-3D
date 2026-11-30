@@ -282,6 +282,13 @@ pub struct AppState {
     pub uv_mask_v1: f32,
     pub uv_mask_strength: f32,
 
+    // v2.16.0 — Repair & Dynamics HUD
+    pub sculpt_repair_hud_active: bool,
+    pub normal_smooth_iterations: u32,
+    pub repair_min_area: f32,
+    pub dynamics_strength: f32,
+    pub dynamics_radius: f32,
+
     // Custom Object Colors (Albedo Tint)
     pub object_colors: HashMap<NodeId, [f32; 3]>,
     pub object_materials: HashMap<NodeId, [f32; 4]>,
@@ -858,6 +865,11 @@ impl AppState {
             uv_mask_u1: 1.0,
             uv_mask_v1: 1.0,
             uv_mask_strength: 1.0,
+            sculpt_repair_hud_active: false,
+            normal_smooth_iterations: 3,
+            repair_min_area: 1e-6,
+            dynamics_strength: 0.5,
+            dynamics_radius: 1.0,
             object_colors,
             object_materials,
             active_material_slot: 0,

@@ -697,6 +697,32 @@ pub fn render(state: &mut AppState) {
                                 state.sculpt_polish_hud_active = !polish_active;
                                 state.window.request_redraw();
                             }
+
+                            // Repair & Dynamics HUD Toggle
+                            let repair_active = state.sculpt_repair_hud_active;
+                            let repair_btn = egui::Button::new(
+                                egui::RichText::new(if repair_active {
+                                    "🔧 Repair: ON"
+                                } else {
+                                    "🔧 Repair: OFF"
+                                })
+                                .size(10.0)
+                                .color(if repair_active {
+                                    egui::Color32::from_rgb(80, 220, 120)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(110.0, 20.0));
+                            if ui
+                                .add(repair_btn)
+                                .on_hover_text("Toggle Repair & Dynamics HUD")
+                                .clicked()
+                            {
+                                state.sculpt_repair_hud_active = !repair_active;
+                                state.window.request_redraw();
+                            }
                         });
                     });
                 });
