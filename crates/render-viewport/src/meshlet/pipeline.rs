@@ -161,12 +161,7 @@ impl MeshletPipeline {
         use wgpu::util::DeviceExt;
         let uniform = GpuMeshletParamsUniform {
             cluster_color: [0.0; 4],
-            cluster_id: [
-                cluster_id as f32,
-                color_mode as f32,
-                lod_level as f32,
-                0.0,
-            ],
+            cluster_id: [cluster_id as f32, color_mode as f32, lod_level as f32, 0.0],
         };
         let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Meshlet Params Buffer"),

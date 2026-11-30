@@ -22,8 +22,8 @@ pub use winged::{WingedEdge, WingedEdgeMesh, WingedFace, WingedVertex};
 #[cfg(test)]
 mod tests {
     use super::*;
-    use core_math::Vec3;
     use crate::mesh::Mesh;
+    use core_math::Vec3;
 
     #[test]
     fn test_radial_edge_wire_edge() {
@@ -77,9 +77,8 @@ mod tests {
         let spine_edge = mesh.edges.iter().find(|e| e.use_count == 3).unwrap();
         assert!(spine_edge.is_non_manifold());
 
-        let spine_handle = RadialEdgeHandle(
-            mesh.edges.iter().position(|e| e.use_count == 3).unwrap()
-        );
+        let spine_handle =
+            RadialEdgeHandle(mesh.edges.iter().position(|e| e.use_count == 3).unwrap());
         let cycle = mesh.edge_radial_cycle(spine_handle);
         assert_eq!(cycle.len(), 3);
     }

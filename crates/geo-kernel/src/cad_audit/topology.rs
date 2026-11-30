@@ -8,8 +8,8 @@ use std::collections::{HashMap, HashSet};
 use core_math::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::mesh::{EdgeKey, Mesh, VertexKey};
 use super::config::{CadAuditConfig, CadCertificationGrade};
+use crate::mesh::{EdgeKey, Mesh, VertexKey};
 
 /// Detailed topological audit report for a 3D CAD model
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -85,7 +85,9 @@ pub fn audit_mesh_topology(mesh: &Mesh, config: &CadAuditConfig) -> CadTopologyA
 
         // Geometric edge length
         if let Some(ha) = he_a {
-            if let (Some(v0), Some(v1)) = (mesh.vertices.get(ha.origin), mesh.vertices.get(ha.target)) {
+            if let (Some(v0), Some(v1)) =
+                (mesh.vertices.get(ha.origin), mesh.vertices.get(ha.target))
+            {
                 let len = (v0.position - v1.position).length();
                 if len < config.tolerance {
                     zero_len_edges += 1;
@@ -149,7 +151,8 @@ pub fn audit_mesh_topology(mesh: &Mesh, config: &CadAuditConfig) -> CadTopologyA
     }
 
     // Watertight check
-    let is_watertight = naked_edge_count == 0 && non_manifold_edges == 0 && non_manifold_vertex_count == 0;
+    let is_watertight =
+        naked_edge_count == 0 && non_manifold_edges == 0 && non_manifold_vertex_count == 0;
 
     // Genus computation
     let genus_raw = 2 - euler - boundary_loop_count as i32;
@@ -173,7 +176,11 @@ pub fn audit_mesh_topology(mesh: &Mesh, config: &CadAuditConfig) -> CadTopologyA
     let quality_score = (100.0 - penalty).clamp(0.0, 100.0);
 
     // Final Certification Grade
-    let grade = if is_watertight && non_manifold_edges == 0 && non_manifold_vertex_count == 0 && degenerate_faces == 0 {
+    let grade = if is_watertight
+        && non_manifold_edges == 0
+        && non_manifold_vertex_count == 0
+        && degenerate_faces == 0
+    {
         CadCertificationGrade::GradeACertifiedWatertightSolid
     } else if non_manifold_edges == 0 && non_manifold_vertex_count == 0 && boundary_loop_count > 0 {
         CadCertificationGrade::GradeBValidOpenSheet

@@ -36,7 +36,10 @@ impl Mesh {
 
         // 1. Section S: Start Section (human-readable metadata)
         format_iges_section(
-            &format!("Plumb 3D CAD Kernel v1.6.0 - IGES 5.3 Export: {}", model_name),
+            &format!(
+                "Plumb 3D CAD Kernel v1.6.0 - IGES 5.3 Export: {}",
+                model_name
+            ),
             'S',
             &mut s_lines,
         );
@@ -93,12 +96,30 @@ impl Mesh {
             p_index += p_added;
 
             let d1 = format_de_line(
-                "128", &p_start.to_string(), "0", "1", "1", "0", "0", "0", "00000001",
-                'D', de_index,
+                "128",
+                &p_start.to_string(),
+                "0",
+                "1",
+                "1",
+                "0",
+                "0",
+                "0",
+                "00000001",
+                'D',
+                de_index,
             );
             let d2 = format_de_line(
-                "128", "1", "0", &p_added.to_string(), "0", "", "", "SURF", "1",
-                'D', de_index + 1,
+                "128",
+                "1",
+                "0",
+                &p_added.to_string(),
+                "0",
+                "",
+                "",
+                "SURF",
+                "1",
+                'D',
+                de_index + 1,
             );
 
             d_lines.push(d1);
@@ -109,8 +130,16 @@ impl Mesh {
         // Also export boundary edges as Entity 110 (Line)
         for (_edge_key, edge) in &self.edges {
             if let Some(he) = self.half_edges.get(edge.half_edge) {
-                let p0 = self.vertices.get(he.origin).map(|v| v.position).unwrap_or(Vec3::ZERO);
-                let p1 = self.vertices.get(he.target).map(|v| v.position).unwrap_or(Vec3::ZERO);
+                let p0 = self
+                    .vertices
+                    .get(he.origin)
+                    .map(|v| v.position)
+                    .unwrap_or(Vec3::ZERO);
+                let p1 = self
+                    .vertices
+                    .get(he.target)
+                    .map(|v| v.position)
+                    .unwrap_or(Vec3::ZERO);
 
                 let param_body = format!(
                     "110,{:.4},{:.4},{:.4},{:.4},{:.4},{:.4};",
@@ -122,12 +151,30 @@ impl Mesh {
                 p_index += p_added;
 
                 let d1 = format_de_line(
-                    "110", &p_start.to_string(), "0", "1", "1", "0", "0", "0", "00000001",
-                    'D', de_index,
+                    "110",
+                    &p_start.to_string(),
+                    "0",
+                    "1",
+                    "1",
+                    "0",
+                    "0",
+                    "0",
+                    "00000001",
+                    'D',
+                    de_index,
                 );
                 let d2 = format_de_line(
-                    "110", "1", "1", &p_added.to_string(), "0", "", "", "LINE", "1",
-                    'D', de_index + 1,
+                    "110",
+                    "1",
+                    "1",
+                    &p_added.to_string(),
+                    "0",
+                    "",
+                    "",
+                    "LINE",
+                    "1",
+                    'D',
+                    de_index + 1,
                 );
 
                 d_lines.push(d1);
@@ -241,7 +288,12 @@ mod tests {
         assert!(!lines.is_empty());
         // Verify every line has exactly 80 characters
         for line in &lines {
-            assert_eq!(line.len(), 80, "IGES line must be exactly 80 chars: '{}'", line);
+            assert_eq!(
+                line.len(),
+                80,
+                "IGES line must be exactly 80 chars: '{}'",
+                line
+            );
         }
 
         // Verify sections exist

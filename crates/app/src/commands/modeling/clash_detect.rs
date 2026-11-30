@@ -22,16 +22,21 @@ impl DetectClashCommand {
         }
     }
 
-    fn extract_collision_mesh(scene: &SceneGraph, node_id: NodeId) -> Result<(CollisionMesh, core_math::Mat4), String> {
+    fn extract_collision_mesh(
+        scene: &SceneGraph,
+        node_id: NodeId,
+    ) -> Result<(CollisionMesh, core_math::Mat4), String> {
         let node = scene
             .nodes
             .get(node_id)
             .ok_or_else(|| format!("Node {:?} not found", node_id))?;
 
         let render_mesh = match &node.data {
-            NodeData::Mesh { base_mesh, shading_mode, .. } => {
-                base_mesh.to_render_mesh(*shading_mode)
-            }
+            NodeData::Mesh {
+                base_mesh,
+                shading_mode,
+                ..
+            } => base_mesh.to_render_mesh(*shading_mode),
             _ => return Err(format!("Node {:?} is not a mesh", node_id)),
         };
 
@@ -83,11 +88,7 @@ mod tests {
         let mut scene = SceneGraph::new();
 
         let cube_a = Primitives::create_cube(2.0);
-        let n_a = scene.add_node(SceneNode::new_mesh(
-            "CubeA",
-            Transform::IDENTITY,
-            cube_a,
-        ));
+        let n_a = scene.add_node(SceneNode::new_mesh("CubeA", Transform::IDENTITY, cube_a));
 
         let cube_b = Primitives::create_cube(2.0);
         let n_b = scene.add_node(SceneNode::new_mesh(
@@ -104,6 +105,9 @@ mod tests {
         assert!(cmd.execute(&mut scene).is_ok());
 
         let res = cmd.result.as_ref().unwrap();
-        assert!(res.is_interfering(), "Intersecting scene nodes must report interference");
+        assert!(
+            res.is_interfering(),
+            "Intersecting scene nodes must report interference"
+        );
     }
 }

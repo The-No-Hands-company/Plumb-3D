@@ -75,11 +75,7 @@ pub fn render(state: &mut AppState) {
         if let Some(s_start) = state.camera.world_to_screen(w_start, width, height) {
             let pos = egui::pos2(s_start.x, s_start.y);
             painter.circle_filled(pos, 5.0, egui::Color32::from_rgb(34, 197, 94));
-            painter.circle_stroke(
-                pos,
-                6.5,
-                egui::Stroke::new(1.5_f32, egui::Color32::WHITE),
-            );
+            painter.circle_stroke(pos, 6.5, egui::Stroke::new(1.5_f32, egui::Color32::WHITE));
             painter.text(
                 pos + egui::vec2(8.0, -4.0),
                 egui::Align2::LEFT_CENTER,
@@ -95,11 +91,7 @@ pub fn render(state: &mut AppState) {
         if let Some(s_end) = state.camera.world_to_screen(w_end, width, height) {
             let pos = egui::pos2(s_end.x, s_end.y);
             painter.circle_filled(pos, 4.5, egui::Color32::from_rgb(239, 68, 68));
-            painter.circle_stroke(
-                pos,
-                6.0,
-                egui::Stroke::new(1.2_f32, egui::Color32::WHITE),
-            );
+            painter.circle_stroke(pos, 6.0, egui::Stroke::new(1.2_f32, egui::Color32::WHITE));
             painter.text(
                 pos + egui::vec2(8.0, -4.0),
                 egui::Align2::LEFT_CENTER,
@@ -111,10 +103,7 @@ pub fn render(state: &mut AppState) {
     }
 
     // 3. Floating CAM Machining Telemetry HUD Badge
-    let hud_rect = egui::Rect::from_min_size(
-        egui::pos2(72.0, 48.0),
-        egui::vec2(340.0, 52.0),
-    );
+    let hud_rect = egui::Rect::from_min_size(egui::pos2(72.0, 48.0), egui::vec2(340.0, 52.0));
 
     painter.rect_filled(
         hud_rect,

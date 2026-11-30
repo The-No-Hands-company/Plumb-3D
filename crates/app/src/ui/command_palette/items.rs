@@ -369,7 +369,15 @@ pub const MODELING_COMMANDS: &[PaletteItem] = &[
         name: "B-Rep Rolling-Ball Fillet (G1/G2 Blend)",
         category: "CAD",
         shortcut: "Ctrl+Shift+B",
-        keywords: &["fillet", "rolling ball", "chordal", "brep", "blend", "bevel", "cad"],
+        keywords: &[
+            "fillet",
+            "rolling ball",
+            "chordal",
+            "brep",
+            "blend",
+            "bevel",
+            "cad",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             if let Some(id) = state.selected_node {
                 let edges: Vec<_> = state.selected_edges.iter().copied().collect();
@@ -390,7 +398,9 @@ pub const MODELING_COMMANDS: &[PaletteItem] = &[
         name: "N-Sided Coons Patch Surface Fill",
         category: "CAD",
         shortcut: "Shift+F",
-        keywords: &["coons", "patch", "n-sided", "fill", "surface", "gordon", "cad"],
+        keywords: &[
+            "coons", "patch", "n-sided", "fill", "surface", "gordon", "cad",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             if let Some(id) = state.selected_node {
                 let verts: Vec<_> = state.selected_vertices.iter().copied().collect();
@@ -412,7 +422,15 @@ pub const MODELING_COMMANDS: &[PaletteItem] = &[
         name: "Shell / Hollow Solid with Wall Thickness",
         category: "CAD",
         shortcut: "Alt+S",
-        keywords: &["shell", "hollow", "thicken", "wall thickness", "solid", "cad", "miter"],
+        keywords: &[
+            "shell",
+            "hollow",
+            "thicken",
+            "wall thickness",
+            "solid",
+            "cad",
+            "miter",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             if let Some(id) = state.selected_node {
                 let faces: Vec<_> = state.selected_faces.iter().copied().collect();
@@ -565,7 +583,14 @@ pub const MODELING_COMMANDS: &[PaletteItem] = &[
         name: "Assembly: Check 3D Interference & Clash",
         category: "Assembly",
         shortcut: "Alt+A C",
-        keywords: &["assembly", "clash", "interference", "collision", "clearance", "overlap"],
+        keywords: &[
+            "assembly",
+            "clash",
+            "interference",
+            "collision",
+            "clearance",
+            "overlap",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             state.inspector_tab = crate::types::InspectorTab::Assembly;
             state.set_status_message("Switched to Assembly & Clash Detection Inspector");
@@ -575,7 +600,15 @@ pub const MODELING_COMMANDS: &[PaletteItem] = &[
         name: "Assembly: Add Kinematic Mate Joint",
         category: "Assembly",
         shortcut: "Alt+A M",
-        keywords: &["assembly", "mate", "joint", "revolute", "prismatic", "hinge", "slider"],
+        keywords: &[
+            "assembly",
+            "mate",
+            "joint",
+            "revolute",
+            "prismatic",
+            "hinge",
+            "slider",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             state.inspector_tab = crate::types::InspectorTab::Assembly;
             state.set_status_message("Configure Kinematic Mate in Assembly Panel");
@@ -585,7 +618,13 @@ pub const MODELING_COMMANDS: &[PaletteItem] = &[
         name: "Assembly: Exploded View Disassembly",
         category: "Assembly",
         shortcut: "Alt+A E",
-        keywords: &["assembly", "exploded", "disassembly", "animation", "trail lines"],
+        keywords: &[
+            "assembly",
+            "exploded",
+            "disassembly",
+            "animation",
+            "trail lines",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             state.inspector_tab = crate::types::InspectorTab::Assembly;
             state.set_status_message("Exploded View Disassembly Active");
@@ -596,7 +635,15 @@ pub const MODELING_COMMANDS: &[PaletteItem] = &[
         name: "Drafting: 2D Multi-View Sheet & GD&T",
         category: "Drafting",
         shortcut: "Alt+D S",
-        keywords: &["drafting", "drawing", "sheet", "multi-view", "orthographic", "hlr", "gdt"],
+        keywords: &[
+            "drafting",
+            "drawing",
+            "sheet",
+            "multi-view",
+            "orthographic",
+            "hlr",
+            "gdt",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             state.inspector_tab = crate::types::InspectorTab::Drafting;
             state.set_status_message("Switched to 2D Technical Drafting Inspector");
@@ -606,7 +653,9 @@ pub const MODELING_COMMANDS: &[PaletteItem] = &[
         name: "Drafting: Export Drawing as Vector SVG / DXF",
         category: "Drafting",
         shortcut: "Alt+D E",
-        keywords: &["drafting", "export", "svg", "dxf", "vector", "autocad", "drawing"],
+        keywords: &[
+            "drafting", "export", "svg", "dxf", "vector", "autocad", "drawing",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             state.inspector_tab = crate::types::InspectorTab::Drafting;
             state.set_status_message("Export Technical Drawing Sheet from Drafting Panel");

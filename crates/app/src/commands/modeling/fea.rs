@@ -97,12 +97,19 @@ mod tests {
     fn test_fea_command_execution_and_undo() {
         let mut scene = SceneGraph::new();
         let cube = Primitives::create_cube(10.0);
-        let node_id = scene.add_node(SceneNode::new_mesh("TestBracket", Transform::IDENTITY, cube));
+        let node_id = scene.add_node(SceneNode::new_mesh(
+            "TestBracket",
+            Transform::IDENTITY,
+            cube,
+        ));
 
         let config = FeaConfig {
             material: FeaMaterial::structural_steel(),
             supports: vec![SupportConstraint::new_fixed(vec![0, 1, 2, 3])],
-            loads: vec![AppliedLoad::new(Vec3::new(0.0, 0.0, -100.0), vec![4, 5, 6, 7])],
+            loads: vec![AppliedLoad::new(
+                Vec3::new(0.0, 0.0, -100.0),
+                vec![4, 5, 6, 7],
+            )],
             include_gravity: false,
             deformation_scale: 50.0,
         };

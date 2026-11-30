@@ -88,7 +88,10 @@ mod tests {
 
         // Camera behind (-Z): Eye at (0, 0, -5) looking at center (0, 0, 0)
         let visible_behind = MeshletCuller::test_normal_cone(&m, vec3(0.0, 0.0, -5.0));
-        assert!(!visible_behind, "Patch facing away from camera must be culled");
+        assert!(
+            !visible_behind,
+            "Patch facing away from camera must be culled"
+        );
 
         // Wide cone that cannot be culled (cutoff <= 0.0)
         m.normal_cone.1 = -0.5;

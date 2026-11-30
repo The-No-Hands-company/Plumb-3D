@@ -172,11 +172,20 @@ impl GaussianCloud {
             let b = (s.color[2] * 255.0).clamp(0.0, 255.0) as u8;
             out.push_str(&format!(
                 "{:.4} {:.4} {:.4} {} {} {} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4}\n",
-                s.position.x, s.position.y, s.position.z,
-                r, g, b,
+                s.position.x,
+                s.position.y,
+                s.position.z,
+                r,
+                g,
+                b,
                 s.opacity,
-                s.scale.x, s.scale.y, s.scale.z,
-                s.rotation[0], s.rotation[1], s.rotation[2], s.rotation[3]
+                s.scale.x,
+                s.scale.y,
+                s.scale.z,
+                s.rotation[0],
+                s.rotation[1],
+                s.rotation[2],
+                s.rotation[3]
             ));
         }
         out
@@ -222,7 +231,12 @@ impl GaussianCloud {
                 let rz: f32 = parts[13].parse().unwrap_or(0.0);
                 ([r, g, b], op, vec3(sx, sy, sz), [rw, rx, ry, rz])
             } else {
-                ([0.8, 0.8, 0.8], 0.9, vec3(0.05, 0.05, 0.05), [1.0, 0.0, 0.0, 0.0])
+                (
+                    [0.8, 0.8, 0.8],
+                    0.9,
+                    vec3(0.05, 0.05, 0.05),
+                    [1.0, 0.0, 0.0, 0.0],
+                )
             };
 
             splats.push(GaussianSplat {
@@ -338,10 +352,10 @@ mod tests {
         let cov = splat.compute_covariance_3d();
         // Since rotation is identity, Sigma = diag(sx^2, sy^2, sz^2)
         assert!((cov[0] - 0.01).abs() < 1e-5); // xx
-        assert!(cov[1].abs() < 1e-5);          // xy
-        assert!(cov[2].abs() < 1e-5);          // xz
+        assert!(cov[1].abs() < 1e-5); // xy
+        assert!(cov[2].abs() < 1e-5); // xz
         assert!((cov[3] - 0.04).abs() < 1e-5); // yy
-        assert!(cov[4].abs() < 1e-5);          // yz
+        assert!(cov[4].abs() < 1e-5); // yz
         assert!((cov[5] - 0.09).abs() < 1e-5); // zz
     }
 

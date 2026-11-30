@@ -7,7 +7,14 @@ pub static FRACTURE_COMMANDS: &[PaletteItem] = &[
         name: "Fracture: Open Voronoi Fracture Inspector",
         category: "Modeling",
         shortcut: "Alt+F R",
-        keywords: &["fracture", "voronoi", "polyhedral", "half-face", "shatter", "shard"],
+        keywords: &[
+            "fracture",
+            "voronoi",
+            "polyhedral",
+            "half-face",
+            "shatter",
+            "shard",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             state.inspector_tab = crate::types::InspectorTab::Fracture;
             state.show_inspector = true;
@@ -27,8 +34,9 @@ pub static FRACTURE_COMMANDS: &[PaletteItem] = &[
                     random_seed: 42,
                     explosion_distance: 0.2,
                 };
-                let mut cmd =
-                    crate::commands::modeling::fracture::VoronoiFractureCommand::new(target, config);
+                let mut cmd = crate::commands::modeling::fracture::VoronoiFractureCommand::new(
+                    target, config,
+                );
                 if let Err(e) = cmd.execute(state) {
                     state.set_status_message(format!("Voronoi fracture failed: {e}"));
                 } else {

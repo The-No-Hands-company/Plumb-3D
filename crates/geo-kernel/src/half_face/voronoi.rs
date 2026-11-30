@@ -90,7 +90,10 @@ impl VoronoiFractureEngine {
             let v6 = vol_mesh.add_vertex(Vec3::new(cell_max.x, cell_max.y, cell_max.z));
             let v7 = vol_mesh.add_vertex(Vec3::new(cell_min.x, cell_max.y, cell_max.z));
 
-            let cell = HalfFaceBuilder::add_hexahedral_cell(&mut vol_mesh, [v0, v1, v2, v3, v4, v5, v6, v7]);
+            let cell = HalfFaceBuilder::add_hexahedral_cell(
+                &mut vol_mesh,
+                [v0, v1, v2, v3, v4, v5, v6, v7],
+            );
             vol_mesh.cells[cell.0 as usize].centroid = *seed;
             let sz = cell_max - cell_min;
             vol_mesh.cells[cell.0 as usize].volume = sz.x * sz.y * sz.z;
@@ -128,7 +131,8 @@ impl VoronoiFractureEngine {
             }
             SeedDistribution::ImpactCenter => {
                 for _ in 0..count {
-                    let dir = Vec3::new(next_float(), next_float(), next_float()).normalize_or_zero();
+                    let dir =
+                        Vec3::new(next_float(), next_float(), next_float()).normalize_or_zero();
                     let dist = (next_float().abs() * 0.5).powi(2); // quadratic clustering near center
                     let p = center + dir * (extent * 0.45 * dist);
                     seeds.push(p);
@@ -146,7 +150,9 @@ impl VoronoiFractureEngine {
                     let rz = (next_float() * 0.5 + 0.5).clamp(0.05, 0.95);
                     let candidate = min + Vec3::new(rx * extent.x, ry * extent.y, rz * extent.z);
 
-                    let too_close = seeds.iter().any(|s: &Vec3| s.distance_squared(candidate) < min_dist_sq);
+                    let too_close = seeds
+                        .iter()
+                        .any(|s: &Vec3| s.distance_squared(candidate) < min_dist_sq);
                     if !too_close {
                         seeds.push(candidate);
                     }

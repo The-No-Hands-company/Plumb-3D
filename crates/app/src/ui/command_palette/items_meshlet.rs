@@ -7,7 +7,15 @@ pub static MESHLET_COMMANDS: &[PaletteItem] = &[
         name: "Meshlets: Open Meshlet Inspector",
         category: "Rendering",
         shortcut: "Alt+M L",
-        keywords: &["meshlet", "cluster", "nanite", "virtualized", "culling", "dag", "lod"],
+        keywords: &[
+            "meshlet",
+            "cluster",
+            "nanite",
+            "virtualized",
+            "culling",
+            "dag",
+            "lod",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             state.inspector_tab = crate::types::InspectorTab::Meshlet;
             state.show_inspector = true;
@@ -18,7 +26,14 @@ pub static MESHLET_COMMANDS: &[PaletteItem] = &[
         name: "Meshlets: Build Hierarchical Meshlet DAG (Nanite LOD)",
         category: "Modeling",
         shortcut: "Ctrl+Alt+M",
-        keywords: &["meshlet", "dag", "lod", "nanite", "hierarchy", "virtualized"],
+        keywords: &[
+            "meshlet",
+            "dag",
+            "lod",
+            "nanite",
+            "hierarchy",
+            "virtualized",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             if let Some(target) = state.selected_node {
                 let mut cmd = crate::commands::modeling::meshlet_dag::BuildMeshletDagCommand::new(
@@ -34,7 +49,9 @@ pub static MESHLET_COMMANDS: &[PaletteItem] = &[
                         .get(&target)
                         .map(|d| d.level_count())
                         .unwrap_or(0);
-                    state.set_status_message(format!("Built Hierarchical Meshlet DAG with {levels} levels"));
+                    state.set_status_message(format!(
+                        "Built Hierarchical Meshlet DAG with {levels} levels"
+                    ));
                 }
             } else {
                 state.set_status_message("Select a mesh node to build hierarchical meshlet DAG");
@@ -68,8 +85,9 @@ pub static MESHLET_COMMANDS: &[PaletteItem] = &[
                     max_vertices: 64,
                     max_triangles: 128,
                 };
-                let mut cmd =
-                    crate::commands::modeling::meshlet::PartitionMeshletsCommand::new(target, config);
+                let mut cmd = crate::commands::modeling::meshlet::PartitionMeshletsCommand::new(
+                    target, config,
+                );
                 if let Err(e) = cmd.execute(state) {
                     state.set_status_message(format!("Meshlet partition failed: {e}"));
                 } else {

@@ -9,8 +9,18 @@ pub static BRIDGE_COMMANDS: &[PaletteItem] = &[
         category: "Modeling",
         shortcut: "Alt+U B",
         keywords: &[
-            "bridge", "kernel", "bmesh", "corner-table", "radial", "winged",
-            "polyhedral", "openvdb", "nanovdb", "meshlet", "nurbs", "matrix",
+            "bridge",
+            "kernel",
+            "bmesh",
+            "corner-table",
+            "radial",
+            "winged",
+            "polyhedral",
+            "openvdb",
+            "nanovdb",
+            "meshlet",
+            "nurbs",
+            "matrix",
         ],
         action: PaletteAction::TriggerAction(|state, _| {
             state.inspector_tab = crate::types::InspectorTab::Bridge;
@@ -22,7 +32,14 @@ pub static BRIDGE_COMMANDS: &[PaletteItem] = &[
         name: "Bridge: Convert Active Mesh to Corner-Table DynTopo",
         category: "Modeling",
         shortcut: "Shift+Alt+B C",
-        keywords: &["bridge", "convert", "corner-table", "dyntopo", "clay", "representation"],
+        keywords: &[
+            "bridge",
+            "convert",
+            "corner-table",
+            "dyntopo",
+            "clay",
+            "representation",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             if let Some(target) = state.selected_node {
                 let mut cmd = crate::commands::modeling::bridge::ConvertRepresentationCommand::new(
@@ -44,7 +61,9 @@ pub static BRIDGE_COMMANDS: &[PaletteItem] = &[
         name: "Bridge: Convert Active Mesh to OpenVDB / NanoVDB Level Set",
         category: "Modeling",
         shortcut: "Shift+Alt+B V",
-        keywords: &["bridge", "convert", "openvdb", "nanovdb", "sdf", "volume", "voxels"],
+        keywords: &[
+            "bridge", "convert", "openvdb", "nanovdb", "sdf", "volume", "voxels",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             if let Some(target) = state.selected_node {
                 let mut cmd = crate::commands::modeling::bridge::ConvertRepresentationCommand::new(
@@ -66,7 +85,9 @@ pub static BRIDGE_COMMANDS: &[PaletteItem] = &[
         name: "Bridge: Convert Active Mesh to Meshlet DAG Hierarchy",
         category: "Modeling",
         shortcut: "Shift+Alt+B M",
-        keywords: &["bridge", "convert", "meshlet", "dag", "nanite", "cluster", "lod"],
+        keywords: &[
+            "bridge", "convert", "meshlet", "dag", "nanite", "cluster", "lod",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             if let Some(target) = state.selected_node {
                 let mut cmd = crate::commands::modeling::bridge::ConvertRepresentationCommand::new(

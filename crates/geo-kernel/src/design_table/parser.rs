@@ -3,8 +3,8 @@
 //! Parses arithmetic operations, function calls, and variable references
 //! into an Abstract Syntax Tree (AST) and evaluates them against a symbol table.
 
-use std::collections::{HashMap, HashSet};
 use super::lexer::{Lexer, LexerError, Token, UnitType};
+use std::collections::{HashMap, HashSet};
 
 /// Binary arithmetic operators.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,7 +49,11 @@ pub enum ExpressionError {
     UnexpectedEof,
     UndefinedVariable(String),
     UnknownFunction(String),
-    InvalidArgCount { func: String, expected: usize, got: usize },
+    InvalidArgCount {
+        func: String,
+        expected: usize,
+        got: usize,
+    },
     DivisionByZero,
     DomainError(String),
 }
@@ -67,9 +71,19 @@ impl std::fmt::Display for ExpressionError {
             ExpressionError::UnexpectedToken(s) => write!(f, "Unexpected token: {}", s),
             ExpressionError::UnexpectedEof => write!(f, "Unexpected end of expression"),
             ExpressionError::UndefinedVariable(v) => write!(f, "Undefined variable '{}'", v),
-            ExpressionError::UnknownFunction(fn_name) => write!(f, "Unknown function '{}'", fn_name),
-            ExpressionError::InvalidArgCount { func, expected, got } => {
-                write!(f, "Function '{}' expects {} arguments, got {}", func, expected, got)
+            ExpressionError::UnknownFunction(fn_name) => {
+                write!(f, "Unknown function '{}'", fn_name)
+            }
+            ExpressionError::InvalidArgCount {
+                func,
+                expected,
+                got,
+            } => {
+                write!(
+                    f,
+                    "Function '{}' expects {} arguments, got {}",
+                    func, expected, got
+                )
             }
             ExpressionError::DivisionByZero => write!(f, "Division by zero"),
             ExpressionError::DomainError(msg) => write!(f, "Math domain error: {}", msg),
@@ -308,7 +322,9 @@ impl Expr {
                         Self::check_arg_count(func_name, args, 1)?;
                         let v = args[0].evaluate(symbols)?;
                         if !(-1.0..=1.0).contains(&v) {
-                            Err(ExpressionError::DomainError("asin arg must be in [-1, 1]".into()))
+                            Err(ExpressionError::DomainError(
+                                "asin arg must be in [-1, 1]".into(),
+                            ))
                         } else {
                             Ok(v.asin())
                         }
@@ -317,7 +333,9 @@ impl Expr {
                         Self::check_arg_count(func_name, args, 1)?;
                         let v = args[0].evaluate(symbols)?;
                         if !(-1.0..=1.0).contains(&v) {
-                            Err(ExpressionError::DomainError("acos arg must be in [-1, 1]".into()))
+                            Err(ExpressionError::DomainError(
+                                "acos arg must be in [-1, 1]".into(),
+                            ))
                         } else {
                             Ok(v.acos())
                         }
@@ -336,7 +354,9 @@ impl Expr {
                         Self::check_arg_count(func_name, args, 1)?;
                         let v = args[0].evaluate(symbols)?;
                         if v < 0.0 {
-                            Err(ExpressionError::DomainError("sqrt of negative number".into()))
+                            Err(ExpressionError::DomainError(
+                                "sqrt of negative number".into(),
+                            ))
                         } else {
                             Ok(v.sqrt())
                         }

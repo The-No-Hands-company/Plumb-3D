@@ -95,7 +95,11 @@ impl HalfFaceMesh {
     }
 
     /// Adds a pair of directed half-edges between `u` and `v`
-    pub fn add_edge(&mut self, u: VertexHandle, v: VertexHandle) -> (HalfEdgeHandle, HalfEdgeHandle) {
+    pub fn add_edge(
+        &mut self,
+        u: VertexHandle,
+        v: VertexHandle,
+    ) -> (HalfEdgeHandle, HalfEdgeHandle) {
         let h0 = HalfEdgeHandle(self.half_edges.len() as u32);
         let h1 = HalfEdgeHandle(h0.0 + 1);
 
@@ -224,7 +228,11 @@ impl HalfFaceMesh {
                 count += 1.0;
             }
         }
-        let centroid = if count > 0.0 { center / count } else { Vec3::ZERO };
+        let centroid = if count > 0.0 {
+            center / count
+        } else {
+            Vec3::ZERO
+        };
 
         self.cells.push(VolumetricCell {
             half_faces,
@@ -258,7 +266,9 @@ impl HalfFaceMesh {
     /// Returns true if the half-face lies on the exterior boundary of the volumetric solid
     pub fn is_boundary_half_face(&self, hf: HalfFaceHandle) -> bool {
         self.half_faces[hf.0 as usize].incident_cell.is_some()
-            && self.half_faces[hf.opposite().0 as usize].incident_cell.is_none()
+            && self.half_faces[hf.opposite().0 as usize]
+                .incident_cell
+                .is_none()
     }
 
     /// Returns all cells that share a common vertex
@@ -268,12 +278,16 @@ impl HalfFaceMesh {
             let mut found = false;
             for &hf in &cell.half_faces {
                 for &he in &self.half_faces[hf.0 as usize].half_edges {
-                    if self.half_edges[he.0 as usize].from == v || self.half_edges[he.0 as usize].to == v {
+                    if self.half_edges[he.0 as usize].from == v
+                        || self.half_edges[he.0 as usize].to == v
+                    {
                         found = true;
                         break;
                     }
                 }
-                if found { break; }
+                if found {
+                    break;
+                }
             }
             if found {
                 incident.push(CellHandle(cid as u32));

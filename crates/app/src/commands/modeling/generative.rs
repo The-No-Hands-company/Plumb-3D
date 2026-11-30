@@ -75,11 +75,7 @@ pub struct ExtractGenerativeMeshCommand {
 }
 
 impl ExtractGenerativeMeshCommand {
-    pub fn new(
-        source_node_id: NodeId,
-        solid_mesh: Mesh,
-        spawn_as_new_node: bool,
-    ) -> Self {
+    pub fn new(source_node_id: NodeId, solid_mesh: Mesh, spawn_as_new_node: bool) -> Self {
         Self {
             source_node_id,
             solid_mesh,
@@ -152,7 +148,11 @@ mod tests {
     fn test_generative_commands_lifecycle() {
         let mut scene = SceneGraph::new();
         let cube = Primitives::create_cube(10.0);
-        let node_id = scene.add_node(SceneNode::new_mesh("TestBracket", Transform::IDENTITY, cube.clone()));
+        let node_id = scene.add_node(SceneNode::new_mesh(
+            "TestBracket",
+            Transform::IDENTITY,
+            cube.clone(),
+        ));
 
         let fea_cfg = FeaConfig {
             material: FeaMaterial::structural_steel(),

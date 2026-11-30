@@ -1,8 +1,8 @@
 use std::collections::{HashSet, VecDeque};
 
-use crate::mesh::Mesh;
-use super::types::{RadialEdgeMesh, RadialFaceHandle};
 use super::builder::RadialEdgeBuilder;
+use super::types::{RadialEdgeMesh, RadialFaceHandle};
+use crate::mesh::Mesh;
 
 /// Comprehensive topological diagnostic metrics for a `RadialEdgeMesh`.
 #[derive(Debug, Clone, PartialEq, Eq)]

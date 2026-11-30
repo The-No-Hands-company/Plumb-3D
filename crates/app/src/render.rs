@@ -466,10 +466,12 @@ pub fn render_frame(state: &mut AppState) {
                             viewport_height_px: state.surface_config.height as f32,
                             target_error_px: state.meshlet_target_error_px,
                         };
-                        let cut = geo_kernel::MeshletDagCutEvaluator::evaluate_cut(dag, &view_params);
+                        let cut =
+                            geo_kernel::MeshletDagCutEvaluator::evaluate_cut(dag, &view_params);
                         if let Some(node) = state.scene.nodes.get(m_id) {
                             if let NodeData::Mesh { base_mesh, .. } = &node.data {
-                                let render_mesh = base_mesh.to_render_mesh(geo_kernel::ShadingMode::Flat);
+                                let render_mesh =
+                                    base_mesh.to_render_mesh(geo_kernel::ShadingMode::Flat);
                                 Some(render_viewport::GpuMeshletMesh::from_dag_cut(
                                     &state.renderer.device,
                                     &render_mesh,

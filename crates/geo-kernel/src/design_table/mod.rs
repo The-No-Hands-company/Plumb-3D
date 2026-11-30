@@ -52,8 +52,13 @@ mod tests {
             .unwrap();
         env.set_variable("Width", "Thickness * 10", UnitType::Mm, "Overall width")
             .unwrap();
-        env.set_variable("HoleDia", "Width * 0.2 + 1.0", UnitType::Mm, "Hole diameter")
-            .unwrap();
+        env.set_variable(
+            "HoleDia",
+            "Width * 0.2 + 1.0",
+            UnitType::Mm,
+            "Hole diameter",
+        )
+        .unwrap();
 
         assert_eq!(env.get_value("Thickness"), Some(2.5));
         assert_eq!(env.get_value("Width"), Some(25.0));

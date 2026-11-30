@@ -82,7 +82,12 @@ pub fn draw_drafting_panel(
         }
     };
 
-    let node_name = state.scene.nodes.get(node_id).map(|n| n.name.clone()).unwrap_or_default();
+    let node_name = state
+        .scene
+        .nodes
+        .get(node_id)
+        .map(|n| n.name.clone())
+        .unwrap_or_default();
     ui.label(format!("Active Part: {}", node_name));
     ui.add_space(4.0);
 
@@ -210,19 +215,25 @@ pub fn draw_drafting_panel(
     // 3. GD&T and Title Block Information
     ui.group(|ui| {
         ui.label(egui::RichText::new("3. GD&T Annotations & Title Block").strong());
-        egui::Grid::new("drafting_gdt_grid").striped(true).show(ui, |ui| {
-            ui.label("Drawing Title:");
-            ui.text_edit_singleline(&mut draft_state.drawing_title);
-            ui.end_row();
+        egui::Grid::new("drafting_gdt_grid")
+            .striped(true)
+            .show(ui, |ui| {
+                ui.label("Drawing Title:");
+                ui.text_edit_singleline(&mut draft_state.drawing_title);
+                ui.end_row();
 
-            ui.label("Part Number:");
-            ui.text_edit_singleline(&mut draft_state.part_number);
-            ui.end_row();
+                ui.label("Part Number:");
+                ui.text_edit_singleline(&mut draft_state.part_number);
+                ui.end_row();
 
-            ui.label("GD&T Frame:");
-            ui.label(egui::RichText::new("| ⌖ | ⌀ 0.050 Ⓜ | A | B | C |").monospace().color(egui::Color32::from_rgb(80, 160, 240)));
-            ui.end_row();
-        });
+                ui.label("GD&T Frame:");
+                ui.label(
+                    egui::RichText::new("| ⌖ | ⌀ 0.050 Ⓜ | A | B | C |")
+                        .monospace()
+                        .color(egui::Color32::from_rgb(80, 160, 240)),
+                );
+                ui.end_row();
+            });
     });
 
     ui.add_space(6.0);
@@ -233,24 +244,16 @@ pub fn draw_drafting_panel(
 
         ui.horizontal(|ui| {
             if ui.button("📥 Export Scalable Vector (.svg)").clicked() {
-                let mut cmd = GenerateDrawingSheetCommand::new(
-                    node_id,
-                    cur_format,
-                    cur_proj,
-                    cur_scale,
-                );
+                let mut cmd =
+                    GenerateDrawingSheetCommand::new(node_id, cur_format, cur_proj, cur_scale);
                 if cmd.execute(&mut state.scene).is_ok() {
                     state.set_status_message("Exported Technical Drawing Sheet to SVG");
                 }
             }
 
             if ui.button("📥 Export AutoCAD DXF (.dxf)").clicked() {
-                let mut cmd = GenerateDrawingSheetCommand::new(
-                    node_id,
-                    cur_format,
-                    cur_proj,
-                    cur_scale,
-                );
+                let mut cmd =
+                    GenerateDrawingSheetCommand::new(node_id, cur_format, cur_proj, cur_scale);
                 if cmd.execute(&mut state.scene).is_ok() {
                     state.set_status_message("Exported Technical Drawing Sheet to DXF");
                 }

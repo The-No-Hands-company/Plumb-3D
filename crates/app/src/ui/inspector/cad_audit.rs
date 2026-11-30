@@ -51,9 +51,11 @@ pub fn draw_cad_audit_panel(
 ) {
     ui.heading("CAD Solid Certification & Audit");
     ui.label(
-        egui::RichText::new("Watertightness, Mass Properties, Kinematic Mobility & Performance Benchmarks.")
-            .small()
-            .weak(),
+        egui::RichText::new(
+            "Watertightness, Mass Properties, Kinematic Mobility & Performance Benchmarks.",
+        )
+        .small()
+        .weak(),
     );
     ui.separator();
 
@@ -74,10 +76,18 @@ pub fn draw_cad_audit_panel(
 
     // 1. Target Mesh Node Info
     if let Some(node_id) = target_node_id {
-        let node_name = state.scene.nodes.get(node_id).map(|n| n.name.clone()).unwrap_or_default();
+        let node_name = state
+            .scene
+            .nodes
+            .get(node_id)
+            .map(|n| n.name.clone())
+            .unwrap_or_default();
         ui.label(format!("Active Solid: {}", node_name));
     } else {
-        ui.label(egui::RichText::new("No mesh selected. Select a solid in the viewport or outliner.").italics());
+        ui.label(
+            egui::RichText::new("No mesh selected. Select a solid in the viewport or outliner.")
+                .italics(),
+        );
     }
     ui.add_space(4.0);
 
@@ -90,14 +100,46 @@ pub fn draw_cad_audit_panel(
             egui::ComboBox::from_id_salt("cad_audit_mat_combo")
                 .selected_text(audit_state.material.display_name())
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut audit_state.material, MaterialDensity::Aluminum6061, "Aluminum 6061-T6 (2700 kg/m³)");
-                    ui.selectable_value(&mut audit_state.material, MaterialDensity::StructuralSteel, "Structural Steel (7850 kg/m³)");
-                    ui.selectable_value(&mut audit_state.material, MaterialDensity::TitaniumGrade5, "Titanium Ti-6Al-4V (4430 kg/m³)");
-                    ui.selectable_value(&mut audit_state.material, MaterialDensity::Brass, "Brass / Bronze (8500 kg/m³)");
-                    ui.selectable_value(&mut audit_state.material, MaterialDensity::CastIron, "Cast Iron (7200 kg/m³)");
-                    ui.selectable_value(&mut audit_state.material, MaterialDensity::CarbonFiber, "Carbon Fiber CFRP (1600 kg/m³)");
-                    ui.selectable_value(&mut audit_state.material, MaterialDensity::AbsPlastic, "ABS Plastic (1040 kg/m³)");
-                    ui.selectable_value(&mut audit_state.material, MaterialDensity::PlaPlastic, "PLA Filament (1240 kg/m³)");
+                    ui.selectable_value(
+                        &mut audit_state.material,
+                        MaterialDensity::Aluminum6061,
+                        "Aluminum 6061-T6 (2700 kg/m³)",
+                    );
+                    ui.selectable_value(
+                        &mut audit_state.material,
+                        MaterialDensity::StructuralSteel,
+                        "Structural Steel (7850 kg/m³)",
+                    );
+                    ui.selectable_value(
+                        &mut audit_state.material,
+                        MaterialDensity::TitaniumGrade5,
+                        "Titanium Ti-6Al-4V (4430 kg/m³)",
+                    );
+                    ui.selectable_value(
+                        &mut audit_state.material,
+                        MaterialDensity::Brass,
+                        "Brass / Bronze (8500 kg/m³)",
+                    );
+                    ui.selectable_value(
+                        &mut audit_state.material,
+                        MaterialDensity::CastIron,
+                        "Cast Iron (7200 kg/m³)",
+                    );
+                    ui.selectable_value(
+                        &mut audit_state.material,
+                        MaterialDensity::CarbonFiber,
+                        "Carbon Fiber CFRP (1600 kg/m³)",
+                    );
+                    ui.selectable_value(
+                        &mut audit_state.material,
+                        MaterialDensity::AbsPlastic,
+                        "ABS Plastic (1040 kg/m³)",
+                    );
+                    ui.selectable_value(
+                        &mut audit_state.material,
+                        MaterialDensity::PlaPlastic,
+                        "PLA Filament (1240 kg/m³)",
+                    );
                 });
         });
 
@@ -123,15 +165,21 @@ pub fn draw_cad_audit_panel(
         if let Some(ref report) = audit_state.last_audit_report {
             ui.add_space(6.0);
             let (bg_color, text_color, grade_title) = match report.grade {
-                CadCertificationGrade::GradeACertifiedWatertightSolid => {
-                    (egui::Color32::from_rgb(20, 80, 40), egui::Color32::GREEN, "GRADE A: CERTIFIED WATERTIGHT SOLID")
-                }
-                CadCertificationGrade::GradeBValidOpenSheet => {
-                    (egui::Color32::from_rgb(90, 80, 20), egui::Color32::YELLOW, "GRADE B: VALID OPEN SURFACE SHEET")
-                }
-                CadCertificationGrade::GradeFDefectiveNonManifold => {
-                    (egui::Color32::from_rgb(90, 20, 20), egui::Color32::RED, "GRADE F: DEFECTIVE / NON-MANIFOLD")
-                }
+                CadCertificationGrade::GradeACertifiedWatertightSolid => (
+                    egui::Color32::from_rgb(20, 80, 40),
+                    egui::Color32::GREEN,
+                    "GRADE A: CERTIFIED WATERTIGHT SOLID",
+                ),
+                CadCertificationGrade::GradeBValidOpenSheet => (
+                    egui::Color32::from_rgb(90, 80, 20),
+                    egui::Color32::YELLOW,
+                    "GRADE B: VALID OPEN SURFACE SHEET",
+                ),
+                CadCertificationGrade::GradeFDefectiveNonManifold => (
+                    egui::Color32::from_rgb(90, 20, 20),
+                    egui::Color32::RED,
+                    "GRADE F: DEFECTIVE / NON-MANIFOLD",
+                ),
             };
 
             egui::Frame::none()
@@ -140,7 +188,10 @@ pub fn draw_cad_audit_panel(
                 .inner_margin(6.0)
                 .show(ui, |ui| {
                     ui.colored_label(text_color, egui::RichText::new(grade_title).strong());
-                    ui.label(format!("Topological Quality Score: {:.1}%", report.topology.quality_score));
+                    ui.label(format!(
+                        "Topological Quality Score: {:.1}%",
+                        report.topology.quality_score
+                    ));
                 });
 
             ui.add_space(4.0);
@@ -148,15 +199,25 @@ pub fn draw_cad_audit_panel(
                 .striped(true)
                 .show(ui, |ui| {
                     ui.label("Watertight:");
-                    ui.label(if report.topology.is_watertight { "Yes (Closed Solid)" } else { "No (Open Surface)" });
+                    ui.label(if report.topology.is_watertight {
+                        "Yes (Closed Solid)"
+                    } else {
+                        "No (Open Surface)"
+                    });
                     ui.end_row();
 
                     ui.label("Euler Char (chi):");
-                    ui.label(format!("{} (Genus: {})", report.topology.euler_characteristic, report.topology.genus));
+                    ui.label(format!(
+                        "{} (Genus: {})",
+                        report.topology.euler_characteristic, report.topology.genus
+                    ));
                     ui.end_row();
 
                     ui.label("Naked Edges:");
-                    ui.label(format!("{} (across {} loops)", report.topology.naked_edge_count, report.topology.boundary_loop_count));
+                    ui.label(format!(
+                        "{} (across {} loops)",
+                        report.topology.naked_edge_count, report.topology.boundary_loop_count
+                    ));
                     ui.end_row();
 
                     ui.label("Non-Manifold Edges:");
@@ -204,27 +265,52 @@ pub fn draw_cad_audit_panel(
                 .striped(true)
                 .show(ui, |ui| {
                     ui.label("Total Mass:");
-                    ui.label(format!("{:.3} kg ({:.1} g)", mp.mass_kg, mp.mass_kg * 1000.0));
+                    ui.label(format!(
+                        "{:.3} kg ({:.1} g)",
+                        mp.mass_kg,
+                        mp.mass_kg * 1000.0
+                    ));
                     ui.end_row();
 
                     ui.label("Enclosed Volume:");
-                    ui.label(format!("{:.6} m³ ({:.2} cm³)", mp.volume_m3, mp.volume_m3 * 1e6));
+                    ui.label(format!(
+                        "{:.6} m³ ({:.2} cm³)",
+                        mp.volume_m3,
+                        mp.volume_m3 * 1e6
+                    ));
                     ui.end_row();
 
                     ui.label("Surface Area:");
-                    ui.label(format!("{:.4} m² ({:.1} cm²)", mp.surface_area_m2, mp.surface_area_m2 * 1e4));
+                    ui.label(format!(
+                        "{:.4} m² ({:.1} cm²)",
+                        mp.surface_area_m2,
+                        mp.surface_area_m2 * 1e4
+                    ));
                     ui.end_row();
 
                     ui.label("Center of Mass:");
-                    ui.label(format!("[{:.2}, {:.2}, {:.2}] mm", mp.center_of_mass.x * 1000.0, mp.center_of_mass.y * 1000.0, mp.center_of_mass.z * 1000.0));
+                    ui.label(format!(
+                        "[{:.2}, {:.2}, {:.2}] mm",
+                        mp.center_of_mass.x * 1000.0,
+                        mp.center_of_mass.y * 1000.0,
+                        mp.center_of_mass.z * 1000.0
+                    ));
                     ui.end_row();
 
                     ui.label("Principal Inertia (I1, I2, I3):");
-                    ui.label(format!("{:.4}, {:.4}, {:.4} kg·m²", mp.principal_moments.x, mp.principal_moments.y, mp.principal_moments.z));
+                    ui.label(format!(
+                        "{:.4}, {:.4}, {:.4} kg·m²",
+                        mp.principal_moments.x, mp.principal_moments.y, mp.principal_moments.z
+                    ));
                     ui.end_row();
 
                     ui.label("Radii of Gyration:");
-                    ui.label(format!("[{:.1}, {:.1}, {:.1}] mm", mp.radius_of_gyration.x * 1000.0, mp.radius_of_gyration.y * 1000.0, mp.radius_of_gyration.z * 1000.0));
+                    ui.label(format!(
+                        "[{:.1}, {:.1}, {:.1}] mm",
+                        mp.radius_of_gyration.x * 1000.0,
+                        mp.radius_of_gyration.y * 1000.0,
+                        mp.radius_of_gyration.z * 1000.0
+                    ));
                     ui.end_row();
                 });
         }
@@ -252,19 +338,28 @@ pub fn draw_cad_audit_panel(
         if let Some(ref mob) = audit_state.last_mobility_report {
             ui.add_space(4.0);
             let (status_text, is_err) = match mob.classification {
-                MobilityClassification::Mechanism { degrees_of_freedom } => {
-                    (format!("Movable Mechanism ({} DOFs)", degrees_of_freedom), false)
-                }
-                MobilityClassification::IsostaticStructure => {
-                    ("Statically Determinate Structure (0 DOFs)".to_string(), false)
-                }
-                MobilityClassification::OverConstrained { redundant_constraints } => {
-                    (format!("Over-Constrained ({} Redundancies)", redundant_constraints), true)
-                }
+                MobilityClassification::Mechanism { degrees_of_freedom } => (
+                    format!("Movable Mechanism ({} DOFs)", degrees_of_freedom),
+                    false,
+                ),
+                MobilityClassification::IsostaticStructure => (
+                    "Statically Determinate Structure (0 DOFs)".to_string(),
+                    false,
+                ),
+                MobilityClassification::OverConstrained {
+                    redundant_constraints,
+                } => (
+                    format!("Over-Constrained ({} Redundancies)", redundant_constraints),
+                    true,
+                ),
             };
 
             ui.colored_label(
-                if is_err { egui::Color32::RED } else { egui::Color32::GREEN },
+                if is_err {
+                    egui::Color32::RED
+                } else {
+                    egui::Color32::GREEN
+                },
                 egui::RichText::new(status_text).strong(),
             );
 
@@ -289,7 +384,10 @@ pub fn draw_cad_audit_panel(
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 ui.label("Composite Score:");
-                ui.colored_label(egui::Color32::GREEN, egui::RichText::new(format!("{} pts", bench.composite_score)).strong());
+                ui.colored_label(
+                    egui::Color32::GREEN,
+                    egui::RichText::new(format!("{} pts", bench.composite_score)).strong(),
+                );
                 ui.label(format!("(Total: {:.1} ms)", bench.total_duration_ms));
             });
 

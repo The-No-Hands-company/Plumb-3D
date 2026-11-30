@@ -68,7 +68,10 @@ impl VolumetricBoundaryExtractor {
     }
 
     /// Extracts all polyhedral cells as separate BMesh objects with radial explosion displacement
-    pub fn extract_exploded_cells(vol_mesh: &HalfFaceMesh, explosion_distance: f32) -> Vec<(Mesh, Vec3)> {
+    pub fn extract_exploded_cells(
+        vol_mesh: &HalfFaceMesh,
+        explosion_distance: f32,
+    ) -> Vec<(Mesh, Vec3)> {
         let mut exploded = Vec::with_capacity(vol_mesh.cells.len());
         if vol_mesh.cells.is_empty() {
             return exploded;

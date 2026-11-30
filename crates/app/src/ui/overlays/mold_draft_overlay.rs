@@ -169,9 +169,10 @@ pub fn render(state: &mut AppState) {
         };
 
         let (dot_color, dot_radius) = match info.classification {
-            DraftClassification::PositiveDraft => {
-                (egui::Color32::from_rgba_premultiplied(34, 197, 94, 180), 3.0_f32)
-            }
+            DraftClassification::PositiveDraft => (
+                egui::Color32::from_rgba_premultiplied(34, 197, 94, 180),
+                3.0_f32,
+            ),
             DraftClassification::ZeroDraftWarning => (
                 egui::Color32::from_rgba_premultiplied(234, 179, 8, 220),
                 4.5_f32,
@@ -185,8 +186,7 @@ pub fn render(state: &mut AppState) {
         painter.circle_filled(s_pos, dot_radius, dot_color);
 
         // Highlight critical tooling defects with floating dimension tags
-        if info.classification != DraftClassification::PositiveDraft
-            && callout_count < MAX_CALLOUTS
+        if info.classification != DraftClassification::PositiveDraft && callout_count < MAX_CALLOUTS
         {
             callout_count += 1;
             let tag_text = match info.classification {
@@ -206,11 +206,8 @@ pub fn render(state: &mut AppState) {
             };
 
             let tag_font = egui::FontId::monospace(10.0);
-            let galley = painter.layout_no_wrap(
-                tag_text,
-                tag_font,
-                egui::Color32::from_rgb(254, 240, 138),
-            );
+            let galley =
+                painter.layout_no_wrap(tag_text, tag_font, egui::Color32::from_rgb(254, 240, 138));
 
             let tag_pos = s_pos + egui::vec2(10.0, -10.0);
             let badge_rect = egui::Rect::from_min_size(
@@ -219,11 +216,7 @@ pub fn render(state: &mut AppState) {
             );
 
             painter.rect_filled(badge_rect, 3.0, tag_bg);
-            painter.rect_stroke(
-                badge_rect,
-                3.0,
-                egui::Stroke::new(1.0_f32, dot_color),
-            );
+            painter.rect_stroke(badge_rect, 3.0, egui::Stroke::new(1.0_f32, dot_color));
             painter.galley(tag_pos, galley, egui::Color32::WHITE);
         }
     }

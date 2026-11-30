@@ -158,13 +158,22 @@ impl SprocketBuilder {
 
             for i in 0..hub_segs {
                 let angle = (i as f32 / hub_segs as f32) * 2.0 * PI;
-                v_hub_bot.push(mesh.add_vertex(Vec3::new(r_hub * angle.cos(), r_hub * angle.sin(), t)));
-                v_hub_top.push(mesh.add_vertex(Vec3::new(r_hub * angle.cos(), r_hub * angle.sin(), t + hub_l)));
+                v_hub_bot.push(mesh.add_vertex(Vec3::new(
+                    r_hub * angle.cos(),
+                    r_hub * angle.sin(),
+                    t,
+                )));
+                v_hub_top.push(mesh.add_vertex(Vec3::new(
+                    r_hub * angle.cos(),
+                    r_hub * angle.sin(),
+                    t + hub_l,
+                )));
             }
 
             for i in 0..hub_segs {
                 let next = (i + 1) % hub_segs;
-                let _ = mesh.add_face(&[v_hub_bot[i], v_hub_bot[next], v_hub_top[next], v_hub_top[i]]);
+                let _ =
+                    mesh.add_face(&[v_hub_bot[i], v_hub_bot[next], v_hub_top[next], v_hub_top[i]]);
             }
             let _ = mesh.add_face(&v_hub_top);
         }
@@ -202,14 +211,26 @@ impl SprocketBuilder {
             // Left flank rising to tooth crest
             let flank_l_angle = angle + pitch_angle * 0.25;
             let r_flank = (r_root + r_tip) * 0.5;
-            contour.push(Vec3::new(r_flank * flank_l_angle.cos(), r_flank * flank_l_angle.sin(), 0.0));
+            contour.push(Vec3::new(
+                r_flank * flank_l_angle.cos(),
+                r_flank * flank_l_angle.sin(),
+                0.0,
+            ));
 
             // Tooth tip crest
-            contour.push(Vec3::new(r_tip * mid_angle.cos(), r_tip * mid_angle.sin(), 0.0));
+            contour.push(Vec3::new(
+                r_tip * mid_angle.cos(),
+                r_tip * mid_angle.sin(),
+                0.0,
+            ));
 
             // Right flank descending to next roller seat
             let flank_r_angle = angle + pitch_angle * 0.75;
-            contour.push(Vec3::new(r_flank * flank_r_angle.cos(), r_flank * flank_r_angle.sin(), 0.0));
+            contour.push(Vec3::new(
+                r_flank * flank_r_angle.cos(),
+                r_flank * flank_r_angle.sin(),
+                0.0,
+            ));
         }
 
         contour

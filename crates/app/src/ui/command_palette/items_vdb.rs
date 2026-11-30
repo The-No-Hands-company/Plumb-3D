@@ -7,7 +7,15 @@ pub static VDB_COMMANDS: &[PaletteItem] = &[
         name: "Volumetrics: Open OpenVDB & NanoVDB Inspector",
         category: "Modeling",
         shortcut: "Alt+V B",
-        keywords: &["vdb", "openvdb", "nanovdb", "volume", "volumetrics", "fog", "levelset"],
+        keywords: &[
+            "vdb",
+            "openvdb",
+            "nanovdb",
+            "volume",
+            "volumetrics",
+            "fog",
+            "levelset",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             state.inspector_tab = crate::types::InspectorTab::OpenVdb;
             state.show_inspector = true;
@@ -50,7 +58,8 @@ pub static VDB_COMMANDS: &[PaletteItem] = &[
                         let bytes = nano.to_bytes();
                         state.set_status_message(format!(
                             "Exported NanoVDB buffer: {} bytes ({} active bricks)",
-                            bytes.len(), nano.header.brick_count
+                            bytes.len(),
+                            nano.header.brick_count
                         ));
                     }
                 }

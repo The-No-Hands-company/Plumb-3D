@@ -1,8 +1,8 @@
 //! Narrow-Band Level Set Signed Distance Field (SDF) Voxelization.
 
-use core_math::Vec3;
-use crate::mesh::Mesh;
 use super::grid::VdbGrid;
+use crate::mesh::Mesh;
+use core_math::Vec3;
 
 /// Configuration for narrow-band level-set conversion.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -78,7 +78,11 @@ pub fn mesh_to_level_set(mesh: &Mesh, config: LevelSetConfig) -> VdbGrid {
                     if dist <= half_band {
                         // Sign determination: outward normal dot vector
                         let to_point = p - closest_pt;
-                        let sign = if to_point.dot(tri_normal) < 0.0 { -1.0 } else { 1.0 };
+                        let sign = if to_point.dot(tri_normal) < 0.0 {
+                            -1.0
+                        } else {
+                            1.0
+                        };
                         let signed_dist = sign * dist;
 
                         let prev_val = grid.get_grid_voxel(gx, gy, gz);

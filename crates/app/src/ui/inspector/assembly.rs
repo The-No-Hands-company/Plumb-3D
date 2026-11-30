@@ -107,7 +107,9 @@ pub fn draw_assembly_panel(
                 for (nid, name) in &mesh_nodes {
                     let is_sel = sel_id == Some(*nid);
                     let label = if is_sel {
-                        egui::RichText::new(format!("▶ {}", name)).strong().color(egui::Color32::from_rgb(100, 180, 255))
+                        egui::RichText::new(format!("▶ {}", name))
+                            .strong()
+                            .color(egui::Color32::from_rgb(100, 180, 255))
                     } else {
                         egui::RichText::new(name)
                     };
@@ -115,7 +117,11 @@ pub fn draw_assembly_panel(
 
                     // Check if first node is grounded by default
                     let is_grounded = *nid == mesh_nodes[0].0;
-                    ui.label(if is_grounded { "⚓ Grounded" } else { "Dynamic" });
+                    ui.label(if is_grounded {
+                        "⚓ Grounded"
+                    } else {
+                        "Dynamic"
+                    });
 
                     let dof_str = if is_grounded {
                         "0 DOFs (Fixed Anchor)"
@@ -144,17 +150,31 @@ pub fn draw_assembly_panel(
         ];
 
         if mesh_nodes.len() >= 2 {
-            if assem_state.parent_node.is_none() || !mesh_nodes.iter().any(|(id, _)| Some(*id) == assem_state.parent_node) {
+            if assem_state.parent_node.is_none()
+                || !mesh_nodes
+                    .iter()
+                    .any(|(id, _)| Some(*id) == assem_state.parent_node)
+            {
                 assem_state.parent_node = Some(mesh_nodes[0].0);
             }
-            if assem_state.child_node.is_none() || !mesh_nodes.iter().any(|(id, _)| Some(*id) == assem_state.child_node) {
+            if assem_state.child_node.is_none()
+                || !mesh_nodes
+                    .iter()
+                    .any(|(id, _)| Some(*id) == assem_state.child_node)
+            {
                 assem_state.child_node = Some(mesh_nodes[1].0);
             }
 
             ui.horizontal(|ui| {
                 ui.label("Parent Body:");
-                let parent_name = assem_state.parent_node
-                    .and_then(|id| mesh_nodes.iter().find(|(nid, _)| *nid == id).map(|(_, n)| n.as_str()))
+                let parent_name = assem_state
+                    .parent_node
+                    .and_then(|id| {
+                        mesh_nodes
+                            .iter()
+                            .find(|(nid, _)| *nid == id)
+                            .map(|(_, n)| n.as_str())
+                    })
                     .unwrap_or("Select");
                 egui::ComboBox::from_id_salt("parent_body_combo")
                     .selected_text(parent_name)
@@ -167,8 +187,14 @@ pub fn draw_assembly_panel(
 
             ui.horizontal(|ui| {
                 ui.label("Child Body:");
-                let child_name = assem_state.child_node
-                    .and_then(|id| mesh_nodes.iter().find(|(nid, _)| *nid == id).map(|(_, n)| n.as_str()))
+                let child_name = assem_state
+                    .child_node
+                    .and_then(|id| {
+                        mesh_nodes
+                            .iter()
+                            .find(|(nid, _)| *nid == id)
+                            .map(|(_, n)| n.as_str())
+                    })
                     .unwrap_or("Select");
                 egui::ComboBox::from_id_salt("child_body_combo")
                     .selected_text(child_name)
@@ -193,16 +219,27 @@ pub fn draw_assembly_panel(
 
         ui.horizontal(|ui| {
             ui.label("Alignment:");
-            ui.radio_value(&mut assem_state.is_anti_aligned, true, "Face-to-Face (Opposed)");
+            ui.radio_value(
+                &mut assem_state.is_anti_aligned,
+                true,
+                "Face-to-Face (Opposed)",
+            );
             ui.radio_value(&mut assem_state.is_anti_aligned, false, "Flush (Aligned)");
         });
 
         ui.horizontal(|ui| {
             ui.label("Offset:");
-            ui.add(egui::DragValue::new(&mut assem_state.mate_offset).speed(0.5).suffix(" mm"));
+            ui.add(
+                egui::DragValue::new(&mut assem_state.mate_offset)
+                    .speed(0.5)
+                    .suffix(" mm"),
+            );
         });
 
-        ui.checkbox(&mut state.show_mate_connectors, "Display Viewport Mate Triads");
+        ui.checkbox(
+            &mut state.show_mate_connectors,
+            "Display Viewport Mate Triads",
+        );
 
         if mesh_nodes.len() >= 2 {
             if ui.button("⚡ Apply Mate Joint Constraint").clicked() {
@@ -247,7 +284,11 @@ pub fn draw_assembly_panel(
                 }
             }
         } else {
-            ui.label(egui::RichText::new("Add at least 2 bodies to define a mate joint.").small().weak());
+            ui.label(
+                egui::RichText::new("Add at least 2 bodies to define a mate joint.")
+                    .small()
+                    .weak(),
+            );
         }
 
         if !state.active_mates.is_empty() {
@@ -270,7 +311,12 @@ pub fn draw_assembly_panel(
         let mut tolerance = 0.01f32;
         ui.horizontal(|ui| {
             ui.label("Clash Tolerance:");
-            ui.add(egui::DragValue::new(&mut tolerance).speed(0.005).range(0.001..=5.0).suffix(" mm"));
+            ui.add(
+                egui::DragValue::new(&mut tolerance)
+                    .speed(0.005)
+                    .range(0.001..=5.0)
+                    .suffix(" mm"),
+            );
         });
 
         if ui.button("🔍 Check Assembly Interference").clicked() {
@@ -281,26 +327,53 @@ pub fn draw_assembly_panel(
                     let n_a = &state.scene.nodes[mesh_nodes[i].0];
                     let n_b = &state.scene.nodes[mesh_nodes[j].0];
 
-                    if let (NodeData::Mesh { base_mesh: m_a, shading_mode: sm_a, .. },
-                            NodeData::Mesh { base_mesh: m_b, shading_mode: sm_b, .. }) = (&n_a.data, &n_b.data) {
+                    if let (
+                        NodeData::Mesh {
+                            base_mesh: m_a,
+                            shading_mode: sm_a,
+                            ..
+                        },
+                        NodeData::Mesh {
+                            base_mesh: m_b,
+                            shading_mode: sm_b,
+                            ..
+                        },
+                    ) = (&n_a.data, &n_b.data)
+                    {
                         let rm_a = m_a.to_render_mesh(*sm_a);
                         let rm_b = m_b.to_render_mesh(*sm_b);
 
-                        let v_a: Vec<Vec3> = rm_a.vertices.iter().map(|v| Vec3::from(v.position)).collect();
+                        let v_a: Vec<Vec3> = rm_a
+                            .vertices
+                            .iter()
+                            .map(|v| Vec3::from(v.position))
+                            .collect();
                         let mut idx_a = Vec::new();
                         for chunk in rm_a.indices.as_chunks::<3>().0 {
                             idx_a.push([chunk[0], chunk[1], chunk[2]]);
                         }
                         let col_a = CollisionMesh::from_raw(v_a, idx_a);
 
-                        let v_b: Vec<Vec3> = rm_b.vertices.iter().map(|v| Vec3::from(v.position)).collect();
+                        let v_b: Vec<Vec3> = rm_b
+                            .vertices
+                            .iter()
+                            .map(|v| Vec3::from(v.position))
+                            .collect();
                         let mut idx_b = Vec::new();
                         for chunk in rm_b.indices.as_chunks::<3>().0 {
                             idx_b.push([chunk[0], chunk[1], chunk[2]]);
                         }
                         let col_b = CollisionMesh::from_raw(v_b, idx_b);
 
-                        let clash = check_mesh_clash(i, &col_a, &n_a.world_matrix, j, &col_b, &n_b.world_matrix, tolerance);
+                        let clash = check_mesh_clash(
+                            i,
+                            &col_a,
+                            &n_a.world_matrix,
+                            j,
+                            &col_b,
+                            &n_b.world_matrix,
+                            tolerance,
+                        );
                         if clash.is_interfering() {
                             all_clashes.push(clash);
                         }
@@ -309,9 +382,19 @@ pub fn draw_assembly_panel(
             }
 
             if all_clashes.is_empty() {
-                ui.label(egui::RichText::new("✓ No Clashes Detected: All bodies are clearance-free.").color(egui::Color32::from_rgb(80, 220, 100)));
+                ui.label(
+                    egui::RichText::new("✓ No Clashes Detected: All bodies are clearance-free.")
+                        .color(egui::Color32::from_rgb(80, 220, 100)),
+                );
             } else {
-                ui.label(egui::RichText::new(format!("⚠️ {} Collision Clash(es) Detected!", all_clashes.len())).color(egui::Color32::from_rgb(255, 80, 80)).strong());
+                ui.label(
+                    egui::RichText::new(format!(
+                        "⚠️ {} Collision Clash(es) Detected!",
+                        all_clashes.len()
+                    ))
+                    .color(egui::Color32::from_rgb(255, 80, 80))
+                    .strong(),
+                );
             }
         }
     });
@@ -338,11 +421,8 @@ pub fn draw_assembly_panel(
                     assem_state.explosion_distance,
                 ));
                 let mapping = vec![(0, mesh_nodes[0].0), (1, mesh_nodes[1].0)];
-                let mut cmd = ScrubExplodedViewCommand::new(
-                    exp,
-                    assem_state.explosion_factor,
-                    mapping,
-                );
+                let mut cmd =
+                    ScrubExplodedViewCommand::new(exp, assem_state.explosion_factor, mapping);
                 if cmd.execute(&mut state.scene).is_ok() {
                     state.exploded_trails = cmd.trail_lines;
                 }
@@ -359,7 +439,10 @@ pub fn draw_assembly_panel(
             );
         });
 
-        ui.checkbox(&mut state.show_exploded_trails, "Display Viewport 3D Trail Lines");
+        ui.checkbox(
+            &mut state.show_exploded_trails,
+            "Display Viewport 3D Trail Lines",
+        );
 
         if mesh_nodes.len() >= 2 {
             ui.horizontal(|ui| {
@@ -373,11 +456,8 @@ pub fn draw_assembly_panel(
                         assem_state.explosion_distance,
                     ));
                     let mapping = vec![(0, mesh_nodes[0].0), (1, mesh_nodes[1].0)];
-                    let mut cmd = ScrubExplodedViewCommand::new(
-                        exp,
-                        assem_state.explosion_factor,
-                        mapping,
-                    );
+                    let mut cmd =
+                        ScrubExplodedViewCommand::new(exp, assem_state.explosion_factor, mapping);
                     if cmd.execute(&mut state.scene).is_ok() {
                         state.exploded_trails = cmd.trail_lines;
                     }

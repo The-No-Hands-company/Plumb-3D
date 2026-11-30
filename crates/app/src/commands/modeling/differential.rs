@@ -17,7 +17,11 @@ pub struct GeodesicHeatCommand {
 }
 
 impl GeodesicHeatCommand {
-    pub fn new(target_node: NodeId, source_keys: Vec<VertexKey>, time_step_multiplier: f32) -> Self {
+    pub fn new(
+        target_node: NodeId,
+        source_keys: Vec<VertexKey>,
+        time_step_multiplier: f32,
+    ) -> Self {
         Self {
             target_node,
             source_keys,
@@ -51,7 +55,8 @@ impl GeodesicHeatCommand {
             return Err("Mesh has no vertices to compute geodesic distances".to_string());
         };
 
-        let result = GeodesicHeatSolver::compute_distances(mesh, &sources, self.time_step_multiplier)?;
+        let result =
+            GeodesicHeatSolver::compute_distances(mesh, &sources, self.time_step_multiplier)?;
         let max_d = result.max_distance.max(1e-5);
 
         let weights = geo_kernel::CotangentWeights::build(mesh)?;
@@ -132,7 +137,12 @@ impl MeanCurvatureSmoothCommand {
             self.previous_mesh = Some(mesh.clone());
         }
 
-        MeanCurvatureFlow::smooth(mesh, self.iterations, self.step_lambda, self.preserve_volume)?;
+        MeanCurvatureFlow::smooth(
+            mesh,
+            self.iterations,
+            self.step_lambda,
+            self.preserve_volume,
+        )?;
         Ok(())
     }
 

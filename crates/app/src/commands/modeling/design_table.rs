@@ -3,9 +3,9 @@
 //! Provides variable definition creation, configuration family switching,
 //! and CSV design table import with full scene graph undo/redo support.
 
-use std::collections::HashMap;
 use geo_kernel::{DesignTable, UnitType, VariableDefinition, VariableEnvironment};
 use graph_engine::{Command, SceneGraph};
+use std::collections::HashMap;
 
 /// Undoable command to set or update a global CAD dimension variable.
 #[derive(Debug)]
@@ -148,7 +148,13 @@ mod tests {
     #[test]
     fn test_set_global_variable_command() {
         let mut scene = SceneGraph::new();
-        let mut cmd = SetGlobalVariableCommand::new("Length", "120.0 * 0.5", UnitType::Mm, "Half length", None);
+        let mut cmd = SetGlobalVariableCommand::new(
+            "Length",
+            "120.0 * 0.5",
+            UnitType::Mm,
+            "Half length",
+            None,
+        );
         assert!(cmd.execute(&mut scene).is_ok());
         assert!(cmd.undo(&mut scene).is_ok());
     }

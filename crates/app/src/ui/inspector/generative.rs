@@ -8,9 +8,8 @@ use crate::state::AppState;
 use crate::ui::actions::UiActions;
 use core_math::Vec3;
 use geo_kernel::{
-    AppliedLoad, FeaConfig, FeaMaterial, GenerativeReconstructor, LatticeConfig,
-    MaterialPreset, SupportConstraint, TetMesh, TopologyOptimizationConfig,
-    TopologyOptimizationReport,
+    AppliedLoad, FeaConfig, FeaMaterial, GenerativeReconstructor, LatticeConfig, MaterialPreset,
+    SupportConstraint, TetMesh, TopologyOptimizationConfig, TopologyOptimizationReport,
 };
 use graph_engine::{Command, NodeData, NodeId};
 
@@ -75,12 +74,20 @@ pub fn draw_generative_panel(
     let node_id = match target_node_id {
         Some(id) => id,
         None => {
-            ui.label(egui::RichText::new("Select a 3D solid mesh to run generative optimization.").italics());
+            ui.label(
+                egui::RichText::new("Select a 3D solid mesh to run generative optimization.")
+                    .italics(),
+            );
             return;
         }
     };
 
-    let node_name = state.scene.nodes.get(node_id).map(|n| n.name.clone()).unwrap_or_default();
+    let node_name = state
+        .scene
+        .nodes
+        .get(node_id)
+        .map(|n| n.name.clone())
+        .unwrap_or_default();
     ui.label(format!("Design Space Body: {}", node_name));
     ui.add_space(4.0);
 
@@ -97,16 +104,27 @@ pub fn draw_generative_panel(
             ui.label("Target Volume Fraction (Vf):");
             ui.add(
                 egui::Slider::new(&mut gen_state.target_volume_fraction, 0.10..=0.80)
-                    .custom_formatter(|v, _| format!("{:.0}% (Weight -{:.0}%)", v * 100.0, (1.0 - v) * 100.0)),
+                    .custom_formatter(|v, _| {
+                        format!("{:.0}% (Weight -{:.0}%)", v * 100.0, (1.0 - v) * 100.0)
+                    }),
             );
         });
 
         ui.horizontal(|ui| {
             ui.label("SIMP Penalization (p):");
-            ui.add(egui::DragValue::new(&mut gen_state.penalization_power).speed(0.1).range(1.0..=5.0));
+            ui.add(
+                egui::DragValue::new(&mut gen_state.penalization_power)
+                    .speed(0.1)
+                    .range(1.0..=5.0),
+            );
 
             ui.label("Filter Radius (Rmin):");
-            ui.add(egui::DragValue::new(&mut gen_state.filter_radius_mm).speed(0.5).range(1.0..=50.0).suffix(" mm"));
+            ui.add(
+                egui::DragValue::new(&mut gen_state.filter_radius_mm)
+                    .speed(0.5)
+                    .range(1.0..=50.0)
+                    .suffix(" mm"),
+            );
         });
 
         ui.horizontal(|ui| {
@@ -133,17 +151,41 @@ pub fn draw_generative_panel(
                     MaterialPreset::Custom => "Custom Material",
                 })
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut gen_state.material_preset, MaterialPreset::Aluminum6061, "Aluminum 6061-T6");
-                    ui.selectable_value(&mut gen_state.material_preset, MaterialPreset::StructuralSteel, "Structural Steel (A36)");
-                    ui.selectable_value(&mut gen_state.material_preset, MaterialPreset::TitaniumTi6Al4V, "Titanium Ti-6Al-4V");
-                    ui.selectable_value(&mut gen_state.material_preset, MaterialPreset::PlaPlastic, "PLA Plastic");
+                    ui.selectable_value(
+                        &mut gen_state.material_preset,
+                        MaterialPreset::Aluminum6061,
+                        "Aluminum 6061-T6",
+                    );
+                    ui.selectable_value(
+                        &mut gen_state.material_preset,
+                        MaterialPreset::StructuralSteel,
+                        "Structural Steel (A36)",
+                    );
+                    ui.selectable_value(
+                        &mut gen_state.material_preset,
+                        MaterialPreset::TitaniumTi6Al4V,
+                        "Titanium Ti-6Al-4V",
+                    );
+                    ui.selectable_value(
+                        &mut gen_state.material_preset,
+                        MaterialPreset::PlaPlastic,
+                        "PLA Plastic",
+                    );
                 });
         });
 
         ui.horizontal(|ui| {
             ui.label("Applied Force (Z):");
-            ui.add(egui::DragValue::new(&mut gen_state.load_z_n).speed(10.0).suffix(" N"));
-            ui.label(egui::RichText::new("Base anchors auto-applied").small().weak());
+            ui.add(
+                egui::DragValue::new(&mut gen_state.load_z_n)
+                    .speed(10.0)
+                    .suffix(" N"),
+            );
+            ui.label(
+                egui::RichText::new("Base anchors auto-applied")
+                    .small()
+                    .weak(),
+            );
         });
     });
 
@@ -151,14 +193,20 @@ pub fn draw_generative_panel(
 
     // 3. Run Optimization Button
     ui.horizontal(|ui| {
-        if ui.button(egui::RichText::new("⚡ Run Topology Optimization").strong()).clicked() {
+        if ui
+            .button(egui::RichText::new("⚡ Run Topology Optimization").strong())
+            .clicked()
+        {
             let material = FeaMaterial::from_preset(gen_state.material_preset);
 
             // Base supports and top loads
             let fea_cfg = FeaConfig {
                 material,
                 supports: vec![SupportConstraint::new_fixed(vec![0, 1, 2, 3])],
-                loads: vec![AppliedLoad::new(Vec3::new(0.0, 0.0, gen_state.load_z_n), vec![4, 5, 6, 7])],
+                loads: vec![AppliedLoad::new(
+                    Vec3::new(0.0, 0.0, gen_state.load_z_n),
+                    vec![4, 5, 6, 7],
+                )],
                 include_gravity: false,
                 deformation_scale: 1.0,
             };
@@ -187,7 +235,11 @@ pub fn draw_generative_panel(
     });
 
     if let Some(ref msg) = gen_state.status_msg {
-        ui.label(egui::RichText::new(msg).color(egui::Color32::from_rgb(100, 220, 150)).small());
+        ui.label(
+            egui::RichText::new(msg)
+                .color(egui::Color32::from_rgb(100, 220, 150))
+                .small(),
+        );
     }
 
     // 4. Optimization Convergence & Results
@@ -206,10 +258,18 @@ pub fn draw_generative_panel(
                 r.iteration_history.len()
             ));
 
-            let status_text = if r.converged { "CONVERGED (Optimal)" } else { "ITERATIONS COMPLETED" };
+            let status_text = if r.converged {
+                "CONVERGED (Optimal)"
+            } else {
+                "ITERATIONS COMPLETED"
+            };
             ui.label(
                 egui::RichText::new(status_text)
-                    .color(if r.converged { egui::Color32::from_rgb(80, 220, 120) } else { egui::Color32::YELLOW })
+                    .color(if r.converged {
+                        egui::Color32::from_rgb(80, 220, 120)
+                    } else {
+                        egui::Color32::YELLOW
+                    })
                     .small()
                     .strong(),
             );
@@ -222,7 +282,10 @@ pub fn draw_generative_panel(
 
             ui.horizontal(|ui| {
                 ui.label("Density Threshold:");
-                ui.add(egui::Slider::new(&mut gen_state.solid_threshold, 0.15..=0.75));
+                ui.add(egui::Slider::new(
+                    &mut gen_state.solid_threshold,
+                    0.15..=0.75,
+                ));
 
                 ui.label("Smoothing:");
                 ui.add(egui::DragValue::new(&mut gen_state.smooth_iterations).range(0..=8));
@@ -231,7 +294,10 @@ pub fn draw_generative_panel(
             ui.checkbox(&mut gen_state.spawn_new_node, "Spawn as New Scene Object");
 
             ui.horizontal(|ui| {
-                if ui.button(egui::RichText::new("🌱 Extract Optimized Solid Mesh").strong()).clicked() {
+                if ui
+                    .button(egui::RichText::new("🌱 Extract Optimized Solid Mesh").strong())
+                    .clicked()
+                {
                     if let Some(node) = state.scene.nodes.get(node_id) {
                         if let NodeData::Mesh { base_mesh, .. } = &node.data {
                             let tet_mesh = TetMesh::from_surface_mesh(base_mesh);
@@ -249,7 +315,8 @@ pub fn draw_generative_panel(
                                 gen_state.spawn_new_node,
                             );
                             if cmd.execute(&mut state.scene).is_ok() {
-                                gen_state.status_msg = Some("Extracted organic solid mesh into scene!".to_string());
+                                gen_state.status_msg =
+                                    Some("Extracted organic solid mesh into scene!".to_string());
                             }
                         }
                     }
@@ -266,13 +333,11 @@ pub fn draw_generative_panel(
                                 &lattice_cfg,
                             );
 
-                            let mut cmd = ExtractGenerativeMeshCommand::new(
-                                node_id,
-                                lattice_mesh,
-                                true,
-                            );
+                            let mut cmd =
+                                ExtractGenerativeMeshCommand::new(node_id, lattice_mesh, true);
                             if cmd.execute(&mut state.scene).is_ok() {
-                                gen_state.status_msg = Some("Extracted organic lattice into scene!".to_string());
+                                gen_state.status_msg =
+                                    Some("Extracted organic lattice into scene!".to_string());
                             }
                         }
                     }

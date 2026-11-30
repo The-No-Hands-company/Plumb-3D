@@ -101,12 +101,19 @@ pub fn draw_cam_panel(
     let node_id = match target_node_id {
         Some(id) => id,
         None => {
-            ui.label(egui::RichText::new("Select a 3D solid mesh to generate toolpaths.").italics());
+            ui.label(
+                egui::RichText::new("Select a 3D solid mesh to generate toolpaths.").italics(),
+            );
             return;
         }
     };
 
-    let node_name = state.scene.nodes.get(node_id).map(|n| n.name.clone()).unwrap_or_default();
+    let node_name = state
+        .scene
+        .nodes
+        .get(node_id)
+        .map(|n| n.name.clone())
+        .unwrap_or_default();
     ui.label(format!("Active Workpiece: {}", node_name));
     ui.add_space(4.0);
 
@@ -133,7 +140,10 @@ pub fn draw_cam_panel(
                 .selected_text(presets[cam_state.tool_preset_idx.min(presets.len() - 1)])
                 .show_ui(ui, |ui| {
                     for (idx, name) in presets.iter().enumerate() {
-                        if ui.selectable_value(&mut cam_state.tool_preset_idx, idx, *name).clicked() {
+                        if ui
+                            .selectable_value(&mut cam_state.tool_preset_idx, idx, *name)
+                            .clicked()
+                        {
                             match idx {
                                 0 => {
                                     let t = CncTool::flat_endmill(1, 6.0, 4, 12000.0, 1200.0);
@@ -200,21 +210,41 @@ pub fn draw_cam_panel(
             ui.label("Tool #:");
             ui.add(egui::DragValue::new(&mut cam_state.tool_number).range(1..=99));
             ui.label("Dia (D):");
-            ui.add(egui::DragValue::new(&mut cam_state.diameter).speed(0.1).range(0.5..=50.0).suffix(" mm"));
+            ui.add(
+                egui::DragValue::new(&mut cam_state.diameter)
+                    .speed(0.1)
+                    .range(0.5..=50.0)
+                    .suffix(" mm"),
+            );
             ui.label("Flutes (z):");
             ui.add(egui::DragValue::new(&mut cam_state.flute_count).range(1..=8));
         });
 
         ui.horizontal(|ui| {
             ui.label("Spindle (S):");
-            ui.add(egui::DragValue::new(&mut cam_state.spindle_rpm).speed(100.0).range(500.0..=60000.0).suffix(" RPM"));
+            ui.add(
+                egui::DragValue::new(&mut cam_state.spindle_rpm)
+                    .speed(100.0)
+                    .range(500.0..=60000.0)
+                    .suffix(" RPM"),
+            );
             ui.label("Cut Feed (F):");
-            ui.add(egui::DragValue::new(&mut cam_state.cutting_feed).speed(10.0).range(50.0..=15000.0).suffix(" mm/min"));
+            ui.add(
+                egui::DragValue::new(&mut cam_state.cutting_feed)
+                    .speed(10.0)
+                    .range(50.0..=15000.0)
+                    .suffix(" mm/min"),
+            );
         });
 
         ui.horizontal(|ui| {
             ui.label("Plunge Feed (Fz):");
-            ui.add(egui::DragValue::new(&mut cam_state.plunge_feed).speed(5.0).range(10.0..=5000.0).suffix(" mm/min"));
+            ui.add(
+                egui::DragValue::new(&mut cam_state.plunge_feed)
+                    .speed(5.0)
+                    .range(10.0..=5000.0)
+                    .suffix(" mm/min"),
+            );
         });
 
         // Cutting physics readouts
@@ -250,39 +280,85 @@ pub fn draw_cam_panel(
                     CamOperationType::PeckDrilling => "Peck Drilling (Canned Cycle)",
                 })
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut cam_state.op_type, CamOperationType::Facing, "Facing (Top Plane)");
-                    ui.selectable_value(&mut cam_state.op_type, CamOperationType::AdaptiveRoughing, "2.5D Adaptive Roughing");
-                    ui.selectable_value(&mut cam_state.op_type, CamOperationType::Parallel3DSurfacing, "3D Contoured Surfacing");
-                    ui.selectable_value(&mut cam_state.op_type, CamOperationType::PeckDrilling, "Peck Drilling (Canned Cycle)");
+                    ui.selectable_value(
+                        &mut cam_state.op_type,
+                        CamOperationType::Facing,
+                        "Facing (Top Plane)",
+                    );
+                    ui.selectable_value(
+                        &mut cam_state.op_type,
+                        CamOperationType::AdaptiveRoughing,
+                        "2.5D Adaptive Roughing",
+                    );
+                    ui.selectable_value(
+                        &mut cam_state.op_type,
+                        CamOperationType::Parallel3DSurfacing,
+                        "3D Contoured Surfacing",
+                    );
+                    ui.selectable_value(
+                        &mut cam_state.op_type,
+                        CamOperationType::PeckDrilling,
+                        "Peck Drilling (Canned Cycle)",
+                    );
                 });
         });
 
         ui.horizontal(|ui| {
             ui.label("Stepover (ae):");
-            ui.add(egui::DragValue::new(&mut cam_state.stepover).speed(0.1).range(0.1..=cam_state.diameter).suffix(" mm"));
+            ui.add(
+                egui::DragValue::new(&mut cam_state.stepover)
+                    .speed(0.1)
+                    .range(0.1..=cam_state.diameter)
+                    .suffix(" mm"),
+            );
             ui.label("Stepdown (ap):");
-            ui.add(egui::DragValue::new(&mut cam_state.stepdown).speed(0.1).range(0.1..=20.0).suffix(" mm"));
+            ui.add(
+                egui::DragValue::new(&mut cam_state.stepdown)
+                    .speed(0.1)
+                    .range(0.1..=20.0)
+                    .suffix(" mm"),
+            );
         });
 
         if cam_state.op_type == CamOperationType::AdaptiveRoughing {
             ui.horizontal(|ui| {
                 ui.label("Stock to Leave:");
-                ui.add(egui::DragValue::new(&mut cam_state.stock_to_leave).speed(0.05).range(0.0..=5.0).suffix(" mm"));
+                ui.add(
+                    egui::DragValue::new(&mut cam_state.stock_to_leave)
+                        .speed(0.05)
+                        .range(0.0..=5.0)
+                        .suffix(" mm"),
+                );
             });
         }
 
         if cam_state.op_type == CamOperationType::PeckDrilling {
             ui.horizontal(|ui| {
                 ui.label("Peck Depth (Q):");
-                ui.add(egui::DragValue::new(&mut cam_state.peck_depth).speed(0.2).range(0.5..=10.0).suffix(" mm"));
+                ui.add(
+                    egui::DragValue::new(&mut cam_state.peck_depth)
+                        .speed(0.2)
+                        .range(0.5..=10.0)
+                        .suffix(" mm"),
+                );
             });
         }
 
         ui.horizontal(|ui| {
             ui.label("Clearance Z:");
-            ui.add(egui::DragValue::new(&mut cam_state.clearance_z).speed(0.5).range(1.0..=100.0).suffix(" mm"));
+            ui.add(
+                egui::DragValue::new(&mut cam_state.clearance_z)
+                    .speed(0.5)
+                    .range(1.0..=100.0)
+                    .suffix(" mm"),
+            );
             ui.label("Retract Z:");
-            ui.add(egui::DragValue::new(&mut cam_state.retract_z).speed(0.2).range(0.5..=20.0).suffix(" mm"));
+            ui.add(
+                egui::DragValue::new(&mut cam_state.retract_z)
+                    .speed(0.2)
+                    .range(0.5..=20.0)
+                    .suffix(" mm"),
+            );
             ui.checkbox(&mut cam_state.zigzag, "Zigzag");
         });
     });
@@ -304,11 +380,23 @@ pub fn draw_cam_panel(
                     GCodeDialect::Haas => "Haas VF Series",
                 })
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut cam_state.dialect, GCodeDialect::StandardRs274, "Standard RS-274 / ISO");
-                    ui.selectable_value(&mut cam_state.dialect, GCodeDialect::Fanuc, "Fanuc 0i / 31i");
+                    ui.selectable_value(
+                        &mut cam_state.dialect,
+                        GCodeDialect::StandardRs274,
+                        "Standard RS-274 / ISO",
+                    );
+                    ui.selectable_value(
+                        &mut cam_state.dialect,
+                        GCodeDialect::Fanuc,
+                        "Fanuc 0i / 31i",
+                    );
                     ui.selectable_value(&mut cam_state.dialect, GCodeDialect::LinuxCnc, "LinuxCNC");
                     ui.selectable_value(&mut cam_state.dialect, GCodeDialect::Grbl, "GRBL / TinyG");
-                    ui.selectable_value(&mut cam_state.dialect, GCodeDialect::Haas, "Haas VF Series");
+                    ui.selectable_value(
+                        &mut cam_state.dialect,
+                        GCodeDialect::Haas,
+                        "Haas VF Series",
+                    );
                 });
         });
 
@@ -324,7 +412,10 @@ pub fn draw_cam_panel(
 
     // 4. Generate Action
     ui.horizontal(|ui| {
-        if ui.button(egui::RichText::new("⚡ Generate Toolpath & G-Code").strong()).clicked() {
+        if ui
+            .button(egui::RichText::new("⚡ Generate Toolpath & G-Code").strong())
+            .clicked()
+        {
             let tool = CncTool::flat_endmill(
                 cam_state.tool_number,
                 cam_state.diameter,
@@ -362,7 +453,8 @@ pub fn draw_cam_panel(
                 cam_state.last_toolpath = cmd.toolpath.clone();
                 state.cam_toolpath = cmd.toolpath;
                 cam_state.last_gcode = cmd.gcode;
-                cam_state.status_msg = Some("Toolpath & G-Code generated successfully!".to_string());
+                cam_state.status_msg =
+                    Some("Toolpath & G-Code generated successfully!".to_string());
             } else {
                 cam_state.status_msg = Some("Failed to generate toolpath".to_string());
             }

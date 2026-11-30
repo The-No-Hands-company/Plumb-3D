@@ -122,12 +122,7 @@ impl GaussianPipeline {
         camera_layout: &wgpu::BindGroupLayout,
     ) -> Self {
         // Quad vertex positions [-2.0, +2.0]
-        let quad_vertices: [[f32; 2]; 4] = [
-            [-2.0, -2.0],
-            [2.0, -2.0],
-            [2.0, 2.0],
-            [-2.0, 2.0],
-        ];
+        let quad_vertices: [[f32; 2]; 4] = [[-2.0, -2.0], [2.0, -2.0], [2.0, 2.0], [-2.0, 2.0]];
 
         let quad_indices: [u32; 6] = [0, 1, 2, 0, 2, 3];
 
@@ -181,9 +176,7 @@ impl GaussianPipeline {
 
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Gaussian Splat Shader Module"),
-            source: wgpu::ShaderSource::Wgsl(
-                crate::shaders::GAUSSIAN_SPLAT_SHADER.into(),
-            ),
+            source: wgpu::ShaderSource::Wgsl(crate::shaders::GAUSSIAN_SPLAT_SHADER.into()),
         });
 
         let quad_layout = wgpu::VertexBufferLayout {

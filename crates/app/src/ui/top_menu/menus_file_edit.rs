@@ -587,4 +587,3 @@ pub fn draw_add_menu(actions: &mut UiActions, ui: &mut egui::Ui) {
         }
     });
 }
-

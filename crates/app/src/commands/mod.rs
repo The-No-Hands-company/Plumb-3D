@@ -15,6 +15,8 @@ pub use uv::*;
 pub use workplane::*;
 
 #[cfg(test)]
+mod cad_pipeline_tests;
+#[cfg(test)]
 mod mutation_tests;
 #[cfg(test)]
 mod precision_tests;

@@ -1,7 +1,7 @@
 //! Volumetric CSG Operations & Morphological Level Set Filters.
 
-use std::collections::HashSet;
 use super::grid::{VdbGrid, BRICK_DIM};
+use std::collections::HashSet;
 
 /// Supported Volumetric CSG Boolean Operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -13,12 +13,7 @@ pub enum VdbBooleanOp {
 }
 
 /// Executes a volumetric CSG Boolean operation between two LevelSet VdbGrids.
-pub fn vdb_csg_boolean(
-    a: &VdbGrid,
-    b: &VdbGrid,
-    op: VdbBooleanOp,
-    smooth_radius: f32,
-) -> VdbGrid {
+pub fn vdb_csg_boolean(a: &VdbGrid, b: &VdbGrid, op: VdbBooleanOp, smooth_radius: f32) -> VdbGrid {
     let vs = a.voxel_size.min(b.voxel_size);
     let mut result = VdbGrid::new_level_set(
         format!("{}_{:?}", a.name, op),

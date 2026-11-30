@@ -132,22 +132,18 @@ impl DrawingSheet {
 
         // Calculate view centers according to projection standard
         let (front_c, top_c, right_c, iso_c) = match self.title_block.projection {
-            ProjectionStandard::ThirdAngle => {
-                (
-                    Vec2::new(w * 0.30, h * 0.38),
-                    Vec2::new(w * 0.30, h * 0.72),
-                    Vec2::new(w * 0.65, h * 0.38),
-                    Vec2::new(w * 0.65, h * 0.72),
-                )
-            }
-            ProjectionStandard::FirstAngle => {
-                (
-                    Vec2::new(w * 0.30, h * 0.72),
-                    Vec2::new(w * 0.30, h * 0.38),
-                    Vec2::new(w * 0.65, h * 0.72),
-                    Vec2::new(w * 0.65, h * 0.38),
-                )
-            }
+            ProjectionStandard::ThirdAngle => (
+                Vec2::new(w * 0.30, h * 0.38),
+                Vec2::new(w * 0.30, h * 0.72),
+                Vec2::new(w * 0.65, h * 0.38),
+                Vec2::new(w * 0.65, h * 0.72),
+            ),
+            ProjectionStandard::FirstAngle => (
+                Vec2::new(w * 0.30, h * 0.72),
+                Vec2::new(w * 0.30, h * 0.38),
+                Vec2::new(w * 0.65, h * 0.72),
+                Vec2::new(w * 0.65, h * 0.38),
+            ),
         };
 
         let view_defs = [
@@ -311,11 +307,20 @@ impl DrawingSheet {
             let y_p2 = h - dim.p2.y;
             let y_mid = h - mid.y;
 
-            svg.push_str(&format!(r##"    <line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" />"##, dim.p1.x, y_p1, ext1.x, y_ext1));
+            svg.push_str(&format!(
+                r##"    <line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" />"##,
+                dim.p1.x, y_p1, ext1.x, y_ext1
+            ));
             svg.push('\n');
-            svg.push_str(&format!(r##"    <line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" />"##, dim.p2.x, y_p2, ext2.x, y_ext2));
+            svg.push_str(&format!(
+                r##"    <line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" />"##,
+                dim.p2.x, y_p2, ext2.x, y_ext2
+            ));
             svg.push('\n');
-            svg.push_str(&format!(r##"    <line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" />"##, d1.x, y_d1, d2.x, y_d2));
+            svg.push_str(&format!(
+                r##"    <line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" />"##,
+                d1.x, y_d1, d2.x, y_d2
+            ));
             svg.push('\n');
             svg.push_str(&format!(
                 r##"    <text x="{:.2}" y="{:.2}" font-family="sans-serif" font-size="3.5" font-weight="bold" fill="#0044aa" text-anchor="middle">{}</text>"##,

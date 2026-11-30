@@ -78,8 +78,8 @@ pub use cad_audit::{
 pub use cam::{
     generate_3d_surfacing_toolpath, generate_adaptive_roughing_toolpath,
     generate_drilling_toolpath, generate_facing_toolpath, CamOpSettings, CamOperationType,
-    CncMotionType, CncTool, CncToolType, CncToolpath, CncToolpathPoint, GCodeConfig,
-    GCodeDialect, GCodePostProcessor,
+    CncMotionType, CncTool, CncToolType, CncToolpath, CncToolpathPoint, GCodeConfig, GCodeDialect,
+    GCodePostProcessor,
 };
 pub use corner_table::{CornerBrushType, CornerSculptBrush, CornerTable};
 pub use decimate::{decimate_mesh, DecimateModifier, SymmQuadric};
@@ -97,8 +97,8 @@ pub use differential::{
 };
 pub use drafting::{
     CenterMark, DiameterDimension, DrawingSheet, DrawingView, FeatureControlFrame,
-    GdtCharacteristic, HlrEdgeSegment, HlrEngine, HlrLineStyle, LinearDimension,
-    MaterialCondition, ProjectionStandard, SheetFormat, TitleBlock, ViewCamera, ViewType,
+    GdtCharacteristic, HlrEdgeSegment, HlrEngine, HlrLineStyle, LinearDimension, MaterialCondition,
+    ProjectionStandard, SheetFormat, TitleBlock, ViewCamera, ViewType,
 };
 pub use fea::{
     AppliedLoad, FeaConfig, FeaMaterial, FeaReport, FeaSolver, MaterialPreset, SupportConstraint,
@@ -108,18 +108,20 @@ pub use fluid_sph::{FluidParticle, SphFluidSimulator, SphSettings};
 pub use gaussian_splat::{GaussianCloud, GaussianSplat};
 pub use generative::{
     FilterNeighbor, GenerativeReconstructor, LatticeConfig, LatticeType, OptimizationStepRecord,
-    SimpOptimizer, SpatialSensitivityFilter, TopologyOptimizationConfig, TopologyOptimizationReport,
+    SimpOptimizer, SpatialSensitivityFilter, TopologyOptimizationConfig,
+    TopologyOptimizationReport,
 };
 pub use groom::{GroomBrush, GroomSettings, GroomSystem, HairGuide, HairStrand};
 pub use half_face::{
     CellHandle, FaceHandle, HalfEdgeHandle, HalfFaceBuilder, HalfFaceHandle, HalfFaceMesh,
     IfsAdjacencyCache, IndexedFaceSet, SeedDistribution, VertexHandle, VolumetricBoundaryExtractor,
-    VolumetricCell, VolumetricHalfEdge, VolumetricHalfFace, VolumetricVertex, VoronoiFractureConfig,
-    VoronoiFractureEngine,
+    VolumetricCell, VolumetricHalfEdge, VolumetricHalfFace, VolumetricVertex,
+    VoronoiFractureConfig, VoronoiFractureEngine,
 };
 pub use io::{PlmbMetadata, PlmbVersion, PLMB_MAGIC};
 pub use kernel_bridge::{
-    BridgeAuditReport, BridgeContainer, BridgeOptions, KernelRepresentation, UniversalGeometryBridge,
+    BridgeAuditReport, BridgeContainer, BridgeOptions, KernelRepresentation,
+    UniversalGeometryBridge,
 };
 pub use kitbash::{Kitbash, KitbashHardwareType};
 pub use lsystem::{LSystem, LSystemPreset};
@@ -153,11 +155,10 @@ pub use mold::{
 };
 pub use multires::{MultiresLevel, MultiresMesh};
 pub use openvdb::{
-    create_level_set_box, create_level_set_sphere, mesh_to_level_set, vdb_csg_boolean,
-    vdb_dilate, vdb_erode, vdb_smooth_filter, LevelSetConfig, NanoGridBuffer, NanoGridHeader,
-    NanoPackedBrick, VdbBooleanOp, VdbGrid, VdbGridType, VdbLeafBrick, VolumeGenerators,
-    VolumetricSample, BRICK_DIM, BRICK_SIZE, NANOVDB_MAGIC, NANOVDB_VERSION_MAJOR,
-    NANOVDB_VERSION_MINOR,
+    create_level_set_box, create_level_set_sphere, mesh_to_level_set, vdb_csg_boolean, vdb_dilate,
+    vdb_erode, vdb_smooth_filter, LevelSetConfig, NanoGridBuffer, NanoGridHeader, NanoPackedBrick,
+    VdbBooleanOp, VdbGrid, VdbGridType, VdbLeafBrick, VolumeGenerators, VolumetricSample,
+    BRICK_DIM, BRICK_SIZE, NANOVDB_MAGIC, NANOVDB_VERSION_MAJOR, NANOVDB_VERSION_MINOR,
 };
 pub use operators::{
     bevel::BevelProfile, CableGenerator, CoonsPatchType, CurvatureTensor, CutPoint,
@@ -172,9 +173,8 @@ pub use primitives::{CapFillType, Primitives};
 pub use quadriflow::{CrossField4RoSy, QuadriflowSettings};
 pub use radial_edge::{
     RadialEdge, RadialEdgeAudit, RadialEdgeBuilder, RadialEdgeHandle, RadialEdgeMesh,
-    RadialEdgeUse, RadialEdgeUseHandle, RadialFace, RadialFaceHandle, RadialLoop,
-    RadialLoopHandle, RadialVertex, RadialVertexHandle, WingedEdge, WingedEdgeMesh,
-    WingedFace, WingedVertex,
+    RadialEdgeUse, RadialEdgeUseHandle, RadialFace, RadialFaceHandle, RadialLoop, RadialLoopHandle,
+    RadialVertex, RadialVertexHandle, WingedEdge, WingedEdgeMesh, WingedFace, WingedVertex,
 };
 pub use raycast::RaycastHit;
 pub use sculpt::{BrushAlphaTexture, BrushFalloff, SculptBrush, SculptSettings};

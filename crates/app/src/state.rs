@@ -367,7 +367,11 @@ pub struct AppState {
     pub draft_node_id: Option<graph_engine::NodeId>,
 
     // CAD Kinematic Assembly Mates & Exploded View Visualizer
-    pub active_mates: Vec<(graph_engine::NodeId, graph_engine::NodeId, geo_kernel::KinematicMate)>,
+    pub active_mates: Vec<(
+        graph_engine::NodeId,
+        graph_engine::NodeId,
+        geo_kernel::KinematicMate,
+    )>,
     pub show_mate_connectors: bool,
     pub exploded_trails: Vec<geo_kernel::ExplodedTrailLine>,
     pub show_exploded_trails: bool,

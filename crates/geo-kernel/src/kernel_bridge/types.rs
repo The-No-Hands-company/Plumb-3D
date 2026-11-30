@@ -73,11 +73,17 @@ impl KernelRepresentation {
     }
 
     pub fn is_volumetric(&self) -> bool {
-        matches!(self, Self::HalfFacePolyhedral | Self::OpenVdbLevelSet | Self::NanoVdbBuffer)
+        matches!(
+            self,
+            Self::HalfFacePolyhedral | Self::OpenVdbLevelSet | Self::NanoVdbBuffer
+        )
     }
 
     pub fn is_manifold_only(&self) -> bool {
-        matches!(self, Self::BMeshHalfEdge | Self::CornerTable | Self::BaumgartWingedEdge)
+        matches!(
+            self,
+            Self::BMeshHalfEdge | Self::CornerTable | Self::BaumgartWingedEdge
+        )
     }
 
     pub fn supports_dynamic_sculpting(&self) -> bool {
@@ -85,7 +91,10 @@ impl KernelRepresentation {
     }
 
     pub fn supports_gpu_raymarching(&self) -> bool {
-        matches!(self, Self::NanoVdbBuffer | Self::OpenVdbLevelSet | Self::MeshletDag)
+        matches!(
+            self,
+            Self::NanoVdbBuffer | Self::OpenVdbLevelSet | Self::MeshletDag
+        )
     }
 }
 

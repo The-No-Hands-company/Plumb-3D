@@ -4,7 +4,9 @@
 //! topological verification audits and scene graph synchronization.
 
 use crate::state::AppState;
-use geo_kernel::{BridgeAuditReport, BridgeOptions, KernelRepresentation, Mesh, UniversalGeometryBridge};
+use geo_kernel::{
+    BridgeAuditReport, BridgeOptions, KernelRepresentation, Mesh, UniversalGeometryBridge,
+};
 use graph_engine::{NodeData, NodeId};
 
 /// Command that converts a mesh node to a target geometric kernel representation and audits fidelity.
@@ -17,7 +19,11 @@ pub struct ConvertRepresentationCommand {
 }
 
 impl ConvertRepresentationCommand {
-    pub fn new(target_node: NodeId, target_rep: KernelRepresentation, options: BridgeOptions) -> Self {
+    pub fn new(
+        target_node: NodeId,
+        target_rep: KernelRepresentation,
+        options: BridgeOptions,
+    ) -> Self {
         Self {
             target_node,
             target_rep,

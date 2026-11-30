@@ -33,7 +33,10 @@ pub fn render(state: &mut AppState) {
     let canvas_margin = 24.0_f32;
 
     let canvas_rect = egui::Rect::from_min_size(
-        egui::pos2(screen_w - canvas_w - canvas_margin, screen_h - canvas_h - canvas_margin),
+        egui::pos2(
+            screen_w - canvas_w - canvas_margin,
+            screen_h - canvas_h - canvas_margin,
+        ),
         egui::vec2(canvas_w, canvas_h),
     );
 
@@ -145,22 +148,20 @@ pub fn render(state: &mut AppState) {
         let galley = painter.layout_no_wrap(callout_text, tag_font, bend_color);
 
         let tag_pos = egui::pos2(mid.x, mid.y - 10.0);
-        let badge_rect = egui::Rect::from_center_size(
-            tag_pos,
-            galley.size() + egui::vec2(6.0, 3.0),
-        );
+        let badge_rect =
+            egui::Rect::from_center_size(tag_pos, galley.size() + egui::vec2(6.0, 3.0));
 
         painter.rect_filled(
             badge_rect,
             2.0,
             egui::Color32::from_rgba_premultiplied(15, 23, 42, 220),
         );
-        painter.rect_stroke(
-            badge_rect,
-            2.0,
-            egui::Stroke::new(0.8_f32, bend_color),
+        painter.rect_stroke(badge_rect, 2.0, egui::Stroke::new(0.8_f32, bend_color));
+        painter.galley(
+            badge_rect.min + egui::vec2(3.0, 1.5),
+            galley,
+            egui::Color32::WHITE,
         );
-        painter.galley(badge_rect.min + egui::vec2(3.0, 1.5), galley, egui::Color32::WHITE);
     }
 
     // 5. Outer Caliper Dimension Lines
@@ -172,11 +173,17 @@ pub fn render(state: &mut AppState) {
     let p_w1 = egui::pos2(origin_x + drawn_w, bottom_y);
     painter.line_segment([p_w0, p_w1], dim_stroke);
     painter.line_segment(
-        [egui::pos2(origin_x, bottom_y - 3.0), egui::pos2(origin_x, bottom_y + 3.0)],
+        [
+            egui::pos2(origin_x, bottom_y - 3.0),
+            egui::pos2(origin_x, bottom_y + 3.0),
+        ],
         dim_stroke,
     );
     painter.line_segment(
-        [egui::pos2(origin_x + drawn_w, bottom_y - 3.0), egui::pos2(origin_x + drawn_w, bottom_y + 3.0)],
+        [
+            egui::pos2(origin_x + drawn_w, bottom_y - 3.0),
+            egui::pos2(origin_x + drawn_w, bottom_y + 3.0),
+        ],
         dim_stroke,
     );
 
@@ -195,11 +202,17 @@ pub fn render(state: &mut AppState) {
     let p_h1 = egui::pos2(left_x, origin_y + drawn_h);
     painter.line_segment([p_h0, p_h1], dim_stroke);
     painter.line_segment(
-        [egui::pos2(left_x - 3.0, origin_y), egui::pos2(left_x + 3.0, origin_y)],
+        [
+            egui::pos2(left_x - 3.0, origin_y),
+            egui::pos2(left_x + 3.0, origin_y),
+        ],
         dim_stroke,
     );
     painter.line_segment(
-        [egui::pos2(left_x - 3.0, origin_y + drawn_h), egui::pos2(left_x + 3.0, origin_y + drawn_h)],
+        [
+            egui::pos2(left_x - 3.0, origin_y + drawn_h),
+            egui::pos2(left_x + 3.0, origin_y + drawn_h),
+        ],
         dim_stroke,
     );
 

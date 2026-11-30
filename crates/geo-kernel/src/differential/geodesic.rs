@@ -24,7 +24,12 @@ pub struct GeodesicDistanceResult {
 
 impl GeodesicDistanceResult {
     /// Extract 3D line segment contour isolines at fixed distance intervals
-    pub fn extract_isolines(&self, mesh: &Mesh, weights: &CotangentWeights, interval: f32) -> Vec<[Vec3; 2]> {
+    pub fn extract_isolines(
+        &self,
+        mesh: &Mesh,
+        weights: &CotangentWeights,
+        interval: f32,
+    ) -> Vec<[Vec3; 2]> {
         if interval <= 1e-6 {
             return Vec::new();
         }

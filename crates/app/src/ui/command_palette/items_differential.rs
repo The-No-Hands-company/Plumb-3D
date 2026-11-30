@@ -7,7 +7,15 @@ pub static DIFFERENTIAL_COMMANDS: &[PaletteItem] = &[
         name: "Differential: Open Differential Geometry & Geodesic Inspector",
         category: "Modeling",
         shortcut: "Alt+D G",
-        keywords: &["differential", "ddg", "geodesic", "heat", "laplacian", "curvature", "harmonic"],
+        keywords: &[
+            "differential",
+            "ddg",
+            "geodesic",
+            "heat",
+            "laplacian",
+            "curvature",
+            "harmonic",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             state.inspector_tab = crate::types::InspectorTab::Differential;
             state.show_inspector = true;
@@ -40,15 +48,20 @@ pub static DIFFERENTIAL_COMMANDS: &[PaletteItem] = &[
         name: "Differential: Apply Mean Curvature Flow Smoothing",
         category: "Modeling",
         shortcut: "",
-        keywords: &["smooth", "curvature", "flow", "laplacian", "laplace", "beltrami"],
+        keywords: &[
+            "smooth",
+            "curvature",
+            "flow",
+            "laplacian",
+            "laplace",
+            "beltrami",
+        ],
         action: PaletteAction::TriggerAction(|state, _| {
             if let Some(target) = state.selected_node {
-                let mut cmd = crate::commands::modeling::differential::MeanCurvatureSmoothCommand::new(
-                    target,
-                    3,
-                    0.05,
-                    true,
-                );
+                let mut cmd =
+                    crate::commands::modeling::differential::MeanCurvatureSmoothCommand::new(
+                        target, 3, 0.05, true,
+                    );
                 if let Err(e) = cmd.execute(state) {
                     state.set_status_message(format!("Curvature smoothing failed: {e}"));
                 } else {

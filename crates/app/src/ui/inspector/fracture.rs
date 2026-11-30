@@ -38,9 +38,11 @@ pub fn draw_fracture_panel(
 ) {
     ui.heading("3D Voronoi Solid Fracture");
     ui.label(
-        egui::RichText::new("Half-Face / OpenVolumeMesh volumetric polyhedra with explosive shard separation.")
-            .small()
-            .weak(),
+        egui::RichText::new(
+            "Half-Face / OpenVolumeMesh volumetric polyhedra with explosive shard separation.",
+        )
+        .small()
+        .weak(),
     );
     ui.separator();
 
@@ -68,14 +70,29 @@ pub fn draw_fracture_panel(
 
         ui.horizontal(|ui| {
             ui.label("Seed Distribution:");
-            ui.selectable_value(&mut f_state.distribution, SeedDistribution::PoissonDisk, "Poisson");
-            ui.selectable_value(&mut f_state.distribution, SeedDistribution::Uniform, "Uniform");
-            ui.selectable_value(&mut f_state.distribution, SeedDistribution::ImpactCenter, "Impact");
+            ui.selectable_value(
+                &mut f_state.distribution,
+                SeedDistribution::PoissonDisk,
+                "Poisson",
+            );
+            ui.selectable_value(
+                &mut f_state.distribution,
+                SeedDistribution::Uniform,
+                "Uniform",
+            );
+            ui.selectable_value(
+                &mut f_state.distribution,
+                SeedDistribution::ImpactCenter,
+                "Impact",
+            );
         });
 
         ui.horizontal(|ui| {
             ui.label("Explosion Distance:");
-            ui.add(egui::Slider::new(&mut f_state.explosion_distance, 0.0..=2.0));
+            ui.add(egui::Slider::new(
+                &mut f_state.explosion_distance,
+                0.0..=2.0,
+            ));
         });
 
         ui.horizontal(|ui| {

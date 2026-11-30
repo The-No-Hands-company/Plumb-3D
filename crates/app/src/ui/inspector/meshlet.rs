@@ -43,9 +43,11 @@ pub fn draw_meshlet_panel(
 ) {
     ui.heading("GPU Meshlet Cluster Pipeline");
     ui.label(
-        egui::RichText::new("Nanite-style virtualized geometry with hierarchical DAG continuous LOD.")
-            .small()
-            .weak(),
+        egui::RichText::new(
+            "Nanite-style virtualized geometry with hierarchical DAG continuous LOD.",
+        )
+        .small()
+        .weak(),
     );
     ui.separator();
 
@@ -60,15 +62,24 @@ pub fn draw_meshlet_panel(
 
         let tel = state.meshlet_telemetry;
         if tel.total_clusters > 0 {
-            ui.label(format!("Active Clusters: {} / {}", tel.visible_clusters, tel.total_clusters));
+            ui.label(format!(
+                "Active Clusters: {} / {}",
+                tel.visible_clusters, tel.total_clusters
+            ));
             ui.label(format!("Frustum Culled: {}", tel.frustum_culled));
             ui.label(format!("Normal Cone Culled: {}", tel.cone_culled));
             ui.label(format!("Culling Efficiency: {:.1}%", tel.culling_rate));
 
             if tel.base_triangles > 0 {
                 ui.separator();
-                ui.label(format!("Active Triangles: {} / {}", tel.active_triangles, tel.base_triangles));
-                ui.label(format!("LOD Triangle Reduction: {:.1}%", tel.triangle_reduction_rate));
+                ui.label(format!(
+                    "Active Triangles: {} / {}",
+                    tel.active_triangles, tel.base_triangles
+                ));
+                ui.label(format!(
+                    "LOD Triangle Reduction: {:.1}%",
+                    tel.triangle_reduction_rate
+                ));
                 ui.label(format!("Active DAG Levels: {}", tel.active_dag_levels));
             }
         } else {
@@ -128,13 +139,22 @@ pub fn draw_meshlet_panel(
 
         ui.horizontal(|ui| {
             ui.label("Screen Error Tolerance (px):");
-            if ui.add(egui::Slider::new(&mut state.meshlet_target_error_px, 0.2..=5.0)).changed() {
+            if ui
+                .add(egui::Slider::new(
+                    &mut state.meshlet_target_error_px,
+                    0.2..=5.0,
+                ))
+                .changed()
+            {
                 m_state.target_error_px = state.meshlet_target_error_px;
             }
         });
 
         if ui
-            .add_enabled(has_mesh, egui::Button::new("Build Hierarchical Meshlet DAG"))
+            .add_enabled(
+                has_mesh,
+                egui::Button::new("Build Hierarchical Meshlet DAG"),
+            )
             .clicked()
         {
             if let Some(target) = sel_id {
@@ -156,8 +176,9 @@ pub fn draw_meshlet_panel(
                         .get(&target)
                         .map(|d| d.total_nodes())
                         .unwrap_or(0);
-                    m_state.status_message =
-                        Some(format!("Built DAG with {levels} levels and {nodes} total clusters"));
+                    m_state.status_message = Some(format!(
+                        "Built DAG with {levels} levels and {nodes} total clusters"
+                    ));
                 }
             }
         }
@@ -188,7 +209,10 @@ pub fn draw_meshlet_panel(
         });
 
         if ui
-            .add_enabled(has_mesh, egui::Button::new("Partition Active Mesh (Leaf Only)"))
+            .add_enabled(
+                has_mesh,
+                egui::Button::new("Partition Active Mesh (Leaf Only)"),
+            )
             .clicked()
         {
             if let Some(target) = sel_id {

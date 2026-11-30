@@ -137,7 +137,10 @@ impl SheetMetalBuilder {
             // Inner surface arc
             let (dx_in, dz_in) = (r_inner * theta.sin(), -r_inner * (1.0 - theta.cos()));
             // Outer surface arc
-            let (dx_out, dz_out) = ((r_inner + t) * theta.sin(), -(r_inner + t) * (1.0 - theta.cos()));
+            let (dx_out, dz_out) = (
+                (r_inner + t) * theta.sin(),
+                -(r_inner + t) * (1.0 - theta.cos()),
+            );
 
             arc_pts_inner.push((flange_edge_x + dx_in, center_z + dz_in));
             arc_pts_outer.push((flange_edge_x + dx_out, center_z + dz_out + t));

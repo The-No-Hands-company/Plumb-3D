@@ -37,20 +37,20 @@ impl GdtCharacteristic {
     /// Return the standard unicode/ASCII symbol representation
     pub fn symbol(&self) -> &'static str {
         match self {
-            Self::Position => "⌖",          // Position
-            Self::Concentricity => "◎",     // Concentricity
-            Self::Symmetry => "⌯",          // Symmetry
-            Self::Perpendicularity => "⊥",  // Perpendicularity
-            Self::Parallelism => "∥",       // Parallelism
-            Self::Angularity => "∠",        // Angularity
-            Self::Flatness => "⏥",          // Flatness
-            Self::Straightness => "⏤",      // Straightness
-            Self::Circularity => "○",       // Circularity
-            Self::Cylindricity => "⌭",      // Cylindricity
-            Self::ProfileOfSurface => "⌓",  // Profile of a Surface
-            Self::ProfileOfLine => "⌒",     // Profile of a Line
-            Self::CircularRunout => "↗",    // Circular Runout
-            Self::TotalRunout => "⌰",       // Total Runout
+            Self::Position => "⌖",         // Position
+            Self::Concentricity => "◎",    // Concentricity
+            Self::Symmetry => "⌯",         // Symmetry
+            Self::Perpendicularity => "⊥", // Perpendicularity
+            Self::Parallelism => "∥",      // Parallelism
+            Self::Angularity => "∠",       // Angularity
+            Self::Flatness => "⏥",         // Flatness
+            Self::Straightness => "⏤",     // Straightness
+            Self::Circularity => "○",      // Circularity
+            Self::Cylindricity => "⌭",     // Cylindricity
+            Self::ProfileOfSurface => "⌓", // Profile of a Surface
+            Self::ProfileOfLine => "⌒",    // Profile of a Line
+            Self::CircularRunout => "↗",   // Circular Runout
+            Self::TotalRunout => "⌰",      // Total Runout
         }
     }
 }
@@ -161,7 +161,10 @@ impl LinearDimension {
     /// Formatted dimension text (e.g. "50.00 ±0.05 mm")
     pub fn formatted_text(&self) -> String {
         if self.tolerance_plus > 1e-4 && (self.tolerance_plus - self.tolerance_minus).abs() < 1e-5 {
-            format!("{}{:.2} ±{:.2}{}", self.prefix, self.nominal, self.tolerance_plus, self.suffix)
+            format!(
+                "{}{:.2} ±{:.2}{}",
+                self.prefix, self.nominal, self.tolerance_plus, self.suffix
+            )
         } else if self.tolerance_plus > 1e-4 || self.tolerance_minus > 1e-4 {
             format!(
                 "{}{:.2} +{:.2}/-{:.2}{}",

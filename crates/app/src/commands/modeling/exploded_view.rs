@@ -104,11 +104,7 @@ mod tests {
         let mut scene = SceneGraph::new();
 
         let cube1 = Primitives::create_cube(2.0);
-        let n1 = scene.add_node(SceneNode::new_mesh(
-            "Base",
-            Transform::IDENTITY,
-            cube1,
-        ));
+        let n1 = scene.add_node(SceneNode::new_mesh("Base", Transform::IDENTITY, cube1));
 
         let cube2 = Primitives::create_cube(2.0);
         let n2 = scene.add_node(SceneNode::new_mesh(
@@ -132,6 +128,8 @@ mod tests {
         assert!(cmd.undo(&mut scene).is_ok());
 
         let part_restored = scene.nodes.get(n2).unwrap();
-        assert!((part_restored.local_transform.translation - Vec3::new(0.0, 5.0, 0.0)).length() < 1e-4);
+        assert!(
+            (part_restored.local_transform.translation - Vec3::new(0.0, 5.0, 0.0)).length() < 1e-4
+        );
     }
 }

@@ -37,7 +37,10 @@ pub fn render(state: &mut AppState) {
     let canvas_margin = 24.0_f32;
 
     let sheet_rect = egui::Rect::from_min_size(
-        egui::pos2(screen_w - canvas_w - canvas_margin, screen_h - canvas_h - canvas_margin),
+        egui::pos2(
+            screen_w - canvas_w - canvas_margin,
+            screen_h - canvas_h - canvas_margin,
+        ),
         egui::vec2(canvas_w, canvas_h),
     );
 
@@ -147,12 +150,11 @@ pub fn render(state: &mut AppState) {
                 HlrLineStyle::Visible | HlrLineStyle::Silhouette => {
                     (egui::Color32::from_rgb(248, 250, 252), 1.3_f32)
                 }
-                HlrLineStyle::Hidden => {
-                    (egui::Color32::from_rgba_premultiplied(100, 116, 139, 180), 0.9_f32)
-                }
-                HlrLineStyle::Centerline => {
-                    (egui::Color32::from_rgb(56, 189, 248), 1.0_f32)
-                }
+                HlrLineStyle::Hidden => (
+                    egui::Color32::from_rgba_premultiplied(100, 116, 139, 180),
+                    0.9_f32,
+                ),
+                HlrLineStyle::Centerline => (egui::Color32::from_rgb(56, 189, 248), 1.0_f32),
             };
 
             painter.line_segment([s0, s1], egui::Stroke::new(stroke_w, stroke_color));

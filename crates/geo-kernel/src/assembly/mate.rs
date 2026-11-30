@@ -210,13 +210,20 @@ impl KinematicMate {
     /// Clamp current parameter within limits if defined
     pub fn clamp_param(&mut self) {
         match self.mate_type {
-            MateType::Revolute { limits: Some((min, max)) } => {
+            MateType::Revolute {
+                limits: Some((min, max)),
+            } => {
                 self.current_param = self.current_param.clamp(min, max);
             }
-            MateType::Prismatic { limits: Some((min, max)) } => {
+            MateType::Prismatic {
+                limits: Some((min, max)),
+            } => {
                 self.current_param = self.current_param.clamp(min, max);
             }
-            MateType::Cylindrical { linear_limits: Some((min, max)), .. } => {
+            MateType::Cylindrical {
+                linear_limits: Some((min, max)),
+                ..
+            } => {
                 self.current_param = self.current_param.clamp(min, max);
             }
             _ => {}

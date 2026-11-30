@@ -71,9 +71,17 @@ pub fn evaluate_coons_patch(
 
     // Corner points
     let p00 = if !c0.is_empty() { c0[0] } else { Vec3::ZERO };
-    let p10 = if !c0.is_empty() { *c0.last().unwrap() } else { Vec3::ZERO };
+    let p10 = if !c0.is_empty() {
+        *c0.last().unwrap()
+    } else {
+        Vec3::ZERO
+    };
     let p01 = if !c1.is_empty() { c1[0] } else { Vec3::ZERO };
-    let p11 = if !c1.is_empty() { *c1.last().unwrap() } else { Vec3::ZERO };
+    let p11 = if !c1.is_empty() {
+        *c1.last().unwrap()
+    } else {
+        Vec3::ZERO
+    };
 
     // Ruled surfaces
     let ruled_v = p_c0 * beta0 + p_c1 * beta1;
@@ -113,7 +121,11 @@ impl Mesh {
         let mut centroid_pos = Vec3::ZERO;
         let mut b_positions = Vec::with_capacity(n);
         for &vk in boundary_verts {
-            let p = self.vertices.get(vk).map(|v| v.position).unwrap_or(Vec3::ZERO);
+            let p = self
+                .vertices
+                .get(vk)
+                .map(|v| v.position)
+                .unwrap_or(Vec3::ZERO);
             centroid_pos += p;
             b_positions.push(p);
         }
@@ -157,7 +169,8 @@ impl Mesh {
                     } else if row == sub && col == sub {
                         boundary_verts[next_i]
                     } else {
-                        let pt = evaluate_coons_patch(&c0, &c1, &d0, &d1, u_param, v_param, patch_type);
+                        let pt =
+                            evaluate_coons_patch(&c0, &c1, &d0, &d1, u_param, v_param, patch_type);
                         self.add_vertex(pt)
                     };
 
@@ -202,7 +215,8 @@ mod tests {
         let d0 = vec![Vec3::new(0.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0)];
         let d1 = vec![Vec3::new(1.0, 0.0, 0.0), Vec3::new(1.0, 1.0, 0.0)];
 
-        let mid = evaluate_coons_patch(&c0, &c1, &d0, &d1, 0.5, 0.5, CoonsPatchType::BicubicHermite);
+        let mid =
+            evaluate_coons_patch(&c0, &c1, &d0, &d1, 0.5, 0.5, CoonsPatchType::BicubicHermite);
         assert!((mid.x - 0.5).abs() < 1e-4);
         assert!((mid.y - 0.5).abs() < 1e-4);
         assert!((mid.z - 0.0).abs() < 1e-4);

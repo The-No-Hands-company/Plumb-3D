@@ -20,7 +20,8 @@ mod tests {
     #[test]
     fn test_cotangent_weights_and_mass() {
         let cube = Primitives::create_cube(2.0);
-        let weights = CotangentWeights::build(&cube).expect("Should build cotangent weights on cube");
+        let weights =
+            CotangentWeights::build(&cube).expect("Should build cotangent weights on cube");
 
         assert_eq!(weights.idx_to_key.len(), cube.vertices.len());
         assert!(weights.total_surface_area > 23.0 && weights.total_surface_area < 25.0); // 6 * 4 = 24.0
@@ -82,7 +83,11 @@ mod tests {
         let south_dist = result.distances[south_idx];
 
         // North-to-south geodesic distance on unit sphere is pi ~ 3.14159
-        assert!(south_dist > 2.8 && south_dist < 3.5, "South pole dist: {}", south_dist);
+        assert!(
+            south_dist > 2.8 && south_dist < 3.5,
+            "South pole dist: {}",
+            south_dist
+        );
         assert!(result.min_distance < 0.05);
     }
 

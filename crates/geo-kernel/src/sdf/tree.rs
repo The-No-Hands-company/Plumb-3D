@@ -65,9 +65,12 @@ impl SdfNode {
     /// Computes the outward surface normal at point p using central differences
     pub fn normal(&self, p: Vec3, eps: f32) -> Vec3 {
         let eps = eps.max(1e-5);
-        let dx = self.distance(vec3(p.x + eps, p.y, p.z)) - self.distance(vec3(p.x - eps, p.y, p.z));
-        let dy = self.distance(vec3(p.x, p.y + eps, p.z)) - self.distance(vec3(p.x, p.y - eps, p.z));
-        let dz = self.distance(vec3(p.x, p.y, p.z + eps)) - self.distance(vec3(p.x, p.y, p.z - eps));
+        let dx =
+            self.distance(vec3(p.x + eps, p.y, p.z)) - self.distance(vec3(p.x - eps, p.y, p.z));
+        let dy =
+            self.distance(vec3(p.x, p.y + eps, p.z)) - self.distance(vec3(p.x, p.y - eps, p.z));
+        let dz =
+            self.distance(vec3(p.x, p.y, p.z + eps)) - self.distance(vec3(p.x, p.y, p.z - eps));
         vec3(dx, dy, dz).normalize_or_zero()
     }
 }

@@ -87,19 +87,11 @@ mod tests {
         let mut scene = SceneGraph::new();
 
         let base_mesh = Primitives::create_cube(2.0);
-        let n0 = scene.add_node(SceneNode::new_mesh(
-            "Base",
-            Transform::IDENTITY,
-            base_mesh,
-        ));
+        let n0 = scene.add_node(SceneNode::new_mesh("Base", Transform::IDENTITY, base_mesh));
 
         let arm_mesh = Primitives::create_cube(1.0);
         let orig_arm_tf = Transform::from_translation(Vec3::new(100.0, 100.0, 100.0));
-        let n1 = scene.add_node(SceneNode::new_mesh(
-            "Arm",
-            orig_arm_tf,
-            arm_mesh,
-        ));
+        let n1 = scene.add_node(SceneNode::new_mesh("Arm", orig_arm_tf, arm_mesh));
 
         let conn0 = MateConnector::new(Vec3::new(0.0, 0.0, 1.0), Vec3::Z, Vec3::X);
         let conn1 = MateConnector::new(Vec3::ZERO, Vec3::Z, Vec3::X);
@@ -125,6 +117,9 @@ mod tests {
         assert!(cmd.undo(&mut scene).is_ok());
 
         let arm_restored = scene.nodes.get(n1).unwrap();
-        assert!((arm_restored.local_transform.translation - Vec3::new(100.0, 100.0, 100.0)).length() < 1e-4);
+        assert!(
+            (arm_restored.local_transform.translation - Vec3::new(100.0, 100.0, 100.0)).length()
+                < 1e-4
+        );
     }
 }

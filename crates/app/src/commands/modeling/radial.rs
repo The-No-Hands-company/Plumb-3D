@@ -119,7 +119,12 @@ impl AddRadialRibCommand {
 
         // Add a triangular rib fin by adding an apex vertex and a new face sharing edge 0
         let v_apex = base_mesh.add_vertex(Vec3::new(0.0, 1.5, 0.0));
-        let vert_keys: Vec<_> = base_mesh.vertices.iter().map(|(vk, _)| vk).take(2).collect();
+        let vert_keys: Vec<_> = base_mesh
+            .vertices
+            .iter()
+            .map(|(vk, _)| vk)
+            .take(2)
+            .collect();
         if vert_keys.len() >= 2 {
             let _ = base_mesh.add_face(&[vert_keys[0], vert_keys[1], v_apex]);
         }

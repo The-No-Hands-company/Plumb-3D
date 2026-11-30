@@ -6,7 +6,9 @@
 
 use super::types::{BridgeAuditReport, BridgeOptions, KernelRepresentation};
 use crate::corner_table::CornerTable;
-use crate::half_face::{HalfFaceMesh, VolumetricBoundaryExtractor, VoronoiFractureConfig, VoronoiFractureEngine};
+use crate::half_face::{
+    HalfFaceMesh, VolumetricBoundaryExtractor, VoronoiFractureConfig, VoronoiFractureEngine,
+};
 use crate::mesh::{Mesh, VertexKey};
 use crate::meshlet::{MeshletDag, MeshletDagBuilder, MeshletDagConfig};
 use crate::openvdb::{mesh_to_level_set, LevelSetConfig, NanoGridBuffer, VdbGrid};
@@ -134,7 +136,8 @@ impl UniversalGeometryBridge {
                             }
                             for fk in shell.faces.keys() {
                                 let f_verts = shell.face_vertices(fk);
-                                let mapped: Vec<VertexKey> = f_verts.iter().map(|k| vk_map[k]).collect();
+                                let mapped: Vec<VertexKey> =
+                                    f_verts.iter().map(|k| vk_map[k]).collect();
                                 let _ = merged.add_face(&mapped);
                             }
                         }
@@ -180,10 +183,19 @@ impl UniversalGeometryBridge {
                             let g1 = meshlet.vertices[tri[1] as usize] as usize;
                             let g2 = meshlet.vertices[tri[2] as usize] as usize;
 
-                            if g0 < dag.positions.len() && g1 < dag.positions.len() && g2 < dag.positions.len() {
-                                let v0 = *idx_to_vk.entry(g0).or_insert_with(|| mesh.add_vertex(dag.positions[g0]));
-                                let v1 = *idx_to_vk.entry(g1).or_insert_with(|| mesh.add_vertex(dag.positions[g1]));
-                                let v2 = *idx_to_vk.entry(g2).or_insert_with(|| mesh.add_vertex(dag.positions[g2]));
+                            if g0 < dag.positions.len()
+                                && g1 < dag.positions.len()
+                                && g2 < dag.positions.len()
+                            {
+                                let v0 = *idx_to_vk
+                                    .entry(g0)
+                                    .or_insert_with(|| mesh.add_vertex(dag.positions[g0]));
+                                let v1 = *idx_to_vk
+                                    .entry(g1)
+                                    .or_insert_with(|| mesh.add_vertex(dag.positions[g1]));
+                                let v2 = *idx_to_vk
+                                    .entry(g2)
+                                    .or_insert_with(|| mesh.add_vertex(dag.positions[g2]));
 
                                 if v0 != v1 && v1 != v2 && v2 != v0 {
                                     let _ = mesh.add_face(&[v0, v1, v2]);

@@ -3,11 +3,11 @@
 //! Extracts smooth, watertight 2-manifold boundary BMesh geometry from continuous
 //! density fields $\boldsymbol{\rho}$ and generates organic load-path lattice struts.
 
-use std::collections::{HashMap, HashSet};
-use core_math::Vec3;
+use super::config::LatticeConfig;
 use crate::fea::TetMesh;
 use crate::mesh::Mesh;
-use super::config::LatticeConfig;
+use core_math::Vec3;
+use std::collections::{HashMap, HashSet};
 
 /// Boundary surface and organic lattice reconstruction engine.
 pub struct GenerativeReconstructor;
@@ -57,12 +57,7 @@ impl GenerativeReconstructor {
             }
 
             let [n0, n1, n2, n3] = elem.nodes;
-            let faces = [
-                [n0, n2, n1],
-                [n0, n1, n3],
-                [n1, n2, n3],
-                [n2, n0, n3],
-            ];
+            let faces = [[n0, n2, n1], [n0, n1, n3], [n1, n2, n3], [n2, n0, n3]];
 
             for face in faces {
                 let mut sorted = face;
@@ -154,7 +149,11 @@ impl GenerativeReconstructor {
         }
 
         let z_axis = dir / len;
-        let arb = if z_axis.x.abs() < 0.8 { Vec3::X } else { Vec3::Y };
+        let arb = if z_axis.x.abs() < 0.8 {
+            Vec3::X
+        } else {
+            Vec3::Y
+        };
         let x_axis = z_axis.cross(arb).normalize();
         let y_axis = z_axis.cross(x_axis).normalize();
 

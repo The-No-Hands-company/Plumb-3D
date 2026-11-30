@@ -45,7 +45,11 @@ mod tests {
     fn test_fixed_mate_solver() {
         let mut solver = AssemblySolver::new();
         let body0 = AssemblyBody::grounded(0, "Base", Transform::IDENTITY);
-        let body1 = AssemblyBody::new(1, "Bracket", Transform::from_translation(Vec3::new(50.0, 50.0, 50.0)));
+        let body1 = AssemblyBody::new(
+            1,
+            "Bracket",
+            Transform::from_translation(Vec3::new(50.0, 50.0, 50.0)),
+        );
         solver.add_body(body0);
         solver.add_body(body1);
 
@@ -117,7 +121,9 @@ mod tests {
             conn0,
             1,
             conn1,
-            MateType::Prismatic { limits: Some((-50.0, 50.0)) },
+            MateType::Prismatic {
+                limits: Some((-50.0, 50.0)),
+            },
         );
         mate.alignment = MateAlignment::Aligned;
         solver.add_mate(mate);
@@ -145,17 +151,23 @@ mod tests {
         ];
         let indices = vec![
             // Front (+Z)
-            [4, 5, 6], [4, 6, 7],
+            [4, 5, 6],
+            [4, 6, 7],
             // Back (-Z)
-            [1, 0, 3], [1, 3, 2],
+            [1, 0, 3],
+            [1, 3, 2],
             // Top (+Y)
-            [3, 2, 6], [3, 6, 7],
+            [3, 2, 6],
+            [3, 6, 7],
             // Bottom (-Y)
-            [0, 1, 5], [0, 5, 4],
+            [0, 1, 5],
+            [0, 5, 4],
             // Right (+X)
-            [5, 1, 2], [5, 2, 6],
+            [5, 1, 2],
+            [5, 2, 6],
             // Left (-X)
-            [0, 4, 7], [0, 7, 3],
+            [0, 4, 7],
+            [0, 7, 3],
         ];
         CollisionMesh::from_raw(vertices, indices)
     }
@@ -170,16 +182,26 @@ mod tests {
         let tf2 = Mat4::from_translation(Vec3::new(1.0, 0.0, 0.0)); // overlapping by 1.0 unit
 
         let clash_overlap = check_mesh_clash(0, &cube1, &tf1, 1, &cube2, &tf2, 0.01);
-        assert!(clash_overlap.is_interfering(), "Cubes with centers at 0 and 1 must interfere");
+        assert!(
+            clash_overlap.is_interfering(),
+            "Cubes with centers at 0 and 1 must interfere"
+        );
         assert!(clash_overlap.penetration_depth() > 0.0);
 
         // Case 2: Separated cubes with clear distance
         let tf3 = Mat4::from_translation(Vec3::new(10.0, 0.0, 0.0));
         let clash_clear = check_mesh_clash(0, &cube1, &tf1, 2, &cube2, &tf3, 0.01);
-        assert!(!clash_clear.is_interfering(), "Cubes at 0 and 10 must not interfere");
+        assert!(
+            !clash_clear.is_interfering(),
+            "Cubes at 0 and 10 must not interfere"
+        );
         match clash_clear.clash_type {
             ClashType::Clearance { min_distance } => {
-                assert!(min_distance > 7.0, "Expected clearance > 7.0, got {}", min_distance);
+                assert!(
+                    min_distance > 7.0,
+                    "Expected clearance > 7.0, got {}",
+                    min_distance
+                );
             }
             _ => panic!("Expected clearance"),
         }

@@ -109,7 +109,8 @@ impl InvoluteGearBuilder {
         let contour_2d = Self::generate_2d_gear_profile(params);
         let pts_per_slice = contour_2d.len();
 
-        let slices = if params.gear_type == GearType::Helical && params.helix_angle_deg.abs() > 0.1 {
+        let slices = if params.gear_type == GearType::Helical && params.helix_angle_deg.abs() > 0.1
+        {
             12
         } else {
             2
@@ -166,13 +167,26 @@ impl InvoluteGearBuilder {
 
             for i in 0..bore_segs {
                 let angle = (i as f32 / bore_segs as f32) * 2.0 * PI;
-                v_bore_bot.push(mesh.add_vertex(Vec3::new(r_bore * angle.cos(), r_bore * angle.sin(), 0.0)));
-                v_bore_top.push(mesh.add_vertex(Vec3::new(r_bore * angle.cos(), r_bore * angle.sin(), b)));
+                v_bore_bot.push(mesh.add_vertex(Vec3::new(
+                    r_bore * angle.cos(),
+                    r_bore * angle.sin(),
+                    0.0,
+                )));
+                v_bore_top.push(mesh.add_vertex(Vec3::new(
+                    r_bore * angle.cos(),
+                    r_bore * angle.sin(),
+                    b,
+                )));
             }
 
             for i in 0..bore_segs {
                 let next = (i + 1) % bore_segs;
-                let _ = mesh.add_face(&[v_bore_bot[next], v_bore_bot[i], v_bore_top[i], v_bore_top[next]]);
+                let _ = mesh.add_face(&[
+                    v_bore_bot[next],
+                    v_bore_bot[i],
+                    v_bore_top[i],
+                    v_bore_top[next],
+                ]);
             }
         }
 
@@ -209,7 +223,9 @@ impl InvoluteGearBuilder {
             for s in 0..=inv_steps {
                 let frac = s as f32 / inv_steps as f32;
                 let phi = frac * phi_max;
-                let r = (r_base * r_base * (1.0 + phi * phi)).sqrt().clamp(r_root, r_tip);
+                let r = (r_base * r_base * (1.0 + phi * phi))
+                    .sqrt()
+                    .clamp(r_root, r_tip);
                 let inv = phi - phi.atan();
                 let theta = tooth_center_angle - half_thickness_angle - inv;
 
@@ -220,7 +236,9 @@ impl InvoluteGearBuilder {
             for s in (0..=inv_steps).rev() {
                 let frac = s as f32 / inv_steps as f32;
                 let phi = frac * phi_max;
-                let r = (r_base * r_base * (1.0 + phi * phi)).sqrt().clamp(r_root, r_tip);
+                let r = (r_base * r_base * (1.0 + phi * phi))
+                    .sqrt()
+                    .clamp(r_root, r_tip);
                 let inv = phi - phi.atan();
                 let theta = tooth_center_angle + half_thickness_angle + inv;
 
@@ -230,7 +248,11 @@ impl InvoluteGearBuilder {
             // Root bottom fillet curve to next tooth
             let next_tooth_center = (tooth_idx + 1) as f32 * pitch_angle;
             let root_mid_angle = (tooth_center_angle + next_tooth_center) * 0.5;
-            contour.push(Vec3::new(r_root * root_mid_angle.cos(), r_root * root_mid_angle.sin(), 0.0));
+            contour.push(Vec3::new(
+                r_root * root_mid_angle.cos(),
+                r_root * root_mid_angle.sin(),
+                0.0,
+            ));
         }
 
         contour

@@ -3,10 +3,10 @@
 //! Generates G00 rapid, G01 linear feed, G02/G03 arc, and canned cycle toolpaths
 //! for facing, 2.5D adaptive clearing, 3D ball-end surfacing, and peck drilling.
 
-use core_math::{Mat4, Ray, Vec2, Vec3};
-use crate::mesh::Mesh;
-use super::operation::{CamOperationType, CamOpSettings};
+use super::operation::{CamOpSettings, CamOperationType};
 use super::tool::CncTool;
+use crate::mesh::Mesh;
+use core_math::{Mat4, Ray, Vec2, Vec3};
 
 /// CNC motion type indicating interpolation mode and speed category.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

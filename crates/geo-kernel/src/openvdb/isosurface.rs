@@ -1,8 +1,8 @@
 //! High-Precision Isosurface Polygonization for Sparse VdbGrids.
 
-use core_math::Vec3;
-use crate::mesh::Mesh;
 use super::grid::{VdbGrid, BRICK_DIM};
+use crate::mesh::Mesh;
+use core_math::Vec3;
 
 impl VdbGrid {
     /// Extracts a smooth isosurface polygonal mesh from this sparse volumetric grid.
@@ -27,7 +27,8 @@ impl VdbGrid {
 
                         let v000 = brick.get(lx, ly, lz);
                         if (v000 >= isovalue && self.grid_type == super::grid::VdbGridType::Density)
-                            || (v000 <= isovalue && self.grid_type == super::grid::VdbGridType::LevelSetSdf)
+                            || (v000 <= isovalue
+                                && self.grid_type == super::grid::VdbGridType::LevelSetSdf)
                         {
                             let p = Vec3::new(gx as f32 * step, gy as f32 * step, gz as f32 * step);
 
@@ -43,11 +44,12 @@ impl VdbGrid {
 
                             for (dx, dy, dz, dir) in neighbors {
                                 let nv = self.get_grid_voxel(gx + dx, gy + dy, gz + dz);
-                                let is_crossing = if self.grid_type == super::grid::VdbGridType::LevelSetSdf {
-                                    nv > isovalue
-                                } else {
-                                    nv < isovalue
-                                };
+                                let is_crossing =
+                                    if self.grid_type == super::grid::VdbGridType::LevelSetSdf {
+                                        nv > isovalue
+                                    } else {
+                                        nv < isovalue
+                                    };
 
                                 if is_crossing {
                                     // Linear interpolation along direction

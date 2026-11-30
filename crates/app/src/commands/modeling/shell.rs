@@ -80,11 +80,7 @@ mod tests {
     fn test_shell_command_and_undo() {
         let mut scene = SceneGraph::new();
         let cube = Primitives::create_cube(2.0);
-        let node_id = scene.add_node(SceneNode::new_mesh(
-            "TestCube",
-            Transform::IDENTITY,
-            cube,
-        ));
+        let node_id = scene.add_node(SceneNode::new_mesh("TestCube", Transform::IDENTITY, cube));
 
         let settings = ShellSettings::default();
         let mut cmd = ShellSolidCommand::new(node_id, settings);

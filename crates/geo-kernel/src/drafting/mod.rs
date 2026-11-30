@@ -22,8 +22,8 @@ pub use sheet::{DrawingSheet, DrawingView, SheetFormat, TitleBlock};
 #[cfg(test)]
 mod tests {
     use super::*;
-    use core_math::{Vec2, Vec3};
     use crate::primitives::Primitives;
+    use core_math::{Vec2, Vec3};
 
     #[test]
     fn test_orthographic_camera_projections() {
@@ -58,17 +58,20 @@ mod tests {
             .filter(|s| s.style == HlrLineStyle::Hidden)
             .count();
 
-        assert!(visible_count > 0, "Cube front view must have visible silhouette edges");
-        assert!(hidden_count > 0, "Cube front view must have occluded hidden back edges");
+        assert!(
+            visible_count > 0,
+            "Cube front view must have visible silhouette edges"
+        );
+        assert!(
+            hidden_count > 0,
+            "Cube front view must have occluded hidden back edges"
+        );
     }
 
     #[test]
     fn test_gdt_feature_control_frame_formatting() {
-        let mut fcf = FeatureControlFrame::new(
-            GdtCharacteristic::Position,
-            0.05,
-            Vec2::new(50.0, 50.0),
-        );
+        let mut fcf =
+            FeatureControlFrame::new(GdtCharacteristic::Position, 0.05, Vec2::new(50.0, 50.0));
         fcf.is_diameter = true;
         fcf.material_condition = Some(MaterialCondition::Mmc);
         fcf.primary_datum = Some("A".to_string());
@@ -89,22 +92,44 @@ mod tests {
 
         sheet.generate_multi_view(&cube, 1.0);
 
-        assert_eq!(sheet.views.len(), 4, "Must generate Front, Top, Right, and Isometric views");
-        assert!(!sheet.dimensions.is_empty(), "Must generate bounding dimensions");
+        assert_eq!(
+            sheet.views.len(),
+            4,
+            "Must generate Front, Top, Right, and Isometric views"
+        );
+        assert!(
+            !sheet.dimensions.is_empty(),
+            "Must generate bounding dimensions"
+        );
 
         // Verify SVG export output
         let svg = sheet.export_svg();
         assert!(svg.contains("<svg"), "Must output valid SVG root element");
-        assert!(svg.contains("BORDER_AND_TITLE_BLOCK"), "Must contain title block");
+        assert!(
+            svg.contains("BORDER_AND_TITLE_BLOCK"),
+            "Must contain title block"
+        );
         assert!(svg.contains("VISIBLE_EDGES"), "Must contain visible layer");
-        assert!(svg.contains("HIDDEN_EDGES"), "Must contain hidden dashed layer");
-        assert!(svg.contains("DIMENSIONS"), "Must contain dimension callouts layer");
+        assert!(
+            svg.contains("HIDDEN_EDGES"),
+            "Must contain hidden dashed layer"
+        );
+        assert!(
+            svg.contains("DIMENSIONS"),
+            "Must contain dimension callouts layer"
+        );
 
         // Verify DXF export output
         let dxf = sheet.export_dxf();
         assert!(dxf.contains("SECTION\n2\nHEADER"), "Must output DXF header");
-        assert!(dxf.contains("LAYER\n2\nVISIBLE"), "Must output DXF visible layer");
-        assert!(dxf.contains("LAYER\n2\nHIDDEN"), "Must output DXF hidden layer");
+        assert!(
+            dxf.contains("LAYER\n2\nVISIBLE"),
+            "Must output DXF visible layer"
+        );
+        assert!(
+            dxf.contains("LAYER\n2\nHIDDEN"),
+            "Must output DXF hidden layer"
+        );
         assert!(dxf.contains("0\nEOF"), "Must terminate with EOF");
     }
 }

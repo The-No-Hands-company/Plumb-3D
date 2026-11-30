@@ -7,9 +7,7 @@ pub mod fastener;
 pub mod gear;
 pub mod sprocket;
 
-pub use fastener::{
-    FastenerBuilder, FastenerParams, FastenerType, MetricThreadSize, ThreadMode,
-};
+pub use fastener::{FastenerBuilder, FastenerParams, FastenerType, MetricThreadSize, ThreadMode};
 pub use gear::{GearParams, GearType, InvoluteGearBuilder};
 pub use sprocket::{AnsiChainSize, SprocketBuilder, SprocketParams};
 

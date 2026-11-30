@@ -116,7 +116,11 @@ pub fn render(state: &mut AppState) {
         format!(
             "Peak Von Mises: {:.2} MPa | Yield: {}",
             rep.max_von_mises_mpa,
-            if rep.is_yield_exceeded { "EXCEEDED" } else { "OK" }
+            if rep.is_yield_exceeded {
+                "EXCEEDED"
+            } else {
+                "OK"
+            }
         ),
         egui::FontId::monospace(10.5),
         egui::Color32::from_rgb(226, 232, 240),
@@ -233,7 +237,11 @@ pub fn render(state: &mut AppState) {
 
         if stress > highest_stress_found {
             highest_stress_found = stress;
-            let disp = rep.node_displacements.get(i).map(|d| d.length()).unwrap_or(0.0);
+            let disp = rep
+                .node_displacements
+                .get(i)
+                .map(|d| d.length())
+                .unwrap_or(0.0);
             peak_node_info = Some((screen_pt, stress, disp));
         }
     }
@@ -250,7 +258,10 @@ pub fn render(state: &mut AppState) {
             painter.circle_stroke(
                 peak_pos,
                 15.0,
-                egui::Stroke::new(0.8_f32, egui::Color32::from_rgba_premultiplied(239, 68, 68, 140)),
+                egui::Stroke::new(
+                    0.8_f32,
+                    egui::Color32::from_rgba_premultiplied(239, 68, 68, 140),
+                ),
             );
 
             let badge_offset = egui::vec2(28.0, -32.0);
@@ -265,7 +276,11 @@ pub fn render(state: &mut AppState) {
             let badge_title = format!("⚡ PEAK: {:.1} MPa", peak_val);
             let badge_sub = format!("Disp: {:.2} mm", peak_disp);
             let badge_w = 120.0_f32;
-            let badge_h = if rep.is_yield_exceeded { 42.0_f32 } else { 32.0_f32 };
+            let badge_h = if rep.is_yield_exceeded {
+                42.0_f32
+            } else {
+                32.0_f32
+            };
             let badge_rect = egui::Rect::from_min_size(badge_pos, egui::vec2(badge_w, badge_h));
 
             painter.rect_filled(

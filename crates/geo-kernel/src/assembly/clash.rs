@@ -24,9 +24,7 @@ pub enum ClashType {
         contact_normal: Vec3,
     },
     /// Bodies do not collide; minimum clearance distance reported
-    Clearance {
-        min_distance: f32,
-    },
+    Clearance { min_distance: f32 },
 }
 
 /// Detailed clash inspection result between a pair of assembly bodies
@@ -44,7 +42,9 @@ impl ClashResult {
 
     pub fn penetration_depth(&self) -> f32 {
         match &self.clash_type {
-            ClashType::Interference { penetration_depth, .. } => *penetration_depth,
+            ClashType::Interference {
+                penetration_depth, ..
+            } => *penetration_depth,
             _ => 0.0,
         }
     }
@@ -210,7 +210,8 @@ pub fn check_mesh_clash(
         && aabb_a.max.z >= aabb_b.min.z - tolerance;
 
     if !overlaps {
-        let diff = (aabb_a.center() - aabb_b.center()).abs() - (aabb_a.half_extents() + aabb_b.half_extents());
+        let diff = (aabb_a.center() - aabb_b.center()).abs()
+            - (aabb_a.half_extents() + aabb_b.half_extents());
         let dist = diff.max(Vec3::ZERO).length();
         return ClashResult {
             body_a: body_a_idx,
@@ -266,7 +267,10 @@ pub fn check_mesh_clash(
             && overlap_extents.y > tolerance
             && overlap_extents.z > tolerance
         {
-            let depth = overlap_extents.x.min(overlap_extents.y).min(overlap_extents.z);
+            let depth = overlap_extents
+                .x
+                .min(overlap_extents.y)
+                .min(overlap_extents.z);
             let center = (overlap_min + overlap_max) * 0.5;
             let approx_volume = overlap_extents.x * overlap_extents.y * overlap_extents.z;
             ClashResult {

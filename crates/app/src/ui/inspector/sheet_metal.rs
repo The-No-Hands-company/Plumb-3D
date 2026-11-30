@@ -2,7 +2,9 @@
 //! Provides DIN 6935 K-factor bend calculations, parametric base & edge flanges,
 //! and 1-click CNC unfolding with DXF & SVG export.
 
-use crate::commands::modeling::{AddEdgeFlangeCommand, CreateBaseFlangeCommand, UnfoldSheetMetalCommand};
+use crate::commands::modeling::{
+    AddEdgeFlangeCommand, CreateBaseFlangeCommand, UnfoldSheetMetalCommand,
+};
 use crate::state::AppState;
 use crate::ui::actions::UiActions;
 use geo_kernel::{
@@ -94,7 +96,12 @@ pub fn draw_sheet_metal_panel(
         }
     };
 
-    let node_name = state.scene.nodes.get(node_id).map(|n| n.name.clone()).unwrap_or_default();
+    let node_name = state
+        .scene
+        .nodes
+        .get(node_id)
+        .map(|n| n.name.clone())
+        .unwrap_or_default();
     ui.label(format!("Active Part: {}", node_name));
     ui.add_space(4.0);
 

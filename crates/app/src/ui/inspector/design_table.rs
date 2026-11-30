@@ -3,14 +3,12 @@
 //! Provides algebraic formula evaluation for dimensions, physical unit conversions,
 //! dependency cycle checking, and part configuration family management with CSV interchange.
 
-use std::collections::HashMap;
 use crate::commands::modeling::{ApplyConfigurationCommand, SetGlobalVariableCommand};
 use crate::state::AppState;
 use crate::ui::actions::UiActions;
-use geo_kernel::{
-    DesignConfiguration, DesignTable, UnitType, VariableEnvironment,
-};
+use geo_kernel::{DesignConfiguration, DesignTable, UnitType, VariableEnvironment};
 use graph_engine::Command;
+use std::collections::HashMap;
 
 /// Persistent UI state for the Design Tables & Global Variables panel.
 #[derive(Debug, Clone)]
@@ -33,10 +31,20 @@ impl Default for DesignTableUiState {
         let _ = env.set_variable("Length", "100.0", UnitType::Mm, "Overall part length");
         let _ = env.set_variable("Width", "Length * 0.6", UnitType::Mm, "Base width");
         let _ = env.set_variable("Thickness", "3.0", UnitType::Mm, "Wall thickness");
-        let _ = env.set_variable("HoleDia", "Thickness * 2.0", UnitType::Mm, "Mounting hole diameter");
+        let _ = env.set_variable(
+            "HoleDia",
+            "Thickness * 2.0",
+            UnitType::Mm,
+            "Mounting hole diameter",
+        );
 
         let mut table = DesignTable::new();
-        table.parameter_names = vec!["Length".into(), "Width".into(), "Thickness".into(), "HoleDia".into()];
+        table.parameter_names = vec![
+            "Length".into(),
+            "Width".into(),
+            "Thickness".into(),
+            "HoleDia".into(),
+        ];
 
         let mut c_small = DesignConfiguration::new("Small");
         c_small.values.insert("Length".into(), "60.0".into());
@@ -73,11 +81,7 @@ impl Default for DesignTableUiState {
     }
 }
 
-pub fn draw_design_table_panel(
-    ui: &mut egui::Ui,
-    state: &mut AppState,
-    _actions: &mut UiActions,
-) {
+pub fn draw_design_table_panel(ui: &mut egui::Ui, state: &mut AppState, _actions: &mut UiActions) {
     ui.heading("Design Tables & Variables");
     ui.label(
         egui::RichText::new("Algebraic dimension expressions & part family configuration tables.")
@@ -122,7 +126,9 @@ pub fn draw_design_table_panel(
 
                 ui.label("Unit:");
                 egui::ComboBox::from_id_salt("var_unit_combo")
-                    .selected_text(unit_options[dt_state.new_var_unit_idx.min(unit_options.len() - 1)].0)
+                    .selected_text(
+                        unit_options[dt_state.new_var_unit_idx.min(unit_options.len() - 1)].0,
+                    )
                     .show_ui(ui, |ui| {
                         for (idx, (label, _)) in unit_options.iter().enumerate() {
                             ui.selectable_value(&mut dt_state.new_var_unit_idx, idx, *label);
@@ -148,13 +154,20 @@ pub fn draw_design_table_panel(
                             old,
                         );
                         if cmd.execute(&mut state.scene).is_ok() {
-                            let _ = dt_state.env.set_variable(&name, &expr, unit, &dt_state.new_var_desc);
+                            let _ = dt_state.env.set_variable(
+                                &name,
+                                &expr,
+                                unit,
+                                &dt_state.new_var_desc,
+                            );
                             dt_state.new_var_name.clear();
                             dt_state.new_var_expr.clear();
                             dt_state.new_var_desc.clear();
-                            dt_state.status_msg = Some(format!("Variable '{}' added successfully", name));
+                            dt_state.status_msg =
+                                Some(format!("Variable '{}' added successfully", name));
                         } else {
-                            dt_state.status_msg = Some("Evaluation failed (syntax or cycle)".to_string());
+                            dt_state.status_msg =
+                                Some("Evaluation failed (syntax or cycle)".to_string());
                         }
                     }
                 }
@@ -176,17 +189,34 @@ pub fn draw_design_table_panel(
                             ui.horizontal(|ui| {
                                 // Status icon
                                 if var.is_valid {
-                                    ui.label(egui::RichText::new("✔").color(egui::Color32::from_rgb(80, 220, 100)));
+                                    ui.label(
+                                        egui::RichText::new("✔")
+                                            .color(egui::Color32::from_rgb(80, 220, 100)),
+                                    );
                                 } else {
-                                    ui.label(egui::RichText::new("✖").color(egui::Color32::from_rgb(220, 80, 80)));
+                                    ui.label(
+                                        egui::RichText::new("✖")
+                                            .color(egui::Color32::from_rgb(220, 80, 80)),
+                                    );
                                 }
 
                                 ui.label(egui::RichText::new(&var.name).strong());
                                 ui.label("=");
 
                                 let mut formula = var.expression.clone();
-                                if ui.add(egui::TextEdit::singleline(&mut formula).desired_width(110.0)).changed() {
-                                    to_update = Some((var.name.clone(), formula, var.unit, var.description.clone()));
+                                if ui
+                                    .add(
+                                        egui::TextEdit::singleline(&mut formula)
+                                            .desired_width(110.0),
+                                    )
+                                    .changed()
+                                {
+                                    to_update = Some((
+                                        var.name.clone(),
+                                        formula,
+                                        var.unit,
+                                        var.description.clone(),
+                                    ));
                                 }
 
                                 if var.is_valid {
@@ -200,11 +230,18 @@ pub fn draw_design_table_panel(
                                         UnitType::Rad => "rad",
                                     };
                                     ui.label(
-                                        egui::RichText::new(format!("{:.2} {}", var.evaluated_value, unit_lbl))
-                                            .color(egui::Color32::from_rgb(100, 200, 255)),
+                                        egui::RichText::new(format!(
+                                            "{:.2} {}",
+                                            var.evaluated_value, unit_lbl
+                                        ))
+                                        .color(egui::Color32::from_rgb(100, 200, 255)),
                                     );
                                 } else if let Some(ref err) = var.error_message {
-                                    ui.label(egui::RichText::new(err).color(egui::Color32::from_rgb(240, 100, 100)).small());
+                                    ui.label(
+                                        egui::RichText::new(err)
+                                            .color(egui::Color32::from_rgb(240, 100, 100))
+                                            .small(),
+                                    );
                                 }
 
                                 if ui.small_button("🗑").clicked() {
@@ -251,14 +288,23 @@ pub fn draw_design_table_panel(
 
             ui.horizontal(|ui| {
                 ui.label("New Variant Name:");
-                ui.add(egui::TextEdit::singleline(&mut dt_state.new_config_name).desired_width(100.0));
+                ui.add(
+                    egui::TextEdit::singleline(&mut dt_state.new_config_name).desired_width(100.0),
+                );
 
                 if ui.button("➕ Add Configuration").clicked() {
                     let name = dt_state.new_config_name.trim().to_string();
-                    if !name.is_empty() && !dt_state.table.configurations.iter().any(|c| c.name == name) {
+                    if !name.is_empty()
+                        && !dt_state.table.configurations.iter().any(|c| c.name == name)
+                    {
                         let mut cfg = DesignConfiguration::new(&name);
                         for p in &dt_state.table.parameter_names {
-                            let cur_val = dt_state.env.variables.get(p).map(|v| v.expression.clone()).unwrap_or_default();
+                            let cur_val = dt_state
+                                .env
+                                .variables
+                                .get(p)
+                                .map(|v| v.expression.clone())
+                                .unwrap_or_default();
                             cfg.values.insert(p.clone(), cur_val);
                         }
                         dt_state.table.add_configuration(cfg);
@@ -273,45 +319,62 @@ pub fn draw_design_table_panel(
         ui.label(egui::RichText::new("Configuration Variant Table").strong());
 
         egui::ScrollArea::horizontal().show(ui, |ui| {
-            egui::Grid::new("config_matrix_grid").striped(true).show(ui, |ui| {
-                // Header
-                ui.label(egui::RichText::new("Variant").strong());
-                for p in &dt_state.table.parameter_names {
-                    ui.label(egui::RichText::new(p).strong());
-                }
-                ui.label(egui::RichText::new("Action").strong());
-                ui.end_row();
-
-                let active_cfg = dt_state.table.active_configuration.clone();
-                for cfg in &mut dt_state.table.configurations {
-                    let is_active = cfg.name == active_cfg;
-                    let row_label = if is_active {
-                        egui::RichText::new(format!("● {}", cfg.name)).strong().color(egui::Color32::from_rgb(100, 220, 120))
-                    } else {
-                        egui::RichText::new(&cfg.name)
-                    };
-                    ui.label(row_label);
-
+            egui::Grid::new("config_matrix_grid")
+                .striped(true)
+                .show(ui, |ui| {
+                    // Header
+                    ui.label(egui::RichText::new("Variant").strong());
                     for p in &dt_state.table.parameter_names {
-                        let mut val = cfg.values.entry(p.clone()).or_insert_with(String::new).clone();
-                        if ui.add(egui::TextEdit::singleline(&mut val).desired_width(70.0)).changed() {
-                            cfg.values.insert(p.clone(), val);
-                        }
+                        ui.label(egui::RichText::new(p).strong());
                     }
-
-                    if is_active {
-                        ui.label(egui::RichText::new("ACTIVE").small().weak());
-                    } else if ui.button("Activate").clicked() {
-                        to_activate = Some(cfg.name.clone());
-                    }
+                    ui.label(egui::RichText::new("Action").strong());
                     ui.end_row();
-                }
-            });
+
+                    let active_cfg = dt_state.table.active_configuration.clone();
+                    for cfg in &mut dt_state.table.configurations {
+                        let is_active = cfg.name == active_cfg;
+                        let row_label = if is_active {
+                            egui::RichText::new(format!("● {}", cfg.name))
+                                .strong()
+                                .color(egui::Color32::from_rgb(100, 220, 120))
+                        } else {
+                            egui::RichText::new(&cfg.name)
+                        };
+                        ui.label(row_label);
+
+                        for p in &dt_state.table.parameter_names {
+                            let mut val = cfg
+                                .values
+                                .entry(p.clone())
+                                .or_insert_with(String::new)
+                                .clone();
+                            if ui
+                                .add(egui::TextEdit::singleline(&mut val).desired_width(70.0))
+                                .changed()
+                            {
+                                cfg.values.insert(p.clone(), val);
+                            }
+                        }
+
+                        if is_active {
+                            ui.label(egui::RichText::new("ACTIVE").small().weak());
+                        } else if ui.button("Activate").clicked() {
+                            to_activate = Some(cfg.name.clone());
+                        }
+                        ui.end_row();
+                    }
+                });
         });
 
         if let Some(target) = to_activate {
             let cur = dt_state.table.active_configuration.clone();
-            if let Some(cfg) = dt_state.table.configurations.iter().find(|c| c.name == target).cloned() {
+            if let Some(cfg) = dt_state
+                .table
+                .configurations
+                .iter()
+                .find(|c| c.name == target)
+                .cloned()
+            {
                 let mut cmd = ApplyConfigurationCommand::new(
                     &target,
                     &cur,
@@ -319,7 +382,9 @@ pub fn draw_design_table_panel(
                     HashMap::new(),
                 );
                 let _ = cmd.execute(&mut state.scene);
-                let _ = dt_state.table.set_active_configuration(&target, &mut dt_state.env);
+                let _ = dt_state
+                    .table
+                    .set_active_configuration(&target, &mut dt_state.env);
                 dt_state.status_msg = Some(format!("Activated '{}'", target));
             }
         }
@@ -352,7 +417,11 @@ pub fn draw_design_table_panel(
 
     if let Some(ref msg) = dt_state.status_msg {
         ui.add_space(4.0);
-        ui.label(egui::RichText::new(msg).color(egui::Color32::from_rgb(100, 220, 150)).small());
+        ui.label(
+            egui::RichText::new(msg)
+                .color(egui::Color32::from_rgb(100, 220, 150))
+                .small(),
+        );
     }
 
     ui.data_mut(|d| d.insert_temp(state_id, dt_state));

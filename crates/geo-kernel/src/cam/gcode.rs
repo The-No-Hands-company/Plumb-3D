@@ -3,8 +3,8 @@
 //! Formats toolpaths into ready-to-run `.nc` and `.gcode` programs for
 //! Standard RS-274, Fanuc, LinuxCNC, GRBL, and Haas CNC machine controllers.
 
-use std::fmt::Write;
 use super::toolpath::{CncMotionType, CncToolpath};
+use std::fmt::Write;
 
 /// CNC machine controller dialect.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -63,7 +63,7 @@ pub struct GCodePostProcessor;
 impl GCodePostProcessor {
     /// Generates a complete G-Code program string from a toolpath and configuration.
     pub fn generate(toolpath: &CncToolpath, config: &GCodeConfig) -> String {
-        let mut out = String::with_capacity( toolpath.points.len() * 48 + 512 );
+        let mut out = String::with_capacity(toolpath.points.len() * 48 + 512);
         let mut line_num = config.line_number_increment;
 
         let emit_line = |buffer: &mut String, line: &str, line_numbers: bool, num: &mut u32| {
@@ -89,23 +89,26 @@ impl GCodePostProcessor {
             );
             emit_line(
                 &mut out,
-                &format!("(Tool: T{} - {})", toolpath.tool.tool_number, toolpath.tool.name),
-                config.line_numbers,
-                &mut line_num,
-            );
-            emit_line(
-                &mut out,
-                &format!("(Dia: {:.3}mm, RPM: {:.0}, Feed: {:.1} mm/min)",
-                    toolpath.tool.diameter,
-                    toolpath.tool.spindle_rpm,
-                    toolpath.tool.cutting_feed
+                &format!(
+                    "(Tool: T{} - {})",
+                    toolpath.tool.tool_number, toolpath.tool.name
                 ),
                 config.line_numbers,
                 &mut line_num,
             );
             emit_line(
                 &mut out,
-                &format!("(Est. Cycle Time: {:.1} min, Total Travel: {:.1} mm)",
+                &format!(
+                    "(Dia: {:.3}mm, RPM: {:.0}, Feed: {:.1} mm/min)",
+                    toolpath.tool.diameter, toolpath.tool.spindle_rpm, toolpath.tool.cutting_feed
+                ),
+                config.line_numbers,
+                &mut line_num,
+            );
+            emit_line(
+                &mut out,
+                &format!(
+                    "(Est. Cycle Time: {:.1} min, Total Travel: {:.1} mm)",
                     toolpath.total_time_secs() / 60.0,
                     toolpath.total_distance_mm()
                 ),

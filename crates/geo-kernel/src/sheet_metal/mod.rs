@@ -102,15 +102,12 @@ mod tests {
             &params,
         );
 
-        let flat = FlatPattern::compute_flat_pattern(
-            100.0,
-            80.0,
-            &[30.0],
-            &[bend],
-            &params,
-        );
+        let flat = FlatPattern::compute_flat_pattern(100.0, 80.0, &[30.0], &[bend], &params);
 
-        assert!(flat.total_width > 100.0, "Unfolded width includes flange and bend allowance");
+        assert!(
+            flat.total_width > 100.0,
+            "Unfolded width includes flange and bend allowance"
+        );
         assert_eq!(flat.bend_lines.len(), 1, "Must contain 1 bend centerline");
         assert_eq!(flat.bend_lines[0].direction, BendDirection::Up);
 

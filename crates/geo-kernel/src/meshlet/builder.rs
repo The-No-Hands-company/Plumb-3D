@@ -53,7 +53,11 @@ impl MeshletBuilder {
             let p2 = positions[t[2] as usize];
             let n = (p1 - p0).cross(p2 - p0).normalize_or_zero();
             let c = (p0 + p1 + p2) * (1.0 / 3.0);
-            face_normals.push(if n.length_squared() > 1e-6 { n } else { Vec3::Y });
+            face_normals.push(if n.length_squared() > 1e-6 {
+                n
+            } else {
+                Vec3::Y
+            });
             face_centroids.push(c);
         }
 
@@ -91,9 +95,7 @@ impl MeshletBuilder {
                     }
                 }
 
-                if unique_vertices.len() + added_verts > max_v
-                    || cluster_triangles.len() >= max_t
-                {
+                if unique_vertices.len() + added_verts > max_v || cluster_triangles.len() >= max_t {
                     continue;
                 }
 
@@ -125,12 +127,8 @@ impl MeshletBuilder {
             }
 
             // Assemble Meshlet struct
-            let meshlet = Self::create_meshlet(
-                positions,
-                triangles,
-                &cluster_triangles,
-                &face_normals,
-            );
+            let meshlet =
+                Self::create_meshlet(positions, triangles, &cluster_triangles, &face_normals);
             meshlets.push(meshlet);
         }
 
@@ -203,7 +201,10 @@ impl MeshletBuilder {
             vertices,
             triangles: micro_triangles,
             bounding_sphere: ([center.x, center.y, center.z], radius),
-            normal_cone: ([cone_axis.x, cone_axis.y, cone_axis.z], min_dot.clamp(-1.0, 1.0)),
+            normal_cone: (
+                [cone_axis.x, cone_axis.y, cone_axis.z],
+                min_dot.clamp(-1.0, 1.0),
+            ),
         }
     }
 

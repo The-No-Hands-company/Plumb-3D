@@ -26,12 +26,8 @@ mod tests {
 
     #[test]
     fn test_half_face_tetrahedron() {
-        let (mesh, cell) = HalfFaceBuilder::create_tetrahedron(
-            Vec3::ZERO,
-            Vec3::X,
-            Vec3::Y,
-            Vec3::Z,
-        );
+        let (mesh, cell) =
+            HalfFaceBuilder::create_tetrahedron(Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z);
 
         assert_eq!(mesh.vertex_count(), 4);
         assert_eq!(mesh.half_edge_count(), 12);
@@ -50,10 +46,7 @@ mod tests {
 
     #[test]
     fn test_half_face_hexahedron() {
-        let (mesh, cell) = HalfFaceBuilder::create_hexahedron(
-            Vec3::splat(-1.0),
-            Vec3::splat(1.0),
-        );
+        let (mesh, cell) = HalfFaceBuilder::create_hexahedron(Vec3::splat(-1.0), Vec3::splat(1.0));
 
         assert_eq!(mesh.vertex_count(), 8);
         assert_eq!(mesh.half_edge_count(), 24);

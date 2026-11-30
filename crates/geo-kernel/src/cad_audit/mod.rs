@@ -10,13 +10,13 @@ pub mod config;
 pub mod mass_props;
 pub mod topology;
 
-pub use benchmark::{CadBenchmarkReport, SubsystemBenchmarkMetric, run_kernel_benchmarks};
+pub use benchmark::{run_kernel_benchmarks, CadBenchmarkReport, SubsystemBenchmarkMetric};
 pub use config::{CadAuditConfig, CadCertificationGrade, MaterialDensity};
-pub use mass_props::{CadMassProperties, compute_mass_properties};
-pub use topology::{CadTopologyAudit, audit_mesh_topology};
+pub use mass_props::{compute_mass_properties, CadMassProperties};
+pub use topology::{audit_mesh_topology, CadTopologyAudit};
 
-use serde::{Deserialize, Serialize};
 use crate::mesh::Mesh;
+use serde::{Deserialize, Serialize};
 
 /// Unified Comprehensive CAD Model Certification and Health Report
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -82,7 +82,9 @@ pub fn audit_cad_model(mesh: &Mesh, config: &CadAuditConfig) -> CadAuditReport {
 
     diagnostics.push(format!(
         "Enclosed Volume: {:.4} m³, Total Mass: {:.2} kg ({}).",
-        mass_properties.volume_m3, mass_properties.mass_kg, config.material.display_name()
+        mass_properties.volume_m3,
+        mass_properties.mass_kg,
+        config.material.display_name()
     ));
 
     CadAuditReport {
@@ -107,7 +109,10 @@ mod tests {
         };
         let report = audit_cad_model(&cube, &config);
 
-        assert_eq!(report.grade, CadCertificationGrade::GradeACertifiedWatertightSolid);
+        assert_eq!(
+            report.grade,
+            CadCertificationGrade::GradeACertifiedWatertightSolid
+        );
         assert!(report.topology.is_watertight);
         assert_eq!(report.topology.naked_edge_count, 0);
         assert_eq!(report.topology.genus, 0);

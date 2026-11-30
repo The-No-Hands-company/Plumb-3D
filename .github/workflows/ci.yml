@@ -38,5 +38,11 @@ jobs:
       - name: Clippy Linter (-D warnings)
         run: cargo clippy --workspace -- -D warnings
 
+      - name: Build kernel crates standalone (no UI dependencies)
+        run: |
+          cargo build -p core-math
+          cargo build -p geo-kernel
+          cargo run -p geo-kernel --example standalone_mesh
+
       - name: Run Workspace Tests
         run: cargo test --workspace --verbose

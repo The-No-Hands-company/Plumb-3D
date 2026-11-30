@@ -239,7 +239,12 @@ impl FeaSolver {
             let (sxx, syy, szz) = (sigma[0], sigma[1], sigma[2]);
             let (txy, tyz, tzx) = (sigma[3], sigma[4], sigma[5]);
 
-            let vm = (0.5 * ((sxx - syy).powi(2) + (syy - szz).powi(2) + (szz - sxx).powi(2) + 6.0 * (txy.powi(2) + tyz.powi(2) + tzx.powi(2)))).sqrt();
+            let vm = (0.5
+                * ((sxx - syy).powi(2)
+                    + (syy - szz).powi(2)
+                    + (szz - sxx).powi(2)
+                    + 6.0 * (txy.powi(2) + tyz.powi(2) + tzx.powi(2))))
+            .sqrt();
 
             for &n in &elem.nodes {
                 node_von_mises[n] += vm;

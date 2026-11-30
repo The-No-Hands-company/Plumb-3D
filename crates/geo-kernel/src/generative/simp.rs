@@ -3,8 +3,8 @@
 //! Solves compliance minimization subject to volume fraction constraints,
 //! computing density fields $\boldsymbol{\rho}$ through Optimality Criteria (OC) updates.
 
-use std::collections::HashSet;
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 
 use super::config::TopologyOptimizationConfig;
 use super::filter::SpatialSensitivityFilter;
@@ -84,7 +84,8 @@ impl SimpOptimizer {
         let target_vol = total_volume * opt_config.target_volume_fraction.clamp(0.05, 0.95);
 
         // Identify preserve elements containing keep-in nodes
-        let preserve_set: HashSet<usize> = opt_config.preserve_node_indices.iter().copied().collect();
+        let preserve_set: HashSet<usize> =
+            opt_config.preserve_node_indices.iter().copied().collect();
         let mut is_elem_preserved = vec![false; num_elements];
         for (e, elem) in tet_mesh.elements.iter().enumerate() {
             if elem.nodes.iter().any(|n| preserve_set.contains(n)) {
@@ -265,11 +266,10 @@ impl SimpOptimizer {
                     let be = (-dc / (l_mid * v)).max(1e-8).sqrt(); // eta = 0.5
 
                     let updated = rho * be;
-                    let clamped = updated
-                        .clamp(
-                            (rho - move_limit).max(opt_config.min_density),
-                            (rho + move_limit).min(1.0),
-                        );
+                    let clamped = updated.clamp(
+                        (rho - move_limit).max(opt_config.min_density),
+                        (rho + move_limit).min(1.0),
+                    );
                     new_densities[e] = clamped;
                     vol_sum += clamped * volumes[e];
                 }

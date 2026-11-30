@@ -81,11 +81,7 @@ mod tests {
         let mut scene = SceneGraph::new();
         let cube = Primitives::create_cube(2.0);
         let edge_key = cube.edges.keys().next().unwrap();
-        let node_id = scene.add_node(SceneNode::new_mesh(
-            "TestCube",
-            Transform::IDENTITY,
-            cube,
-        ));
+        let node_id = scene.add_node(SceneNode::new_mesh("TestCube", Transform::IDENTITY, cube));
 
         let settings = RollingBallFilletSettings::default();
         let mut cmd = RollingBallFilletCommand::new(node_id, vec![edge_key], settings);

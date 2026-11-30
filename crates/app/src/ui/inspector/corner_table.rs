@@ -50,9 +50,11 @@ pub fn draw_corner_table_panel(
 ) {
     ui.heading("Corner-Table Sculpting & DynTopo");
     ui.label(
-        egui::RichText::new("Pointerless V & O flat-array kernel for 10M+ dense triangle sculpting.")
-            .small()
-            .weak(),
+        egui::RichText::new(
+            "Pointerless V & O flat-array kernel for 10M+ dense triangle sculpting.",
+        )
+        .small()
+        .weak(),
     );
     ui.separator();
 
@@ -72,7 +74,12 @@ pub fn draw_corner_table_panel(
     });
 
     if let Some(node_id) = target_node_id {
-        let node_name = state.scene.nodes.get(node_id).map(|n| n.name.clone()).unwrap_or_default();
+        let node_name = state
+            .scene
+            .nodes
+            .get(node_id)
+            .map(|n| n.name.clone())
+            .unwrap_or_default();
         let (vert_count, face_count) = if let Some(node) = state.scene.nodes.get(node_id) {
             if let NodeData::Mesh { base_mesh, .. } = &node.data {
                 (base_mesh.vertices.len(), base_mesh.faces.len())
@@ -85,7 +92,10 @@ pub fn draw_corner_table_panel(
 
         ui.group(|ui| {
             ui.label(egui::RichText::new(format!("Target: {}", node_name)).strong());
-            ui.label(format!("Active Vertices: {} | Triangles: {}", vert_count, face_count));
+            ui.label(format!(
+                "Active Vertices: {} | Triangles: {}",
+                vert_count, face_count
+            ));
             let ct_ram_kb = (face_count * 24 + vert_count * 24) / 1024;
             let he_ram_kb = (face_count * 96 + vert_count * 64) / 1024;
             ui.label(
@@ -106,21 +116,51 @@ pub fn draw_corner_table_panel(
             egui::ComboBox::from_label("Brush Type")
                 .selected_text(format!("{:?}", ct_state.brush_type))
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut ct_state.brush_type, CornerBrushType::Clay, "Clay Strips");
-                    ui.selectable_value(&mut ct_state.brush_type, CornerBrushType::Draw, "Surface Draw");
-                    ui.selectable_value(&mut ct_state.brush_type, CornerBrushType::Inflate, "Inflate / Bulge");
-                    ui.selectable_value(&mut ct_state.brush_type, CornerBrushType::Smooth, "Laplacian Smooth");
-                    ui.selectable_value(&mut ct_state.brush_type, CornerBrushType::Flatten, "Planar Flatten");
-                    ui.selectable_value(&mut ct_state.brush_type, CornerBrushType::Pinch, "Crease Pinch");
+                    ui.selectable_value(
+                        &mut ct_state.brush_type,
+                        CornerBrushType::Clay,
+                        "Clay Strips",
+                    );
+                    ui.selectable_value(
+                        &mut ct_state.brush_type,
+                        CornerBrushType::Draw,
+                        "Surface Draw",
+                    );
+                    ui.selectable_value(
+                        &mut ct_state.brush_type,
+                        CornerBrushType::Inflate,
+                        "Inflate / Bulge",
+                    );
+                    ui.selectable_value(
+                        &mut ct_state.brush_type,
+                        CornerBrushType::Smooth,
+                        "Laplacian Smooth",
+                    );
+                    ui.selectable_value(
+                        &mut ct_state.brush_type,
+                        CornerBrushType::Flatten,
+                        "Planar Flatten",
+                    );
+                    ui.selectable_value(
+                        &mut ct_state.brush_type,
+                        CornerBrushType::Pinch,
+                        "Crease Pinch",
+                    );
                 });
 
             ui.add(egui::Slider::new(&mut ct_state.radius, 0.05..=3.0).text("Radius (m)"));
             ui.add(egui::Slider::new(&mut ct_state.strength, 0.01..=1.0).text("Strength"));
 
             ui.separator();
-            ui.checkbox(&mut ct_state.dyntopo_enabled, "Adaptive Dynamic Topology (DynTopo)");
+            ui.checkbox(
+                &mut ct_state.dyntopo_enabled,
+                "Adaptive Dynamic Topology (DynTopo)",
+            );
             if ct_state.dyntopo_enabled {
-                ui.add(egui::Slider::new(&mut ct_state.detail_size, 0.05..=1.0).text("Detail Edge Size"));
+                ui.add(
+                    egui::Slider::new(&mut ct_state.detail_size, 0.05..=1.0)
+                        .text("Detail Edge Size"),
+                );
             }
 
             if ui.button("🖌 Apply Clay Sculpt Stroke").clicked() {
@@ -148,12 +188,16 @@ pub fn draw_corner_table_panel(
         // SECTION 2: Uniform Refinement
         ui.group(|ui| {
             ui.label(egui::RichText::new("2. Uniform Corner-Table Refinement").strong());
-            ui.add(egui::Slider::new(&mut ct_state.remesh_target_edge, 0.05..=1.5).text("Target Edge Length"));
+            ui.add(
+                egui::Slider::new(&mut ct_state.remesh_target_edge, 0.05..=1.5)
+                    .text("Target Edge Length"),
+            );
 
             if ui.button("⚡ Subdivide & Refine Surface").clicked() {
                 let mut cmd = RemeshCornerTableCommand::new(node_id, ct_state.remesh_target_edge);
                 if cmd.execute(&mut state.scene).is_ok() {
-                    ct_state.status_message = Some("Refined surface using Corner-Table kernel".into());
+                    ct_state.status_message =
+                        Some("Refined surface using Corner-Table kernel".into());
                 }
             }
         });

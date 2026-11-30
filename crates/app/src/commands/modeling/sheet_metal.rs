@@ -109,8 +109,16 @@ impl Command for AddEdgeFlangeCommand {
 
         let (edge_x, edge_len) = if let Some(edge_data) = mesh.edges.get(self.edge) {
             if let Some(he) = mesh.half_edges.get(edge_data.half_edge) {
-                let p0 = mesh.vertices.get(he.origin).map(|v| v.position).unwrap_or_default();
-                let p1 = mesh.vertices.get(he.target).map(|v| v.position).unwrap_or_default();
+                let p0 = mesh
+                    .vertices
+                    .get(he.origin)
+                    .map(|v| v.position)
+                    .unwrap_or_default();
+                let p1 = mesh
+                    .vertices
+                    .get(he.target)
+                    .map(|v| v.position)
+                    .unwrap_or_default();
                 ((p0.x + p1.x) * 0.5, (p0 - p1).length().max(1.0))
             } else {
                 (0.0, 50.0)
@@ -224,7 +232,8 @@ mod tests {
         };
 
         let mut cmd = CreateBaseFlangeCommand::new(node_id, settings);
-        cmd.execute(&mut scene).expect("Base flange creation should succeed");
+        cmd.execute(&mut scene)
+            .expect("Base flange creation should succeed");
 
         let node = scene.nodes.get(node_id).unwrap();
         if let NodeData::Mesh { base_mesh, .. } = &node.data {
@@ -267,11 +276,15 @@ mod tests {
         let params = SheetMetalParams::new(2.0, 2.5, 0.44);
 
         let mut flange_cmd = AddEdgeFlangeCommand::new(node_id, edge_key, flange_settings, params);
-        flange_cmd.execute(&mut scene).expect("Edge flange addition should succeed");
+        flange_cmd
+            .execute(&mut scene)
+            .expect("Edge flange addition should succeed");
 
         // Now unfold the sheet metal bracket
         let mut unfold_cmd = UnfoldSheetMetalCommand::new(node_id, params);
-        unfold_cmd.execute(&mut scene).expect("Unfolding should succeed");
+        unfold_cmd
+            .execute(&mut scene)
+            .expect("Unfolding should succeed");
 
         assert!(unfold_cmd.flat_pattern.is_some());
         let dxf = unfold_cmd.dxf_output.expect("DXF should be generated");
@@ -283,4 +296,3 @@ mod tests {
         assert!(svg.contains("</svg>"));
     }
 }
-

@@ -65,18 +65,27 @@ pub fn draw_radial_panel(
 
             ui.horizontal(|ui| {
                 ui.label("Manifold (2 faces):");
-                ui.colored_label(egui::Color32::from_rgb(100, 220, 100), format!("{}", audit.manifold_edges));
+                ui.colored_label(
+                    egui::Color32::from_rgb(100, 220, 100),
+                    format!("{}", audit.manifold_edges),
+                );
             });
 
             ui.horizontal(|ui| {
                 ui.label("Boundary (1 face):");
-                ui.colored_label(egui::Color32::from_rgb(100, 180, 255), format!("{}", audit.boundary_edges));
+                ui.colored_label(
+                    egui::Color32::from_rgb(100, 180, 255),
+                    format!("{}", audit.boundary_edges),
+                );
             });
 
             ui.horizontal(|ui| {
                 ui.label("Non-Manifold (>2 faces):");
                 if audit.non_manifold_edges > 0 {
-                    ui.colored_label(egui::Color32::from_rgb(255, 120, 60), format!("{} (Junctions)", audit.non_manifold_edges));
+                    ui.colored_label(
+                        egui::Color32::from_rgb(255, 120, 60),
+                        format!("{} (Junctions)", audit.non_manifold_edges),
+                    );
                 } else {
                     ui.colored_label(egui::Color32::from_rgb(120, 200, 120), "0");
                 }
@@ -84,13 +93,19 @@ pub fn draw_radial_panel(
 
             ui.horizontal(|ui| {
                 ui.label("Wire Edges (0 faces):");
-                ui.colored_label(egui::Color32::from_rgb(200, 200, 200), format!("{}", audit.wire_edges));
+                ui.colored_label(
+                    egui::Color32::from_rgb(200, 200, 200),
+                    format!("{}", audit.wire_edges),
+                );
             });
 
             ui.add_space(4.0);
 
             if audit.is_2_manifold {
-                ui.colored_label(egui::Color32::from_rgb(80, 220, 80), "Status: Strictly 2-Manifold Compliant");
+                ui.colored_label(
+                    egui::Color32::from_rgb(80, 220, 80),
+                    "Status: Strictly 2-Manifold Compliant",
+                );
             } else {
                 ui.colored_label(
                     egui::Color32::from_rgb(255, 160, 40),
@@ -118,7 +133,10 @@ pub fn draw_radial_panel(
                     if let Err(e) = cmd.execute(state) {
                         r_state.status_message = Some(format!("Split failed: {e}"));
                     } else {
-                        r_state.status_message = Some("Successfully unstitched non-manifold edges into clean manifold shells".to_string());
+                        r_state.status_message = Some(
+                            "Successfully unstitched non-manifold edges into clean manifold shells"
+                                .to_string(),
+                        );
                     }
                 }
             }
@@ -132,7 +150,8 @@ pub fn draw_radial_panel(
                     if let Err(e) = cmd.execute(state) {
                         r_state.status_message = Some(format!("Rib failed: {e}"));
                     } else {
-                        r_state.status_message = Some("Added non-manifold triangular rib sharing edge".to_string());
+                        r_state.status_message =
+                            Some("Added non-manifold triangular rib sharing edge".to_string());
                     }
                 }
             }
@@ -141,7 +160,10 @@ pub fn draw_radial_panel(
         ui.add_space(4.0);
 
         if ui
-            .add_enabled(has_mesh, egui::Button::new("Validate Baumgart Winged-Edge (1975)"))
+            .add_enabled(
+                has_mesh,
+                egui::Button::new("Validate Baumgart Winged-Edge (1975)"),
+            )
             .clicked()
         {
             if let Some(mesh) = &active_mesh {
@@ -152,11 +174,14 @@ pub fn draw_radial_panel(
                     Ok(reconstructed) => {
                         r_state.status_message = Some(format!(
                             "Winged-Edge conversion verified: {} edges, {} faces, {} verts",
-                            edge_count, face_count, reconstructed.vertices.len()
+                            edge_count,
+                            face_count,
+                            reconstructed.vertices.len()
                         ));
                     }
                     Err(e) => {
-                        r_state.status_message = Some(format!("Winged-Edge validation failed: {e}"));
+                        r_state.status_message =
+                            Some(format!("Winged-Edge validation failed: {e}"));
                     }
                 }
             }

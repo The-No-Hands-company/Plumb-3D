@@ -193,11 +193,12 @@ impl CotangentWeights {
                 let cot1 = (-(e01).dot(e12)) / double_area.max(1e-7);
                 let cot2 = (-(e12).dot(e20)) / double_area.max(1e-7);
 
-                let add_edge_cot = |weights: &mut HashMap<(usize, usize), f32>, u: usize, v: usize, cot: f32| {
-                    let key = if u < v { (u, v) } else { (v, u) };
-                    let entry = weights.entry(key).or_insert(0.0);
-                    *entry += 0.5 * cot;
-                };
+                let add_edge_cot =
+                    |weights: &mut HashMap<(usize, usize), f32>, u: usize, v: usize, cot: f32| {
+                        let key = if u < v { (u, v) } else { (v, u) };
+                        let entry = weights.entry(key).or_insert(0.0);
+                        *entry += 0.5 * cot;
+                    };
 
                 add_edge_cot(&mut edge_weights, idx1, idx2, cot0);
                 add_edge_cot(&mut edge_weights, idx2, base_idx, cot1);

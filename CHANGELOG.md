@@ -4,6 +4,16 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.13] - 2026-11-30 - CAD Pipeline Verification, CI & Formatting Patch
+
+### Added
+- `cad_pipeline_tests.rs`: end-to-end tests of sketch -> extrude -> facing/drilling/roughing CAM -> validated G-code, plus failure and undo paths.
+- CI step that builds `core-math` and `geo-kernel` standalone and runs the standalone example.
+
+### Fixed
+- Workspace formatted with `cargo fmt` so the CI formatting gate passes (it was failing on 513 diffs).
+- README no longer claims every file is within the 630-line ceiling; 17 files exceed it and are listed as roadmap work.
+
 ## [1.27.12] - 2026-11-30 - Repository Health, Licensing & Documentation Accuracy Patch
 
 ### Added

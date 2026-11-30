@@ -93,13 +93,10 @@ mod tests {
             b_verts.push(vk);
         }
 
-        let node_id = scene.add_node(SceneNode::new_mesh(
-            "HoleMesh",
-            Transform::IDENTITY,
-            mesh,
-        ));
+        let node_id = scene.add_node(SceneNode::new_mesh("HoleMesh", Transform::IDENTITY, mesh));
 
-        let mut cmd = PatchFillCoonsCommand::new(node_id, b_verts, 2, CoonsPatchType::BicubicHermite);
+        let mut cmd =
+            PatchFillCoonsCommand::new(node_id, b_verts, 2, CoonsPatchType::BicubicHermite);
         assert!(cmd.execute(&mut scene).is_ok());
         assert!(cmd.undo(&mut scene).is_ok());
     }

@@ -159,10 +159,7 @@ mod tests {
             sharp_features: true,
         };
 
-        let mut cmd = SpawnSdfPrimitiveCommand::new(
-            SdfPrimitive::Sphere { radius: 1.0 },
-            config,
-        );
+        let mut cmd = SpawnSdfPrimitiveCommand::new(SdfPrimitive::Sphere { radius: 1.0 }, config);
 
         assert!(cmd.execute(&mut scene).is_ok());
         let node_id = cmd.created_node.expect("Node ID should be set");
@@ -176,7 +173,11 @@ mod tests {
     fn test_apply_sdf_boolean_command_execution() {
         let mut scene = SceneGraph::new();
         let base_mesh = Mesh::new();
-        let node_id = scene.add_node(SceneNode::new_mesh("Target", Transform::IDENTITY, base_mesh));
+        let node_id = scene.add_node(SceneNode::new_mesh(
+            "Target",
+            Transform::IDENTITY,
+            base_mesh,
+        ));
 
         let config = DualContouringConfig {
             bounds: Aabb::new(vec3(-1.8, -1.8, -1.8), vec3(1.8, 1.8, 1.8)),

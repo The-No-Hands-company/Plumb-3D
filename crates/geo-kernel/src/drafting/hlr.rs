@@ -34,7 +34,12 @@ pub struct HlrEdgeSegment {
 
 impl HlrEdgeSegment {
     pub fn new(p0: Vec2, p1: Vec2, style: HlrLineStyle, depth: f32) -> Self {
-        Self { p0, p1, style, depth }
+        Self {
+            p0,
+            p1,
+            style,
+            depth,
+        }
     }
 
     /// Length in millimeters on the paper sheet

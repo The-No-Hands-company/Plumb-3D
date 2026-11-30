@@ -161,7 +161,8 @@ impl Mesh {
                 } else {
                     // Spherical arc rolling-ball
                     let angle = frac * (PI - dihedral_angle);
-                    let norm_dir = (rail_a_dir * (1.0 - frac) + rail_b_dir * frac).normalize_or_zero();
+                    let norm_dir =
+                        (rail_a_dir * (1.0 - frac) + rail_b_dir * frac).normalize_or_zero();
                     let arc_offset = (angle * 0.5).sin() * 0.2;
                     let pos_s = p_start + norm_dir * (setback_start * (1.0 - arc_offset));
                     let pos_e = p_end + norm_dir * (setback_end * (1.0 - arc_offset));

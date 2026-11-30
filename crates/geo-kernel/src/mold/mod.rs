@@ -10,24 +10,16 @@ pub mod draft_analysis;
 pub mod mold_split;
 pub mod parting_line;
 
-pub use config::{
-    DraftClassification, MoldToolingConfig, PlasticShrinkageMaterial,
-};
-pub use draft_analysis::{
-    analyze_draft_angles, DraftAnalysisReport, FaceDraftInfo,
-};
-pub use mold_split::{
-    generate_mold_plates, MoldSplitResult,
-};
-pub use parting_line::{
-    extract_parting_lines, PartingLineReport, PartingLoop,
-};
+pub use config::{DraftClassification, MoldToolingConfig, PlasticShrinkageMaterial};
+pub use draft_analysis::{analyze_draft_angles, DraftAnalysisReport, FaceDraftInfo};
+pub use mold_split::{generate_mold_plates, MoldSplitResult};
+pub use parting_line::{extract_parting_lines, PartingLineReport, PartingLoop};
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use core_math::Vec3;
     use crate::primitives::create_cube;
+    use core_math::Vec3;
 
     #[test]
     fn test_draft_angle_analysis_cube() {
@@ -45,9 +37,21 @@ mod tests {
         // Top face (+Z) has normal (0, 0, 1) -> dot = 1.0 -> draft = +90° (Positive)
         // Bottom face (-Z) has normal (0, 0, -1) -> dot = -1.0 -> draft = -90° (Undercut)
         // 4 side faces have normal in XY -> dot = 0.0 -> draft = 0° (ZeroDraftWarning)
-        let pos_count = report.face_results.iter().filter(|f| f.classification == DraftClassification::PositiveDraft).count();
-        let zero_count = report.face_results.iter().filter(|f| f.classification == DraftClassification::ZeroDraftWarning).count();
-        let under_count = report.face_results.iter().filter(|f| f.classification == DraftClassification::UndercutNegativeDraft).count();
+        let pos_count = report
+            .face_results
+            .iter()
+            .filter(|f| f.classification == DraftClassification::PositiveDraft)
+            .count();
+        let zero_count = report
+            .face_results
+            .iter()
+            .filter(|f| f.classification == DraftClassification::ZeroDraftWarning)
+            .count();
+        let under_count = report
+            .face_results
+            .iter()
+            .filter(|f| f.classification == DraftClassification::UndercutNegativeDraft)
+            .count();
 
         assert_eq!(pos_count, 1);
         assert_eq!(under_count, 1);

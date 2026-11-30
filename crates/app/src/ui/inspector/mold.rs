@@ -84,10 +84,17 @@ pub fn draw_mold_panel(
     });
 
     if let Some(node_id) = target_node_id {
-        let node_name = state.scene.nodes.get(node_id).map(|n| n.name.clone()).unwrap_or_default();
+        let node_name = state
+            .scene
+            .nodes
+            .get(node_id)
+            .map(|n| n.name.clone())
+            .unwrap_or_default();
         ui.label(format!("Molded Part: {}", node_name));
     } else {
-        ui.label(egui::RichText::new("Select a 3D solid part in the viewport or outliner.").italics());
+        ui.label(
+            egui::RichText::new("Select a 3D solid part in the viewport or outliner.").italics(),
+        );
     }
     ui.add_space(4.0);
 
@@ -169,9 +176,17 @@ pub fn draw_mold_panel(
         if let Some(ref rep) = mold_state.last_draft_report {
             ui.add_space(4.0);
             let (bg_color, text_color, title) = if rep.is_direct_demoldable {
-                (egui::Color32::from_rgb(20, 80, 40), egui::Color32::GREEN, "100% DIRECTLY DEMOLDABLE (2-Plate Tool)")
+                (
+                    egui::Color32::from_rgb(20, 80, 40),
+                    egui::Color32::GREEN,
+                    "100% DIRECTLY DEMOLDABLE (2-Plate Tool)",
+                )
             } else {
-                (egui::Color32::from_rgb(90, 20, 20), egui::Color32::RED, "UNDERCUT DETECTED (Side Sliders Required)")
+                (
+                    egui::Color32::from_rgb(90, 20, 20),
+                    egui::Color32::RED,
+                    "UNDERCUT DETECTED (Side Sliders Required)",
+                )
             };
 
             egui::Frame::none()
@@ -187,15 +202,36 @@ pub fn draw_mold_panel(
                 .striped(true)
                 .show(ui, |ui| {
                     ui.label("Positive Draft:");
-                    ui.colored_label(egui::Color32::GREEN, format!("{:.1}% ({:.1} cm²)", rep.positive_draft_pct, rep.positive_draft_area_m2 * 1e4));
+                    ui.colored_label(
+                        egui::Color32::GREEN,
+                        format!(
+                            "{:.1}% ({:.1} cm²)",
+                            rep.positive_draft_pct,
+                            rep.positive_draft_area_m2 * 1e4
+                        ),
+                    );
                     ui.end_row();
 
                     ui.label("Zero Draft Warning:");
-                    ui.colored_label(egui::Color32::YELLOW, format!("{:.1}% ({:.1} cm²)", rep.zero_draft_pct, rep.zero_draft_area_m2 * 1e4));
+                    ui.colored_label(
+                        egui::Color32::YELLOW,
+                        format!(
+                            "{:.1}% ({:.1} cm²)",
+                            rep.zero_draft_pct,
+                            rep.zero_draft_area_m2 * 1e4
+                        ),
+                    );
                     ui.end_row();
 
                     ui.label("Undercut Negative:");
-                    ui.colored_label(egui::Color32::RED, format!("{:.1}% ({:.1} cm²)", rep.undercut_pct, rep.undercut_area_m2 * 1e4));
+                    ui.colored_label(
+                        egui::Color32::RED,
+                        format!(
+                            "{:.1}% ({:.1} cm²)",
+                            rep.undercut_pct,
+                            rep.undercut_area_m2 * 1e4
+                        ),
+                    );
                     ui.end_row();
                 });
         }
@@ -237,8 +273,14 @@ pub fn draw_mold_panel(
         if let Some(ref pl) = mold_state.last_parting_report {
             ui.add_space(4.0);
             ui.label(format!("Silhouette Edges: {}", pl.total_silhouette_edges));
-            ui.label(format!("Closed Parting Loops: {}", pl.loops.iter().filter(|l| l.is_closed).count()));
-            ui.label(format!("Total Perimeter: {:.1} mm", pl.total_perimeter_length * 1000.0));
+            ui.label(format!(
+                "Closed Parting Loops: {}",
+                pl.loops.iter().filter(|l| l.is_closed).count()
+            ));
+            ui.label(format!(
+                "Total Perimeter: {:.1} mm",
+                pl.total_perimeter_length * 1000.0
+            ));
         }
     });
 
@@ -253,13 +295,41 @@ pub fn draw_mold_panel(
             egui::ComboBox::from_id_salt("mold_material_combo")
                 .selected_text(mold_state.material.display_name())
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut mold_state.material, PlasticShrinkageMaterial::Abs, "ABS (0.6% shrinkage)");
-                    ui.selectable_value(&mut mold_state.material, PlasticShrinkageMaterial::Polypropylene, "Polypropylene PP (1.8% shrinkage)");
-                    ui.selectable_value(&mut mold_state.material, PlasticShrinkageMaterial::Polycarbonate, "Polycarbonate PC (0.7% shrinkage)");
-                    ui.selectable_value(&mut mold_state.material, PlasticShrinkageMaterial::Nylon66, "Nylon 66 PA66 (1.5% shrinkage)");
-                    ui.selectable_value(&mut mold_state.material, PlasticShrinkageMaterial::Hdpe, "High-Density Polyethylene HDPE (2.0% shrinkage)");
-                    ui.selectable_value(&mut mold_state.material, PlasticShrinkageMaterial::PomAcetal, "Acetal POM (2.0% shrinkage)");
-                    ui.selectable_value(&mut mold_state.material, PlasticShrinkageMaterial::Custom(mold_state.custom_shrinkage_pct), "Custom Shrinkage Rate");
+                    ui.selectable_value(
+                        &mut mold_state.material,
+                        PlasticShrinkageMaterial::Abs,
+                        "ABS (0.6% shrinkage)",
+                    );
+                    ui.selectable_value(
+                        &mut mold_state.material,
+                        PlasticShrinkageMaterial::Polypropylene,
+                        "Polypropylene PP (1.8% shrinkage)",
+                    );
+                    ui.selectable_value(
+                        &mut mold_state.material,
+                        PlasticShrinkageMaterial::Polycarbonate,
+                        "Polycarbonate PC (0.7% shrinkage)",
+                    );
+                    ui.selectable_value(
+                        &mut mold_state.material,
+                        PlasticShrinkageMaterial::Nylon66,
+                        "Nylon 66 PA66 (1.5% shrinkage)",
+                    );
+                    ui.selectable_value(
+                        &mut mold_state.material,
+                        PlasticShrinkageMaterial::Hdpe,
+                        "High-Density Polyethylene HDPE (2.0% shrinkage)",
+                    );
+                    ui.selectable_value(
+                        &mut mold_state.material,
+                        PlasticShrinkageMaterial::PomAcetal,
+                        "Acetal POM (2.0% shrinkage)",
+                    );
+                    ui.selectable_value(
+                        &mut mold_state.material,
+                        PlasticShrinkageMaterial::Custom(mold_state.custom_shrinkage_pct),
+                        "Custom Shrinkage Rate",
+                    );
                 });
         });
 
@@ -296,7 +366,8 @@ pub fn draw_mold_panel(
                 let mut cmd = SplitMoldCoreCavityCommand::new(node_id, config);
                 if cmd.execute(&mut state.scene).is_ok() {
                     mold_state.last_split_result = cmd.result;
-                    mold_state.status_message = Some("Core and Cavity mold plates generated in scene graph.".into());
+                    mold_state.status_message =
+                        Some("Core and Cavity mold plates generated in scene graph.".into());
                 }
             }
         }
@@ -304,8 +375,17 @@ pub fn draw_mold_panel(
         if let Some(ref split) = mold_state.last_split_result {
             ui.add_space(4.0);
             ui.colored_label(egui::Color32::GREEN, "Tooling Plates Spawned into Scene");
-            ui.label(format!("Thermal Shrinkage Factor: {:.4} (+{:.2}%)", split.shrinkage_scale, (split.shrinkage_scale - 1.0) * 100.0));
-            ui.label(format!("Mold Base Dimensions: {:.0} x {:.0} x {:.0} mm", split.mold_base_dimensions_mm.x, split.mold_base_dimensions_mm.y, split.mold_base_dimensions_mm.z));
+            ui.label(format!(
+                "Thermal Shrinkage Factor: {:.4} (+{:.2}%)",
+                split.shrinkage_scale,
+                (split.shrinkage_scale - 1.0) * 100.0
+            ));
+            ui.label(format!(
+                "Mold Base Dimensions: {:.0} x {:.0} x {:.0} mm",
+                split.mold_base_dimensions_mm.x,
+                split.mold_base_dimensions_mm.y,
+                split.mold_base_dimensions_mm.z
+            ));
         }
     });
 

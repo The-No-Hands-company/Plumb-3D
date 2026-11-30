@@ -17,10 +17,7 @@ pub enum StudioDomain {
 }
 
 impl StudioDomain {
-    pub const ALL: [StudioDomain; 2] = [
-        Self::HardSurfaceCad,
-        Self::CompleteSuite,
-    ];
+    pub const ALL: [StudioDomain; 2] = [Self::HardSurfaceCad, Self::CompleteSuite];
 
     pub fn label(&self) -> &'static str {
         match self {
@@ -40,14 +37,8 @@ impl StudioDomain {
                 WorkspaceTemplate::UvRetopo,
                 WorkspaceTemplate::General,
             ],
-            Self::Animation => &[
-                WorkspaceTemplate::LookDev,
-                WorkspaceTemplate::General,
-            ],
-            Self::Sculpting => &[
-                WorkspaceTemplate::LookDev,
-                WorkspaceTemplate::General,
-            ],
+            Self::Animation => &[WorkspaceTemplate::LookDev, WorkspaceTemplate::General],
+            Self::Sculpting => &[WorkspaceTemplate::LookDev, WorkspaceTemplate::General],
             Self::CompleteSuite => &WorkspaceTemplate::ALL,
         }
     }

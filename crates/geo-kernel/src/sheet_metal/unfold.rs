@@ -75,7 +75,13 @@ impl FlatPattern {
             flange_lens.push(flange_len);
         }
 
-        Ok(Self::compute_flat_pattern(dx, dy, &flange_lens, &bends, params))
+        Ok(Self::compute_flat_pattern(
+            dx,
+            dy,
+            &flange_lens,
+            &bends,
+            params,
+        ))
     }
 
     /// Compute a flat pattern from a base rectangular plate and a list of sheet bends and flanges
@@ -183,11 +189,16 @@ impl FlatPattern {
         svg.push('\n');
 
         // Background
-        svg.push_str(&format!(r##"  <rect width="{:.2}" height="{:.2}" fill="#ffffff" />"##, w, h));
+        svg.push_str(&format!(
+            r##"  <rect width="{:.2}" height="{:.2}" fill="#ffffff" />"##,
+            w, h
+        ));
         svg.push('\n');
 
         // Outer Cut Boundary (Solid Black)
-        svg.push_str(r##"  <g id="OUTER_CUT" stroke="#111111" stroke-width="0.8" fill="#f4f6f8">"##);
+        svg.push_str(
+            r##"  <g id="OUTER_CUT" stroke="#111111" stroke-width="0.8" fill="#f4f6f8">"##,
+        );
         svg.push('\n');
         let mut pts_str = String::new();
         for pt in &self.outer_boundary {

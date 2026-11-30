@@ -5,9 +5,9 @@
 
 use core_math::Vec3;
 
+use super::config::MoldToolingConfig;
 use crate::mesh::Mesh;
 use crate::primitives::create_cube;
-use super::config::MoldToolingConfig;
 
 /// Result of separating a part into Core and Cavity mold plates
 #[derive(Debug, Clone)]
@@ -27,7 +27,10 @@ pub struct MoldSplitResult {
 }
 
 /// Generate Cavity and Core mold block plates from a molded part mesh
-pub fn generate_mold_plates(mesh: &Mesh, config: &MoldToolingConfig) -> Result<MoldSplitResult, String> {
+pub fn generate_mold_plates(
+    mesh: &Mesh,
+    config: &MoldToolingConfig,
+) -> Result<MoldSplitResult, String> {
     if mesh.vertices.is_empty() || mesh.faces.is_empty() {
         return Err("Cannot generate mold tooling from empty mesh".into());
     }

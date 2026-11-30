@@ -70,7 +70,10 @@ impl Command for SpawnGearCommand {
 
     fn execute(&mut self, scene: &mut SceneGraph) -> Result<(), String> {
         let mesh = InvoluteGearBuilder::generate_mesh(&self.params);
-        let name = format!("{:?}_M{:.1}_Z{}", self.params.gear_type, self.params.module, self.params.teeth);
+        let name = format!(
+            "{:?}_M{:.1}_Z{}",
+            self.params.gear_type, self.params.module, self.params.teeth
+        );
         let node_id = scene.add_node(SceneNode::new_mesh(&name, Transform::IDENTITY, mesh));
         self.created_node = Some(node_id);
         Ok(())

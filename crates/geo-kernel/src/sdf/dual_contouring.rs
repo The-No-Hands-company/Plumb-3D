@@ -55,7 +55,8 @@ impl DualContouringExtractor {
         for iz in 0..grid_d {
             for iy in 0..grid_h {
                 for ix in 0..grid_w {
-                    let p = min_b + vec3(ix as f32 * step.x, iy as f32 * step.y, iz as f32 * step.z);
+                    let p =
+                        min_b + vec3(ix as f32 * step.x, iy as f32 * step.y, iz as f32 * step.z);
                     distances.push(node.distance(p));
                 }
             }
@@ -82,15 +83,25 @@ impl DualContouringExtractor {
 
         // 12 cube edge pairs [c1, c2]
         let cell_edges = [
-            (0, 1), (1, 2), (2, 3), (3, 0), // bottom
-            (4, 5), (5, 6), (6, 7), (7, 4), // top
-            (0, 4), (1, 5), (2, 6), (3, 7), // vertical pillars
+            (0, 1),
+            (1, 2),
+            (2, 3),
+            (3, 0), // bottom
+            (4, 5),
+            (5, 6),
+            (6, 7),
+            (7, 4), // top
+            (0, 4),
+            (1, 5),
+            (2, 6),
+            (3, 7), // vertical pillars
         ];
 
         for cz in 0..nz {
             for cy in 0..ny {
                 for cx in 0..nx {
-                    let cell_min = min_b + vec3(cx as f32 * step.x, cy as f32 * step.y, cz as f32 * step.z);
+                    let cell_min =
+                        min_b + vec3(cx as f32 * step.x, cy as f32 * step.y, cz as f32 * step.z);
                     let cell_max = cell_min + step;
 
                     let mut corner_d = [0.0_f32; 8];
@@ -102,7 +113,8 @@ impl DualContouringExtractor {
                         let (ox, oy, oz) = corner_offsets[i];
                         let val = distances[idx_fn(cx + ox, cy + oy, cz + oz)];
                         corner_d[i] = val;
-                        corner_pos[i] = cell_min + vec3(ox as f32 * step.x, oy as f32 * step.y, oz as f32 * step.z);
+                        corner_pos[i] = cell_min
+                            + vec3(ox as f32 * step.x, oy as f32 * step.y, oz as f32 * step.z);
                         if val < 0.0 {
                             has_neg = true;
                         } else {
@@ -125,7 +137,10 @@ impl DualContouringExtractor {
                             let t = (d1.abs() / denom).clamp(0.0, 1.0);
                             let p = corner_pos[c1].lerp(corner_pos[c2], t);
                             let n = node.normal(p, config.normal_eps);
-                            qef.add(HermitePoint { position: p, normal: n });
+                            qef.add(HermitePoint {
+                                position: p,
+                                normal: n,
+                            });
                         }
                     }
 

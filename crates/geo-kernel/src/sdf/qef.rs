@@ -62,8 +62,7 @@ impl QefSolver {
         let rhs = self.atb + mean_p * lambda;
 
         // Invert symmetric 3x3 matrix via analytic determinant and adjugate
-        let det = m00 * (m11 * m22 - m12 * m12)
-            - m01 * (m01 * m22 - m12 * m02)
+        let det = m00 * (m11 * m22 - m12 * m12) - m01 * (m01 * m22 - m12 * m02)
             + m02 * (m01 * m12 - m11 * m02);
 
         let sol = if det.abs() > 1e-8 {

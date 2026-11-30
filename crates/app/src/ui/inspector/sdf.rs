@@ -81,7 +81,11 @@ impl SdfInspectorState {
                 radius: self.sphere_radius,
             },
             SdfPrimitiveType::Box => SdfPrimitive::BoxExact {
-                half_extents: vec3(self.box_extents[0], self.box_extents[1], self.box_extents[2]) * 0.5,
+                half_extents: vec3(
+                    self.box_extents[0],
+                    self.box_extents[1],
+                    self.box_extents[2],
+                ) * 0.5,
             },
             SdfPrimitiveType::Cylinder => SdfPrimitive::Cylinder {
                 radius: self.cylinder_radius,
@@ -136,9 +140,11 @@ pub fn draw_sdf_panel(
 ) {
     ui.heading("Implicit Distance Fields & Dual Contouring");
     ui.label(
-        egui::RichText::new("Failure-proof continuous mathematical solids and smooth CSG blending.")
-            .small()
-            .weak(),
+        egui::RichText::new(
+            "Failure-proof continuous mathematical solids and smooth CSG blending.",
+        )
+        .small()
+        .weak(),
     );
     ui.separator();
 
@@ -152,36 +158,84 @@ pub fn draw_sdf_panel(
         egui::ComboBox::from_label("Type")
             .selected_text(format!("{:?}", sdf_state.selected_primitive))
             .show_ui(ui, |ui| {
-                ui.selectable_value(&mut sdf_state.selected_primitive, SdfPrimitiveType::Sphere, "Sphere");
-                ui.selectable_value(&mut sdf_state.selected_primitive, SdfPrimitiveType::Box, "Box");
-                ui.selectable_value(&mut sdf_state.selected_primitive, SdfPrimitiveType::Cylinder, "Cylinder");
-                ui.selectable_value(&mut sdf_state.selected_primitive, SdfPrimitiveType::Torus, "Torus");
-                ui.selectable_value(&mut sdf_state.selected_primitive, SdfPrimitiveType::Capsule, "Capsule");
+                ui.selectable_value(
+                    &mut sdf_state.selected_primitive,
+                    SdfPrimitiveType::Sphere,
+                    "Sphere",
+                );
+                ui.selectable_value(
+                    &mut sdf_state.selected_primitive,
+                    SdfPrimitiveType::Box,
+                    "Box",
+                );
+                ui.selectable_value(
+                    &mut sdf_state.selected_primitive,
+                    SdfPrimitiveType::Cylinder,
+                    "Cylinder",
+                );
+                ui.selectable_value(
+                    &mut sdf_state.selected_primitive,
+                    SdfPrimitiveType::Torus,
+                    "Torus",
+                );
+                ui.selectable_value(
+                    &mut sdf_state.selected_primitive,
+                    SdfPrimitiveType::Capsule,
+                    "Capsule",
+                );
             });
 
         match sdf_state.selected_primitive {
             SdfPrimitiveType::Sphere => {
-                ui.add(egui::Slider::new(&mut sdf_state.sphere_radius, 0.1..=5.0).text("Radius (m)"));
+                ui.add(
+                    egui::Slider::new(&mut sdf_state.sphere_radius, 0.1..=5.0).text("Radius (m)"),
+                );
             }
             SdfPrimitiveType::Box => {
                 ui.horizontal(|ui| {
                     ui.label("Dimensions:");
-                    ui.add(egui::DragValue::new(&mut sdf_state.box_extents[0]).speed(0.05).prefix("X: "));
-                    ui.add(egui::DragValue::new(&mut sdf_state.box_extents[1]).speed(0.05).prefix("Y: "));
-                    ui.add(egui::DragValue::new(&mut sdf_state.box_extents[2]).speed(0.05).prefix("Z: "));
+                    ui.add(
+                        egui::DragValue::new(&mut sdf_state.box_extents[0])
+                            .speed(0.05)
+                            .prefix("X: "),
+                    );
+                    ui.add(
+                        egui::DragValue::new(&mut sdf_state.box_extents[1])
+                            .speed(0.05)
+                            .prefix("Y: "),
+                    );
+                    ui.add(
+                        egui::DragValue::new(&mut sdf_state.box_extents[2])
+                            .speed(0.05)
+                            .prefix("Z: "),
+                    );
                 });
             }
             SdfPrimitiveType::Cylinder => {
-                ui.add(egui::Slider::new(&mut sdf_state.cylinder_radius, 0.1..=4.0).text("Radius (m)"));
-                ui.add(egui::Slider::new(&mut sdf_state.cylinder_height, 0.2..=8.0).text("Height (m)"));
+                ui.add(
+                    egui::Slider::new(&mut sdf_state.cylinder_radius, 0.1..=4.0).text("Radius (m)"),
+                );
+                ui.add(
+                    egui::Slider::new(&mut sdf_state.cylinder_height, 0.2..=8.0).text("Height (m)"),
+                );
             }
             SdfPrimitiveType::Torus => {
-                ui.add(egui::Slider::new(&mut sdf_state.torus_major, 0.5..=5.0).text("Major Radius (m)"));
-                ui.add(egui::Slider::new(&mut sdf_state.torus_minor, 0.05..=1.5).text("Tube Radius (m)"));
+                ui.add(
+                    egui::Slider::new(&mut sdf_state.torus_major, 0.5..=5.0)
+                        .text("Major Radius (m)"),
+                );
+                ui.add(
+                    egui::Slider::new(&mut sdf_state.torus_minor, 0.05..=1.5)
+                        .text("Tube Radius (m)"),
+                );
             }
             SdfPrimitiveType::Capsule => {
-                ui.add(egui::Slider::new(&mut sdf_state.capsule_radius, 0.1..=3.0).text("Radius (m)"));
-                ui.add(egui::Slider::new(&mut sdf_state.capsule_length, 0.5..=6.0).text("Length (m)"));
+                ui.add(
+                    egui::Slider::new(&mut sdf_state.capsule_radius, 0.1..=3.0).text("Radius (m)"),
+                );
+                ui.add(
+                    egui::Slider::new(&mut sdf_state.capsule_length, 0.5..=6.0).text("Length (m)"),
+                );
             }
         }
 
@@ -190,7 +244,10 @@ pub fn draw_sdf_panel(
             let config = sdf_state.build_config();
             let mut cmd = SpawnSdfPrimitiveCommand::new(prim, config);
             if cmd.execute(&mut state.scene).is_ok() {
-                sdf_state.status_message = Some(format!("Spawned {:?} via Dual Contouring", sdf_state.selected_primitive));
+                sdf_state.status_message = Some(format!(
+                    "Spawned {:?} via Dual Contouring",
+                    sdf_state.selected_primitive
+                ));
             }
         }
     });
@@ -202,19 +259,48 @@ pub fn draw_sdf_panel(
         egui::ComboBox::from_label("Operation")
             .selected_text(format!("{:?}", sdf_state.boolean_op))
             .show_ui(ui, |ui| {
-                ui.selectable_value(&mut sdf_state.boolean_op, SdfBooleanType::SmoothUnion, "Smooth Union (Fillet)");
-                ui.selectable_value(&mut sdf_state.boolean_op, SdfBooleanType::Union, "Exact Union");
-                ui.selectable_value(&mut sdf_state.boolean_op, SdfBooleanType::SmoothDifference, "Smooth Difference");
-                ui.selectable_value(&mut sdf_state.boolean_op, SdfBooleanType::Difference, "Exact Difference");
-                ui.selectable_value(&mut sdf_state.boolean_op, SdfBooleanType::SmoothIntersection, "Smooth Intersection");
-                ui.selectable_value(&mut sdf_state.boolean_op, SdfBooleanType::Intersection, "Exact Intersection");
+                ui.selectable_value(
+                    &mut sdf_state.boolean_op,
+                    SdfBooleanType::SmoothUnion,
+                    "Smooth Union (Fillet)",
+                );
+                ui.selectable_value(
+                    &mut sdf_state.boolean_op,
+                    SdfBooleanType::Union,
+                    "Exact Union",
+                );
+                ui.selectable_value(
+                    &mut sdf_state.boolean_op,
+                    SdfBooleanType::SmoothDifference,
+                    "Smooth Difference",
+                );
+                ui.selectable_value(
+                    &mut sdf_state.boolean_op,
+                    SdfBooleanType::Difference,
+                    "Exact Difference",
+                );
+                ui.selectable_value(
+                    &mut sdf_state.boolean_op,
+                    SdfBooleanType::SmoothIntersection,
+                    "Smooth Intersection",
+                );
+                ui.selectable_value(
+                    &mut sdf_state.boolean_op,
+                    SdfBooleanType::Intersection,
+                    "Exact Intersection",
+                );
             });
 
         if matches!(
             sdf_state.boolean_op,
-            SdfBooleanType::SmoothUnion | SdfBooleanType::SmoothDifference | SdfBooleanType::SmoothIntersection
+            SdfBooleanType::SmoothUnion
+                | SdfBooleanType::SmoothDifference
+                | SdfBooleanType::SmoothIntersection
         ) {
-            ui.add(egui::Slider::new(&mut sdf_state.smoothing, 0.01..=1.0).text("Smoothing Radius (k)"));
+            ui.add(
+                egui::Slider::new(&mut sdf_state.smoothing, 0.01..=1.0)
+                    .text("Smoothing Radius (k)"),
+            );
         }
 
         let target_node_id = sel_id.or_else(|| {
@@ -232,9 +318,11 @@ pub fn draw_sdf_panel(
                 let prim = sdf_state.build_primitive();
                 let op = sdf_state.build_boolean_op();
                 let config = sdf_state.build_config();
-                let mut cmd = ApplySdfBooleanCommand::new(target, prim, Transform::IDENTITY, op, config);
+                let mut cmd =
+                    ApplySdfBooleanCommand::new(target, prim, Transform::IDENTITY, op, config);
                 if cmd.execute(&mut state.scene).is_ok() {
-                    sdf_state.status_message = Some("Applied SDF CSG Boolean successfully".to_string());
+                    sdf_state.status_message =
+                        Some("Applied SDF CSG Boolean successfully".to_string());
                 }
             }
         } else {
@@ -247,7 +335,10 @@ pub fn draw_sdf_panel(
     // 3. Dual Contouring Settings
     ui.collapsing("3. Dual Contouring Settings", |ui| {
         ui.add(egui::Slider::new(&mut sdf_state.resolution, 8..=64).text("Grid Resolution"));
-        ui.checkbox(&mut sdf_state.sharp_features, "Sharp Feature QEF Solver (Ju et al.)");
+        ui.checkbox(
+            &mut sdf_state.sharp_features,
+            "Sharp Feature QEF Solver (Ju et al.)",
+        );
     });
 
     if let Some(msg) = &sdf_state.status_message {

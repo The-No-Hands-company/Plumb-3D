@@ -86,14 +86,22 @@ pub fn render(state: &mut AppState) {
 
             // Parent connector in world space
             let p_orig = w_parent_tf.transform_point3(mate.first_connector.origin);
-            let p_norm = w_parent_tf.transform_vector3(mate.first_connector.normal).normalize();
-            let p_tan = w_parent_tf.transform_vector3(mate.first_connector.tangent).normalize();
+            let p_norm = w_parent_tf
+                .transform_vector3(mate.first_connector.normal)
+                .normalize();
+            let p_tan = w_parent_tf
+                .transform_vector3(mate.first_connector.tangent)
+                .normalize();
             let p_binorm = p_norm.cross(p_tan).normalize();
 
             // Child connector in world space
             let c_orig = w_child_tf.transform_point3(mate.second_connector.origin);
-            let c_norm = w_child_tf.transform_vector3(mate.second_connector.normal).normalize();
-            let c_tan = w_child_tf.transform_vector3(mate.second_connector.tangent).normalize();
+            let c_norm = w_child_tf
+                .transform_vector3(mate.second_connector.normal)
+                .normalize();
+            let c_tan = w_child_tf
+                .transform_vector3(mate.second_connector.tangent)
+                .normalize();
             let c_binorm = c_norm.cross(c_tan).normalize();
 
             // Draw parent triad
@@ -155,12 +163,7 @@ pub fn render(state: &mut AppState) {
                     MateAlignment::Aligned => "Flush",
                 };
 
-                let badge_label = format!(
-                    "⚡ Mate #{}: {} [{}]",
-                    idx + 1,
-                    mate_name,
-                    align_str
-                );
+                let badge_label = format!("⚡ Mate #{}: {} [{}]", idx + 1, mate_name, align_str);
 
                 let galley = painter.layout_no_wrap(
                     badge_label,
@@ -168,10 +171,8 @@ pub fn render(state: &mut AppState) {
                     egui::Color32::from_rgb(254, 240, 138),
                 );
 
-                let badge_rect = egui::Rect::from_center_size(
-                    mid_pos,
-                    galley.size() + egui::vec2(12.0, 6.0),
-                );
+                let badge_rect =
+                    egui::Rect::from_center_size(mid_pos, galley.size() + egui::vec2(12.0, 6.0));
 
                 painter.rect_filled(
                     badge_rect,
@@ -196,8 +197,12 @@ pub fn render(state: &mut AppState) {
     if state.show_exploded_trails {
         for trail in &state.exploded_trails {
             if let (Some(s_start), Some(s_end)) = (
-                state.camera.world_to_screen(trail.assembled_origin, width, height),
-                state.camera.world_to_screen(trail.exploded_origin, width, height),
+                state
+                    .camera
+                    .world_to_screen(trail.assembled_origin, width, height),
+                state
+                    .camera
+                    .world_to_screen(trail.exploded_origin, width, height),
             ) {
                 let p0 = egui::pos2(s_start.x, s_start.y);
                 let p1 = egui::pos2(s_end.x, s_end.y);
@@ -230,10 +235,8 @@ pub fn render(state: &mut AppState) {
                     egui::Color32::from_rgb(165, 243, 252),
                 );
 
-                let rect = egui::Rect::from_center_size(
-                    mid_pos,
-                    galley.size() + egui::vec2(8.0, 4.0),
-                );
+                let rect =
+                    egui::Rect::from_center_size(mid_pos, galley.size() + egui::vec2(8.0, 4.0));
 
                 painter.rect_filled(
                     rect,
@@ -340,7 +343,15 @@ mod tests {
         assert!((normal.dot(binormal)).abs() < 1e-5);
         assert!((tangent.dot(binormal)).abs() < 1e-5);
 
-        let mate = KinematicMate::new(0, "TestRevolute", 0, conn, 1, conn, MateType::Revolute { limits: None });
+        let mate = KinematicMate::new(
+            0,
+            "TestRevolute",
+            0,
+            conn,
+            1,
+            conn,
+            MateType::Revolute { limits: None },
+        );
         assert_eq!(mate.first_body, 0);
         assert_eq!(mate.second_body, 1);
         assert!(matches!(mate.mate_type, MateType::Revolute { .. }));

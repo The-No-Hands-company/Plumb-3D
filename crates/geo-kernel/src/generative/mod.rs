@@ -17,9 +17,9 @@ pub use simp::{OptimizationStepRecord, SimpOptimizer, TopologyOptimizationReport
 #[cfg(test)]
 mod tests {
     use super::*;
-    use core_math::Vec3;
     use crate::fea::{AppliedLoad, FeaConfig, FeaMaterial, SupportConstraint, TetMesh};
     use crate::primitives::Primitives;
+    use core_math::Vec3;
 
     #[test]
     fn test_spatial_sensitivity_filter() {
@@ -51,7 +51,10 @@ mod tests {
         let fea_config = FeaConfig {
             material: FeaMaterial::structural_steel(),
             supports: vec![SupportConstraint::new_fixed(vec![0, 1, 2, 3])],
-            loads: vec![AppliedLoad::new(Vec3::new(0.0, 0.0, -100.0), vec![4, 5, 6, 7])],
+            loads: vec![AppliedLoad::new(
+                Vec3::new(0.0, 0.0, -100.0),
+                vec![4, 5, 6, 7],
+            )],
             include_gravity: false,
             deformation_scale: 1.0,
         };

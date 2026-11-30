@@ -69,16 +69,14 @@ impl Default for MechanicalUiState {
     }
 }
 
-pub fn draw_mechanical_panel(
-    ui: &mut egui::Ui,
-    state: &mut AppState,
-    _actions: &mut UiActions,
-) {
+pub fn draw_mechanical_panel(ui: &mut egui::Ui, state: &mut AppState, _actions: &mut UiActions) {
     ui.heading("Mechanical Parts & Fasteners");
     ui.label(
-        egui::RichText::new("Parametric ISO/ANSI fasteners, involute gears, and roller chain sprockets.")
-            .small()
-            .weak(),
+        egui::RichText::new(
+            "Parametric ISO/ANSI fasteners, involute gears, and roller chain sprockets.",
+        )
+        .small()
+        .weak(),
     );
     ui.separator();
 
@@ -117,7 +115,11 @@ fn draw_fasteners_section(ui: &mut egui::Ui, state: &mut AppState) {
             })
             .show_ui(ui, |ui| {
                 ui.selectable_value(&mut ftype, FastenerType::HexBolt, "ISO 4014 Hex Bolt");
-                ui.selectable_value(&mut ftype, FastenerType::SocketHeadCap, "ISO 4762 Socket Cap (SHCS)");
+                ui.selectable_value(
+                    &mut ftype,
+                    FastenerType::SocketHeadCap,
+                    "ISO 4762 Socket Cap (SHCS)",
+                );
                 ui.selectable_value(&mut ftype, FastenerType::HexNut, "ISO 4032 Hex Nut");
                 ui.selectable_value(&mut ftype, FastenerType::FlatWasher, "ISO 7089 Flat Washer");
                 ui.selectable_value(&mut ftype, FastenerType::LockWasher, "DIN 127 Lock Washer");
@@ -151,16 +153,31 @@ fn draw_fasteners_section(ui: &mut egui::Ui, state: &mut AppState) {
     if matches!(ftype, FastenerType::HexBolt | FastenerType::SocketHeadCap) {
         ui.horizontal(|ui| {
             ui.label("Shank Length (L):");
-            ui.add(egui::DragValue::new(&mut length).speed(1.0).range(5.0..=300.0).suffix(" mm"));
+            ui.add(
+                egui::DragValue::new(&mut length)
+                    .speed(1.0)
+                    .range(5.0..=300.0)
+                    .suffix(" mm"),
+            );
         });
     }
 
     ui.add_space(4.0);
     ui.group(|ui| {
-        ui.label(egui::RichText::new("Standards Dimensions:").small().strong());
-        ui.label(format!("Nominal Diameter: {:.1} mm", size.nominal_diameter()));
+        ui.label(
+            egui::RichText::new("Standards Dimensions:")
+                .small()
+                .strong(),
+        );
+        ui.label(format!(
+            "Nominal Diameter: {:.1} mm",
+            size.nominal_diameter()
+        ));
         ui.label(format!("Standard Pitch: {:.2} mm", size.pitch()));
-        ui.label(format!("Across Flats (s): {:.1} mm", size.hex_width_flats()));
+        ui.label(format!(
+            "Across Flats (s): {:.1} mm",
+            size.hex_width_flats()
+        ));
     });
 
     ui.add_space(6.0);
@@ -203,22 +220,42 @@ fn draw_gears_section(ui: &mut egui::Ui, state: &mut AppState) {
 
     ui.horizontal(|ui| {
         ui.label("Module (m):");
-        ui.add(egui::DragValue::new(&mut module).speed(0.1).range(0.2..=20.0).suffix(" mm"));
+        ui.add(
+            egui::DragValue::new(&mut module)
+                .speed(0.1)
+                .range(0.2..=20.0)
+                .suffix(" mm"),
+        );
         ui.label("Teeth (Z):");
         ui.add(egui::DragValue::new(&mut teeth).speed(1.0).range(6..=180));
     });
 
     ui.horizontal(|ui| {
         ui.label("Face Width (b):");
-        ui.add(egui::DragValue::new(&mut face_w).speed(0.5).range(2.0..=200.0).suffix(" mm"));
+        ui.add(
+            egui::DragValue::new(&mut face_w)
+                .speed(0.5)
+                .range(2.0..=200.0)
+                .suffix(" mm"),
+        );
         ui.label("Shaft Bore:");
-        ui.add(egui::DragValue::new(&mut bore).speed(0.5).range(0.0..=100.0).suffix(" mm"));
+        ui.add(
+            egui::DragValue::new(&mut bore)
+                .speed(0.5)
+                .range(0.0..=100.0)
+                .suffix(" mm"),
+        );
     });
 
     if gtype == GearType::Helical {
         ui.horizontal(|ui| {
             ui.label("Helix Angle (β):");
-            ui.add(egui::DragValue::new(&mut helix).speed(0.5).range(-45.0..=45.0).suffix("°"));
+            ui.add(
+                egui::DragValue::new(&mut helix)
+                    .speed(0.5)
+                    .range(-45.0..=45.0)
+                    .suffix("°"),
+            );
         });
     }
 
@@ -234,11 +271,21 @@ fn draw_gears_section(ui: &mut egui::Ui, state: &mut AppState) {
 
     ui.add_space(4.0);
     ui.group(|ui| {
-        ui.label(egui::RichText::new("Kinematic Calculations:").small().strong());
+        ui.label(
+            egui::RichText::new("Kinematic Calculations:")
+                .small()
+                .strong(),
+        );
         ui.label(format!("Pitch Diameter: {:.2} mm", params.pitch_diameter()));
-        ui.label(format!("Base Diameter: {:.2} mm", params.base_radius() * 2.0));
+        ui.label(format!(
+            "Base Diameter: {:.2} mm",
+            params.base_radius() * 2.0
+        ));
         ui.label(format!("Tip Diameter: {:.2} mm", params.tip_radius() * 2.0));
-        ui.label(format!("Root Diameter: {:.2} mm", params.root_radius() * 2.0));
+        ui.label(format!(
+            "Root Diameter: {:.2} mm",
+            params.root_radius() * 2.0
+        ));
     });
 
     ui.add_space(6.0);
@@ -280,14 +327,29 @@ fn draw_sprockets_section(ui: &mut egui::Ui, state: &mut AppState) {
         ui.label("Teeth (N):");
         ui.add(egui::DragValue::new(&mut teeth).speed(1.0).range(6..=120));
         ui.label("Shaft Bore:");
-        ui.add(egui::DragValue::new(&mut bore).speed(0.5).range(0.0..=100.0).suffix(" mm"));
+        ui.add(
+            egui::DragValue::new(&mut bore)
+                .speed(0.5)
+                .range(0.0..=100.0)
+                .suffix(" mm"),
+        );
     });
 
     ui.horizontal(|ui| {
         ui.label("Hub Diameter:");
-        ui.add(egui::DragValue::new(&mut hub_d).speed(0.5).range(0.0..=150.0).suffix(" mm"));
+        ui.add(
+            egui::DragValue::new(&mut hub_d)
+                .speed(0.5)
+                .range(0.0..=150.0)
+                .suffix(" mm"),
+        );
         ui.label("Hub Length:");
-        ui.add(egui::DragValue::new(&mut hub_l).speed(0.5).range(0.0..=100.0).suffix(" mm"));
+        ui.add(
+            egui::DragValue::new(&mut hub_l)
+                .speed(0.5)
+                .range(0.0..=100.0)
+                .suffix(" mm"),
+        );
     });
 
     let params = SprocketParams {
@@ -301,10 +363,22 @@ fn draw_sprockets_section(ui: &mut egui::Ui, state: &mut AppState) {
     ui.add_space(4.0);
     ui.group(|ui| {
         ui.label(egui::RichText::new("Sprocket Dimensions:").small().strong());
-        ui.label(format!("Pitch Circle (PCD): {:.2} mm", params.pitch_diameter()));
-        ui.label(format!("Outside Diameter (OD): {:.2} mm", params.outside_diameter()));
-        ui.label(format!("Root Diameter (BD): {:.2} mm", params.root_diameter()));
-        ui.label(format!("Tooth Thickness: {:.1} mm", chain.tooth_thickness()));
+        ui.label(format!(
+            "Pitch Circle (PCD): {:.2} mm",
+            params.pitch_diameter()
+        ));
+        ui.label(format!(
+            "Outside Diameter (OD): {:.2} mm",
+            params.outside_diameter()
+        ));
+        ui.label(format!(
+            "Root Diameter (BD): {:.2} mm",
+            params.root_diameter()
+        ));
+        ui.label(format!(
+            "Tooth Thickness: {:.1} mm",
+            chain.tooth_thickness()
+        ));
     });
 
     ui.add_space(6.0);

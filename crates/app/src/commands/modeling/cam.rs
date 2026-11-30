@@ -6,8 +6,8 @@
 use core_math::Vec3;
 use geo_kernel::{
     generate_3d_surfacing_toolpath, generate_adaptive_roughing_toolpath,
-    generate_drilling_toolpath, generate_facing_toolpath, CamOpSettings, CamOperationType,
-    CncTool, CncToolpath, GCodeConfig, GCodePostProcessor,
+    generate_drilling_toolpath, generate_facing_toolpath, CamOpSettings, CamOperationType, CncTool,
+    CncToolpath, GCodeConfig, GCodePostProcessor,
 };
 use graph_engine::{Command, NodeData, NodeId, SceneGraph};
 
@@ -81,7 +81,10 @@ impl Command for GenerateToolpathCommand {
                 let mut hole_centers: Vec<Vec3> = Vec::new();
                 for (_, v) in &base_mesh.vertices {
                     if (v.position.z - aabb.max.z).abs() < 1e-2 {
-                        if !hole_centers.iter().any(|h| (h.x - v.position.x).hypot(h.y - v.position.y) < 2.0) {
+                        if !hole_centers
+                            .iter()
+                            .any(|h| (h.x - v.position.x).hypot(h.y - v.position.y) < 2.0)
+                        {
                             hole_centers.push(v.position);
                         }
                     }

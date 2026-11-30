@@ -63,7 +63,10 @@ pub fn draw_differential_panel(
         .unwrap_or(false);
 
     if !has_mesh {
-        ui.label(egui::RichText::new("Select a polygonal mesh node to apply differential operators.").italics());
+        ui.label(
+            egui::RichText::new("Select a polygonal mesh node to apply differential operators.")
+                .italics(),
+        );
         return;
     }
 
@@ -134,9 +137,11 @@ pub fn draw_differential_panel(
     ui.group(|ui| {
         ui.label(egui::RichText::new("Mean Curvature Flow Smoothing").strong());
         ui.label(
-            egui::RichText::new("Attenuates surface noise via discrete Laplace-Beltrami mean curvature normals.")
-                .small()
-                .weak(),
+            egui::RichText::new(
+                "Attenuates surface noise via discrete Laplace-Beltrami mean curvature normals.",
+            )
+            .small()
+            .weak(),
         );
         ui.add_space(4.0);
 
@@ -161,7 +166,8 @@ pub fn draw_differential_panel(
             );
             match cmd.execute(state) {
                 Ok(_) => {
-                    d_state.status_message = Some("Applied Mean Curvature Flow smoothing!".to_string());
+                    d_state.status_message =
+                        Some("Applied Mean Curvature Flow smoothing!".to_string());
                 }
                 Err(err) => {
                     d_state.status_message = Some(format!("Smoothing error: {}", err));
@@ -182,8 +188,13 @@ pub fn draw_differential_panel(
         );
         ui.add_space(4.0);
 
-        if ui.button("Solve Harmonic Field (Pole A -> Pole B)").clicked() {
-            if let Some(NodeData::Mesh { base_mesh, .. }) = state.scene.nodes.get_mut(node_id).map(|n| &mut n.data) {
+        if ui
+            .button("Solve Harmonic Field (Pole A -> Pole B)")
+            .clicked()
+        {
+            if let Some(NodeData::Mesh { base_mesh, .. }) =
+                state.scene.nodes.get_mut(node_id).map(|n| &mut n.data)
+            {
                 if let Ok(weights) = CotangentWeights::build(base_mesh) {
                     let mut pole_a = weights.idx_to_key[0];
                     let mut pole_b = weights.idx_to_key[0];
@@ -210,7 +221,8 @@ pub fn draw_differential_panel(
                                 }
                             }
                             base_mesh.update_normals();
-                            d_state.status_message = Some("Harmonic scalar field computed and visualized!".to_string());
+                            d_state.status_message =
+                                Some("Harmonic scalar field computed and visualized!".to_string());
                         }
                         Err(err) => {
                             d_state.status_message = Some(format!("Harmonic solve error: {}", err));

@@ -134,14 +134,13 @@ pub fn draw_gaussian_panel(
             .clicked()
         {
             if let Some(target) = sel_id {
-                let mut cmd = SynthesizeGaussianFromMeshCommand::new(
-                    target,
-                    g_state.synthesis_radius,
-                );
+                let mut cmd =
+                    SynthesizeGaussianFromMeshCommand::new(target, g_state.synthesis_radius);
                 if let Err(e) = cmd.execute(state) {
                     g_state.status_message = Some(format!("Error: {e}"));
                 } else {
-                    g_state.status_message = Some("Synthesized Gaussian cloud from mesh".to_string());
+                    g_state.status_message =
+                        Some("Synthesized Gaussian cloud from mesh".to_string());
                 }
             }
         }

@@ -6,7 +6,12 @@ pub struct HalfFaceBuilder;
 
 impl HalfFaceBuilder {
     /// Constructs a single 4-node tetrahedral 3D volumetric cell
-    pub fn create_tetrahedron(p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3) -> (HalfFaceMesh, CellHandle) {
+    pub fn create_tetrahedron(
+        p0: Vec3,
+        p1: Vec3,
+        p2: Vec3,
+        p3: Vec3,
+    ) -> (HalfFaceMesh, CellHandle) {
         let mut mesh = HalfFaceMesh::new();
 
         let v0 = mesh.add_vertex(p0);
@@ -87,11 +92,11 @@ impl HalfFaceBuilder {
         // 12 vertices: left cube (-1 to 0), right cube (0 to 1)
         let v0 = mesh.add_vertex(Vec3::new(-1.0, -0.5, -0.5));
         let v1 = mesh.add_vertex(Vec3::new(0.0, -0.5, -0.5)); // shared
-        let v2 = mesh.add_vertex(Vec3::new(0.0, 0.5, -0.5));  // shared
+        let v2 = mesh.add_vertex(Vec3::new(0.0, 0.5, -0.5)); // shared
         let v3 = mesh.add_vertex(Vec3::new(-1.0, 0.5, -0.5));
         let v4 = mesh.add_vertex(Vec3::new(-1.0, -0.5, 0.5));
-        let v5 = mesh.add_vertex(Vec3::new(0.0, -0.5, 0.5));  // shared
-        let v6 = mesh.add_vertex(Vec3::new(0.0, 0.5, 0.5));   // shared
+        let v5 = mesh.add_vertex(Vec3::new(0.0, -0.5, 0.5)); // shared
+        let v6 = mesh.add_vertex(Vec3::new(0.0, 0.5, 0.5)); // shared
         let v7 = mesh.add_vertex(Vec3::new(-1.0, 0.5, 0.5));
 
         // Right cube unique vertices

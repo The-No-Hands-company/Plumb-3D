@@ -14,15 +14,15 @@ pub use operation::{CamOpSettings, CamOperationType};
 pub use tool::{CncTool, CncToolType};
 pub use toolpath::{
     generate_3d_surfacing_toolpath, generate_adaptive_roughing_toolpath,
-    generate_drilling_toolpath, generate_facing_toolpath, CncMotionType,
-    CncToolpath, CncToolpathPoint,
+    generate_drilling_toolpath, generate_facing_toolpath, CncMotionType, CncToolpath,
+    CncToolpathPoint,
 };
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use core_math::Vec3;
     use crate::primitives::Primitives;
+    use core_math::Vec3;
 
     #[test]
     fn test_cnc_tool_speeds_and_feeds() {

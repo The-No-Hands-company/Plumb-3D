@@ -29,8 +29,8 @@ impl DraftClassification {
     /// Associated false-color heatmap RGB tuple [r, g, b]
     pub fn color_rgb(&self) -> [f32; 3] {
         match self {
-            Self::PositiveDraft => [0.15, 0.85, 0.25],       // Bright Green
-            Self::ZeroDraftWarning => [0.95, 0.85, 0.15],    // Warning Yellow
+            Self::PositiveDraft => [0.15, 0.85, 0.25], // Bright Green
+            Self::ZeroDraftWarning => [0.95, 0.85, 0.15], // Warning Yellow
             Self::UndercutNegativeDraft => [0.90, 0.15, 0.15], // Alert Red
         }
     }

@@ -4,12 +4,12 @@
 //! the draw direction: (n1 . d_pull) * (n2 . d_pull) <= 0.
 //! Stitches silhouette edges into closed 3D parting loops.
 
-use std::collections::{HashMap, HashSet};
 use core_math::Vec3;
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 
-use crate::mesh::{EdgeKey, Mesh, VertexKey};
 use super::config::MoldToolingConfig;
+use crate::mesh::{EdgeKey, Mesh, VertexKey};
 
 /// A continuous 3D loop of vertices forming a mold parting boundary
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -129,9 +129,9 @@ pub fn extract_parting_lines(mesh: &Mesh, config: &MoldToolingConfig) -> Parting
         let mut is_closed = false;
 
         loop {
-            let next_cand = adj.get(&curr_v).and_then(|neighbors| {
-                neighbors.iter().find(|(_, ek)| !visited_edges.contains(ek))
-            });
+            let next_cand = adj
+                .get(&curr_v)
+                .and_then(|neighbors| neighbors.iter().find(|(_, ek)| !visited_edges.contains(ek)));
 
             if let Some(&(next_v, next_ek)) = next_cand {
                 visited_edges.insert(next_ek);

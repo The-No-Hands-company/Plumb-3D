@@ -4,8 +4,8 @@
 //! for packing hierarchical sparse VDB trees into contiguous, 32-byte aligned byte buffers
 //! suitable for direct GPU compute buffers, Vulkan/WGPU shader storage, and zero-copy streaming.
 
-use core_math::Vec3;
 use super::grid::{VdbGrid, VdbGridType, VdbLeafBrick, BRICK_DIM, BRICK_SIZE};
+use core_math::Vec3;
 
 /// Magic number for NanoVDB files ('Nano').
 pub const NANOVDB_MAGIC: u32 = 0x4e616e6f;
@@ -65,8 +65,8 @@ impl NanoGridBuffer {
         // Sort bricks in Morton / Z-curve or lexicographical order for binary search
         bricks.sort_by_key(|b| (b.bx, b.by, b.bz));
 
-        let total_byte_size = (std::mem::size_of::<NanoGridHeader>()
-            + bricks.len() * (12 + BRICK_SIZE * 4)) as u64;
+        let total_byte_size =
+            (std::mem::size_of::<NanoGridHeader>() + bricks.len() * (12 + BRICK_SIZE * 4)) as u64;
 
         let header = NanoGridHeader {
             magic: NANOVDB_MAGIC,
@@ -94,7 +94,10 @@ impl NanoGridBuffer {
         let bz = gz.div_euclid(BRICK_DIM as i32);
 
         // Binary search for matching brick
-        match self.bricks.binary_search_by_key(&(bx, by, bz), |b| (b.bx, b.by, b.bz)) {
+        match self
+            .bricks
+            .binary_search_by_key(&(bx, by, bz), |b| (b.bx, b.by, b.bz))
+        {
             Ok(idx) => {
                 let lx = gx.rem_euclid(BRICK_DIM as i32) as usize;
                 let ly = gy.rem_euclid(BRICK_DIM as i32) as usize;
@@ -250,9 +253,7 @@ impl NanoGridBuffer {
         grid.grid_type = grid_type;
         grid.background_value = self.header.background_value;
         for b in &self.bricks {
-            let brick = VdbLeafBrick {
-                values: b.values,
-            };
+            let brick = VdbLeafBrick { values: b.values };
             grid.bricks.insert((b.bx, b.by, b.bz), brick);
         }
         grid

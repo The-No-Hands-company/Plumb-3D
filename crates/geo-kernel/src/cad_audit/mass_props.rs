@@ -7,8 +7,8 @@
 use core_math::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::mesh::Mesh;
 use super::config::MaterialDensity;
+use crate::mesh::Mesh;
 
 /// Physical Mass Properties and Inertia Tensor of a solid body
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -105,9 +105,15 @@ pub fn compute_mass_properties(mesh: &Mesh, material: MaterialDensity) -> CadMas
             com_accum += tet_centroid * tet_vol;
 
             // Polyhedral simplex integrals for second-order moments
-            let x0 = p0.x; let x1 = p1.x; let x2 = p2.x;
-            let y0 = p0.y; let y1 = p1.y; let y2 = p2.y;
-            let z0 = p0.z; let z1 = p1.z; let z2 = p2.z;
+            let x0 = p0.x;
+            let x1 = p1.x;
+            let x2 = p2.x;
+            let y0 = p0.y;
+            let y1 = p1.y;
+            let y2 = p2.y;
+            let z0 = p0.z;
+            let z1 = p1.z;
+            let z2 = p2.z;
 
             let coeff_diag = tet_vol / 10.0;
             let coeff_cross = tet_vol / 20.0;
@@ -116,9 +122,30 @@ pub fn compute_mass_properties(mesh: &Mesh, material: MaterialDensity) -> CadMas
             int_y2 += coeff_diag * (y0 * y0 + y1 * y1 + y2 * y2 + y0 * y1 + y1 * y2 + y2 * y0);
             int_z2 += coeff_diag * (z0 * z0 + z1 * z1 + z2 * z2 + z0 * z1 + z1 * z2 + z2 * z0);
 
-            int_xy += coeff_cross * (2.0 * (x0 * y0 + x1 * y1 + x2 * y2) + x0 * y1 + x1 * y0 + x1 * y2 + x2 * y1 + x2 * y0 + x0 * y2);
-            int_xz += coeff_cross * (2.0 * (x0 * z0 + x1 * z1 + x2 * z2) + x0 * z1 + x1 * z0 + x1 * z2 + x2 * z1 + x2 * z0 + x0 * z2);
-            int_yz += coeff_cross * (2.0 * (y0 * z0 + y1 * z1 + y2 * z2) + y0 * z1 + y1 * z0 + y1 * z2 + y2 * z1 + y2 * z0 + y0 * z2);
+            int_xy += coeff_cross
+                * (2.0 * (x0 * y0 + x1 * y1 + x2 * y2)
+                    + x0 * y1
+                    + x1 * y0
+                    + x1 * y2
+                    + x2 * y1
+                    + x2 * y0
+                    + x0 * y2);
+            int_xz += coeff_cross
+                * (2.0 * (x0 * z0 + x1 * z1 + x2 * z2)
+                    + x0 * z1
+                    + x1 * z0
+                    + x1 * z2
+                    + x2 * z1
+                    + x2 * z0
+                    + x0 * z2);
+            int_yz += coeff_cross
+                * (2.0 * (y0 * z0 + y1 * z1 + y2 * z2)
+                    + y0 * z1
+                    + y1 * z0
+                    + y1 * z2
+                    + y2 * z1
+                    + y2 * z0
+                    + y0 * z2);
         }
     }
 
@@ -188,7 +215,8 @@ fn diagonalize_inertia(
     // lambda^3 - I1 * lambda^2 + I2 * lambda - I3 = 0
     let inv1 = ixx + iyy + izz;
     let inv2 = ixx * iyy + iyy * izz + izz * ixx - ixy * ixy - ixz * ixz - iyz * iyz;
-    let inv3 = ixx * (iyy * izz - iyz * iyz) - ixy * (ixy * izz - ixz * iyz) + ixz * (ixy * iyz - ixz * iyy);
+    let inv3 = ixx * (iyy * izz - iyz * iyz) - ixy * (ixy * izz - ixz * iyz)
+        + ixz * (ixy * iyz - ixz * iyy);
 
     // Cardano formula for real roots of depressed cubic
     let p = inv1 * inv1 / 3.0 - inv2;

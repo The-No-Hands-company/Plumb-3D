@@ -25,11 +25,23 @@ impl MobilityClassification {
     pub fn display_summary(&self) -> String {
         match *self {
             Self::Mechanism { degrees_of_freedom } => {
-                format!("Movable Mechanism ({} Degree{} of Freedom)", degrees_of_freedom, if degrees_of_freedom == 1 { "" } else { "s" })
+                format!(
+                    "Movable Mechanism ({} Degree{} of Freedom)",
+                    degrees_of_freedom,
+                    if degrees_of_freedom == 1 { "" } else { "s" }
+                )
             }
-            Self::IsostaticStructure => "Statically Determinate Structure (0 DOFs, Exactly Constrained)".into(),
-            Self::OverConstrained { redundant_constraints } => {
-                format!("Over-Constrained Assembly ({} Redundant Constraint{})", redundant_constraints, if redundant_constraints == 1 { "" } else { "s" })
+            Self::IsostaticStructure => {
+                "Statically Determinate Structure (0 DOFs, Exactly Constrained)".into()
+            }
+            Self::OverConstrained {
+                redundant_constraints,
+            } => {
+                format!(
+                    "Over-Constrained Assembly ({} Redundant Constraint{})",
+                    redundant_constraints,
+                    if redundant_constraints == 1 { "" } else { "s" }
+                )
             }
         }
     }
@@ -87,7 +99,9 @@ pub fn analyze_assembly_mobility(solver: &AssemblySolver) -> AssemblyMobilityRep
     }
 
     if n_g == 0 {
-        diagnostics.push("NOTICE: No grounded anchor component in assembly (free-floating mechanism).".into());
+        diagnostics.push(
+            "NOTICE: No grounded anchor component in assembly (free-floating mechanism).".into(),
+        );
     }
 
     // Sum of constraint equations imposed by active kinematic joints:
@@ -120,13 +134,25 @@ pub fn analyze_assembly_mobility(solver: &AssemblySolver) -> AssemblyMobilityRep
     // Build per-body status breakdown
     let mut body_statuses = Vec::new();
     for body in &solver.bodies {
-        let total = if body.is_grounded { 0 } else { body.translation_dof + body.rotation_dof };
+        let total = if body.is_grounded {
+            0
+        } else {
+            body.translation_dof + body.rotation_dof
+        };
         body_statuses.push(BodyKinematicStatus {
             body_id: body.id,
             name: body.name.clone(),
             is_grounded: body.is_grounded,
-            translation_dof: if body.is_grounded { 0 } else { body.translation_dof },
-            rotation_dof: if body.is_grounded { 0 } else { body.rotation_dof },
+            translation_dof: if body.is_grounded {
+                0
+            } else {
+                body.translation_dof
+            },
+            rotation_dof: if body.is_grounded {
+                0
+            } else {
+                body.rotation_dof
+            },
             total_dof: total,
         });
     }
@@ -139,9 +165,14 @@ pub fn analyze_assembly_mobility(solver: &AssemblySolver) -> AssemblyMobilityRep
             ));
         }
         MobilityClassification::IsostaticStructure => {
-            diagnostics.push("Assembly is statically determinate (0 DOFs). No internal movement possible.".into());
+            diagnostics.push(
+                "Assembly is statically determinate (0 DOFs). No internal movement possible."
+                    .into(),
+            );
         }
-        MobilityClassification::OverConstrained { redundant_constraints } => {
+        MobilityClassification::OverConstrained {
+            redundant_constraints,
+        } => {
             diagnostics.push(format!(
                 "WARNING: Assembly is over-constrained with {} redundant constraint(s). May cause mechanical binding.",
                 redundant_constraints
@@ -163,9 +194,9 @@ pub fn analyze_assembly_mobility(solver: &AssemblySolver) -> AssemblyMobilityRep
 #[cfg(test)]
 mod tests {
     use super::*;
-    use core_math::{Transform, Vec3};
     use crate::assembly::mate::{MateConnector, MateType};
     use crate::assembly::solver::AssemblyBody;
+    use core_math::{Transform, Vec3};
 
     #[test]
     fn test_isostatic_fixed_bracket() {
@@ -175,11 +206,22 @@ mod tests {
 
         let conn0 = MateConnector::new(Vec3::ZERO, Vec3::Z, Vec3::X);
         let conn1 = MateConnector::new(Vec3::ZERO, Vec3::Z, Vec3::X);
-        solver.add_mate(KinematicMate::new(0, "FixedMate", 0, conn0, 1, conn1, MateType::Fixed));
+        solver.add_mate(KinematicMate::new(
+            0,
+            "FixedMate",
+            0,
+            conn0,
+            1,
+            conn1,
+            MateType::Fixed,
+        ));
 
         let report = analyze_assembly_mobility(&solver);
         assert_eq!(report.calculated_mobility, 0);
-        assert_eq!(report.classification, MobilityClassification::IsostaticStructure);
+        assert_eq!(
+            report.classification,
+            MobilityClassification::IsostaticStructure
+        );
     }
 
     #[test]
@@ -190,11 +232,24 @@ mod tests {
 
         let conn0 = MateConnector::new(Vec3::ZERO, Vec3::Z, Vec3::X);
         let conn1 = MateConnector::new(Vec3::ZERO, Vec3::Z, Vec3::X);
-        solver.add_mate(KinematicMate::new(0, "Hinge", 0, conn0, 1, conn1, MateType::Revolute { limits: None }));
+        solver.add_mate(KinematicMate::new(
+            0,
+            "Hinge",
+            0,
+            conn0,
+            1,
+            conn1,
+            MateType::Revolute { limits: None },
+        ));
 
         let report = analyze_assembly_mobility(&solver);
         assert_eq!(report.calculated_mobility, 1);
-        assert_eq!(report.classification, MobilityClassification::Mechanism { degrees_of_freedom: 1 });
+        assert_eq!(
+            report.classification,
+            MobilityClassification::Mechanism {
+                degrees_of_freedom: 1
+            }
+        );
     }
 
     #[test]
@@ -206,11 +261,32 @@ mod tests {
         let conn0 = MateConnector::new(Vec3::ZERO, Vec3::Z, Vec3::X);
         let conn1 = MateConnector::new(Vec3::ZERO, Vec3::Z, Vec3::X);
         // Two fixed mates on the same body pair = 6 redundant constraints
-        solver.add_mate(KinematicMate::new(0, "Fixed1", 0, conn0, 1, conn1, MateType::Fixed));
-        solver.add_mate(KinematicMate::new(1, "Fixed2", 0, conn0, 1, conn1, MateType::Fixed));
+        solver.add_mate(KinematicMate::new(
+            0,
+            "Fixed1",
+            0,
+            conn0,
+            1,
+            conn1,
+            MateType::Fixed,
+        ));
+        solver.add_mate(KinematicMate::new(
+            1,
+            "Fixed2",
+            0,
+            conn0,
+            1,
+            conn1,
+            MateType::Fixed,
+        ));
 
         let report = analyze_assembly_mobility(&solver);
         assert_eq!(report.calculated_mobility, -6);
-        assert_eq!(report.classification, MobilityClassification::OverConstrained { redundant_constraints: 6 });
+        assert_eq!(
+            report.classification,
+            MobilityClassification::OverConstrained {
+                redundant_constraints: 6
+            }
+        );
     }
 }

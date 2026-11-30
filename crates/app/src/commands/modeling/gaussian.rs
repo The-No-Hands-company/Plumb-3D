@@ -36,7 +36,10 @@ impl SynthesizeGaussianFromMeshCommand {
         };
 
         let new_cloud = GaussianCloud::from_mesh(&base_mesh, self.default_splat_radius);
-        self.previous_cloud = state.active_gaussian_cloud.as_ref().map(|c| c.cloud.clone());
+        self.previous_cloud = state
+            .active_gaussian_cloud
+            .as_ref()
+            .map(|c| c.cloud.clone());
 
         let mut gpu_cloud = GpuGaussianCloud::new(&state.renderer.device, new_cloud);
         gpu_cloud.upload(&state.renderer.device, &state.renderer.queue);
@@ -78,7 +81,10 @@ impl ImportGaussianPlyCommand {
 
     pub fn execute(&mut self, state: &mut AppState) -> Result<(), String> {
         let cloud = GaussianCloud::from_ply(&self.ply_text)?;
-        self.previous_cloud = state.active_gaussian_cloud.as_ref().map(|c| c.cloud.clone());
+        self.previous_cloud = state
+            .active_gaussian_cloud
+            .as_ref()
+            .map(|c| c.cloud.clone());
 
         let mut gpu_cloud = GpuGaussianCloud::new(&state.renderer.device, cloud);
         gpu_cloud.upload(&state.renderer.device, &state.renderer.queue);
@@ -117,7 +123,10 @@ impl ClearGaussianCloudCommand {
     }
 
     pub fn execute(&mut self, state: &mut AppState) -> Result<(), String> {
-        self.previous_cloud = state.active_gaussian_cloud.as_ref().map(|c| c.cloud.clone());
+        self.previous_cloud = state
+            .active_gaussian_cloud
+            .as_ref()
+            .map(|c| c.cloud.clone());
         state.active_gaussian_cloud = None;
         Ok(())
     }

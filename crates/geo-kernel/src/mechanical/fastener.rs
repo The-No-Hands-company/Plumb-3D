@@ -216,7 +216,12 @@ impl FastenerBuilder {
         // Shank sidewall quads
         for i in 0..shank_segments {
             let next = (i + 1) % shank_segments;
-            let _ = mesh.add_face(&[v_shank_bot[i], v_shank_top[i], v_shank_top[next], v_shank_bot[next]]);
+            let _ = mesh.add_face(&[
+                v_shank_bot[i],
+                v_shank_top[i],
+                v_shank_top[next],
+                v_shank_bot[next],
+            ]);
         }
 
         // Shank bottom cap
@@ -257,7 +262,12 @@ impl FastenerBuilder {
         // Head sidewalls
         for i in 0..segments {
             let next = (i + 1) % segments;
-            let _ = mesh.add_face(&[v_head_bot[i], v_head_bot[next], v_head_top[next], v_head_top[i]]);
+            let _ = mesh.add_face(&[
+                v_head_bot[i],
+                v_head_bot[next],
+                v_head_top[next],
+                v_head_top[i],
+            ]);
         }
 
         // Head top cap
@@ -276,7 +286,12 @@ impl FastenerBuilder {
 
         for i in 0..segments {
             let next = (i + 1) % segments;
-            let _ = mesh.add_face(&[v_shank_bot[i], v_shank_top[i], v_shank_top[next], v_shank_bot[next]]);
+            let _ = mesh.add_face(&[
+                v_shank_bot[i],
+                v_shank_top[i],
+                v_shank_top[next],
+                v_shank_bot[next],
+            ]);
         }
 
         // Shank bottom cap
@@ -307,8 +322,16 @@ impl FastenerBuilder {
         let mut v_out_top = Vec::new();
         for i in 0..sides {
             let angle = (i as f32 * 60.0).to_radians();
-            v_out_bot.push(mesh.add_vertex(Vec3::new(r_outer * angle.cos(), r_outer * angle.sin(), 0.0)));
-            v_out_top.push(mesh.add_vertex(Vec3::new(r_outer * angle.cos(), r_outer * angle.sin(), m)));
+            v_out_bot.push(mesh.add_vertex(Vec3::new(
+                r_outer * angle.cos(),
+                r_outer * angle.sin(),
+                0.0,
+            )));
+            v_out_top.push(mesh.add_vertex(Vec3::new(
+                r_outer * angle.cos(),
+                r_outer * angle.sin(),
+                m,
+            )));
         }
 
         for i in 0..sides {
@@ -321,8 +344,16 @@ impl FastenerBuilder {
         let mut v_in_top = Vec::new();
         for i in 0..inner_sides {
             let angle = (i as f32 / inner_sides as f32) * 2.0 * PI;
-            v_in_bot.push(mesh.add_vertex(Vec3::new(r_inner * angle.cos(), r_inner * angle.sin(), 0.0)));
-            v_in_top.push(mesh.add_vertex(Vec3::new(r_inner * angle.cos(), r_inner * angle.sin(), m)));
+            v_in_bot.push(mesh.add_vertex(Vec3::new(
+                r_inner * angle.cos(),
+                r_inner * angle.sin(),
+                0.0,
+            )));
+            v_in_top.push(mesh.add_vertex(Vec3::new(
+                r_inner * angle.cos(),
+                r_inner * angle.sin(),
+                m,
+            )));
         }
 
         for i in 0..inner_sides {

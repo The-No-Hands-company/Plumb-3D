@@ -3,12 +3,12 @@
 //! Evaluates the draft angle of each surface polygon relative to the mold draw vector:
 //! theta = asin(dot(n, d_pull)). Classifies faces into Positive Draft, Zero Draft, and Undercuts.
 
-use std::f32::consts::PI;
 use core_math::Vec3;
 use serde::{Deserialize, Serialize};
+use std::f32::consts::PI;
 
-use crate::mesh::{FaceKey, Mesh};
 use super::config::{DraftClassification, MoldToolingConfig};
+use crate::mesh::{FaceKey, Mesh};
 
 /// Individual face draft angle evaluation result
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -3,12 +3,29 @@ use core_math::{vec3, Vec3};
 /// Geometric primitives with exact signed distance fields f(p) <= 0
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SdfPrimitive {
-    Sphere { radius: f32 },
-    BoxExact { half_extents: Vec3 },
-    Cylinder { radius: f32, half_height: f32 },
-    Torus { major_radius: f32, minor_radius: f32 },
-    Capsule { a: Vec3, b: Vec3, radius: f32 },
-    Plane { normal: Vec3, offset: f32 },
+    Sphere {
+        radius: f32,
+    },
+    BoxExact {
+        half_extents: Vec3,
+    },
+    Cylinder {
+        radius: f32,
+        half_height: f32,
+    },
+    Torus {
+        major_radius: f32,
+        minor_radius: f32,
+    },
+    Capsule {
+        a: Vec3,
+        b: Vec3,
+        radius: f32,
+    },
+    Plane {
+        normal: Vec3,
+        offset: f32,
+    },
 }
 
 impl Default for SdfPrimitive {
@@ -31,7 +48,10 @@ impl SdfPrimitive {
                 outside + inside
             }
 
-            Self::Cylinder { radius, half_height } => {
+            Self::Cylinder {
+                radius,
+                half_height,
+            } => {
                 let d_r = vec3(p.x, 0.0, p.z).length() - radius;
                 let d_y = p.y.abs() - half_height;
                 let outside = vec3(d_r.max(0.0), d_y.max(0.0), 0.0).length();
@@ -39,7 +59,10 @@ impl SdfPrimitive {
                 outside + inside
             }
 
-            Self::Torus { major_radius, minor_radius } => {
+            Self::Torus {
+                major_radius,
+                minor_radius,
+            } => {
                 let q_x = vec3(p.x, 0.0, p.z).length() - major_radius;
                 let q_y = p.y;
                 (q_x * q_x + q_y * q_y).sqrt() - minor_radius

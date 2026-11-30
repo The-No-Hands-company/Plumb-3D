@@ -3,9 +3,9 @@
 //! Provides topological dependency evaluation, circular reference cycle detection,
 //! multi-variant configuration tables, and bidirectional CSV/TSV table import/export.
 
-use std::collections::{HashMap, HashSet, VecDeque};
 use super::lexer::UnitType;
 use super::parser::{Expr, Parser};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 /// A single parametric dimension variable definition.
 #[derive(Debug, Clone, PartialEq)]
@@ -265,7 +265,11 @@ impl DesignTable {
     /// Large,100.0,80.0,3.0
     /// ```
     pub fn from_csv(csv_text: &str) -> Result<Self, String> {
-        let lines: Vec<&str> = csv_text.lines().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
+        let lines: Vec<&str> = csv_text
+            .lines()
+            .map(|l| l.trim())
+            .filter(|l| !l.is_empty())
+            .collect();
         if lines.is_empty() {
             return Err("CSV text is empty".to_string());
         }
@@ -292,7 +296,9 @@ impl DesignTable {
 
             let mut config = DesignConfiguration::new(cells[0]);
             for (col_idx, val) in cells[1..].iter().enumerate() {
-                config.values.insert(param_names[col_idx].clone(), val.to_string());
+                config
+                    .values
+                    .insert(param_names[col_idx].clone(), val.to_string());
             }
             configs.push(config);
         }

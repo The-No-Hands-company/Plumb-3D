@@ -4,7 +4,8 @@ use crate::camera::ViewportCamera;
 use crate::renderer::{ModelUniform, ViewportRenderer};
 use core_math::Mat4;
 use geo_kernel::{
-    FrustumPlanes, Meshlet, MeshletClusterMesh, MeshletCuller, MeshletDag, MeshletDagCut, RenderMesh,
+    FrustumPlanes, Meshlet, MeshletClusterMesh, MeshletCuller, MeshletDag, MeshletDagCut,
+    RenderMesh,
 };
 use wgpu::util::DeviceExt;
 
@@ -181,10 +182,7 @@ impl GpuMeshletMesh {
 
 impl ViewportRenderer {
     /// Creates a MeshletPipeline configured for this renderer's device and layouts
-    pub fn create_meshlet_pipeline(
-        &self,
-        surface_format: wgpu::TextureFormat,
-    ) -> MeshletPipeline {
+    pub fn create_meshlet_pipeline(&self, surface_format: wgpu::TextureFormat) -> MeshletPipeline {
         let vertex_layout = crate::pipeline::create_vertex_layout();
         MeshletPipeline::new(
             &self.device,
@@ -325,7 +323,10 @@ impl ViewportRenderer {
 
             for &cluster_idx in &visible_clusters {
                 let desc = &gpu_meshlet.descriptors[cluster_idx];
-                let lod_level = *gpu_meshlet.cluster_lod_levels.get(cluster_idx).unwrap_or(&0);
+                let lod_level = *gpu_meshlet
+                    .cluster_lod_levels
+                    .get(cluster_idx)
+                    .unwrap_or(&0);
                 let (_params_buf, params_bg) = meshlet_pipeline.create_params_bind_group(
                     &self.device,
                     desc.cluster_id,
@@ -343,7 +344,9 @@ impl ViewportRenderer {
         self.queue.submit(std::iter::once(encoder.finish()));
 
         let tri_reduction = if gpu_meshlet.total_triangles > 0 {
-            let saved = gpu_meshlet.total_triangles.saturating_sub(visible_triangles);
+            let saved = gpu_meshlet
+                .total_triangles
+                .saturating_sub(visible_triangles);
             (saved as f32 / gpu_meshlet.total_triangles as f32) * 100.0
         } else {
             0.0
@@ -358,7 +361,12 @@ impl ViewportRenderer {
             active_triangles: visible_triangles,
             base_triangles: gpu_meshlet.total_triangles,
             triangle_reduction_rate: tri_reduction,
-            active_dag_levels: gpu_meshlet.cluster_lod_levels.iter().max().map(|&m| m as usize + 1).unwrap_or(1),
+            active_dag_levels: gpu_meshlet
+                .cluster_lod_levels
+                .iter()
+                .max()
+                .map(|&m| m as usize + 1)
+                .unwrap_or(1),
         }
     }
 }

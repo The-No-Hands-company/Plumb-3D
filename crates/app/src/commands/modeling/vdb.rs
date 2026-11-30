@@ -1,9 +1,7 @@
 //! Volumetric OpenVDB CSG Boolean & Level Set Remesh Commands.
 
 use crate::state::AppState;
-use geo_kernel::{
-    mesh_to_level_set, vdb_csg_boolean, LevelSetConfig, Mesh, VdbBooleanOp,
-};
+use geo_kernel::{mesh_to_level_set, vdb_csg_boolean, LevelSetConfig, Mesh, VdbBooleanOp};
 use graph_engine::{NodeData, NodeId};
 
 /// Command that executes a robust volumetric CSG Boolean between two meshes using sparse OpenVDB level sets.

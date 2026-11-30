@@ -67,7 +67,11 @@ pub fn draw_volumetrics_panel(ui: &mut Ui, state: &mut AppState) {
 
         ui.horizontal(|ui| {
             ui.label("CSG Operation:");
-            ui.selectable_value(&mut v_state.csg_op, VdbBooleanOp::SmoothUnion, "Smooth Union");
+            ui.selectable_value(
+                &mut v_state.csg_op,
+                VdbBooleanOp::SmoothUnion,
+                "Smooth Union",
+            );
             ui.selectable_value(&mut v_state.csg_op, VdbBooleanOp::Union, "Union");
             ui.selectable_value(&mut v_state.csg_op, VdbBooleanOp::Difference, "Diff");
             ui.selectable_value(&mut v_state.csg_op, VdbBooleanOp::Intersection, "Intersect");
@@ -88,7 +92,9 @@ pub fn draw_volumetrics_panel(ui: &mut Ui, state: &mut AppState) {
         ui.horizontal(|ui| {
             if ui
                 .add_enabled(has_mesh, egui::Button::new("Execute Volumetric Remesh"))
-                .on_hover_text("Converts active mesh to sparse level set and reconstructs manifold isosurface")
+                .on_hover_text(
+                    "Converts active mesh to sparse level set and reconstructs manifold isosurface",
+                )
                 .clicked()
             {
                 if let Some(target) = sel_id {
@@ -96,7 +102,8 @@ pub fn draw_volumetrics_panel(ui: &mut Ui, state: &mut AppState) {
                     if let Err(e) = cmd.execute(state) {
                         v_state.status_message = Some(format!("Remesh failed: {e}"));
                     } else {
-                        v_state.status_message = Some("Level set remesh completed successfully".to_string());
+                        v_state.status_message =
+                            Some("Level set remesh completed successfully".to_string());
                     }
                 }
             }
@@ -124,7 +131,10 @@ pub fn draw_volumetrics_panel(ui: &mut Ui, state: &mut AppState) {
                         ui.separator();
                         ui.label(format!("Voxels: {}", nano.header.brick_count * 512));
                         ui.separator();
-                        ui.label(format!("Size: {:.1} KB", nano.header.total_byte_size as f32 / 1024.0));
+                        ui.label(format!(
+                            "Size: {:.1} KB",
+                            nano.header.total_byte_size as f32 / 1024.0
+                        ));
                     });
 
                     ui.add_space(4.0);
@@ -181,7 +191,8 @@ pub fn draw_volumetrics_panel(ui: &mut Ui, state: &mut AppState) {
                 let active_bricks = grid.active_brick_count();
                 let iso_mesh = grid.extract_isosurface(state.vdb_iso_level);
 
-                let node = SceneNode::new_mesh("CumulusCloud_Volume", Transform::IDENTITY, iso_mesh);
+                let node =
+                    SceneNode::new_mesh("CumulusCloud_Volume", Transform::IDENTITY, iso_mesh);
                 let id = state.scene.add_node(node);
                 state.selected_node = Some(id);
                 state.sync_gpu_meshes();

@@ -98,7 +98,11 @@ mod tests {
         let sheet = cmd.generated_sheet.as_ref().unwrap();
         assert_eq!(sheet.views.len(), 4);
         assert!(cmd.svg_output.as_ref().unwrap().contains("BEARINGBLOCK"));
-        assert!(cmd.dxf_output.as_ref().unwrap().contains("SECTION\n2\nHEADER"));
+        assert!(cmd
+            .dxf_output
+            .as_ref()
+            .unwrap()
+            .contains("SECTION\n2\nHEADER"));
 
         assert!(cmd.undo(&mut scene).is_ok());
         assert!(cmd.generated_sheet.is_none());

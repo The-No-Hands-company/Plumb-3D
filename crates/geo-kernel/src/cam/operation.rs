@@ -72,11 +72,7 @@ impl CamOpSettings {
     }
 
     /// Default setup for an Adaptive Roughing operation.
-    pub fn adaptive_roughing(
-        stock_top_z: f32,
-        stock_bottom_z: f32,
-        tool_diameter: f32,
-    ) -> Self {
+    pub fn adaptive_roughing(stock_top_z: f32, stock_bottom_z: f32, tool_diameter: f32) -> Self {
         let stepover = (tool_diameter * 0.45).max(0.5);
         Self {
             op_type: CamOperationType::AdaptiveRoughing,

@@ -57,7 +57,10 @@ pub fn draw_cad_tools_menu(state: &mut AppState, _actions: &mut UiActions, ui: &
                 state.show_inspector = true;
                 ui.close_menu();
             }
-            if ui.button("Differential Geometry (Laplace-Beltrami)...").clicked() {
+            if ui
+                .button("Differential Geometry (Laplace-Beltrami)...")
+                .clicked()
+            {
                 state.inspector_tab = InspectorTab::Differential;
                 state.show_inspector = true;
                 ui.close_menu();
@@ -77,7 +80,10 @@ pub fn draw_cad_tools_menu(state: &mut AppState, _actions: &mut UiActions, ui: &
         ui.separator();
 
         ui.menu_button("Engineering & Quality Audit", |ui| {
-            if ui.button("CAD Quality Audit & Mass Properties...").clicked() {
+            if ui
+                .button("CAD Quality Audit & Mass Properties...")
+                .clicked()
+            {
                 state.inspector_tab = InspectorTab::CadAudit;
                 state.show_inspector = true;
                 ui.close_menu();
@@ -97,12 +103,18 @@ pub fn draw_cad_tools_menu(state: &mut AppState, _actions: &mut UiActions, ui: &
                 state.show_inspector = true;
                 ui.close_menu();
             }
-            if ui.button("Generative Design & Topology Optimization...").clicked() {
+            if ui
+                .button("Generative Design & Topology Optimization...")
+                .clicked()
+            {
                 state.inspector_tab = InspectorTab::Generative;
                 state.show_inspector = true;
                 ui.close_menu();
             }
-            if ui.button("Parametric Design Table & Variables...").clicked() {
+            if ui
+                .button("Parametric Design Table & Variables...")
+                .clicked()
+            {
                 state.inspector_tab = InspectorTab::DesignTable;
                 state.show_inspector = true;
                 ui.close_menu();
@@ -112,11 +124,17 @@ pub fn draw_cad_tools_menu(state: &mut AppState, _actions: &mut UiActions, ui: &
         ui.separator();
 
         if ui.button("Quick CAD Precision Layout").clicked() {
-            crate::ui::workspaces::apply_workspace(state, crate::ui::workspaces::WorkspaceTemplate::CadPrecision);
+            crate::ui::workspaces::apply_workspace(
+                state,
+                crate::ui::workspaces::WorkspaceTemplate::CadPrecision,
+            );
             ui.close_menu();
         }
         if ui.button("Quick Hard-Surface Modeling Layout").clicked() {
-            crate::ui::workspaces::apply_workspace(state, crate::ui::workspaces::WorkspaceTemplate::HardSurface);
+            crate::ui::workspaces::apply_workspace(
+                state,
+                crate::ui::workspaces::WorkspaceTemplate::HardSurface,
+            );
             ui.close_menu();
         }
     });

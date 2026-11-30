@@ -38,8 +38,8 @@ pub struct SurfaceCurvatureSample {
 pub enum CurvatureColorMap {
     #[default]
     Spectral, // Blue (negative/hyperbolic) -> Green (zero/planar) -> Red (positive/elliptic)
-    Zebra,    // High-contrast alternating bands
-    Heat,     // Black -> Orange -> White
+    Zebra, // High-contrast alternating bands
+    Heat,  // Black -> Orange -> White
 }
 
 impl SurfaceCurvatureSample {
@@ -84,8 +84,16 @@ impl Mesh {
             if let Some(he0) = self.half_edges.get(edge.half_edge) {
                 let v0 = he0.origin;
                 let v1 = he0.target;
-                let p0 = self.vertices.get(v0).map(|v| v.position).unwrap_or(Vec3::ZERO);
-                let p1 = self.vertices.get(v1).map(|v| v.position).unwrap_or(Vec3::ZERO);
+                let p0 = self
+                    .vertices
+                    .get(v0)
+                    .map(|v| v.position)
+                    .unwrap_or(Vec3::ZERO);
+                let p1 = self
+                    .vertices
+                    .get(v1)
+                    .map(|v| v.position)
+                    .unwrap_or(Vec3::ZERO);
 
                 // G0 check: valid connected vertices
                 let edge_len = (p1 - p0).length();
@@ -243,11 +251,7 @@ impl Mesh {
                     let c1 = curvatures.get(&v1).copied().unwrap_or_default();
                     let avg_mean = (c0.mean + c1.mean) * 0.5;
 
-                    let arb = if dir.x.abs() < 0.9 {
-                        Vec3::X
-                    } else {
-                        Vec3::Y
-                    };
+                    let arb = if dir.x.abs() < 0.9 { Vec3::X } else { Vec3::Y };
                     let normal = dir.cross(arb).normalize();
 
                     let needle_len = avg_mean * scale;

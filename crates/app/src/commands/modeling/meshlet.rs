@@ -38,8 +38,7 @@ impl PartitionMeshletsCommand {
         let cluster_mesh = MeshletBuilder::build_from_mesh(&base_mesh, self.config);
         let render_mesh = base_mesh.to_render_mesh(geo_kernel::ShadingMode::Flat);
 
-        let gpu_meshlet =
-            GpuMeshletMesh::new(&state.renderer.device, &render_mesh, &cluster_mesh);
+        let gpu_meshlet = GpuMeshletMesh::new(&state.renderer.device, &render_mesh, &cluster_mesh);
 
         self.previous_meshlet = state.meshlet_cache.insert(self.target_node, gpu_meshlet);
         state.enable_meshlet_pipeline = true;

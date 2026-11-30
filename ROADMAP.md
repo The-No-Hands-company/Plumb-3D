@@ -21,7 +21,7 @@ This file separates what exists in the repository today from what is planned. De
 | Sheet metal and flat pattern | Implemented | Viewport overlay added in v1.27.9 |
 | Mold draft analysis, core/cavity split | Implemented | Viewport heatmap added in v1.27.7 |
 | FEA (Tet4 linear elasticity, Von Mises) | Partial | Small-model solver; heatmap overlay added in v1.27.11 |
-| CAM toolpaths and G-code post-processing | Partial | 3-axis only |
+| CAM toolpaths and G-code post-processing | Partial | 3-axis only; sketch → extrude → CAM → G-code verified by `cad_pipeline_tests` |
 | Alternative kernels (SDF, Corner-Table, Radial-Edge, Winged-Edge, OpenVDB-style grids, meshlets, half-face cells) | Implemented | Bridge conversions between kernels |
 | Gaussian splat and meshlet viewport pipelines | Partial | wgpu 22 |
 | CPU path tracer | Implemented | `render-pathtracer` |
@@ -32,10 +32,10 @@ This file separates what exists in the repository today from what is planned. De
 
 - Keep the README, developer guide, and badges in sync with the real test count.
 - Add more runnable examples (CAD workflow, Rhai script, path-traced render).
-- CI matrix covering Linux, macOS, and Windows, with the supported platforms stated accurately.
+- Platform support: CI builds and tests on Linux, Windows and macOS; keep the README claims limited to that.
 - Decide whether to embed real Python/Lua interpreters or keep the lightweight runners and document them as such.
-- Verify the sketcher to extrude to CAM to G-code path end to end and document it.
-- Issue and pull request templates, code of conduct.
+- Decompose the 17 source files that exceed the 630-line ceiling (largest: `state.rs`, `modals.rs`, `render.rs`, `command_palette/items_scene.rs`), then add a CI check that enforces it.
+- Code of conduct.
 
 ## Later generations
 

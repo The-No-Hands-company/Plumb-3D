@@ -515,8 +515,11 @@ pub fn render(state: &mut AppState) {
                                         egui::Color32::from_rgb(250, 204, 21),
                                     ),
                                 );
-                                painter
-                                    .galley(badge_rect.min + pad * 0.5_f32, text_galley, text_color);
+                                painter.galley(
+                                    badge_rect.min + pad * 0.5_f32,
+                                    text_galley,
+                                    text_color,
+                                );
                             }
                         }
                     }

@@ -40,9 +40,11 @@ pub fn draw_bridge_panel(
 ) {
     ui.heading("Universal Multi-Kernel Geometry Bridge");
     ui.label(
-        egui::RichText::new("Seamless 1-click cross-conversion across all 7 geometric modeling paradigms.")
-            .small()
-            .weak(),
+        egui::RichText::new(
+            "Seamless 1-click cross-conversion across all 7 geometric modeling paradigms.",
+        )
+        .small()
+        .weak(),
     );
     ui.separator();
 
@@ -57,7 +59,12 @@ pub fn draw_bridge_panel(
         .unwrap_or(false);
 
     if !has_mesh {
-        ui.label(egui::RichText::new("Select a polygonal mesh node to convert across geometric kernels.").italics());
+        ui.label(
+            egui::RichText::new(
+                "Select a polygonal mesh node to convert across geometric kernels.",
+            )
+            .italics(),
+        );
         return;
     }
 
@@ -95,7 +102,10 @@ pub fn draw_bridge_panel(
         );
         ui.add_space(4.0);
 
-        if matches!(b_state.target_rep, KernelRepresentation::OpenVdbLevelSet | KernelRepresentation::NanoVdbBuffer) {
+        if matches!(
+            b_state.target_rep,
+            KernelRepresentation::OpenVdbLevelSet | KernelRepresentation::NanoVdbBuffer
+        ) {
             ui.horizontal(|ui| {
                 ui.label("Voxel Size:");
                 ui.add(egui::Slider::new(&mut b_state.voxel_size, 0.02..=0.3).text("units"));
@@ -110,11 +120,17 @@ pub fn draw_bridge_panel(
         }
 
         if b_state.target_rep == KernelRepresentation::WeilerRadialEdge {
-            ui.checkbox(&mut b_state.unzip_non_manifold, "Unzip Non-Manifold Shells on Return");
+            ui.checkbox(
+                &mut b_state.unzip_non_manifold,
+                "Unzip Non-Manifold Shells on Return",
+            );
         }
 
         ui.add_space(4.0);
-        if ui.button(format!("Convert to {}", b_state.target_rep.name())).clicked() {
+        if ui
+            .button(format!("Convert to {}", b_state.target_rep.name()))
+            .clicked()
+        {
             let options = BridgeOptions {
                 voxel_size: b_state.voxel_size,
                 nurbs_tessellation_subdivisions: b_state.nurbs_subdivisions,
@@ -126,7 +142,10 @@ pub fn draw_bridge_panel(
             match cmd.execute(state) {
                 Ok(_) => {
                     b_state.last_audit = cmd.audit_report().cloned();
-                    b_state.status_message = Some(format!("Successfully converted node to {}!", b_state.target_rep.name()));
+                    b_state.status_message = Some(format!(
+                        "Successfully converted node to {}!",
+                        b_state.target_rep.name()
+                    ));
                 }
                 Err(err) => {
                     b_state.status_message = Some(format!("Conversion failed: {}", err));
@@ -144,15 +163,25 @@ pub fn draw_bridge_panel(
             ui.add_space(4.0);
 
             ui.horizontal(|ui| {
-                ui.label(format!("Vertices: {} -> {}", audit.source_vertex_count, audit.target_vertex_count));
+                ui.label(format!(
+                    "Vertices: {} -> {}",
+                    audit.source_vertex_count, audit.target_vertex_count
+                ));
                 ui.separator();
-                ui.label(format!("Faces: {} -> {}", audit.source_face_count, audit.target_face_count));
+                ui.label(format!(
+                    "Faces: {} -> {}",
+                    audit.source_face_count, audit.target_face_count
+                ));
             });
 
             ui.horizontal(|ui| {
                 ui.label(format!("Euler Char χ: {}", audit.euler_characteristic));
                 ui.separator();
-                let badge = if audit.is_manifold { "2-Manifold Certified" } else { "Non-Manifold" };
+                let badge = if audit.is_manifold {
+                    "2-Manifold Certified"
+                } else {
+                    "Non-Manifold"
+                };
                 let color = if audit.is_manifold {
                     egui::Color32::from_rgb(100, 220, 140)
                 } else {
@@ -162,9 +191,15 @@ pub fn draw_bridge_panel(
             });
 
             ui.horizontal(|ui| {
-                ui.label(format!("Fidelity: {:.1}%", audit.topological_fidelity * 100.0));
+                ui.label(format!(
+                    "Fidelity: {:.1}%",
+                    audit.topological_fidelity * 100.0
+                ));
                 ui.separator();
-                ui.label(format!("Memory Delta: {:+.1}%", audit.memory_reduction_percent));
+                ui.label(format!(
+                    "Memory Delta: {:+.1}%",
+                    audit.memory_reduction_percent
+                ));
             });
         });
         ui.add_space(6.0);
@@ -175,37 +210,44 @@ pub fn draw_bridge_panel(
         ui.label(egui::RichText::new("Universal Kernel Memory Footprint").strong());
         ui.add_space(2.0);
 
-        egui::Grid::new("kernel_mem_grid").striped(true).show(ui, |ui| {
-            ui.label(egui::RichText::new("Kernel Paradigm").strong());
-            ui.label(egui::RichText::new("Memory / Tri").strong());
-            ui.label(egui::RichText::new("Core Role").strong());
-            ui.end_row();
+        egui::Grid::new("kernel_mem_grid")
+            .striped(true)
+            .show(ui, |ui| {
+                ui.label(egui::RichText::new("Kernel Paradigm").strong());
+                ui.label(egui::RichText::new("Memory / Tri").strong());
+                ui.label(egui::RichText::new("Core Role").strong());
+                ui.end_row();
 
-            ui.label("BMesh (Half-Edge)");
-            ui.label("96 B/tri");
-            ui.label("Edit Mode & Modifiers");
-            ui.end_row();
+                ui.label("BMesh (Half-Edge)");
+                ui.label("96 B/tri");
+                ui.label("Edit Mode & Modifiers");
+                ui.end_row();
 
-            ui.label("Corner-Table (DynTopo)");
-            ui.label(egui::RichText::new("24 B/tri (-75%)").color(egui::Color32::from_rgb(100, 220, 140)));
-            ui.label("10M+ Poly Clay Sculpting");
-            ui.end_row();
+                ui.label("Corner-Table (DynTopo)");
+                ui.label(
+                    egui::RichText::new("24 B/tri (-75%)")
+                        .color(egui::Color32::from_rgb(100, 220, 140)),
+                );
+                ui.label("10M+ Poly Clay Sculpting");
+                ui.end_row();
 
-            ui.label("Weiler Radial-Edge");
-            ui.label("120 B/tri");
-            ui.label("Non-Manifold & Wires");
-            ui.end_row();
+                ui.label("Weiler Radial-Edge");
+                ui.label("120 B/tri");
+                ui.label("Non-Manifold & Wires");
+                ui.end_row();
 
-            ui.label("NanoVDB GPU Buffer");
-            ui.label(egui::RichText::new("8 B/vox").color(egui::Color32::from_rgb(100, 220, 140)));
-            ui.label("Direct Compute & CSG");
-            ui.end_row();
+                ui.label("NanoVDB GPU Buffer");
+                ui.label(
+                    egui::RichText::new("8 B/vox").color(egui::Color32::from_rgb(100, 220, 140)),
+                );
+                ui.label("Direct Compute & CSG");
+                ui.end_row();
 
-            ui.label("Meshlet DAG (Nanite)");
-            ui.label("32 B/tri");
-            ui.label("Continuous Virtualized LOD");
-            ui.end_row();
-        });
+                ui.label("Meshlet DAG (Nanite)");
+                ui.label("32 B/tri");
+                ui.label("Continuous Virtualized LOD");
+                ui.end_row();
+            });
     });
 
     if let Some(msg) = &b_state.status_message {
