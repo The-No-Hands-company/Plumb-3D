@@ -482,6 +482,36 @@ pub fn render(state: &mut AppState) {
                                 state.sculpt_deform_hud_active = !deform_active;
                                 state.window.request_redraw();
                             }
+
+                            // Symmetry Mirror HUD Toggle
+                            let sym_active = state.sculpt_symmetry_hud_active;
+                            let any_mirror = state.stroke_mirror.mirror_x
+                                || state.stroke_mirror.mirror_y
+                                || state.stroke_mirror.mirror_z
+                                || state.stroke_mirror.radial_count > 1;
+                            let sym_btn = egui::Button::new(
+                                egui::RichText::new(if any_mirror {
+                                    "⟳ Mirror: ON"
+                                } else {
+                                    "⟳ Mirror: OFF"
+                                })
+                                .size(10.0)
+                                .color(if any_mirror {
+                                    egui::Color32::from_rgb(80, 200, 255)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(110.0, 20.0));
+                            if ui
+                                .add(sym_btn)
+                                .on_hover_text("Toggle Stroke Mirror HUD (Q)")
+                                .clicked()
+                            {
+                                state.sculpt_symmetry_hud_active = !sym_active;
+                                state.window.request_redraw();
+                            }
                         });
                     });
                 });

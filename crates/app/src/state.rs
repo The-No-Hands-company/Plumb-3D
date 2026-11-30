@@ -3,7 +3,7 @@ use core_math::{Transform, Vec3};
 use geo_kernel::{
     BrushDynamics, BrushFalloff, CutPoint, EdgeKey, FaceKey, FaceSetRegistry, FfdCage, LazyMouse,
     Mesh, MirrorAxis, NgonMethod, NoiseDisplaceSettings, PolyPaintSettings, PoseBrush, Primitives,
-    QuadMethod, SculptHistory, SculptMorphTargetStack,
+    QuadMethod, SculptHistory, SculptMorphTargetStack, StrokeMirrorSettings,
     RadialSymmetry, SculptLayerStack, SculptSettings, StrokeMode, SymmetrizeDirection, VertexKey,
 };
 use graph_engine::{
@@ -242,6 +242,9 @@ pub struct AppState {
     // v2.7.0 — Noise, Crease, Deform, Symmetrize
     pub sculpt_deform_hud_active: bool,
     pub noise_displace_settings: NoiseDisplaceSettings,
+    // v2.8.0 — Stroke Mirror, Curvature Brushes, Mesh Project
+    pub sculpt_symmetry_hud_active: bool,
+    pub stroke_mirror: StrokeMirrorSettings,
 
     // Custom Object Colors (Albedo Tint)
     pub object_colors: HashMap<NodeId, [f32; 3]>,
@@ -789,6 +792,8 @@ impl AppState {
             sculpt_history: SculptHistory::new(32),
             sculpt_deform_hud_active: false,
             noise_displace_settings: NoiseDisplaceSettings::default(),
+            sculpt_symmetry_hud_active: false,
+            stroke_mirror: StrokeMirrorSettings::default(),
             object_colors,
             object_materials,
             active_material_slot: 0,
