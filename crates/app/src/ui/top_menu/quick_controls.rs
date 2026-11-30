@@ -166,6 +166,28 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                     .on_hover_text("Live Dynamic Topology (DynTopo)\nReal-time triangle decimation & subdivision during stroke.");
 
                                 ui.separator();
+
+                                // Live Poly Count Readout (ZBrush / SculptForge style)
+                                let mut poly_info = None;
+                                if let Some(sel_id) = state.selected_node {
+                                    if let Some(node) = state.scene.nodes.get(sel_id) {
+                                        if let graph_engine::NodeData::Mesh { base_mesh, .. } = &node.data {
+                                            poly_info = Some((base_mesh.vertices.len(), base_mesh.faces.len()));
+                                        }
+                                    }
+                                }
+                                if let Some((v, f)) = poly_info {
+                                    let v_str = if v >= 1000 { format!("{:.1}k", v as f32 / 1000.0) } else { format!("{}", v) };
+                                    let f_str = if f >= 1000 { format!("{:.1}k", f as f32 / 1000.0) } else { format!("{}", f) };
+                                    ui.label(
+                                        egui::RichText::new(format!("{}V | {}F", v_str, f_str))
+                                            .size(11.0)
+                                            .strong()
+                                            .color(egui::Color32::from_rgb(160, 205, 250)),
+                                    ).on_hover_text(format!("Active Clay Mesh Statistics:\nVertices: {}\nPolygons: {}", v, f));
+                                }
+
+                                ui.separator();
                             } else {
                                 // Sub-Element Level (in Edit Mode)
                                 if state.interaction_mode == InteractionMode::Edit {

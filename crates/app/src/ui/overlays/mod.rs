@@ -12,6 +12,8 @@ pub mod mold_draft_overlay;
 pub mod operator_panel;
 pub mod pie_menu_overlay;
 pub mod push_pull_overlay;
+pub mod sculpt_dock;
+pub mod sculpt_tiles;
 pub mod selection_overlay;
 pub mod sheet_metal_overlay;
 pub mod sketch_overlay;
@@ -40,6 +42,10 @@ pub fn draw_overlays(state: &mut AppState) {
     drafting_sheet_overlay::render(state);
     fea_overlay::render(state);
     selection_overlay::render_selection_overlay(state);
+    if state.interaction_mode == crate::types::InteractionMode::Sculpt {
+        sculpt_tiles::render(state);
+        sculpt_dock::render(state);
+    }
     tools::render(state);
     modals::render(state);
     push_pull_overlay::render(state);

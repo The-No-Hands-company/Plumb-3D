@@ -4,6 +4,19 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.2] - 2026-11-30 - Generation 2: "SculptForge-Style Dedicated Shelf Architecture & Quick Dock"
+### Added
+- **Iconic Left Shelf Sculpt Tiles (`crates/app/src/ui/overlays/sculpt_tiles.rs`)**:
+  - Implemented the 4 tactile square sculptor preview tiles inspired by ZBrush and SculptForge:
+    - **Active Brush Tile**: Displays active brush symbol (`DRAW`, `CLAY`, `BLD`, `SMTH`, `INFL`, `FLAT`, `SCRP`, `POL`, `GRAB`, `SNK`, `CLTH`, `MASK`) and name with click-to-cycle navigation.
+    - **Stroke Mode Tile**: Direct tile for `Dots`, `DragRect`, `DragDot`, `Airbrush`, and `Anchored` stroke deposition.
+    - **Alpha Texture Tile**: Direct tile displaying current procedural alpha stencil (`None`, `Leather`, `Stone`, `Knurl`, `Pores`, `Noise`, `Scales`).
+    - **MatCap LookDev Tile**: Direct tile for 1-click cycling between `MatCap Clay`, `Red Wax`, `Chrome`, `Normal`, and `Studio` shaders.
+- **Floating Horizontal Sculpt Brush Dock (`crates/app/src/ui/overlays/sculpt_dock.rs`)**:
+  - Implemented a sleek horizontal brush dock floating at the bottom center of the canvas containing tactile pill buttons for all 14 sculpting brushes with vibrant terracotta selection glows and hotkey badges.
+- **Live Polycount HUD Badge (`crates/app/src/ui/top_menu/quick_controls.rs`)**:
+  - Added live vertex and face count telemetry (`6.1kV | 6.1kF`) right in the sculpt context header for real-time density monitoring.
+
 ## [2.2.1] - 2026-11-30 - Generation 2: "Dedicated Sculptor UI/UX & Digital Clay Canvas"
 ### Added
 - **Digital Clay Quad-Sphere Primitive (`crates/geo-kernel/src/primitives/curved.rs`)**:
