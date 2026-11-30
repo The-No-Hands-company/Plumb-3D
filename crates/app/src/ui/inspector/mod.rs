@@ -264,6 +264,10 @@ fn draw_tab_panel(
                     &mut state.sculpt_symmetry_x,
                     &mut state.sculpt_symmetry_y,
                     &mut state.sculpt_symmetry_z,
+                    &mut state.sculpt_layers,
+                    &mut state.face_sets,
+                    &mut state.radial_symmetry,
+                    &mut state.stroke_mode,
                     actions,
                 );
                 ui.separator();

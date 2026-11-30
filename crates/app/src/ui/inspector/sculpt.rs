@@ -1,6 +1,8 @@
 use crate::ui::actions::UiActions;
 use geo_kernel::{
-    BrushAlphaTexture, BrushFalloff, DyntopoMode, DyntopoSettings, SculptBrush, SculptSettings,
+    Axis3D, BrushAlphaTexture, BrushFalloff, DyntopoMode, DyntopoSettings, FaceSetRegistry,
+    RadialSymmetry, SculptBrush, SculptLayerBlendMode, SculptLayerStack, SculptSettings,
+    StrokeMode,
 };
 
 #[allow(dead_code)]
@@ -11,6 +13,10 @@ pub fn draw_sculpt_tools(
     sym_x: &mut bool,
     sym_y: &mut bool,
     sym_z: &mut bool,
+    sculpt_layers: &mut SculptLayerStack,
+    face_sets: &mut FaceSetRegistry,
+    radial_sym: &mut RadialSymmetry,
+    stroke_mode: &mut StrokeMode,
     actions: &mut UiActions,
 ) {
     ui.heading("Sculpt Brushes (Digital Clay)");
@@ -21,6 +27,20 @@ pub fn draw_sculpt_tools(
             .color(egui::Color32::from_rgb(140, 180, 240)),
     );
     ui.add_space(4.0);
+
+    // Stroke Mode Selector
+    ui.horizontal_wrapped(|ui| {
+        ui.label(egui::RichText::new("Stroke:").small().strong());
+        ui.selectable_value(stroke_mode, StrokeMode::Dots, "Dots")
+            .on_hover_text("Continuous stroke deposition along cursor track");
+        ui.selectable_value(stroke_mode, StrokeMode::DragRect, "DragRect")
+            .on_hover_text("Click and drag to scale/rotate an alpha or detail stamp");
+        ui.selectable_value(stroke_mode, StrokeMode::DragDot, "DragDot")
+            .on_hover_text("Drag a single stamp to exact position before placing");
+        ui.selectable_value(stroke_mode, StrokeMode::Airbrush, "Airbrush")
+            .on_hover_text("Accumulates deformation continuously at cursor position");
+    });
+    ui.add_space(2.0);
 
     // Primary Brush Grid with informative tooltips
     ui.label(egui::RichText::new("Clay & Form Brushes").small().strong());
@@ -194,6 +214,118 @@ pub fn draw_sculpt_tools(
             .on_hover_text("Damps deformation in deep crevices and concavities");
     });
 
+    // Non-Destructive Sculpt Layers Panel
+    ui.collapsing("Non-Destructive Sculpt Layers", |ui| {
+        ui.horizontal(|ui| {
+            if ui.button("+ Add Layer").clicked() {
+                let count = sculpt_layers.len() + 1;
+                sculpt_layers.add_layer(&format!("Layer {}", count));
+            }
+            if sculpt_layers.len() > 1 && ui.button("Flatten All").clicked() {
+                sculpt_layers.flatten_all("Consolidated Base");
+            }
+        });
+
+        let active_id = sculpt_layers.active_layer_id();
+        let layers = sculpt_layers.layers_mut();
+        if layers.is_empty() {
+            ui.label(
+                egui::RichText::new(
+                    "No sculpt layers. Click + Add Layer to sculpt non-destructively.",
+                )
+                .small()
+                .weak(),
+            );
+        } else {
+            let mut remove_id = None;
+            for layer in layers.iter_mut() {
+                let is_active = Some(layer.id) == active_id;
+                ui.horizontal(|ui| {
+                    let mark = if is_active { "●" } else { "○" };
+                    ui.label(format!("{} {}", mark, layer.name));
+                    ui.toggle_value(&mut layer.is_muted, "M")
+                        .on_hover_text("Mute layer");
+                    ui.toggle_value(&mut layer.is_solo, "S")
+                        .on_hover_text("Solo layer");
+                    if ui.small_button("×").on_hover_text("Delete layer").clicked() {
+                        remove_id = Some(layer.id);
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.add(egui::Slider::new(&mut layer.opacity, 0.0..=2.0).text("Opacity"));
+                    egui::ComboBox::from_id_salt(format!("blend_{}", layer.id))
+                        .selected_text(format!("{:?}", layer.blend_mode))
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(
+                                &mut layer.blend_mode,
+                                SculptLayerBlendMode::Additive,
+                                "Additive",
+                            );
+                            ui.selectable_value(
+                                &mut layer.blend_mode,
+                                SculptLayerBlendMode::Subtractive,
+                                "Subtractive",
+                            );
+                            ui.selectable_value(
+                                &mut layer.blend_mode,
+                                SculptLayerBlendMode::Multiply,
+                                "Multiply",
+                            );
+                            ui.selectable_value(
+                                &mut layer.blend_mode,
+                                SculptLayerBlendMode::Replace,
+                                "Replace",
+                            );
+                        });
+                });
+                ui.separator();
+            }
+            if let Some(id) = remove_id {
+                sculpt_layers.remove_layer(id);
+            }
+        }
+    });
+
+    // Face Sets & Polygroups Panel
+    ui.collapsing("Face Sets & Polygroups", |ui| {
+        ui.horizontal(|ui| {
+            if ui.button("+ New FaceSet").clicked() {
+                let count = face_sets.sets.len() + 1;
+                face_sets.create_set(&format!("FaceSet {}", count), None);
+            }
+            if ui.button("Show All").clicked() {
+                face_sets.show_all();
+            }
+            if ui.button("Invert Vis").clicked() {
+                face_sets.invert_visibility();
+            }
+        });
+
+        if face_sets.sets.is_empty() {
+            ui.label(
+                egui::RichText::new(
+                    "No FaceSets defined. Create sets to isolate sculpting regions.",
+                )
+                .small()
+                .weak(),
+            );
+        } else {
+            let active_set_id = face_sets.active_set_id;
+            for set in &mut face_sets.sets {
+                let is_active = Some(set.id) == active_set_id;
+                ui.horizontal(|ui| {
+                    let mark = if is_active { "★" } else { "☆" };
+                    ui.label(format!("{} {}", mark, set.name));
+                    ui.toggle_value(&mut set.is_visible, "Vis")
+                        .on_hover_text("Toggle FaceSet visibility");
+                    ui.toggle_value(&mut set.is_masked, "Lock")
+                        .on_hover_text("Lock FaceSet from sculpting");
+                });
+            }
+        }
+    });
+
+    // Falloff & Alpha Texture
     egui::ComboBox::from_label("Falloff")
         .selected_text(format!("{:?}", sculpt_settings.falloff))
         .show_ui(ui, |ui| {
@@ -219,20 +351,57 @@ pub fn draw_sculpt_tools(
             ui.selectable_value(
                 &mut sculpt_settings.alpha,
                 BrushAlphaTexture::Scales,
-                "Scales / Cells",
+                "Scales",
             );
             ui.selectable_value(
                 &mut sculpt_settings.alpha,
                 BrushAlphaTexture::Noise,
                 "Micro Noise",
             );
+            ui.selectable_value(
+                &mut sculpt_settings.alpha,
+                BrushAlphaTexture::Leather,
+                "Leather Grain",
+            );
+            ui.selectable_value(
+                &mut sculpt_settings.alpha,
+                BrushAlphaTexture::ChippedStone,
+                "Chipped Stone",
+            );
+            ui.selectable_value(
+                &mut sculpt_settings.alpha,
+                BrushAlphaTexture::Knurl,
+                "Knurling",
+            );
+            ui.selectable_value(
+                &mut sculpt_settings.alpha,
+                BrushAlphaTexture::Pores,
+                "Skin Pores",
+            );
         });
 
-    ui.horizontal(|ui| {
-        ui.label("Symmetry:");
-        ui.toggle_value(sym_x, "X");
-        ui.toggle_value(sym_y, "Y");
-        ui.toggle_value(sym_z, "Z");
+    // Symmetry Controls (Cartesian Mirror & Radial Symmetry)
+    ui.collapsing("Symmetry & Radial Engine", |ui| {
+        ui.horizontal(|ui| {
+            ui.label("Mirror:");
+            ui.toggle_value(sym_x, "X");
+            ui.toggle_value(sym_y, "Y");
+            ui.toggle_value(sym_z, "Z");
+        });
+        ui.separator();
+        ui.checkbox(&mut radial_sym.enabled, "Enable Radial Symmetry");
+        if radial_sym.enabled {
+            ui.horizontal(|ui| {
+                ui.label("Axis:");
+                ui.selectable_value(&mut radial_sym.axis, Axis3D::X, "X");
+                ui.selectable_value(&mut radial_sym.axis, Axis3D::Y, "Y");
+                ui.selectable_value(&mut radial_sym.axis, Axis3D::Z, "Z");
+            });
+            ui.horizontal(|ui| {
+                ui.label("Count:");
+                ui.add(egui::Slider::new(&mut radial_sym.count, 2..=64).text("Points"));
+            });
+        }
     });
 
     ui.separator();
@@ -303,5 +472,19 @@ mod tests {
         assert_eq!(s.brush, SculptBrush::Polish);
         s.brush = SculptBrush::Cloth;
         assert_eq!(s.brush, SculptBrush::Cloth);
+    }
+
+    #[test]
+    fn test_expanded_alpha_textures_instantiation() {
+        let alphas = [
+            BrushAlphaTexture::Leather,
+            BrushAlphaTexture::ChippedStone,
+            BrushAlphaTexture::Knurl,
+            BrushAlphaTexture::Pores,
+        ];
+        for a in alphas {
+            let v = a.evaluate(0.3, 0.4);
+            assert!((0.0..=1.0).contains(&v));
+        }
     }
 }

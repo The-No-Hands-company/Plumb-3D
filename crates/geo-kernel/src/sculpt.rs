@@ -55,6 +55,10 @@ pub enum BrushAlphaTexture {
     Tile,
     Scales,
     Noise,
+    Leather,
+    ChippedStone,
+    Knurl,
+    Pores,
 }
 
 impl BrushAlphaTexture {
@@ -75,6 +79,27 @@ impl BrushAlphaTexture {
             Self::Noise => {
                 let n = ((u * 12.34 + v * 56.78).sin() * 43758.547).fract();
                 0.25 + 0.75 * n.abs()
+            }
+            Self::Leather => {
+                let cell_u = (u * 10.0).fract() - 0.5;
+                let cell_v = (v * 10.0).fract() - 0.5;
+                let dist = (cell_u * cell_u + cell_v * cell_v).sqrt();
+                (1.0 - (dist * 2.0).clamp(0.0, 1.0)).powf(1.4)
+            }
+            Self::ChippedStone => {
+                let a = ((u * 7.0 + v * 3.0).sin() * 1.5).cos().abs();
+                let b = ((u * -3.0 + v * 7.0).cos() * 1.5).sin().abs();
+                (a * b).clamp(0.1, 1.0)
+            }
+            Self::Knurl => {
+                let d1 = (u + v) * 14.0;
+                let d2 = (u - v) * 14.0;
+                (d1.sin() * d2.sin()).abs().clamp(0.05, 1.0)
+            }
+            Self::Pores => {
+                let high_freq = ((u * 34.5 + v * 56.7).sin() * 12345.67).fract();
+                let mask = (1.0 - (u * u + v * v).sqrt()).clamp(0.0, 1.0);
+                (high_freq.abs().powf(2.0) * mask).clamp(0.0, 1.0)
             }
         }
     }

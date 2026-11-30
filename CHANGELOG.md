@@ -4,6 +4,27 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-11-30 - Generation 2: "The Precision Sculptor" Release
+
+### Added
+- **Face Sets & Polygroups Engine (`crates/geo-kernel/src/face_sets.rs`)**:
+  - Implemented high-performance per-face grouping (`FaceSetRegistry`, `FaceSet`) with high-contrast 12-color visual palette.
+  - Topological region isolation: `grow_set`, `shrink_set`, `isolate_set`, `show_all`, `invert_visibility`, and automatic island detection `from_loose_parts`.
+  - FaceSet Automasking (`allows_stroke`): restricts brush deformations to active FaceSet, preventing accidental bleeding into adjacent geometric lips, eyelids, and fingers.
+- **Stroke Dynamics & 3D Vector Displacement (`crates/geo-kernel/src/stroke.rs`)**:
+  - Added 5 stroke deposition modes (`StrokeMode`): `Dots` (continuous track), `DragRect` (interactive click-drag scaling/rotation), `DragDot` (single positioned stamp), `Airbrush` (continuous accumulation), and `Anchored`.
+  - Native 3D Vector Displacement Mesh (VDM) stamping (`VdmStamp`) supporting true undercuts and overhangs with procedural presets: `Curved Horn (VDM)` and `Dragon Scale (VDM)`.
+- **Radial Rotational Symmetry Engine (`crates/geo-kernel/src/stroke.rs` & `input/mouse/painting_drag.rs`)**:
+  - Rotational symmetry around $X, Y, \text{or } Z$ axis with configurable multiplicity from 2 to 64 segments.
+  - Real-time transformed stroke projection during live viewport drag sculpting.
+- **Expanded Procedural Alpha Stencils (`crates/geo-kernel/src/sculpt.rs`)**:
+  - Added 4 procedural alpha noise profiles: `Leather` (cellular pebble grain), `ChippedStone` (faceted crystalline relief), `Knurl` (diamond cross-hatch grip), and `Pores` (high-frequency organic micro-porosity).
+- **Interactive Sculpt Inspector Panels (`crates/app/src/ui/inspector/sculpt.rs`)**:
+  - Live Non-Destructive Sculpt Layers UI: `+ Add Layer`, real-time opacity slider ($0.0 \to 2.0$), blend mode dropdown, mute/solo toggles, and `Flatten All`.
+  - Face Sets & Polygroups UI: `+ New FaceSet`, `Show All`, `Invert Vis`, per-set visibility & lock toggles.
+  - Stroke mode picker and Radial Symmetry controls.
+  - Expanded test suite to **552 passing unit and integration tests** with zero warnings under `-D warnings`.
+
 ## [2.0.0] - 2026-11-30 - Generation 2: "The Sculptor" Official Launch
 
 ### Added

@@ -177,6 +177,29 @@ impl AppState {
                                 );
                             }
                         }
+                        if self.radial_symmetry.enabled && self.radial_symmetry.count > 1 {
+                            let radial_hits = self
+                                .radial_symmetry
+                                .transform_hit(local_hit_point, local_hit_normal);
+                            for (rad_point, rad_norm) in radial_hits.into_iter().skip(1) {
+                                if self.dyntopo.enabled {
+                                    let _ = base_mesh.apply_dyntopo_sculpt(
+                                        rad_point,
+                                        rad_norm,
+                                        &self.sculpt_settings,
+                                        &self.dyntopo,
+                                        local_motion_delta,
+                                    );
+                                } else {
+                                    base_mesh.apply_sculpt_brush(
+                                        rad_point,
+                                        rad_norm,
+                                        &self.sculpt_settings,
+                                        local_motion_delta,
+                                    );
+                                }
+                            }
+                        }
                         self.scene.mark_dirty(sel_id);
                     }
                 }

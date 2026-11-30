@@ -1,8 +1,9 @@
 use crate::types::*;
 use core_math::{Transform, Vec3};
 use geo_kernel::{
-    BrushFalloff, CutPoint, EdgeKey, FaceKey, Mesh, MirrorAxis, NgonMethod, Primitives, QuadMethod,
-    SculptSettings, SymmetrizeDirection, VertexKey,
+    BrushFalloff, CutPoint, EdgeKey, FaceKey, FaceSetRegistry, Mesh, MirrorAxis, NgonMethod,
+    Primitives, QuadMethod, RadialSymmetry, SculptLayerStack, SculptSettings, StrokeMode,
+    SymmetrizeDirection, VertexKey,
 };
 use graph_engine::{
     AnimationManager, ConstraintStack, HistoryManager, NodeId, SceneGraph, SceneNode,
@@ -205,6 +206,10 @@ pub struct AppState {
     pub sculpt_symmetry_y: bool,
     pub sculpt_symmetry_z: bool,
     pub dyntopo: geo_kernel::DyntopoSettings,
+    pub sculpt_layers: SculptLayerStack,
+    pub face_sets: FaceSetRegistry,
+    pub radial_symmetry: RadialSymmetry,
+    pub stroke_mode: StrokeMode,
 
     // Custom Object Colors (Albedo Tint)
     pub object_colors: HashMap<NodeId, [f32; 3]>,
@@ -716,6 +721,10 @@ impl AppState {
                 enabled: false,
                 ..Default::default()
             },
+            sculpt_layers: SculptLayerStack::new(),
+            face_sets: FaceSetRegistry::new(),
+            radial_symmetry: RadialSymmetry::default(),
+            stroke_mode: StrokeMode::default(),
             object_colors,
             object_materials,
             active_material_slot: 0,

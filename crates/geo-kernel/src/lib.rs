@@ -23,6 +23,7 @@ pub mod design_table;
 pub mod diagnostics;
 pub mod differential;
 pub mod drafting;
+pub mod face_sets;
 pub mod fea;
 pub mod fluid_sph;
 pub mod gaussian_splat;
@@ -54,6 +55,7 @@ pub mod sheet_metal;
 pub mod sketch;
 pub mod slicer;
 pub mod spline;
+pub mod stroke;
 pub mod subd_nurbs;
 pub mod subdivision;
 pub mod texture_paint;
@@ -101,6 +103,7 @@ pub use drafting::{
     GdtCharacteristic, HlrEdgeSegment, HlrEngine, HlrLineStyle, LinearDimension, MaterialCondition,
     ProjectionStandard, SheetFormat, TitleBlock, ViewCamera, ViewType,
 };
+pub use face_sets::{FaceSet, FaceSetRegistry, PALETTE};
 pub use fea::{
     AppliedLoad, FeaConfig, FeaMaterial, FeaReport, FeaSolver, MaterialPreset, SupportConstraint,
     SupportType, Tet4Element, TetMesh,
@@ -197,6 +200,7 @@ pub use sketch::{
 };
 pub use slicer::{InfillPattern, SlicedLayer, SlicerSettings, ToolpathSegment};
 pub use spline::{BezierPoint, HandleType, ProfileShape, Spline};
+pub use stroke::{Axis3D, RadialSymmetry, StrokeMode, VdmStamp};
 pub use subd_nurbs::{convert_mesh_to_nurbs_patches, export_subd_nurbs_step, BicubicNurbsPatch};
 pub use subdivision::CatmullClarkModifier;
 pub use texture_paint::{PaintBlendMode, PaintChannel, PaintTexture, TexturePaintBrush};
