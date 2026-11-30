@@ -376,6 +376,10 @@ pub struct AppState {
     pub flat_pattern: Option<geo_kernel::FlatPattern>,
     pub show_flat_pattern: bool,
 
+    // 2D Technical Engineering Drawing Sheet Overlay
+    pub active_drawing_sheet: Option<geo_kernel::DrawingSheet>,
+    pub show_drawing_sheet: bool,
+
     // Interactive 3D Bézier Curve Pen Tool (Plasticity / Illustrator Pen)
     pub curve_pen_active: bool,
     pub curve_pen_points: Vec<geo_kernel::BezierPoint>,
@@ -843,6 +847,8 @@ impl AppState {
             show_exploded_trails: true,
             flat_pattern: None,
             show_flat_pattern: true,
+            active_drawing_sheet: None,
+            show_drawing_sheet: true,
             curve_pen_active: false,
             curve_pen_points: Vec::new(),
             curve_pen_is_closed: false,

@@ -55,6 +55,15 @@ pub fn draw_drafting_panel(
     );
     ui.separator();
 
+    let state_id = ui.make_persistent_id("cad_drafting_ui_state");
+    let mut draft_state = ui
+        .data_mut(|d| d.get_temp::<DraftingUiState>(state_id))
+        .unwrap_or_default();
+
+    if draft_state.last_generated_sheet.is_none() && state.active_drawing_sheet.is_some() {
+        draft_state.last_generated_sheet = state.active_drawing_sheet.clone();
+    }
+
     let target_node_id = sel_id.or_else(|| {
         state.scene.nodes.iter().find_map(|(id, n)| {
             if matches!(n.data, NodeData::Mesh { .. }) {
@@ -93,35 +102,60 @@ pub fn draw_drafting_panel(
         ui.horizontal(|ui| {
             ui.label("Sheet Size:");
             egui::ComboBox::from_id_salt("sheet_format_combo")
-                .selected_text(formats[1].0)
+                .selected_text(formats[draft_state.format_idx.min(formats.len() - 1)].0)
                 .show_ui(ui, |ui| {
                     for (idx, (name, _)) in formats.iter().enumerate() {
-                        ui.selectable_value(&mut 1usize, idx, *name);
+                        ui.selectable_value(&mut draft_state.format_idx, idx, *name);
                     }
                 });
         });
 
         ui.horizontal(|ui| {
             ui.label("Projection:");
-            let mut third_angle = true;
-            ui.radio_value(&mut third_angle, true, "Third-Angle (ANSI)");
-            ui.radio_value(&mut third_angle, false, "First-Angle (ISO)");
+            ui.radio_value(&mut draft_state.is_third_angle, true, "Third-Angle (ANSI)");
+            ui.radio_value(&mut draft_state.is_third_angle, false, "First-Angle (ISO)");
         });
 
         ui.horizontal(|ui| {
             ui.label("Scale:");
-            let scales = ["1:1 (Full Size)", "1:2 (Half Size)", "1:5", "2:1 (Double)"];
+            let scales = [
+                ("1:1 (Full Size)", 1.0_f32),
+                ("1:2 (Half Size)", 0.5_f32),
+                ("1:5", 0.2_f32),
+                ("2:1 (Double)", 2.0_f32),
+            ];
             egui::ComboBox::from_id_salt("sheet_scale_combo")
-                .selected_text(scales[0])
+                .selected_text(scales[draft_state.scale_idx.min(scales.len() - 1)].0)
                 .show_ui(ui, |ui| {
-                    for (idx, name) in scales.iter().enumerate() {
-                        ui.selectable_value(&mut 0usize, idx, *name);
+                    for (idx, (name, _)) in scales.iter().enumerate() {
+                        ui.selectable_value(&mut draft_state.scale_idx, idx, *name);
                     }
                 });
         });
     });
 
     ui.add_space(6.0);
+
+    let formats = [
+        ("ISO A4", SheetFormat::IsoA4),
+        ("ISO A3", SheetFormat::IsoA3),
+        ("ISO A2", SheetFormat::IsoA2),
+        ("ANSI A", SheetFormat::AnsiA),
+        ("ANSI B", SheetFormat::AnsiB),
+        ("ANSI C", SheetFormat::AnsiC),
+    ];
+    let cur_format = formats[draft_state.format_idx.min(formats.len() - 1)].1;
+    let cur_proj = if draft_state.is_third_angle {
+        ProjectionStandard::ThirdAngle
+    } else {
+        ProjectionStandard::FirstAngle
+    };
+    let cur_scale = match draft_state.scale_idx {
+        0 => 1.0_f32,
+        1 => 0.5_f32,
+        2 => 0.2_f32,
+        _ => 2.0_f32,
+    };
 
     // 2. Multi-View Generation with Hidden Line Removal (HLR)
     ui.group(|ui| {
@@ -137,13 +171,37 @@ pub fn draw_drafting_panel(
         if ui.button("⚡ Generate 4-View Engineering Sheet").clicked() {
             let mut cmd = GenerateDrawingSheetCommand::new(
                 node_id,
-                SheetFormat::IsoA3,
-                ProjectionStandard::ThirdAngle,
-                1.0,
+                cur_format,
+                cur_proj,
+                cur_scale,
             );
             if cmd.execute(&mut state.scene).is_ok() {
-                state.set_status_message("Generated ISO A3 4-View Technical Drawing Sheet");
+                if let Some(mut sheet) = cmd.generated_sheet {
+                    sheet.title_block.title = draft_state.drawing_title.clone();
+                    sheet.title_block.drawing_number = draft_state.part_number.clone();
+                    state.active_drawing_sheet = Some(sheet.clone());
+                    draft_state.last_generated_sheet = Some(sheet);
+                    state.show_drawing_sheet = true;
+                }
+                state.set_status_message("Generated 4-View Technical Drawing Sheet");
             }
+        }
+
+        if state.active_drawing_sheet.is_some() {
+            ui.add_space(4.0);
+            if let Some(sheet) = &state.active_drawing_sheet {
+                let (sw, sh) = sheet.format.dimensions_mm();
+                ui.label(format!("Sheet: {:.0} x {:.0} mm | Views: {}", sw, sh, sheet.views.len()));
+            }
+
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut state.show_drawing_sheet, "Display Viewport Drawing Sheet");
+                if ui.button("Clear Sheet").clicked() {
+                    state.active_drawing_sheet = None;
+                    state.show_drawing_sheet = false;
+                    draft_state.last_generated_sheet = None;
+                }
+            });
         }
     });
 
@@ -154,13 +212,11 @@ pub fn draw_drafting_panel(
         ui.label(egui::RichText::new("3. GD&T Annotations & Title Block").strong());
         egui::Grid::new("drafting_gdt_grid").striped(true).show(ui, |ui| {
             ui.label("Drawing Title:");
-            let mut title = node_name.to_uppercase();
-            ui.text_edit_singleline(&mut title);
+            ui.text_edit_singleline(&mut draft_state.drawing_title);
             ui.end_row();
 
             ui.label("Part Number:");
-            let mut part_no = "PLMB-001".to_string();
-            ui.text_edit_singleline(&mut part_no);
+            ui.text_edit_singleline(&mut draft_state.part_number);
             ui.end_row();
 
             ui.label("GD&T Frame:");
@@ -179,9 +235,9 @@ pub fn draw_drafting_panel(
             if ui.button("📥 Export Scalable Vector (.svg)").clicked() {
                 let mut cmd = GenerateDrawingSheetCommand::new(
                     node_id,
-                    SheetFormat::IsoA3,
-                    ProjectionStandard::ThirdAngle,
-                    1.0,
+                    cur_format,
+                    cur_proj,
+                    cur_scale,
                 );
                 if cmd.execute(&mut state.scene).is_ok() {
                     state.set_status_message("Exported Technical Drawing Sheet to SVG");
@@ -191,9 +247,9 @@ pub fn draw_drafting_panel(
             if ui.button("📥 Export AutoCAD DXF (.dxf)").clicked() {
                 let mut cmd = GenerateDrawingSheetCommand::new(
                     node_id,
-                    SheetFormat::IsoA3,
-                    ProjectionStandard::ThirdAngle,
-                    1.0,
+                    cur_format,
+                    cur_proj,
+                    cur_scale,
                 );
                 if cmd.execute(&mut state.scene).is_ok() {
                     state.set_status_message("Exported Technical Drawing Sheet to DXF");
@@ -201,4 +257,6 @@ pub fn draw_drafting_panel(
             }
         });
     });
+
+    ui.data_mut(|d| d.insert_temp(state_id, draft_state));
 }

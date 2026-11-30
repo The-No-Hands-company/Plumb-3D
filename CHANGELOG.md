@@ -4,6 +4,19 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.10] - 2026-11-30 - 2D Engineering Drawing Sheet & Orthographic Multi-View (HLR) Overlay Patch
+
+### Added
+- **2D Technical Drawing Sheet Viewport Overlay (`drafting_sheet_overlay.rs`)**:
+  - Implemented 2D engineering blueprint sheet overlay (ISO A4/A3/A2, ANSI A/B/C) with standard outer border and inner margin frame.
+  - Multi-view orthographic and isometric layout (Front, Top, Right, Isometric) generated via Hidden Line Removal (HLR).
+  - Outlines rendered with dual line weights: visible boundary edges in solid high-contrast white (`#F8FAFC`), hidden internal features in dashed slate (`#64748B`).
+  - Standard Title Block in bottom-right corner displaying part title, part number, projection standard (Third-Angle ANSI vs First-Angle ISO), and sheet format name.
+  - Linear dimension calipers and extension line annotations.
+- **Drafting Inspector Full State Persistence (`crates/app/src/ui/inspector/drafting.rs`)**:
+  - Bound sheet format dropdown, projection standard radio buttons, scale selector, title, and part number fields to persistent `DraftingUiState`.
+  - Wired live multi-view sheet generation directly to `state.active_drawing_sheet` with viewport display toggle and clear controls.
+
 ## [1.27.9] - 2026-11-30 - CAD Sheet Metal Flat Pattern 2D Projection & Press-Brake Bend Overlays Patch
 
 ### Added
