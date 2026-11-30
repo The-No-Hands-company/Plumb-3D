@@ -245,6 +245,11 @@ pub struct AppState {
     // v2.8.0 — Stroke Mirror, Curvature Brushes, Mesh Project
     pub sculpt_symmetry_hud_active: bool,
     pub stroke_mirror: StrokeMirrorSettings,
+    // v2.9.0 — Grab Brush, Alpha Stamp, Smooth Region
+    pub sculpt_alpha_hud_active: bool,
+    pub alpha_stamp_kind: String,
+    pub alpha_stamp_size: u32,
+    pub alpha_stamp_strength: f32,
 
     // Custom Object Colors (Albedo Tint)
     pub object_colors: HashMap<NodeId, [f32; 3]>,
@@ -794,6 +799,10 @@ impl AppState {
             noise_displace_settings: NoiseDisplaceSettings::default(),
             sculpt_symmetry_hud_active: false,
             stroke_mirror: StrokeMirrorSettings::default(),
+            sculpt_alpha_hud_active: false,
+            alpha_stamp_kind: "Circle".to_string(),
+            alpha_stamp_size: 64,
+            alpha_stamp_strength: 0.3,
             object_colors,
             object_materials,
             active_material_slot: 0,

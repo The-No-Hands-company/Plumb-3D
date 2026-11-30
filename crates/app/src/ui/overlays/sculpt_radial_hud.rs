@@ -483,6 +483,35 @@ pub fn render(state: &mut AppState) {
                                 state.window.request_redraw();
                             }
 
+                            // Alpha Stamp HUD Toggle
+                            let alpha_active = state.sculpt_alpha_hud_active;
+                            let alpha_btn = egui::Button::new(
+                                egui::RichText::new(if alpha_active {
+                                    "◉ Alpha: ON"
+                                } else {
+                                    "◉ Alpha: OFF"
+                                })
+                                .size(10.0)
+                                .color(if alpha_active {
+                                    egui::Color32::from_rgb(255, 180, 60)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(110.0, 20.0));
+                            if ui
+                                .add(alpha_btn)
+                                .on_hover_text("Toggle Alpha Stamp HUD (A)")
+                                .clicked()
+                            {
+                                state.sculpt_alpha_hud_active = !alpha_active;
+                                state.window.request_redraw();
+                            }
+                        });
+
+                        ui.add_space(3.0);
+                        ui.horizontal(|ui| {
                             // Symmetry Mirror HUD Toggle
                             let sym_active = state.sculpt_symmetry_hud_active;
                             let any_mirror = state.stroke_mirror.mirror_x
