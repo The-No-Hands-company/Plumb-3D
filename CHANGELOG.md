@@ -4,6 +4,20 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.12] - 2026-11-30 - Repository Health, Licensing & Documentation Accuracy Patch
+
+### Added
+- `LICENSE` (MIT) and `ROADMAP.md` separating implemented, partial, and planned work.
+- `crates/geo-kernel/examples/standalone_mesh.rs` plus `examples/README.md`: kernel usage with no UI, wgpu, or path tracer.
+- `.github` issue templates (bug, feature) and pull request template.
+- README: plain one-sentence definition and quick start at the top, Contributing section.
+
+### Fixed
+- README wgpu version corrected to 22 (matches `Cargo.toml`).
+- Test count synchronized to 524 in README and `docs/DEVELOPER_GUIDE.md`.
+- README now states that Python/Lua runners are lightweight built-in interpreters, not embedded CPython/Lua.
+- `docs/CONTRIBUTING.md` clone URL and directory corrected.
+
 ## [1.27.11] - 2026-11-30 - FEA Structural Stress & Von Mises False-Color Viewport Heatmap Patch
 
 ### Added

@@ -1,5 +1,9 @@
 # Plumb 3D
 
+**Plumb 3D is a desktop 3D modeling and CAD application built as a pure-Rust Cargo workspace, with a half-edge mesh kernel, non-destructive modifier stack, wgpu/egui viewport, CPU path tracer, and embedded Rhai scripting. No C/C++ FFI.**
+
+**Quick start:** `git clone https://github.com/The-No-Hands-company/Plumb-3D.git && cd Plumb-3D && cargo run -p app --release` (see [Quick Start](#quick-start)). Use the kernel without any UI: see [`examples/`](examples/). Project direction: [ROADMAP.md](ROADMAP.md). License: [MIT](LICENSE).
+
 <div align="center">
 
 ![Medieval Citadel Hero Production Render](docs/images/castle_citadel_hero.png)
@@ -14,7 +18,7 @@
 
 </div>
 
-A next-generation, high-performance 3D modeling, procedural generation, animation, and rendering suite engineered entirely in **100% Safe, Pure Rust**.
+A 3D modeling, procedural generation, and rendering suite written entirely in safe Rust (`zero unsafe`).
 
 Inspired by the precision modeling workflows of **Plasticity**, the topological power of **Blender**, the hierarchical DAG and constraint rigging of **Autodesk Maya**, and the parametric modifier stack of **Autodesk 3ds Max**, Plumb 3D delivers a unified, zero-C/C++-dependency platform for artists, engineers, and technical directors.
 
@@ -39,7 +43,7 @@ Inspired by the precision modeling workflows of **Plasticity**, the topological 
 
 ## Key Highlights & Subsystem Architecture (40 Hardened Domains)
 
-Plumb 3D is hardened across **40 systematic subsystems** with full unit test coverage and production UI integration:
+Plumb 3D is organised into 40 subsystems, each with unit tests (see the test count above) and UI integration. See [ROADMAP.md](ROADMAP.md) for what is implemented versus planned:
 
 ### 1. Mesh Primitives & Parametric Generators
 - 10 Parametric Primitives: Cube, Cylinder, Cone, UV Sphere, IcoSphere, Torus, Planar Grid, Pyramid, Capsule, and the mascot Plumb Bob.
@@ -119,11 +123,11 @@ Plumb 3D is hardened across **40 systematic subsystems** with full unit test cov
 
 ### 14. Multi-Engine Scripting & Studio Automation
 - **Native Rhai Scripting Engine**: 100% pure-safe Rust scripting runtime with first-class DCC bindings, memory caps, and infinite loop protection.
-- **Python 3 & Lua 5.4 Runners**: Multi-engine script execution pipeline.
+- **Python-style & Lua-style script runners**: Lightweight built-in line interpreters exposing the `plumb.*` API (no external Python or Lua interpreter is embedded; Rhai is the full scripting engine).
 - **Interactive Script Console**: REPL with syntax coloring, multiline editor, and stdout capturing.
 
 ### 15. Viewport Rendering, Shading & NPR
-- Hardware-accelerated rasterization on **wgpu 23** (Vulkan, Metal, DirectX 12).
+- Hardware-accelerated rasterization on **wgpu 22** (Vulkan, Metal, DirectX 12).
 - 10 Viewport Shading Modes: Studio MatCap (Red Wax, Clay, Chrome), PBR Preview, Normals Inspection, Zebra Surfacing, NPR Cel-Lighting, NPR Halftone Stippling, and Ray-Traced Ambient Occlusion (RTAO) contact shadows.
 - 6-Axis navigation orbit compass and multi-axis 3D transform gizmos.
 
@@ -289,9 +293,9 @@ The codebase is organized into 7 decoupled, pure-Rust crates under `crates/`:
 | **`geo-kernel`** | 2-Manifold BMesh Half-Edge kernel, Modals, Modifiers, Sculpting, Splines, UV Unwrapping, XPBD Cloth, SPH Fluids, STEP/STL/PLY/OBJ/glTF IO. | `core-math`, `rayon` |
 | **`graph-engine`** | Maya DAG SceneGraph, World matrix cascades, Constraints, Analytic 2-Bone IK + Pole Angle, CCD IK, Animation Tracks, Motion Matching. | `core-math`, `geo-kernel` |
 | **`geo-nodes`** | Visual geometry node graph evaluation, socket typing, topological sort, cycle prevention, procedural modifiers. | `core-math`, `geo-kernel` |
-| **`render-viewport`** | Real-time wgpu 23 forward rasterizer, infinite grid, 3D transform gizmos, RTAO, NPR shaders, Spatial XR rig. | `core-math`, `geo-kernel`, `wgpu` |
+| **`render-viewport`** | Real-time wgpu 22 forward rasterizer, infinite grid, 3D transform gizmos, RTAO, NPR shaders, Spatial XR rig. | `core-math`, `geo-kernel`, `wgpu` |
 | **`render-pathtracer`**| Multi-threaded Monte Carlo path tracer, SAH BVH, Principled BSDF, Bokeh camera, Hardware RT BLAS/TLAS buffers, Texture baking. | `core-math`, `geo-kernel`, `rayon`, `image` |
-| **`app`** | Application lifecycle (`winit`), egui UI panels, drag-and-drop docking (`egui_dock`), commands, modals, Rhai/Python/Lua scripting console. | All crates, `egui`, `egui_dock`, `winit`, `rhai` |
+| **`app`** | Application lifecycle (`winit`), egui UI panels, drag-and-drop docking (`egui_dock`), commands, modals, Rhai scripting console (plus lightweight Python-style and Lua-style runners). | All crates, `egui`, `egui_dock`, `winit`, `rhai` |
 
 ---
 
@@ -300,7 +304,7 @@ The codebase is organized into 7 decoupled, pure-Rust crates under `crates/`:
 - **100% Pure Safe Rust**: Zero `unsafe` code blocks across the entire codebase (`zero unsafe` policy).
 - **Zajfan Engineering Standard**: Every single `.rs` file strictly adheres to the $\le 630$ line ceiling. Monolithic files are broken into clean, cohesive submodules.
 - **Zero Warnings**: Compiles completely clean under `cargo clippy --workspace -- -D warnings`.
-- **Comprehensive Verification**: **514 passing unit and integration tests** verifying geometry invariants, CAD precision, path tracing, and scene graph evaluation.
+- **Comprehensive Verification**: **524 passing unit and integration tests** verifying geometry invariants, CAD precision, path tracing, and scene graph evaluation.
 - **Clean Typography**: 100% 7-bit ASCII typography throughout the entire UI subsystem, preventing font fallback tofu glyphs.
 
 ---
@@ -440,7 +444,7 @@ Plumb 3D enforces a strict separation of concerns across major product generatio
 - **v1.27.0 (Universal Multi-Kernel Geometry Bridge & v1.x Modeler LTS Grand Finale)**: Universal multi-kernel bridge and bidirectional 1-click cross-conversion matrix across all 7 geometric modeling paradigms (BMesh Half-Edge, Corner-Table DynTopo, Weiler Radial-Edge, Baumgart Winged-Edge, Volumetric Polyhedral Cells, OpenVDB/NanoVDB Level Sets, and Nanite Meshlet DAGs, plus Trimmed NURBS), rigorous topological invariant certification ($\chi = V - E + F$, 2-manifold verification, fidelity scoring), and real-time cross-kernel memory delta comparison.
 
 ### Milestone Achieved: The Modeler Complete & LTS Certification (v1.27.x)
-With v1.27.0, **Version 1.x (The Modeler)** is officially complete and certified for Long-Term Support (LTS). Plumb 3D delivers end-to-end CAD B-Rep solids, exact implicit signed distance fields, pointerless Corner-Table sculpting, real-time 3D Gaussian Splatting, GPU-driven virtualized meshlets with continuous DAG LOD, volumetric polyhedral half-face fracturing, Weiler non-manifold radial-edge topology, OpenVDB sparse volumetric grids with NanoVDB GPU buffers, Keenan Crane's discrete differential geodesic heat method, and the Universal Multi-Kernel Geometry Bridge across **40 hardened engineering domains** with **514+ passing unit and integration tests** under 100% pure safe Rust (`zero unsafe`). 
+With v1.27.0, **Version 1.x (The Modeler)** is officially complete and certified for Long-Term Support (LTS). Plumb 3D delivers end-to-end CAD B-Rep solids, exact implicit signed distance fields, pointerless Corner-Table sculpting, real-time 3D Gaussian Splatting, GPU-driven virtualized meshlets with continuous DAG LOD, volumetric polyhedral half-face fracturing, Weiler non-manifold radial-edge topology, OpenVDB sparse volumetric grids with NanoVDB GPU buffers, Keenan Crane's discrete differential geodesic heat method, and the Universal Multi-Kernel Geometry Bridge across **40 hardened engineering domains** with **524 passing unit and integration tests** under 100% pure safe Rust (`zero unsafe`). 
 
 The v1.27.x LTS patch series systematically decouples the discrete CAD/polygonal modeling engine to establish the ground for **Version 2.0: The Dedicated Sculptor**.
 
@@ -455,8 +459,20 @@ The v1.27.x LTS patch series systematically decouples the discrete CAD/polygonal
 
 ---
 
+## Contributing
+
+Read [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) first. The key rules are: no `unsafe`, no C/C++ FFI, zero clippy warnings, and a file-size ceiling. Before opening a PR, run:
+
+```bash
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+```
+
+---
+
 ## Documentation Index
 
+- [Roadmap](ROADMAP.md): Implemented vs. planned work.
 - [User Guide](docs/USER_GUIDE.md): In-depth manual covering all tools, panels, modifiers, and workflows.
 - [Developer Guide](docs/DEVELOPER_GUIDE.md): Codebase manual, architectural standards, and contributor guidelines.
 - [Keyboard Shortcuts](docs/KEYBOARD_SHORTCUTS.md): Complete list of hotkeys, modals, and viewport gestures.

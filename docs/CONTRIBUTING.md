@@ -41,8 +41,8 @@ Any function that mutates mesh topology (`geo-kernel`) must preserve 2-manifold 
 
 2. **Clone the Repository**:
    ```bash
-   git clone https://github.com/The-No-hands-Company/3dmodeling.git
-   cd 3dmodeling
+   git clone https://github.com/The-No-Hands-company/Plumb-3D.git
+   cd Plumb-3D
    ```
 
 3. **Run the Test Suite**:
