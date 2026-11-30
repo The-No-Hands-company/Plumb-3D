@@ -2,8 +2,8 @@ use crate::types::*;
 use core_math::{Transform, Vec3};
 use geo_kernel::{
     BrushDynamics, BrushFalloff, CutPoint, EdgeKey, FaceKey, FaceSetRegistry, FfdCage, LazyMouse,
-    Mesh, MirrorAxis, NgonMethod, NoiseDisplaceSettings, PolyPaintSettings, PoseBrush, Primitives,
-    QuadMethod, SculptHistory, SculptMorphTargetStack, StrokeMirrorSettings,
+    ClothSculptSettings, Mesh, MirrorAxis, NgonMethod, NoiseDisplaceSettings, PolyPaintSettings,
+    PoseBrush, Primitives, QuadMethod, SculptHistory, SculptMorphTargetStack, StrokeMirrorSettings,
     RadialSymmetry, SculptLayerStack, SculptSettings, StrokeMode, SymmetrizeDirection, VertexKey,
 };
 use graph_engine::{
@@ -250,6 +250,9 @@ pub struct AppState {
     pub alpha_stamp_kind: String,
     pub alpha_stamp_size: u32,
     pub alpha_stamp_strength: f32,
+    // v2.10.0 — Cloth Brush, Cavity Mask, Snake Hook
+    pub sculpt_cloth_hud_active: bool,
+    pub cloth_settings: ClothSculptSettings,
 
     // Custom Object Colors (Albedo Tint)
     pub object_colors: HashMap<NodeId, [f32; 3]>,
@@ -803,6 +806,8 @@ impl AppState {
             alpha_stamp_kind: "Circle".to_string(),
             alpha_stamp_size: 64,
             alpha_stamp_strength: 0.3,
+            sculpt_cloth_hud_active: false,
+            cloth_settings: ClothSculptSettings::default(),
             object_colors,
             object_materials,
             active_material_slot: 0,

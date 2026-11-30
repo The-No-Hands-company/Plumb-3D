@@ -508,6 +508,32 @@ pub fn render(state: &mut AppState) {
                                 state.sculpt_alpha_hud_active = !alpha_active;
                                 state.window.request_redraw();
                             }
+
+                            // Cloth & Cavity HUD Toggle
+                            let cloth_active = state.sculpt_cloth_hud_active;
+                            let cloth_btn = egui::Button::new(
+                                egui::RichText::new(if cloth_active {
+                                    "🧵 Cloth: ON"
+                                } else {
+                                    "🧵 Cloth: OFF"
+                                })
+                                .size(10.0)
+                                .color(if cloth_active {
+                                    egui::Color32::from_rgb(80, 255, 160)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(110.0, 20.0));
+                            if ui
+                                .add(cloth_btn)
+                                .on_hover_text("Toggle Cloth & Cavity HUD (C)")
+                                .clicked()
+                            {
+                                state.sculpt_cloth_hud_active = !cloth_active;
+                                state.window.request_redraw();
+                            }
                         });
 
                         ui.add_space(3.0);
