@@ -4,6 +4,29 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-11-30 - Generation 2: "Sculpt Magic: Multiresolution HUD, Quick Radial Palette & LazyMouse Leash"
+### Added
+- **Floating Multiresolution Level HUD (`crates/app/src/ui/overlays/sculpt_multires_hud.rs`)**:
+  - Implemented an unobtrusive floating HUD card anchored in the top-right of the viewport for real-time Catmull-Clark multi-resolution level tracking.
+  - Interactive level pips (`[1] [2] [3] [4] [5]`) allowing 1-click jumps between subdivision levels with live polycount telemetry (`X/Y Levels | Verts | Quads`).
+  - Seamless non-destructive level navigation shortcuts:
+    - `Ctrl+D`: Subdivide mesh to the next Catmull-Clark limit level (up to level 5).
+    - `D`: Step up to a finer subdivision level.
+    - `Shift+D`: Step down to a coarser subdivision level for rapid large-scale anatomical blocking.
+- **Spacebar & Right-Click Quick Radial HUD (`crates/app/src/ui/overlays/sculpt_radial_hud.rs`)**:
+  - Implemented an instantaneous floating radial control palette summoned right under the artist's stylus with `Spacebar` or `Right-Click` without moving off the model.
+  - Integrated 2x6 tactile brush palette (`Draw`, `Clay`, `Buildup`, `Smooth`, `Inflate`, `Flatten`, `Scrape`, `Polish`, `Grab`, `Pinch`, `Snake`, `Mask`) with active terracotta glows.
+  - Interactive continuous sliders for **Brush Radius** and **Brush Strength**.
+  - 1-click procedural alpha stencil selector (`None`, `Leather`, `Stone`, `Knurl`, `Pores`, `Noise`, `Scales`).
+  - Quick toggles for `Invert (+/-)`, `Symmetry X`, and `LazyMouse [ON/OFF]`.
+- **LazyMouse Trailing Leash Cord & Stabilizer (`crates/app/src/ui/overlays/tools.rs`, `painting_drag.rs`)**:
+  - Integrated elastic drag leash stabilization inspired by ZBrush LazyMouse and Blender Smooth Stroke.
+  - Real-time viewport overlay rendering:
+    - Glowing terracotta elastic tether cord connecting the cursor position and the trailing stabilizer tip.
+    - Active anchor bead indicating the precise point of digital clay displacement.
+    - Slack damping prevents accidental localized divoting when positioning the stylus.
+  - Fast keyboard toggle `Shift+L` for instant leash enable/disable with status HUD feedback.
+
 ## [2.2.3] - 2026-11-30 - Generation 2: "Clean Sculptor Ribbon & Sculpting Workspace Architecture"
 ### Fixed
 - **Top Ribbon Scrollbar Elimination in Sculpt Mode (`crates/app/src/ui/top_menu/quick_controls.rs`)**:

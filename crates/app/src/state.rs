@@ -1,9 +1,9 @@
 use crate::types::*;
 use core_math::{Transform, Vec3};
 use geo_kernel::{
-    BrushFalloff, CutPoint, EdgeKey, FaceKey, FaceSetRegistry, Mesh, MirrorAxis, NgonMethod,
-    Primitives, QuadMethod, RadialSymmetry, SculptLayerStack, SculptSettings, StrokeMode,
-    SymmetrizeDirection, VertexKey,
+    BrushFalloff, CutPoint, EdgeKey, FaceKey, FaceSetRegistry, LazyMouse, Mesh, MirrorAxis,
+    NgonMethod, Primitives, QuadMethod, RadialSymmetry, SculptLayerStack, SculptSettings,
+    StrokeMode, SymmetrizeDirection, VertexKey,
 };
 use graph_engine::{
     AnimationManager, ConstraintStack, HistoryManager, NodeId, SceneGraph, SceneNode,
@@ -213,6 +213,11 @@ pub struct AppState {
     pub sculpt_voxel_size: f32,
     pub sculpt_retopo_quads: usize,
     pub sculpt_decimate_ratio: f32,
+    pub sculpt_multires_level: usize,
+    pub sculpt_multires_levels: Vec<Mesh>,
+    pub sculpt_radial_hud_active: bool,
+    pub sculpt_radial_hud_pos: (f64, f64),
+    pub sculpt_lazy_mouse: LazyMouse,
 
     // Custom Object Colors (Albedo Tint)
     pub object_colors: HashMap<NodeId, [f32; 3]>,
@@ -731,6 +736,16 @@ impl AppState {
             sculpt_voxel_size: 0.1,
             sculpt_retopo_quads: 2000,
             sculpt_decimate_ratio: 0.5,
+            sculpt_multires_level: 1,
+            sculpt_multires_levels: Vec::new(),
+            sculpt_radial_hud_active: false,
+            sculpt_radial_hud_pos: (0.0, 0.0),
+            sculpt_lazy_mouse: LazyMouse {
+                enabled: true,
+                radius: 0.15,
+                elasticity: 0.20,
+                current_pos: None,
+            },
             object_colors,
             object_materials,
             active_material_slot: 0,

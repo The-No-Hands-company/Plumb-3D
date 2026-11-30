@@ -93,7 +93,20 @@ impl AppState {
                 if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
                     if let Some(hit) = base_mesh.raycast(&ray, &world_mat) {
                         self.last_sculpt_hit = Some((hit.point, hit.normal));
-                        let local_hit_point = inv_mat.transform_point3(hit.point);
+
+                        let (effective_world_pt, has_leash_moved) = if self.sculpt_lazy_mouse.enabled {
+                            let was_none = self.sculpt_lazy_mouse.current_pos.is_none();
+                            let (pt, dir) = self.sculpt_lazy_mouse.update(hit.point);
+                            (pt, was_none || dir.length_squared() > 1e-6)
+                        } else {
+                            (hit.point, true)
+                        };
+
+                        if !has_leash_moved {
+                            return;
+                        }
+
+                        let local_hit_point = inv_mat.transform_point3(effective_world_pt);
                         let local_hit_normal = inv_mat.transform_vector3(hit.normal).normalize();
                         let local_motion_delta = motion_delta.map(|m| inv_mat.transform_vector3(m));
 

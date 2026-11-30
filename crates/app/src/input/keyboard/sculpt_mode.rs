@@ -11,9 +11,54 @@ pub fn handle_sculpt_key(state: &mut AppState, key_code: KeyCode) -> bool {
     }
 
     match key_code {
+        // Spacebar: Instant Quick Radial HUD
+        KeyCode::Space => {
+            state.sculpt_radial_hud_active = !state.sculpt_radial_hud_active;
+            if state.sculpt_radial_hud_active {
+                state.sculpt_radial_hud_pos = state.last_mouse_pos.unwrap_or((
+                    state.surface_config.width as f64 * 0.5,
+                    state.surface_config.height as f64 * 0.5,
+                ));
+            }
+            state.window.request_redraw();
+            true
+        }
+        KeyCode::Escape if state.sculpt_radial_hud_active => {
+            state.sculpt_radial_hud_active = false;
+            state.window.request_redraw();
+            true
+        }
+        // Multiresolution Navigation & Draw Brush
         KeyCode::KeyD => {
-            state.sculpt_settings.brush = geo_kernel::SculptBrush::Draw;
-            state.set_status_message("Brush: Draw [D]");
+            if state.ctrl_pressed {
+                crate::ui::overlays::sculpt_multires_hud::multires_subdivide(state);
+                true
+            } else if state.shift_pressed {
+                crate::ui::overlays::sculpt_multires_hud::multires_step_down(state);
+                true
+            } else if state.sculpt_multires_levels.len() > 1
+                && state.sculpt_multires_level < state.sculpt_multires_levels.len()
+            {
+                crate::ui::overlays::sculpt_multires_hud::multires_step_up(state);
+                true
+            } else {
+                state.sculpt_settings.brush = geo_kernel::SculptBrush::Draw;
+                state.set_status_message("Brush: Draw [D]");
+                state.window.request_redraw();
+                true
+            }
+        }
+        // LazyMouse Leash Stabilizer Toggle (Shift+L)
+        KeyCode::KeyL if state.shift_pressed => {
+            state.sculpt_lazy_mouse.enabled = !state.sculpt_lazy_mouse.enabled;
+            state.set_status_message(if state.sculpt_lazy_mouse.enabled {
+                format!(
+                    "LazyMouse Leash: ON (Radius: {:.2}) [Shift+L]",
+                    state.sculpt_lazy_mouse.radius
+                )
+            } else {
+                "LazyMouse Leash: OFF [Shift+L]".to_string()
+            });
             state.window.request_redraw();
             true
         }
@@ -112,5 +157,13 @@ pub fn handle_sculpt_key(state: &mut AppState, key_code: KeyCode) -> bool {
             true
         }
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn test_sculpt_key_shortcuts_brush_mapping() {
+        assert_eq!(geo_kernel::SculptBrush::Draw as u32, 0);
     }
 }

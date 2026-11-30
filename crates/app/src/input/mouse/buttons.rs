@@ -174,6 +174,7 @@ pub fn handle_mouse_left_down(state: &mut AppState) {
 pub fn handle_mouse_left_up(state: &mut AppState) {
     if state.interaction_mode == InteractionMode::Sculpt && state.is_sculpting {
         state.is_sculpting = false;
+        state.sculpt_lazy_mouse.reset();
         if let Some(sel_id) = state.selected_node {
             if let Some(node) = state.scene.nodes.get_mut(sel_id) {
                 if let NodeData::Mesh { base_mesh, .. } = &mut node.data {

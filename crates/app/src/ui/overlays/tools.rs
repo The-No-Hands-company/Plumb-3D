@@ -83,6 +83,41 @@ pub fn render(state: &mut AppState) {
                         radius_screen,
                         egui::Stroke::new(1.5_f32, stroke_color),
                     );
+
+                    // LazyMouse Trailing Leash Cord & Stabilizer Anchor
+                    if state.interaction_mode == InteractionMode::Sculpt
+                        && state.sculpt_lazy_mouse.enabled
+                    {
+                        if let Some(anchor_pos) = state.sculpt_lazy_mouse.current_pos {
+                            if let Some(anchor_screen) =
+                                state.camera.world_to_screen(anchor_pos, width, height)
+                            {
+                                let anchor_p = egui::pos2(anchor_screen.x, anchor_screen.y);
+                                let cursor_p = egui::pos2(center_screen.x, center_screen.y);
+
+                                // Elastic drag leash cord
+                                painter.line_segment(
+                                    [anchor_p, cursor_p],
+                                    egui::Stroke::new(
+                                        2.0_f32,
+                                        egui::Color32::from_rgb(255, 120, 50),
+                                    ),
+                                );
+
+                                // Stabilizer tip anchor bead
+                                painter.circle_filled(
+                                    anchor_p,
+                                    4.0,
+                                    egui::Color32::from_rgb(255, 120, 50),
+                                );
+                                painter.circle_stroke(
+                                    anchor_p,
+                                    8.0,
+                                    egui::Stroke::new(1.5_f32, egui::Color32::WHITE),
+                                );
+                            }
+                        }
+                    }
                 }
             }
         }

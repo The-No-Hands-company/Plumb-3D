@@ -35,6 +35,13 @@ pub fn handle_mouse_input(state: &mut AppState, button: MouseButton, is_pressed:
         }
         MouseButton::Right if is_pressed => {
             if let Some((x, y)) = state.last_mouse_pos {
+                if state.interaction_mode == InteractionMode::Sculpt {
+                    state.sculpt_radial_hud_active = !state.sculpt_radial_hud_active;
+                    state.sculpt_radial_hud_pos = (x, y);
+                    state.show_context_menu = false;
+                    state.window.request_redraw();
+                    return;
+                }
                 if state.interaction_mode == InteractionMode::Object
                     || state.selected_node.is_none()
                 {

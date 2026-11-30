@@ -13,6 +13,8 @@ pub mod operator_panel;
 pub mod pie_menu_overlay;
 pub mod push_pull_overlay;
 pub mod sculpt_dock;
+pub mod sculpt_multires_hud;
+pub mod sculpt_radial_hud;
 pub mod sculpt_tiles;
 pub mod selection_overlay;
 pub mod sheet_metal_overlay;
@@ -45,6 +47,8 @@ pub fn draw_overlays(state: &mut AppState) {
     if state.interaction_mode == crate::types::InteractionMode::Sculpt {
         sculpt_tiles::render(state);
         sculpt_dock::render(state);
+        sculpt_multires_hud::render(state);
+        sculpt_radial_hud::render(state);
     }
     tools::render(state);
     modals::render(state);
