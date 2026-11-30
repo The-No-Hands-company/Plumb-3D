@@ -1,4 +1,4 @@
-use geo_kernel::{EdgeKey, FaceKey, VertexKey};
+use geo_kernel::{EdgeKey, FaceKey, Modifier, VertexKey};
 use graph_engine::NodeData;
 
 use crate::commands::*;
@@ -420,6 +420,65 @@ pub fn handle_mesh_ops_actions(state: &mut AppState, actions: &mut UiActions) {
                     base_mesh.smooth_sculpt_mask(0.5);
                     *cached_render_mesh = None;
                     state.scene.mark_dirty(sel_id);
+                }
+            }
+        }
+    }
+
+    // Handle Voxel Remeshing
+    if let Some(vs) = actions.trigger_voxel_remesh.take() {
+        if let Some(sel_id) = state.selected_node {
+            let cmd = Box::new(VoxelRemeshCommand {
+                node_id: sel_id,
+                voxel_size: vs,
+                old_mesh: None,
+            });
+            let _ = state.history.execute(cmd, &mut state.scene);
+            state.sync_gpu_meshes();
+        }
+    }
+
+    // Handle QuadriFlow Auto-Retopology
+    if let Some(target_quads) = actions.trigger_quadriflow_retopo.take() {
+        if let Some(sel_id) = state.selected_node {
+            if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+                if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
+                    let settings = geo_kernel::QuadriflowSettings {
+                        target_quads,
+                        relaxation_passes: 10,
+                        sharp_angle_deg: 42.0,
+                        enforce_all_quads: true,
+                    };
+                    if let Ok(new_mesh) = base_mesh.retopologize_quadriflow(&settings) {
+                        *base_mesh = new_mesh;
+                        state.scene.mark_dirty(sel_id);
+                        state.sync_gpu_meshes();
+                        state.set_status_message(format!(
+                            "QuadriFlow retopologized to {} quads",
+                            target_quads
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    // Handle Decimation
+    if let Some(ratio) = actions.trigger_decimate_mesh.take() {
+        if let Some(sel_id) = state.selected_node {
+            if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+                if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
+                    let decimate = geo_kernel::decimate::DecimateModifier::new(ratio);
+                    if let Ok(new_mesh) = decimate.apply(base_mesh) {
+                        let final_faces = new_mesh.faces.len();
+                        *base_mesh = new_mesh;
+                        state.scene.mark_dirty(sel_id);
+                        state.sync_gpu_meshes();
+                        state.set_status_message(format!(
+                            "Decimated mesh to {} faces (ratio: {:.2})",
+                            final_faces, ratio
+                        ));
+                    }
                 }
             }
         }

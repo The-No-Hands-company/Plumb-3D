@@ -210,6 +210,9 @@ pub struct AppState {
     pub face_sets: FaceSetRegistry,
     pub radial_symmetry: RadialSymmetry,
     pub stroke_mode: StrokeMode,
+    pub sculpt_voxel_size: f32,
+    pub sculpt_retopo_quads: usize,
+    pub sculpt_decimate_ratio: f32,
 
     // Custom Object Colors (Albedo Tint)
     pub object_colors: HashMap<NodeId, [f32; 3]>,
@@ -725,6 +728,9 @@ impl AppState {
             face_sets: FaceSetRegistry::new(),
             radial_symmetry: RadialSymmetry::default(),
             stroke_mode: StrokeMode::default(),
+            sculpt_voxel_size: 0.1,
+            sculpt_retopo_quads: 2000,
+            sculpt_decimate_ratio: 0.5,
             object_colors,
             object_materials,
             active_material_slot: 0,

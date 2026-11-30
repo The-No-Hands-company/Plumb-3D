@@ -4,6 +4,18 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-11-30 - Generation 2: "The Production Sculptor & Retopology Suite" Release
+
+### Added
+- **Sculpt Studio LookDev & Curated MatCap Switcher (`crates/app/src/ui/inspector/sculpt.rs`)**:
+  - Integrated 1-click studio MatCap switcher directly into the Sculpt Inspector header: `MatCapClay` (earthy clay), `MatCapRedWax` (ZBrush classic), `MatCapChrome` (high-gloss specularity check), `NormalInspection` (surface curvature diagnostic), and `Studio`.
+- **Integrated Auto-Retopology & Remeshing Suite (`crates/app/src/ui/inspector/sculpt.rs` & `actions/modeling/mesh_ops.rs`)**:
+  - **DynaMesh Voxel Remesher**: 1-click volumetric union and remesh operator (`trigger_voxel_remesh`) fusing disjoint primitive blocks into a seamless, watertight manifold surface.
+  - **QuadriFlow 4-RoSy Auto-Retopology**: Field-aligned quad generator (`trigger_quadriflow_retopo`) generating clean production all-quad edge loops with configurable target quad count.
+  - **Silhouette-Preserving Fast Decimation**: High-poly QEM reduction operator (`trigger_decimate_mesh`) with adjustable ratio slider for lightweight cage generation.
+- **Production Map Baking Integration (`crates/app/src/ui/inspector/sculpt.rs`)**:
+  - Direct bridge to the PBR Texture Baker dialog for 1-click generation of 32-bit MikkTSpace Tangent Normal maps, EXR Displacement/Height maps, Ambient Occlusion, and Curvature maps from high-poly sculpts to low-poly cages.
+
 ## [2.1.0] - 2026-11-30 - Generation 2: "The Precision Sculptor" Release
 
 ### Added

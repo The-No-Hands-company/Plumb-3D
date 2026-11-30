@@ -4,6 +4,7 @@ use geo_kernel::{
     RadialSymmetry, SculptBrush, SculptLayerBlendMode, SculptLayerStack, SculptSettings,
     StrokeMode,
 };
+use render_viewport::ViewportShadingMode;
 
 #[allow(dead_code)]
 pub fn draw_sculpt_tools(
@@ -17,6 +18,11 @@ pub fn draw_sculpt_tools(
     face_sets: &mut FaceSetRegistry,
     radial_sym: &mut RadialSymmetry,
     stroke_mode: &mut StrokeMode,
+    voxel_size: &mut f32,
+    retopo_quads: &mut usize,
+    decimate_ratio: &mut f32,
+    viewport_shading: &mut ViewportShadingMode,
+    bake_dialog_open: &mut bool,
     actions: &mut UiActions,
 ) {
     ui.heading("Sculpt Brushes (Digital Clay)");
@@ -27,6 +33,29 @@ pub fn draw_sculpt_tools(
             .color(egui::Color32::from_rgb(140, 180, 240)),
     );
     ui.add_space(4.0);
+
+    // Studio LookDev & MatCap Switcher
+    ui.horizontal_wrapped(|ui| {
+        ui.label(egui::RichText::new("LookDev:").small().strong());
+        ui.selectable_value(viewport_shading, ViewportShadingMode::MatCapClay, "Clay");
+        ui.selectable_value(
+            viewport_shading,
+            ViewportShadingMode::MatCapRedWax,
+            "Red Wax",
+        );
+        ui.selectable_value(
+            viewport_shading,
+            ViewportShadingMode::MatCapChrome,
+            "Chrome",
+        );
+        ui.selectable_value(
+            viewport_shading,
+            ViewportShadingMode::NormalInspection,
+            "Normal",
+        );
+        ui.selectable_value(viewport_shading, ViewportShadingMode::Studio, "Studio");
+    });
+    ui.add_space(2.0);
 
     // Stroke Mode Selector
     ui.horizontal_wrapped(|ui| {
@@ -212,6 +241,78 @@ pub fn draw_sculpt_tools(
         .on_hover_text("Ignores back-facing surfaces to prevent distorting thin geometry (ZBrush BackfaceMask)");
         ui.checkbox(&mut sculpt_settings.automask_cavity, "Cavity Automasking")
             .on_hover_text("Damps deformation in deep crevices and concavities");
+    });
+
+    // Auto-Retopology & Remeshing Panel (Pillar VII & Voxel Fusion)
+    ui.collapsing("Auto-Retopology & Remesh", |ui| {
+        ui.label(
+            egui::RichText::new("Voxel Remeshing (DynaMesh Fusion)")
+                .small()
+                .strong(),
+        );
+        ui.horizontal(|ui| {
+            ui.label("Voxel Size:");
+            ui.add(
+                egui::DragValue::new(voxel_size)
+                    .speed(0.01)
+                    .range(0.01..=1.0),
+            );
+            if ui
+                .button("Remesh (Ctrl+R)")
+                .on_hover_text("Unions and remeshes into uniform manifold geometry")
+                .clicked()
+            {
+                actions.trigger_voxel_remesh = Some(*voxel_size);
+            }
+        });
+
+        ui.separator();
+        ui.label(
+            egui::RichText::new("QuadriFlow 4-RoSy Retopology")
+                .small()
+                .strong(),
+        );
+        ui.horizontal(|ui| {
+            ui.label("Target Quads:");
+            ui.add(egui::Slider::new(retopo_quads, 500..=20000).logarithmic(true));
+            if ui
+                .button("Run Quad Retopo")
+                .on_hover_text("Synthesizes clean production all-quad edge loops")
+                .clicked()
+            {
+                actions.trigger_quadriflow_retopo = Some(*retopo_quads);
+            }
+        });
+
+        ui.separator();
+        ui.label(egui::RichText::new("Fast QEM Decimation").small().strong());
+        ui.horizontal(|ui| {
+            ui.label("Ratio:");
+            ui.add(egui::Slider::new(decimate_ratio, 0.05..=0.95));
+            if ui
+                .button("Decimate")
+                .on_hover_text("Reduces polygon count while preserving silhouette")
+                .clicked()
+            {
+                actions.trigger_decimate_mesh = Some(*decimate_ratio);
+            }
+        });
+    });
+
+    // Production Map Baking Panel (Pillar VIII)
+    ui.collapsing("Production Map Baking", |ui| {
+        ui.label("Bake high-density sculpt details to low-poly UV maps:");
+        ui.horizontal(|ui| {
+            if ui
+                .button("Open Texture Baker Dialog...")
+                .on_hover_text(
+                    "Bake MikkTSpace Tangent Normal, Curvature, AO, and 32-bit Height maps",
+                )
+                .clicked()
+            {
+                *bake_dialog_open = true;
+            }
+        });
     });
 
     // Non-Destructive Sculpt Layers Panel
