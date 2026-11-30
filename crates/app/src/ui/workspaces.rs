@@ -83,10 +83,11 @@ pub enum WorkspaceTemplate {
 }
 
 impl WorkspaceTemplate {
-    pub const ALL: [WorkspaceTemplate; 5] = [
+    pub const ALL: [WorkspaceTemplate; 6] = [
         Self::General,
         Self::HardSurface,
         Self::CadPrecision,
+        Self::Sculpting,
         Self::UvRetopo,
         Self::LookDev,
     ];
@@ -304,7 +305,7 @@ mod tests {
 
     #[test]
     fn test_workspace_template_metadata() {
-        assert_eq!(WorkspaceTemplate::ALL.len(), 5);
+        assert_eq!(WorkspaceTemplate::ALL.len(), 6);
         for w in WorkspaceTemplate::ALL {
             assert!(!w.label().is_empty());
             assert!(!w.tooltip().is_empty());

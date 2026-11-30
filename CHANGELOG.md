@@ -4,6 +4,16 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.3] - 2026-11-30 - Generation 2: "Clean Sculptor Ribbon & Sculpting Workspace Architecture"
+### Fixed
+- **Top Ribbon Scrollbar Elimination in Sculpt Mode (`crates/app/src/ui/top_menu/quick_controls.rs`)**:
+  - Identified and removed CAD-specific surfacing and snapping tools (`Combs`, `Plane`, `Mirror`, `Snap`, `Grid Increment`, `Surf Snap`) when in `InteractionMode::Sculpt`.
+  - Reclaimed >380px of horizontal ribbon width, permanently preventing horizontal layout overflow and eliminating the horizontal scrollbar in digital sculpting mode.
+  - Compacted `Wire` and `Grid` viewport toggle buttons into streamlined icon buttons with rich tooltips.
+- **Dedicated Sculpting Workspace Tab Integration (`crates/app/src/ui/workspaces.rs`)**:
+  - Added `Self::Sculpting` to `WorkspaceTemplate::ALL`, surfacing "Sculpting" directly into the top workspace switcher ribbon alongside `General`, `Hard-Surface`, `CAD Precision`, `UV & Retopo`, and `LookDev`.
+  - Updated workspace template metadata unit test suite to assert full 6-template array consistency.
+
 ## [2.2.2] - 2026-11-30 - Generation 2: "SculptForge-Style Dedicated Shelf Architecture & Quick Dock"
 ### Added
 - **Iconic Left Shelf Sculpt Tiles (`crates/app/src/ui/overlays/sculpt_tiles.rs`)**:

@@ -329,33 +329,20 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                     }
                                 });
 
-                            // 7. Viewport Options (Wireframe, Combs, Grid, Workplane, Symmetrize)
-                            if icon_text_button(
+                            // 7. Viewport Options (Wireframe, Grid)
+                            if icon_button(
                                 ui,
                                 IconType::Wireframe,
-                                "Wire",
                                 state.show_wireframe,
-                                "Wireframe Overlay (Z)\nToggle wireframe overlay on all geometry.",
+                                "Wireframe Overlay (Z)\nToggle wireframe cage overlay on all geometry.",
                             )
                             .clicked()
                             {
                                 state.show_wireframe = !state.show_wireframe;
                             }
-                            if icon_text_button(
-                                ui,
-                                IconType::Combs,
-                                "Combs",
-                                state.show_curvature_combs,
-                                "Curvature Combs\nPorcupine analysis needles for G1/G2 continuity inspection.",
-                            )
-                            .clicked()
-                            {
-                                state.show_curvature_combs = !state.show_curvature_combs;
-                            }
-                            if icon_text_button(
+                            if icon_button(
                                 ui,
                                 IconType::Grid,
-                                "Grid",
                                 state.show_grid,
                                 "Ground Grid\nToggle 3D world ground construction grid.",
                             )
@@ -363,124 +350,139 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                             {
                                 state.show_grid = !state.show_grid;
                             }
-                            let wp_label = if state.workplane.is_active { "Plane [ON]" } else { "Plane" };
-                            if icon_text_button(
-                                ui,
-                                IconType::Workplane,
-                                wp_label,
-                                state.workplane.is_active,
-                                "CAD Workplane (Alt+W)\nAlign construction grid to selected face.",
-                            )
-                            .clicked()
-                            {
-                                crate::commands::workplane::toggle_workplane_align(state);
-                            }
-                            if icon_text_button(
-                                ui,
-                                IconType::Symmetrize,
-                                "Mirror",
-                                false,
-                                "Symmetrize (Alt+X)\nMirror and weld geometry across the active CAD workplane.",
-                            )
-                            .clicked()
-                            {
-                                crate::commands::workplane::symmetrize_active(state);
-                            }
 
-                            ui.separator();
+                            // 8. Modeling-Only Surfacing & CAD Precision Snapping (Hidden in Sculpt Mode to prevent scrollbar overflow)
+                            if state.interaction_mode != InteractionMode::Sculpt {
+                                if icon_text_button(
+                                    ui,
+                                    IconType::Combs,
+                                    "Combs",
+                                    state.show_curvature_combs,
+                                    "Curvature Combs\nPorcupine analysis needles for G1/G2 continuity inspection.",
+                                )
+                                .clicked()
+                                {
+                                    state.show_curvature_combs = !state.show_curvature_combs;
+                                }
+                                let wp_label = if state.workplane.is_active { "Plane [ON]" } else { "Plane" };
+                                if icon_text_button(
+                                    ui,
+                                    IconType::Workplane,
+                                    wp_label,
+                                    state.workplane.is_active,
+                                    "CAD Workplane (Alt+W)\nAlign construction grid to selected face.",
+                                )
+                                .clicked()
+                                {
+                                    crate::commands::workplane::toggle_workplane_align(state);
+                                }
+                                if icon_text_button(
+                                    ui,
+                                    IconType::Symmetrize,
+                                    "Mirror",
+                                    false,
+                                    "Symmetrize (Alt+X)\nMirror and weld geometry across the active CAD workplane.",
+                                )
+                                .clicked()
+                                {
+                                    crate::commands::workplane::symmetrize_active(state);
+                                }
 
-                            // 8. Snapping Controls
-                            let snap_text = if state.snap_enabled { "Snap [ON]" } else { "Snap" };
-                            if icon_text_button(
-                                ui,
-                                IconType::Snap,
-                                snap_text,
-                                state.snap_enabled,
-                                "Snapping (Shift+Tab)\nSnap transformations to vertices, edge midpoints, face centers, or grid increments.",
-                            )
-                            .clicked()
-                            {
-                                state.snap_enabled = !state.snap_enabled;
-                            }
+                                ui.separator();
 
-                            egui::ComboBox::from_id_salt("quick_snap_step_combo")
-                                .selected_text(match state.snap_target {
-                                    SnapTarget::Vertex => "Vert",
-                                    SnapTarget::EdgeMidpoint => "Mid",
-                                    SnapTarget::FaceCenter => "Face",
-                                    SnapTarget::Perpendicular => "Perp",
-                                    SnapTarget::Tangent => "Tangent",
-                                    SnapTarget::ObjectCenter => "Object",
-                                    SnapTarget::Grid => match state.grid_snap_size {
-                                        s if (s - 0.001).abs() < 1e-4 => "1mm",
-                                        s if (s - 0.01).abs() < 1e-4 => "10mm",
-                                        s if (s - 0.1).abs() < 1e-4 => "10cm",
-                                        s if (s - 1.0).abs() < 1e-4 => "1m",
-                                        _ => "Grid",
-                                    },
-                                })
-                                .width(65.0)
-                                .show_ui(ui, |ui| {
-                                    if ui.selectable_label(state.snap_target == SnapTarget::Vertex, "Vertex (V)").clicked() {
-                                        state.snap_target = SnapTarget::Vertex;
-                                        state.snap_enabled = true;
-                                    }
-                                    if ui.selectable_label(state.snap_target == SnapTarget::EdgeMidpoint, "Edge Midpoint").clicked() {
-                                        state.snap_target = SnapTarget::EdgeMidpoint;
-                                        state.snap_enabled = true;
-                                    }
-                                    if ui.selectable_label(state.snap_target == SnapTarget::FaceCenter, "Face Center").clicked() {
-                                        state.snap_target = SnapTarget::FaceCenter;
-                                        state.snap_enabled = true;
-                                    }
-                                    if ui.selectable_label(state.snap_target == SnapTarget::Perpendicular, "Perpendicular").clicked() {
-                                        state.snap_target = SnapTarget::Perpendicular;
-                                        state.snap_enabled = true;
-                                    }
-                                    if ui.selectable_label(state.snap_target == SnapTarget::Tangent, "Tangent").clicked() {
-                                        state.snap_target = SnapTarget::Tangent;
-                                        state.snap_enabled = true;
-                                    }
-                                    if ui.selectable_label(state.snap_target == SnapTarget::ObjectCenter, "Object Center").clicked() {
-                                        state.snap_target = SnapTarget::ObjectCenter;
-                                        state.snap_enabled = true;
-                                    }
-                                    ui.separator();
-                                    ui.label(egui::RichText::new("Grid Increment").small().weak());
-                                    if ui.selectable_label(state.snap_target == SnapTarget::Grid && (state.grid_snap_size - 0.001).abs() < 1e-4, "1mm (0.001m)").clicked() {
-                                        state.snap_target = SnapTarget::Grid;
-                                        state.grid_snap_size = 0.001;
-                                        state.snap_enabled = true;
-                                    }
-                                    if ui.selectable_label(state.snap_target == SnapTarget::Grid && (state.grid_snap_size - 0.01).abs() < 1e-4, "10mm (0.01m)").clicked() {
-                                        state.snap_target = SnapTarget::Grid;
-                                        state.grid_snap_size = 0.01;
-                                        state.snap_enabled = true;
-                                    }
-                                    if ui.selectable_label(state.snap_target == SnapTarget::Grid && (state.grid_snap_size - 0.1).abs() < 1e-4, "10cm (0.1m)").clicked() {
-                                        state.snap_target = SnapTarget::Grid;
-                                        state.grid_snap_size = 0.1;
-                                        state.snap_enabled = true;
-                                    }
-                                    if ui.selectable_label(state.snap_target == SnapTarget::Grid && (state.grid_snap_size - 1.0).abs() < 1e-4, "1m (1.0m)").clicked() {
-                                        state.snap_target = SnapTarget::Grid;
-                                        state.grid_snap_size = 1.0;
-                                        state.snap_enabled = true;
-                                    }
-                                });
+                                // Snapping Controls
+                                let snap_text = if state.snap_enabled { "Snap [ON]" } else { "Snap" };
+                                if icon_text_button(
+                                    ui,
+                                    IconType::Snap,
+                                    snap_text,
+                                    state.snap_enabled,
+                                    "Snapping (Shift+Tab)\nSnap transformations to vertices, edge midpoints, face centers, or grid increments.",
+                                )
+                                .clicked()
+                                {
+                                    state.snap_enabled = !state.snap_enabled;
+                                }
 
-                            // Live Surface Snapping
-                            let snap_surf_text = if state.live_surface_snap { "Surf [ON]" } else { "Surf" };
-                            if icon_text_button(
-                                ui,
-                                IconType::SurfaceSnap,
-                                snap_surf_text,
-                                state.live_surface_snap,
-                                "Live Surface Constraint: Projects geometry onto underlying reference hulls during transforms",
-                            )
-                            .clicked()
-                            {
-                                state.live_surface_snap = !state.live_surface_snap;
+                                egui::ComboBox::from_id_salt("quick_snap_step_combo")
+                                    .selected_text(match state.snap_target {
+                                        SnapTarget::Vertex => "Vert",
+                                        SnapTarget::EdgeMidpoint => "Mid",
+                                        SnapTarget::FaceCenter => "Face",
+                                        SnapTarget::Perpendicular => "Perp",
+                                        SnapTarget::Tangent => "Tangent",
+                                        SnapTarget::ObjectCenter => "Object",
+                                        SnapTarget::Grid => match state.grid_snap_size {
+                                            s if (s - 0.001).abs() < 1e-4 => "1mm",
+                                            s if (s - 0.01).abs() < 1e-4 => "10mm",
+                                            s if (s - 0.1).abs() < 1e-4 => "10cm",
+                                            s if (s - 1.0).abs() < 1e-4 => "1m",
+                                            _ => "Grid",
+                                        },
+                                    })
+                                    .width(65.0)
+                                    .show_ui(ui, |ui| {
+                                        if ui.selectable_label(state.snap_target == SnapTarget::Vertex, "Vertex (V)").clicked() {
+                                            state.snap_target = SnapTarget::Vertex;
+                                            state.snap_enabled = true;
+                                        }
+                                        if ui.selectable_label(state.snap_target == SnapTarget::EdgeMidpoint, "Edge Midpoint").clicked() {
+                                            state.snap_target = SnapTarget::EdgeMidpoint;
+                                            state.snap_enabled = true;
+                                        }
+                                        if ui.selectable_label(state.snap_target == SnapTarget::FaceCenter, "Face Center").clicked() {
+                                            state.snap_target = SnapTarget::FaceCenter;
+                                            state.snap_enabled = true;
+                                        }
+                                        if ui.selectable_label(state.snap_target == SnapTarget::Perpendicular, "Perpendicular").clicked() {
+                                            state.snap_target = SnapTarget::Perpendicular;
+                                            state.snap_enabled = true;
+                                        }
+                                        if ui.selectable_label(state.snap_target == SnapTarget::Tangent, "Tangent").clicked() {
+                                            state.snap_target = SnapTarget::Tangent;
+                                            state.snap_enabled = true;
+                                        }
+                                        if ui.selectable_label(state.snap_target == SnapTarget::ObjectCenter, "Object Center").clicked() {
+                                            state.snap_target = SnapTarget::ObjectCenter;
+                                            state.snap_enabled = true;
+                                        }
+                                        ui.separator();
+                                        ui.label(egui::RichText::new("Grid Increment").small().weak());
+                                        if ui.selectable_label(state.snap_target == SnapTarget::Grid && (state.grid_snap_size - 0.001).abs() < 1e-4, "1mm (0.001m)").clicked() {
+                                            state.snap_target = SnapTarget::Grid;
+                                            state.grid_snap_size = 0.001;
+                                            state.snap_enabled = true;
+                                        }
+                                        if ui.selectable_label(state.snap_target == SnapTarget::Grid && (state.grid_snap_size - 0.01).abs() < 1e-4, "10mm (0.01m)").clicked() {
+                                            state.snap_target = SnapTarget::Grid;
+                                            state.grid_snap_size = 0.01;
+                                            state.snap_enabled = true;
+                                        }
+                                        if ui.selectable_label(state.snap_target == SnapTarget::Grid && (state.grid_snap_size - 0.1).abs() < 1e-4, "10cm (0.1m)").clicked() {
+                                            state.snap_target = SnapTarget::Grid;
+                                            state.grid_snap_size = 0.1;
+                                            state.snap_enabled = true;
+                                        }
+                                        if ui.selectable_label(state.snap_target == SnapTarget::Grid && (state.grid_snap_size - 1.0).abs() < 1e-4, "1m (1.0m)").clicked() {
+                                            state.snap_target = SnapTarget::Grid;
+                                            state.grid_snap_size = 1.0;
+                                            state.snap_enabled = true;
+                                        }
+                                    });
+
+                                // Live Surface Snapping
+                                let snap_surf_text = if state.live_surface_snap { "Surf [ON]" } else { "Surf" };
+                                if icon_text_button(
+                                    ui,
+                                    IconType::SurfaceSnap,
+                                    snap_surf_text,
+                                    state.live_surface_snap,
+                                    "Live Surface Constraint: Projects geometry onto underlying reference hulls during transforms",
+                                )
+                                .clicked()
+                                {
+                                    state.live_surface_snap = !state.live_surface_snap;
+                                }
                             }
                         });
                     });
