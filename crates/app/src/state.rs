@@ -1,11 +1,11 @@
 use crate::types::*;
 use core_math::{Transform, Vec3};
 use geo_kernel::{
-    BrushDynamics, BrushFalloff, CutPoint, EdgeKey, FaceKey, FaceSetRegistry, FfdCage, LazyMouse,
-    ClothSculptSettings, Mesh, MirrorAxis, NgonMethod, NoiseDisplaceSettings, PolyPaintSettings,
-    PoseBrush, Primitives, QuadMethod, SculptHistory, SculptMorphTargetStack, StrokeMirrorSettings,
-    RadialSymmetry, SculptLayerStack, SculptSettings, StrokeJitterSettings, StrokeMode,
-    SymmetrizeDirection, VertexKey,
+    BrushDynamics, BrushFalloff, BrushPresetCatalog, CutPoint, EdgeKey, FaceKey, FaceSetRegistry,
+    FfdCage, LazyMouse, ClothSculptSettings, Mesh, MirrorAxis, NgonMethod, NoiseDisplaceSettings,
+    PolyPaintSettings, PoseBrush, Primitives, QuadMethod, SculptHistory, SculptMorphTargetStack,
+    StrokeMirrorSettings, RadialSymmetry, SculptLayerStack, SculptSettings, StrokeJitterSettings,
+    StrokeMode, SymmetrizeDirection, VertexKey,
 };
 use graph_engine::{
     AnimationManager, ConstraintStack, HistoryManager, NodeId, SceneGraph, SceneNode,
@@ -268,6 +268,12 @@ pub struct AppState {
     pub weld_threshold: f32,
     pub stroke_jitter: StrokeJitterSettings,
     pub lazy_mouse_lag: f32,
+    // v2.14.0 — Height Map, Brush Presets, Crease Weight Editor
+    pub sculpt_presets_hud_active: bool,
+    pub brush_presets: BrushPresetCatalog,
+    pub height_map_resolution: usize,
+    pub height_map_amplitude: f32,
+    pub crease_threshold: f32,
 
     // Custom Object Colors (Albedo Tint)
     pub object_colors: HashMap<NodeId, [f32; 3]>,
@@ -834,6 +840,11 @@ impl AppState {
             weld_threshold: 0.001,
             stroke_jitter: StrokeJitterSettings::default(),
             lazy_mouse_lag: 0.5,
+            sculpt_presets_hud_active: false,
+            brush_presets: BrushPresetCatalog::default(),
+            height_map_resolution: 64,
+            height_map_amplitude: 1.0,
+            crease_threshold: 0.5,
             object_colors,
             object_materials,
             active_material_slot: 0,

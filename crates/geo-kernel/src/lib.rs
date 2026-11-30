@@ -54,9 +54,12 @@ pub mod cloth_sculpt;
 pub mod crease_tools;
 pub mod curvature_brush;
 pub mod deform_ops;
+pub mod brush_preset;
+pub mod crease_edit;
 pub mod edge_loop_select;
 pub mod geodesic_mask;
 pub mod grab_brush;
+pub mod height_map;
 pub mod mask_ops;
 pub mod mesh_analytics;
 pub mod mesh_project;
@@ -220,7 +223,9 @@ pub use pose_brush::{FfdCage, PoseBrush};
 pub use sculpt_history::SculptHistory;
 pub use alpha_stamp::AlphaStamp;
 pub use cloth_sculpt::ClothSculptSettings;
+pub use brush_preset::{BrushPreset, BrushPresetCatalog};
 pub use edge_loop_select::{select_edge_loop, select_edge_ring};
+pub use height_map::HeightMapData;
 pub use stroke_jitter::{
     apply_stroke_jitter, lazy_mouse_smooth, stroke_spacing_resample, StrokeJitterSettings,
 };
