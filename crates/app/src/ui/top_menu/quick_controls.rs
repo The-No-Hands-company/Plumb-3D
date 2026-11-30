@@ -148,20 +148,20 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                 });
 
                             // 7. Viewport Options (Wireframe, Grid, Workplane)
-                            if ui.selectable_label(state.show_wireframe, "Wire").clicked() {
+                            if ui.selectable_label(state.show_wireframe, "Wire").on_hover_text("Toggle Wireframe Display (Z)").clicked() {
                                 state.show_wireframe = !state.show_wireframe;
                             }
-                            if ui.selectable_label(state.show_curvature_combs, "Comb").on_hover_text("Curvature Combs: Porcupine analysis needles for G1/G2 continuity").clicked() {
+                            if ui.selectable_label(state.show_curvature_combs, "Combs").on_hover_text("Curvature Combs: Porcupine analysis needles for G1/G2 continuity").clicked() {
                                 state.show_curvature_combs = !state.show_curvature_combs;
                             }
-                            if ui.selectable_label(state.show_grid, "Grid").clicked() {
+                            if ui.selectable_label(state.show_grid, "Grid").on_hover_text("Toggle Ground Construction Grid").clicked() {
                                 state.show_grid = !state.show_grid;
                             }
-                            let wp_label = if state.workplane.is_active { "Plane [ON]" } else { "Plane" };
+                            let wp_label = if state.workplane.is_active { "Workplane [ON]" } else { "Workplane" };
                             if ui.selectable_label(state.workplane.is_active, wp_label).on_hover_text("Align CAD Workplane to Face (Alt+W)").clicked() {
                                 crate::commands::workplane::toggle_workplane_align(state);
                             }
-                            if ui.button("Sym").on_hover_text("Symmetrize across Workplane (Alt+X)").clicked() {
+                            if ui.button("Symmetrize").on_hover_text("Symmetrize across Workplane (Alt+X)").clicked() {
                                 crate::commands::workplane::symmetrize_active(state);
                             }
 
@@ -169,7 +169,7 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
 
                             // 8. Snapping Controls
                             let snap_text = if state.snap_enabled { "Snap [ON]" } else { "Snap" };
-                            if ui.selectable_label(state.snap_enabled, snap_text).clicked() {
+                            if ui.selectable_label(state.snap_enabled, snap_text).on_hover_text("Toggle Grid & Element Snapping (Shift+Tab)").clicked() {
                                 state.snap_enabled = !state.snap_enabled;
                             }
 
@@ -240,7 +240,7 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                 });
 
                             // Live Surface Snapping
-                            let snap_surf_text = if state.live_surface_snap { "Hull [ON]" } else { "Hull" };
+                            let snap_surf_text = if state.live_surface_snap { "Surface Snap [ON]" } else { "Surface Snap" };
                             if ui.selectable_label(state.live_surface_snap, snap_surf_text)
                                 .on_hover_text("Live Surface Constraint: Projects geometry onto underlying reference hulls")
                                 .clicked()

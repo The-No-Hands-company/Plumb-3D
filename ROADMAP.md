@@ -34,7 +34,7 @@ This file separates what exists in the repository today from what is planned. De
 - Add more runnable examples (CAD workflow, Rhai script, path-traced render).
 - Platform support: CI builds and tests on Linux, Windows and macOS; keep the README claims limited to that.
 - Decide whether to embed real Python/Lua interpreters or keep the lightweight runners and document them as such.
-- Decompose the 17 source files that exceed the 630-line ceiling (largest: `state.rs`, `modals.rs`, `render.rs`, `command_palette/items_scene.rs`), then add a CI check that enforces it.
+- Decompose the 16 source files that exceed the 630-line ceiling (largest: `state.rs`, `modals.rs`, `render.rs`, `command_palette/items_scene.rs`), then add a CI check that enforces it.
 - Code of conduct.
 
 ## Later generations

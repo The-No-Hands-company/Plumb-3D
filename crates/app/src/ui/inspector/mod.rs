@@ -27,6 +27,7 @@ mod scene_nodes;
 pub mod sculpt;
 mod sdf;
 mod sheet_metal;
+pub mod tabs;
 mod topology_cad;
 mod transform;
 mod vertex_groups;
@@ -67,6 +68,7 @@ pub use {
 };
 
 use crate::state::AppState;
+use crate::types::{InspectorTab, InteractionMode};
 use crate::ui::actions::UiActions;
 use crate::ui::workspaces::WorkspaceTemplate;
 use graph_engine::{NodeData, NodeId};
@@ -126,508 +128,175 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
         })
         .collect();
 
-    if let Some(sel_id) = state.selected_node {
-        if let Some(node) = state.scene.nodes.get_mut(sel_id) {
-            let type_badge = match &node.data {
-                NodeData::Mesh { .. } => "Mesh",
-                NodeData::Light { .. } => "Light",
-                NodeData::Camera { .. } => "Camera",
-                NodeData::Joint { .. } => "Bone",
-                NodeData::Curve { .. } => "Spline",
-                NodeData::Sketch { .. } => "CAD Sketch",
-                NodeData::Transform => "Group",
-            };
-            ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(&node.name).strong().size(14.0));
-                ui.label(
-                    egui::RichText::new(type_badge)
-                        .small()
-                        .color(egui::Color32::from_rgb(140, 150, 175)),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.checkbox(&mut node.visible, "Visible");
-                });
-            });
-        }
-        ui.separator();
+    let sel_id = state.selected_node;
+    draw_selection_header(state, ui, sel_id);
 
-        ui.horizontal_wrapped(|ui| {
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::Transform,
-                    "Node",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::Transform;
-            }
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::Modifiers,
-                    "Modifiers",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::Modifiers;
-            }
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::Materials,
-                    "Shading",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::Materials;
-            }
+    // The tab bar is always visible, so engineering panels that do not need a
+    // selection (Standard Parts, Variables, Assembly, ...) stay reachable.
+    let tools_label = match state.current_workspace {
+        WorkspaceTemplate::Animation => None,
+        WorkspaceTemplate::UvRetopo => Some("UV Tools"),
+        _ => Some("Tools"),
+    };
+    tabs::draw_tab_bar(ui, &mut state.inspector_tab, tools_label);
+    ui.separator();
 
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::Assembly,
-                    "Assembly",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::Assembly;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::Drafting,
-                    "Drafting",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::Drafting;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::SheetMetal,
-                    "Sheet Metal",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::SheetMetal;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::Mechanical,
-                    "Mechanical",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::Mechanical;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::Fea,
-                    "FEA",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::Fea;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::Cam,
-                    "CAM",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::Cam;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::DesignTable,
-                    "Variables",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::DesignTable;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::Generative,
-                    "Generative",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::Generative;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::CadAudit,
-                    "Audit",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::CadAudit;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::Mold,
-                    "Mold",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::Mold;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::Sdf,
-                    "SDF",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::Sdf;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::CornerTable,
-                    "Corner Table",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::CornerTable;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::GaussianSplat,
-                    "Splat",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::GaussianSplat;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::Meshlet,
-                    "Meshlet",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::Meshlet;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::Fracture,
-                    "Fracture",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::Fracture;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::Radial,
-                    "Radial",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::Radial;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::OpenVdb,
-                    "OpenVDB",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::OpenVdb;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::Differential,
-                    "DDG",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::Differential;
-            }
-
-            if ui
-                .selectable_label(
-                    state.inspector_tab == crate::types::InspectorTab::Bridge,
-                    "Bridge",
-                )
-                .clicked()
-            {
-                state.inspector_tab = crate::types::InspectorTab::Bridge;
-            }
-
-            if state.current_workspace != WorkspaceTemplate::Animation {
-                let tool_label = match state.current_workspace {
-                    WorkspaceTemplate::UvRetopo => "UV Tools",
-                    _ => "Tools",
-                };
-                if ui
-                    .selectable_label(
-                        state.inspector_tab == crate::types::InspectorTab::Tools,
-                        tool_label,
-                    )
-                    .clicked()
-                {
-                    state.inspector_tab = crate::types::InspectorTab::Tools;
-                }
-            }
+    let tab = state.inspector_tab;
+    egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .show(ui, |ui| match sel_id {
+            None if tabs::info(tab).needs_selection => draw_empty_selection_hint(ui),
+            _ => draw_tab_panel(
+                tab,
+                ui,
+                state,
+                actions,
+                sel_id,
+                &available_mesh_ids,
+                &available_curve_names,
+            ),
         });
-        ui.separator();
+}
 
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| match state.inspector_tab {
-                crate::types::InspectorTab::Transform => {
-                    draw_transform_panel(ui, state, sel_id);
-                    draw_scene_nodes_panel(ui, state, actions, sel_id, &available_mesh_ids);
-                    if let Some(node) = state.scene.nodes.get(sel_id) {
-                        if let NodeData::Mesh { base_mesh, .. } = &node.data {
-                            draw_mesh_info(
-                                ui,
-                                state.interaction_mode,
-                                &state.selected_vertices,
-                                &state.selected_edges,
-                                &state.selected_faces,
-                                base_mesh,
-                            );
-                        }
-                    }
-                }
-                crate::types::InspectorTab::Modifiers => {
-                    draw_modifiers_panel(
+fn draw_selection_header(state: &mut AppState, ui: &mut egui::Ui, sel_id: Option<NodeId>) {
+    let Some(node) = sel_id.and_then(|id| state.scene.nodes.get_mut(id)) else {
+        return;
+    };
+    let type_badge = match &node.data {
+        NodeData::Mesh { .. } => "Mesh",
+        NodeData::Light { .. } => "Light",
+        NodeData::Camera { .. } => "Camera",
+        NodeData::Joint { .. } => "Bone",
+        NodeData::Curve { .. } => "Spline",
+        NodeData::Sketch { .. } => "CAD Sketch",
+        NodeData::Transform => "Group",
+    };
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new(&node.name).strong().size(14.0));
+        ui.label(
+            egui::RichText::new(type_badge)
+                .small()
+                .color(egui::Color32::from_rgb(140, 150, 175)),
+        );
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.checkbox(&mut node.visible, "Visible");
+        });
+    });
+    ui.separator();
+}
+
+fn draw_empty_selection_hint(ui: &mut egui::Ui) {
+    ui.vertical_centered(|ui| {
+        ui.add_space(24.0);
+        ui.label(egui::RichText::new("Nothing selected").strong().size(14.0));
+        ui.add_space(6.0);
+        ui.label(
+            "Click an object in the viewport or the Scene Outliner to see its properties here.",
+        );
+        ui.add_space(10.0);
+        ui.label(egui::RichText::new("Tips").small().strong());
+        ui.label(
+            egui::RichText::new("Add > Mesh to create a cube, sphere or cylinder")
+                .small()
+                .weak(),
+        );
+        ui.label(
+            egui::RichText::new("Tab switches between Object and Edit mode")
+                .small()
+                .weak(),
+        );
+        ui.label(
+            egui::RichText::new("F3 or Ctrl+K searches every command")
+                .small()
+                .weak(),
+        );
+        ui.label(
+            egui::RichText::new("CAD Design > Standard Parts works without a selection")
+                .small()
+                .weak(),
+        );
+    });
+}
+
+/// Routes the active tab to its panel. `sel_id` is `None` only for tabs that do
+/// not require a selection (see `tabs::TabInfo::needs_selection`).
+fn draw_tab_panel(
+    tab: InspectorTab,
+    ui: &mut egui::Ui,
+    state: &mut AppState,
+    actions: &mut UiActions,
+    sel_id: Option<NodeId>,
+    mesh_ids: &[(NodeId, String)],
+    curve_names: &[String],
+) {
+    match (tab, sel_id) {
+        (InspectorTab::Transform | InspectorTab::Constraints | InspectorTab::Physics, Some(id)) => {
+            draw_transform_panel(ui, state, id);
+            if tab == InspectorTab::Transform {
+                draw_scene_nodes_panel(ui, state, actions, id, mesh_ids);
+                if let Some(NodeData::Mesh { base_mesh, .. }) =
+                    state.scene.nodes.get(id).map(|n| &n.data)
+                {
+                    draw_mesh_info(
                         ui,
-                        state,
-                        actions,
-                        sel_id,
-                        &available_mesh_ids,
-                        &available_curve_names,
+                        state.interaction_mode,
+                        &state.selected_vertices,
+                        &state.selected_edges,
+                        &state.selected_faces,
+                        base_mesh,
                     );
                 }
-                crate::types::InspectorTab::Materials => {
-                    draw_materials_panel(ui, state, actions, sel_id);
-                }
-                crate::types::InspectorTab::Tools => {
-                    if state.interaction_mode == crate::types::InteractionMode::VertexPaint {
-                        draw_vertex_paint_tools(ui, state, actions);
-                        ui.separator();
-                    }
-                    if state.interaction_mode == crate::types::InteractionMode::TexturePaint {
-                        draw_texture_paint_tools(ui, state);
-                        ui.separator();
-                    }
-                    if state.current_workspace == WorkspaceTemplate::UvRetopo
-                        || state.current_workspace == WorkspaceTemplate::CadPrecision
-                    {
-                        draw_topology_cad_panel(ui, state, actions, sel_id);
-                        ui.separator();
-                    }
-                    draw_mesh_tools_panel(ui, state, actions, sel_id);
-                }
-                crate::types::InspectorTab::Constraints | crate::types::InspectorTab::Physics => {
-                    // Decoupled for v3.0 (The Animator) and v5.0 (The Simulator)
-                    draw_transform_panel(ui, state, sel_id);
-                }
-                crate::types::InspectorTab::Assembly => {
-                    draw_assembly_panel(ui, state, actions, Some(sel_id));
-                }
-                crate::types::InspectorTab::Drafting => {
-                    draw_drafting_panel(ui, state, actions, Some(sel_id));
-                }
-                crate::types::InspectorTab::SheetMetal => {
-                    draw_sheet_metal_panel(ui, state, actions, Some(sel_id));
-                }
-                crate::types::InspectorTab::Mechanical => {
-                    draw_mechanical_panel(ui, state, actions);
-                }
-                crate::types::InspectorTab::Fea => {
-                    draw_fea_panel(ui, state, actions, Some(sel_id));
-                }
-                crate::types::InspectorTab::Cam => {
-                    draw_cam_panel(ui, state, actions, Some(sel_id));
-                }
-                crate::types::InspectorTab::DesignTable => {
-                    draw_design_table_panel(ui, state, actions);
-                }
-                crate::types::InspectorTab::Generative => {
-                    draw_generative_panel(ui, state, actions, Some(sel_id));
-                }
-                crate::types::InspectorTab::CadAudit => {
-                    draw_cad_audit_panel(ui, state, actions, Some(sel_id));
-                }
-                crate::types::InspectorTab::Mold => {
-                    draw_mold_panel(ui, state, actions, Some(sel_id));
-                }
-                crate::types::InspectorTab::Sdf => {
-                    draw_sdf_panel(ui, state, actions, Some(sel_id));
-                }
-                crate::types::InspectorTab::CornerTable => {
-                    draw_corner_table_panel(ui, state, actions, Some(sel_id));
-                }
-                crate::types::InspectorTab::GaussianSplat => {
-                    draw_gaussian_panel(ui, state, actions, Some(sel_id));
-                }
-                crate::types::InspectorTab::Meshlet => {
-                    draw_meshlet_panel(ui, state, actions, Some(sel_id));
-                }
-                crate::types::InspectorTab::Fracture => {
-                    draw_fracture_panel(ui, state, actions, Some(sel_id));
-                }
-                crate::types::InspectorTab::Radial => {
-                    draw_radial_panel(ui, state, actions, Some(sel_id));
-                }
-                crate::types::InspectorTab::OpenVdb => {
-                    draw_volumetrics_panel(ui, state);
-                }
-                crate::types::InspectorTab::Differential => {
-                    draw_differential_panel(ui, state, actions, Some(sel_id));
-                }
-                crate::types::InspectorTab::Bridge => {
-                    draw_bridge_panel(ui, state, actions, Some(sel_id));
-                }
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::Assembly {
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_assembly_panel(ui, state, actions, None);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::Drafting {
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_drafting_panel(ui, state, actions, None);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::SheetMetal {
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_sheet_metal_panel(ui, state, actions, None);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::Mechanical {
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_mechanical_panel(ui, state, actions);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::Fea {
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_fea_panel(ui, state, actions, None);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::Cam {
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_cam_panel(ui, state, actions, None);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::DesignTable {
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_design_table_panel(ui, state, actions);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::Generative {
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_generative_panel(ui, state, actions, None);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::CadAudit {
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_cad_audit_panel(ui, state, actions, None);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::Mold {
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_mold_panel(ui, state, actions, None);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::Sdf {
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_sdf_panel(ui, state, actions, None);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::CornerTable {
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_corner_table_panel(ui, state, actions, None);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::GaussianSplat {
-        let sel = state.selected_node;
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_gaussian_panel(ui, state, actions, sel);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::Meshlet {
-        let sel = state.selected_node;
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_meshlet_panel(ui, state, actions, sel);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::Fracture {
-        let sel = state.selected_node;
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_fracture_panel(ui, state, actions, sel);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::Radial {
-        let sel = state.selected_node;
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_radial_panel(ui, state, actions, sel);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::OpenVdb {
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_volumetrics_panel(ui, state);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::Differential {
-        let sel = state.selected_node;
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_differential_panel(ui, state, actions, sel);
-            });
-    } else if state.inspector_tab == crate::types::InspectorTab::Bridge {
-        let sel = state.selected_node;
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                draw_bridge_panel(ui, state, actions, sel);
-            });
-    } else {
-        ui.vertical_centered(|ui| {
-            ui.add_space(30.0);
-            ui.label(
-                egui::RichText::new("No Selection")
-                    .italics()
-                    .color(egui::Color32::GRAY),
-            );
-            ui.label("Click an object in the viewport or outliner to inspect properties.");
-        });
+            }
+        }
+        (InspectorTab::Modifiers, Some(id)) => {
+            draw_modifiers_panel(ui, state, actions, id, mesh_ids, curve_names)
+        }
+        (InspectorTab::Materials, Some(id)) => draw_materials_panel(ui, state, actions, id),
+        (InspectorTab::Tools, Some(id)) => {
+            if state.interaction_mode == InteractionMode::VertexPaint {
+                draw_vertex_paint_tools(ui, state, actions);
+                ui.separator();
+            }
+            if state.interaction_mode == InteractionMode::TexturePaint {
+                draw_texture_paint_tools(ui, state);
+                ui.separator();
+            }
+            if matches!(
+                state.current_workspace,
+                WorkspaceTemplate::UvRetopo | WorkspaceTemplate::CadPrecision
+            ) {
+                draw_topology_cad_panel(ui, state, actions, id);
+                ui.separator();
+            }
+            draw_mesh_tools_panel(ui, state, actions, id);
+        }
+        (
+            InspectorTab::Transform
+            | InspectorTab::Constraints
+            | InspectorTab::Physics
+            | InspectorTab::Modifiers
+            | InspectorTab::Materials
+            | InspectorTab::Tools,
+            None,
+        ) => draw_empty_selection_hint(ui),
+        (InspectorTab::Assembly, s) => draw_assembly_panel(ui, state, actions, s),
+        (InspectorTab::Drafting, s) => draw_drafting_panel(ui, state, actions, s),
+        (InspectorTab::SheetMetal, s) => draw_sheet_metal_panel(ui, state, actions, s),
+        (InspectorTab::Mechanical, _) => draw_mechanical_panel(ui, state, actions),
+        (InspectorTab::Fea, s) => draw_fea_panel(ui, state, actions, s),
+        (InspectorTab::Cam, s) => draw_cam_panel(ui, state, actions, s),
+        (InspectorTab::DesignTable, _) => draw_design_table_panel(ui, state, actions),
+        (InspectorTab::Generative, s) => draw_generative_panel(ui, state, actions, s),
+        (InspectorTab::CadAudit, s) => draw_cad_audit_panel(ui, state, actions, s),
+        (InspectorTab::Mold, s) => draw_mold_panel(ui, state, actions, s),
+        (InspectorTab::Sdf, s) => draw_sdf_panel(ui, state, actions, s),
+        (InspectorTab::CornerTable, s) => draw_corner_table_panel(ui, state, actions, s),
+        (InspectorTab::GaussianSplat, s) => draw_gaussian_panel(ui, state, actions, s),
+        (InspectorTab::Meshlet, s) => draw_meshlet_panel(ui, state, actions, s),
+        (InspectorTab::Fracture, s) => draw_fracture_panel(ui, state, actions, s),
+        (InspectorTab::Radial, s) => draw_radial_panel(ui, state, actions, s),
+        (InspectorTab::OpenVdb, _) => draw_volumetrics_panel(ui, state),
+        (InspectorTab::Differential, s) => draw_differential_panel(ui, state, actions, s),
+        (InspectorTab::Bridge, s) => draw_bridge_panel(ui, state, actions, s),
     }
 }

@@ -16,7 +16,7 @@ pub fn draw_modifiers_panel(
     let (scene, animation) = (&mut state.scene, &mut state.animation);
 
     if let Some(node) = scene.nodes.get_mut(sel_id) {
-        ui.heading("3ds Max Modifier Stack");
+        ui.heading("Modifier Stack");
         let node_name = &node.name;
 
         if let NodeData::Mesh { modifier_stack, .. } = &mut node.data {

@@ -4,6 +4,31 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.14] - 2026-11-30 - UI/UX Architecture & Beginner-Friendly Hierarchy Patch
+
+### Added
+- **Categorized Two-Row Inspector Tab Bar (`crates/app/src/ui/inspector/tabs.rs`)**:
+  - Replaced the overwhelming 23-button flat word-cloud with 4 intuitive domain categories: `Object`, `CAD Design`, `Analyze & Make`, and `Advanced`.
+  - Added plain-English contextual tooltips and descriptions for every tab.
+  - Implemented beginner-friendly "Nothing selected" guidance cards explaining how to select, add geometry, and navigate tools.
+  - Decomposed `crates/app/src/ui/inspector/mod.rs` from an oversized 633 lines down to a clean, cohesive 302 lines (under the 630-line ceiling).
+  - Added comprehensive unit tests for tab uniqueness, categorization, and selection requirements.
+
+### Fixed
+- **Welcome Hub Modal Stacking & Viewport Bleed-Through**:
+  - Suspended all 3D viewport calipers, dimensions, and floating HUDs during modal dialog display, preventing overlays from bleeding over the welcome screen.
+  - Added an ambient dimmed backdrop (`egui::Order::Middle`) behind the Welcome Hub with `Order::Foreground` elevation.
+  - Bound version string dynamically to `CARGO_PKG_VERSION` instead of static `v1.0.0`.
+  - Balanced button widths and layouts for starter templates, tutorials, and command search.
+- **Left Viewport Toolbar Clarity**:
+  - Widened tool strip from 52px to 68px and replaced cryptic 3-letter abbreviations with clear names: `Rotate`, `Measure`, `Cutter`, `Push-Pull`, `Kitbash`, `Curve`, `Console`.
+- **Top Quick Controls Polish**:
+  - Replaced ambiguous labels (`Comb` -> `Combs`, `Plane` -> `Workplane`, `Sym` -> `Symmetrize`, `Hull` -> `Surface Snap`) with descriptive tooltips.
+- **HUD Offset Protection**:
+  - Adjusted Scene Statistics HUD default offset to 90px to prevent visual clipping with the left vertical toolbar.
+- **Clean Modifier Stack Naming**:
+  - Renamed third-party "3ds Max Modifier Stack" heading to clean, professional "Modifier Stack".
+
 ## [1.27.13] - 2026-11-30 - CAD Pipeline Verification, CI & Formatting Patch
 
 ### Added

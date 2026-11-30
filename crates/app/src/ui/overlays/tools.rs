@@ -479,7 +479,7 @@ pub fn render(state: &mut AppState) {
         egui::Window::new("Tools")
             .id(egui::Id::new("left_viewport_tool_strip_window"))
             .default_pos(egui::pos2(tool_x, tool_y))
-            .default_width(52.0)
+            .default_width(68.0)
             .resizable(false)
             .collapsible(true)
             .title_bar(true)
@@ -511,29 +511,29 @@ pub fn render(state: &mut AppState) {
                     if ui.selectable_label(state.gizmo.mode == render_viewport::GizmoMode::Translate, "Move").on_hover_text("Move Tool (W)").clicked() {
                         state.gizmo.mode = render_viewport::GizmoMode::Translate;
                     }
-                    if ui.selectable_label(state.gizmo.mode == render_viewport::GizmoMode::Rotate, "Rot").on_hover_text("Rotate Tool (E)").clicked() {
+                    if ui.selectable_label(state.gizmo.mode == render_viewport::GizmoMode::Rotate, "Rotate").on_hover_text("Rotate Tool (E)").clicked() {
                         state.gizmo.mode = render_viewport::GizmoMode::Rotate;
                     }
                     if ui.selectable_label(state.gizmo.mode == render_viewport::GizmoMode::Scale, "Scale").on_hover_text("Scale Tool (R)").clicked() {
                         state.gizmo.mode = render_viewport::GizmoMode::Scale;
                     }
                     ui.separator();
-                    if ui.selectable_label(state.measure_mode, "Meas").on_hover_text("Tape Measure Tool (M)").clicked() {
+                    if ui.selectable_label(state.measure_mode, "Measure").on_hover_text("Tape Measure Tool (M)").clicked() {
                         state.measure_mode = !state.measure_mode;
                     }
                     if ui.button("Align").on_hover_text("Align Objects (Alt+A)").clicked() {
                         state.show_align_dialog = !state.show_align_dialog;
                     }
-                    if ui.selectable_label(state.cutter_modal.is_some(), "Cut").on_hover_text("Interactive Direct Cutter (C)").clicked() {
+                    if ui.selectable_label(state.cutter_modal.is_some(), "Cutter").on_hover_text("Interactive Direct Cutter (C)").clicked() {
                         toggle_cutter = true;
                     }
-                    if ui.selectable_label(state.push_pull_tool, "Extr").on_hover_text("Direct Push-Pull (Shift+E / Click-Drag Face)").clicked() {
+                    if ui.selectable_label(state.push_pull_tool, "Push-Pull").on_hover_text("Direct Push-Pull (Shift+E / Click-Drag Face)").clicked() {
                         toggle_push_pull = true;
                     }
-                    if ui.selectable_label(state.kitbash_modal.is_some(), "Kit").on_hover_text("Hardware Kitbash Tool (K / Shift+K)").clicked() {
+                    if ui.selectable_label(state.kitbash_modal.is_some(), "Kitbash").on_hover_text("Hardware Kitbash Tool (K / Shift+K)").clicked() {
                         toggle_kitbash = true;
                     }
-                    if ui.selectable_label(state.curve_pen_active, "Pen").on_hover_text("Bezier Curve Pen Tool (P)").clicked() {
+                    if ui.selectable_label(state.curve_pen_active, "Curve").on_hover_text("Bezier Curve Pen Tool (P)").clicked() {
                         state.curve_pen_active = !state.curve_pen_active;
                         if state.curve_pen_active {
                             state.curve_pen_points.clear();
@@ -547,7 +547,7 @@ pub fn render(state: &mut AppState) {
                     if ui.selectable_label(state.show_uv_editor, "UV").on_hover_text("2D UV Texture Editor").clicked() {
                         state.show_uv_editor = !state.show_uv_editor;
                     }
-                    if ui.selectable_label(state.show_script_console, "CLI").on_hover_text("Scripting Console (Rhai)").clicked() {
+                    if ui.selectable_label(state.show_script_console, "Console").on_hover_text("Scripting Console (Rhai)").clicked() {
                         state.show_script_console = !state.show_script_console;
                     }
                 });

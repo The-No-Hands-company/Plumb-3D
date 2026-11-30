@@ -85,7 +85,16 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
         }
     }
 
-    egui::Window::new("Plumb 3D -- Welcome & Quick-Start Hub")
+    // Modal backdrop: dims everything behind the hub (panels and floating windows).
+    // Viewport overlays are suppressed while the hub is open (see overlays::draw_overlays).
+    ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Middle,
+        egui::Id::new("welcome_hub_modal_backdrop"),
+    ))
+    .rect_filled(ctx.screen_rect(), 0.0, egui::Color32::from_black_alpha(150));
+
+    egui::Window::new("Welcome to Plumb 3D")
+        .order(egui::Order::Foreground)
         .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
         .fixed_size(egui::vec2(640.0, 500.0))
         .collapsible(false)
@@ -126,7 +135,7 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
                 );
                 ui.add_space(2.0);
                 ui.label(
-                    egui::RichText::new("Medieval Citadel & Fortress - Plumb 3D v1.0.0 Official Release Splash Artwork")
+                    egui::RichText::new("Medieval citadel, modeled in Plumb 3D and rendered with its built-in path tracer")
                         .size(10.0)
                         .italics()
                         .color(egui::Color32::from_rgb(130, 140, 160)),
@@ -138,7 +147,7 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     ui.label(egui::RichText::new("PLUMB 3D").size(24.0).strong().color(egui::Color32::from_rgb(226, 179, 87)));
-                    ui.label(egui::RichText::new("Precision & Hard-Surface DCC Suite - v1.0.0").size(12.0).color(egui::Color32::from_rgb(160, 170, 190)));
+                    ui.label(egui::RichText::new(format!("3D modeling & CAD  |  v{}", env!("CARGO_PKG_VERSION"))).size(12.0).color(egui::Color32::from_rgb(160, 170, 190)));
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Close").clicked() {
@@ -227,18 +236,19 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
                     ui.add_space(2.0);
                     ui.label(egui::RichText::new(current_desc).size(11.0).color(egui::Color32::from_rgb(150, 165, 185)));
                     ui.add_space(8.0);
-                    if ui.button(
+                    let start_btn = egui::Button::new(
                         egui::RichText::new("🚀 Start Project")
                             .strong()
                             .color(egui::Color32::from_rgb(226, 179, 87)),
-                    ).clicked() {
+                    );
+                    if ui.add_sized([ui.available_width(), 26.0], start_btn).clicked() {
                         selected_template = Some(state.welcome_hub.selected_template);
                         close = true;
                     }
                 });
 
                 columns[0].add_space(6.0);
-                if columns[0].button("📄 Quick Blank Scene (Cube)").clicked() {
+                if columns[0].add_sized([columns[0].available_width(), 24.0], egui::Button::new("📄 Quick Blank Scene (Cube)")).clicked() {
                     selected_template = Some(ProjectTemplate::General);
                     close = true;
                 }
@@ -254,19 +264,20 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
                     .inner_margin(egui::Margin::same(10.0));
 
                 doc_frame.show(&mut columns[1], |ui| {
-                    if ui.button("Open User Manual (F1)").clicked() {
+                    let btn_w = ui.available_width();
+                    if ui.add_sized([btn_w, 24.0], egui::Button::new("📖 Open User Manual (F1)")).clicked() {
                         state.show_help_dialog = true;
                         state.help_dialog_tab = 0;
                         close = true;
                     }
                     ui.add_space(4.0);
-                    if ui.button("Beginner Step-by-Step Tutorials").clicked() {
+                    if ui.add_sized([btn_w, 24.0], egui::Button::new("🎓 Beginner Step-by-Step Tutorials")).clicked() {
                         state.show_help_dialog = true;
                         state.help_dialog_tab = 1;
                         close = true;
                     }
                     ui.add_space(4.0);
-                    if ui.button("Search Commands (F3 / Ctrl+K)").clicked() {
+                    if ui.add_sized([btn_w, 24.0], egui::Button::new("🔍 Search Commands (F3 / Ctrl+K)")).clicked() {
                         state.command_palette.is_open = true;
                         close = true;
                     }

@@ -24,6 +24,11 @@ use crate::state::AppState;
 
 pub fn draw_overlays(state: &mut AppState) {
     crate::live_pathtracer::step_live_viewport_pathtracer(state);
+    // The welcome hub is modal: viewport annotations would otherwise paint on top of it,
+    // because egui draws free painters after all windows of the same order.
+    if state.welcome_hub.show_dialog {
+        return;
+    }
     crate::live_pathtracer::render_live_pathtracer_overlay(state);
     camera_gate::render(state);
     cutter_overlay::render(state);
