@@ -4,6 +4,24 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-11-30 - Generation 2: "Screen-Space Stencils, Face Sets Polygrouping & 3D VDM Engine"
+### Added
+- **Screen-Space Viewport Stencil Projection HUD (`crates/app/src/ui/overlays/sculpt_stencil_overlay.rs`)**:
+  - Implemented interactive 2D stencil projection mask (ZBrush / Mudbox Stencil paradigm) allowing surface details to be stroked directly through screen-space into 3D digital clay geometry.
+  - Floating compass controller with real-time sliders for Stencil **Scale** (`50..600px`), **Angle / Rotation** (`-π..π`), and **Opacity** (`0.1..0.8`).
+  - Procedural alpha pattern selection (`Leather`, `ChippedStone`, `Knurl`, `Pores`, `Noise`, `Scales`).
+  - Stencil boundary frame and crosshair guidelines rendered live across the viewport canvas.
+  - Fast keyboard toggle `Shift+S` and dedicated Left Shelf Tile for 1-click stencil activation.
+- **Face Sets (Polygroups) Topological Visualizer & Mask Conversion (`crates/app/src/ui/overlays/sculpt_facesets_overlay.rs`)**:
+  - Implemented viewport overlay rendering distinct translucent pastel color coding for each defined FaceSet / Polygroup (`Shift+F`).
+  - **Convert Mask to Face Set (`Ctrl+W`)**: Automatically assigns all faces with painted mask weights to a brand new FaceSet with an auto-assigned palette color, immediately clearing the mask for high-velocity topological segmentation.
+  - **Clear Mask (`Alt+M`)**: 1-click unmasking across all vertices in the active mesh.
+  - Direct FaceSet isolation and visibility filtering for high-performance localized sculpting.
+- **3D Vector Displacement Mesh (VDM) Stamping Engine (`crates/geo-kernel/src/stroke.rs`)**:
+  - Implemented `Mesh::apply_vdm_stamp` delivering true 3D vector displacements $\Delta \mathbf{p} = \mathbf{T} \cdot dx + \mathbf{B} \cdot dy + \mathbf{N} \cdot dz$ in tangent space.
+  - Native support for geometric undercuts, overhangs, horns, and scales that scalar normal displacement cannot physically produce.
+  - Added unit test suite verifying both positive normal ($Z$) and lateral undercut ($X$) displacements.
+
 ## [2.3.0] - 2026-11-30 - Generation 2: "Sculpt Magic: Multiresolution HUD, Quick Radial Palette & LazyMouse Leash"
 ### Added
 - **Floating Multiresolution Level HUD (`crates/app/src/ui/overlays/sculpt_multires_hud.rs`)**:

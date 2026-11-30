@@ -291,6 +291,59 @@ pub fn render(state: &mut AppState) {
                                 state.window.request_redraw();
                             }
                         });
+
+                        ui.add_space(3.0);
+                        ui.horizontal(|ui| {
+                            // Stencil Projection Toggle
+                            let sten_btn = egui::Button::new(
+                                egui::RichText::new(if state.sculpt_stencil_enabled {
+                                    "🎯 Stencil: ON"
+                                } else {
+                                    "🎯 Stencil: OFF"
+                                })
+                                .size(10.0)
+                                .color(if state.sculpt_stencil_enabled {
+                                    egui::Color32::from_rgb(255, 140, 70)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(115.0, 20.0));
+                            if ui
+                                .add(sten_btn)
+                                .on_hover_text("Toggle Viewport Stencil Projection HUD (Shift+S)")
+                                .clicked()
+                            {
+                                state.sculpt_stencil_enabled = !state.sculpt_stencil_enabled;
+                                state.window.request_redraw();
+                            }
+
+                            // FaceSets (Polygroups) Toggle
+                            let fs_btn = egui::Button::new(
+                                egui::RichText::new(if state.sculpt_show_facesets {
+                                    "🎨 FaceSets: ON"
+                                } else {
+                                    "🎨 FaceSets: OFF"
+                                })
+                                .size(10.0)
+                                .color(if state.sculpt_show_facesets {
+                                    egui::Color32::from_rgb(140, 225, 255)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(115.0, 20.0));
+                            if ui
+                                .add(fs_btn)
+                                .on_hover_text("Toggle Face Sets (Polygroups) Visualizer (Shift+F)")
+                                .clicked()
+                            {
+                                state.sculpt_show_facesets = !state.sculpt_show_facesets;
+                                state.window.request_redraw();
+                            }
+                        });
                     });
                 });
         });

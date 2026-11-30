@@ -30,6 +30,9 @@ pub fn render(state: &mut AppState) {
 
                 // 4. MatCap LookDev Tile
                 render_matcap_tile(ui, state);
+
+                // 5. Stencil Projection Tile
+                render_stencil_tile(ui, state);
             });
         });
 }
@@ -271,6 +274,49 @@ fn render_matcap_tile(ui: &mut egui::Ui, state: &mut AppState) {
                     ViewportShadingMode::NormalInspection => ViewportShadingMode::Studio,
                     _ => ViewportShadingMode::MatCapClay,
                 };
+            }
+
+            ui.label(
+                egui::RichText::new(label)
+                    .size(9.5)
+                    .color(egui::Color32::from_rgb(200, 210, 225)),
+            );
+        });
+    });
+}
+
+fn render_stencil_tile(ui: &mut egui::Ui, state: &mut AppState) {
+    let is_active = state.sculpt_stencil_enabled;
+    let (icon, label, col) = if is_active {
+        ("🎯 ON", "Active", egui::Color32::from_rgb(255, 140, 70))
+    } else {
+        ("🎯 OFF", "Disabled", egui::Color32::from_rgb(140, 150, 165))
+    };
+
+    tile_frame().show(ui, |ui| {
+        ui.set_width(62.0);
+        ui.vertical_centered(|ui| {
+            ui.label(
+                egui::RichText::new("STENCIL")
+                    .size(9.0)
+                    .strong()
+                    .color(egui::Color32::from_rgb(140, 150, 170)),
+            );
+
+            let resp = ui.add_sized(
+                [58.0, 22.0],
+                egui::Button::new(
+                    egui::RichText::new(icon)
+                        .size(10.0)
+                        .strong()
+                        .color(col),
+                )
+                .fill(egui::Color32::from_rgb(28, 32, 42)),
+            )
+            .on_hover_text("Screen-Space Stencil Projection (Shift+S)\nClick to toggle viewport stencil mask.");
+
+            if resp.clicked() {
+                state.sculpt_stencil_enabled = !state.sculpt_stencil_enabled;
             }
 
             ui.label(

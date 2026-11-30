@@ -238,6 +238,58 @@ impl VdmStamp {
     }
 }
 
+impl crate::mesh::Mesh {
+    /// Applies a 3D Vector Displacement Mesh (VDM) stamp to the surface at `hit_point`.
+    /// Unlike scalar normal displacement, VDM stamps apply full tangent-space 3D displacements
+    /// supporting severe undercuts, overhangs, horns, scales, and cavities.
+    pub fn apply_vdm_stamp(
+        &mut self,
+        hit_point: Vec3,
+        hit_normal: Vec3,
+        radius: f32,
+        strength: f32,
+        stamp: &VdmStamp,
+    ) -> usize {
+        let r = radius.max(0.01);
+        let n = hit_normal.normalize_or_zero();
+        let t = if n.y.abs() < 0.99 {
+            n.cross(Vec3::Y).normalize()
+        } else {
+            n.cross(Vec3::X).normalize()
+        };
+        let b = n.cross(t).normalize();
+
+        let mut affected = Vec::new();
+        for (vk, v) in &self.vertices {
+            let offset = v.position - hit_point;
+            let dist = offset.length();
+            if dist <= r {
+                let unmasked = (1.0 - v.sculpt_mask).clamp(0.0, 1.0);
+                if unmasked > 1e-4 {
+                    affected.push((vk, offset, unmasked));
+                }
+            }
+        }
+
+        let count = affected.len();
+        for (vk, offset, unmasked) in affected {
+            let u = (offset.dot(t) / r).clamp(-1.0, 1.0);
+            let v_coord = (offset.dot(b) / r).clamp(-1.0, 1.0);
+            let disp_tangent = stamp.sample(u, v_coord);
+            let disp_world = (t * disp_tangent.x + b * disp_tangent.y + n * disp_tangent.z)
+                * (strength * unmasked);
+            if let Some(v) = self.vertices.get_mut(vk) {
+                v.position += disp_world;
+            }
+        }
+
+        if count > 0 {
+            self.update_normals();
+        }
+        count
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -275,5 +327,19 @@ mod tests {
         // Outside perimeter is zero
         let outside = horn.sample(1.2, 1.2);
         assert_eq!(outside, Vec3::ZERO);
+    }
+
+    #[test]
+    fn test_mesh_apply_vdm_stamp() {
+        let mut cube = crate::primitives::Primitives::create_cube(2.0);
+        let horn = VdmStamp::preset_horn(16);
+        let count = cube.apply_vdm_stamp(
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::new(0.0, 1.0, 0.0),
+            1.5,
+            0.5,
+            &horn,
+        );
+        assert!(count > 0);
     }
 }

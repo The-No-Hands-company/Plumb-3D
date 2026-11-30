@@ -85,6 +85,19 @@ pub fn handle_painting_cursor_moved(state: &mut AppState, position: PhysicalPosi
 
 impl AppState {
     pub fn sculpt_step(&mut self, x: f64, y: f64, motion_delta: Option<Vec3>) {
+        let stencil_mult = if self.sculpt_stencil_enabled {
+            crate::ui::overlays::sculpt_stencil_overlay::evaluate_stencil(
+                self,
+                x as f32,
+                y as f32,
+            )
+        } else {
+            1.0
+        };
+        if stencil_mult < 1e-4 {
+            return;
+        }
+
         let ray = self.get_screen_ray(x, y);
         if let Some(sel_id) = self.selected_node {
             if let Some(node) = self.scene.nodes.get_mut(sel_id) {
@@ -110,11 +123,14 @@ impl AppState {
                         let local_hit_normal = inv_mat.transform_vector3(hit.normal).normalize();
                         let local_motion_delta = motion_delta.map(|m| inv_mat.transform_vector3(m));
 
+                        let mut active_settings = self.sculpt_settings;
+                        active_settings.strength *= stencil_mult;
+
                         if self.dyntopo.enabled {
                             let _ = base_mesh.apply_dyntopo_sculpt(
                                 local_hit_point,
                                 local_hit_normal,
-                                &self.sculpt_settings,
+                                &active_settings,
                                 &self.dyntopo,
                                 local_motion_delta,
                             );
@@ -122,7 +138,7 @@ impl AppState {
                             base_mesh.apply_sculpt_brush(
                                 local_hit_point,
                                 local_hit_normal,
-                                &self.sculpt_settings,
+                                &active_settings,
                                 local_motion_delta,
                             );
                         }

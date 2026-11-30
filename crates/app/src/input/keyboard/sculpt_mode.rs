@@ -81,15 +81,41 @@ pub fn handle_sculpt_key(state: &mut AppState, key_code: KeyCode) -> bool {
             true
         }
         KeyCode::KeyF => {
-            state.sculpt_settings.brush = geo_kernel::SculptBrush::Flatten;
-            state.set_status_message("Brush: Flatten [F]");
-            state.window.request_redraw();
-            true
+            if state.shift_pressed {
+                state.sculpt_show_facesets = !state.sculpt_show_facesets;
+                state.set_status_message(if state.sculpt_show_facesets {
+                    "Face Sets (Polygroups) Overlay: ON [Shift+F]"
+                } else {
+                    "Face Sets (Polygroups) Overlay: OFF [Shift+F]"
+                });
+                state.window.request_redraw();
+                true
+            } else {
+                state.sculpt_settings.brush = geo_kernel::SculptBrush::Flatten;
+                state.set_status_message("Brush: Flatten [F]");
+                state.window.request_redraw();
+                true
+            }
         }
         KeyCode::KeyS => {
-            state.sculpt_settings.brush = geo_kernel::SculptBrush::Scrape;
-            state.set_status_message("Brush: Scrape [S]");
-            state.window.request_redraw();
+            if state.shift_pressed {
+                state.sculpt_stencil_enabled = !state.sculpt_stencil_enabled;
+                state.set_status_message(if state.sculpt_stencil_enabled {
+                    "Stencil Projection: ON [Shift+S]"
+                } else {
+                    "Stencil Projection: OFF [Shift+S]"
+                });
+                state.window.request_redraw();
+                true
+            } else {
+                state.sculpt_settings.brush = geo_kernel::SculptBrush::Scrape;
+                state.set_status_message("Brush: Scrape [S]");
+                state.window.request_redraw();
+                true
+            }
+        }
+        KeyCode::KeyW if state.ctrl_pressed => {
+            crate::ui::overlays::sculpt_facesets_overlay::create_faceset_from_mask(state);
             true
         }
         KeyCode::KeyP => {
@@ -111,10 +137,15 @@ pub fn handle_sculpt_key(state: &mut AppState, key_code: KeyCode) -> bool {
             true
         }
         KeyCode::KeyM => {
-            state.sculpt_settings.brush = geo_kernel::SculptBrush::Mask;
-            state.set_status_message("Brush: Mask [M]");
-            state.window.request_redraw();
-            true
+            if state.alt_pressed {
+                crate::ui::overlays::sculpt_facesets_overlay::clear_mask(state);
+                true
+            } else {
+                state.sculpt_settings.brush = geo_kernel::SculptBrush::Mask;
+                state.set_status_message("Brush: Mask [M]");
+                state.window.request_redraw();
+                true
+            }
         }
         KeyCode::KeyX => {
             state.sculpt_symmetry_x = !state.sculpt_symmetry_x;
