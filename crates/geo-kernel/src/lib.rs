@@ -60,6 +60,8 @@ pub mod grab_brush;
 pub mod mask_ops;
 pub mod mesh_analytics;
 pub mod mesh_project;
+pub mod mesh_weld;
+pub mod polypaint_tools;
 pub mod morph_target;
 pub mod noise_displace;
 pub mod polypaint;
@@ -69,6 +71,7 @@ pub mod smooth_region;
 pub mod snake_hook;
 pub mod stroke_mirror;
 pub mod symmetrize;
+pub mod stroke_jitter;
 pub mod topo_smooth;
 pub mod trim_brush;
 pub mod voxel_remesh;
@@ -218,6 +221,9 @@ pub use sculpt_history::SculptHistory;
 pub use alpha_stamp::AlphaStamp;
 pub use cloth_sculpt::ClothSculptSettings;
 pub use edge_loop_select::{select_edge_loop, select_edge_ring};
+pub use stroke_jitter::{
+    apply_stroke_jitter, lazy_mouse_smooth, stroke_spacing_resample, StrokeJitterSettings,
+};
 pub use geodesic_mask::geodesic_distances;
 pub use mesh_analytics::{analyze_mesh, MeshAnalyticsReport};
 pub use stroke_mirror::StrokeMirrorSettings;

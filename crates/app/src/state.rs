@@ -4,7 +4,8 @@ use geo_kernel::{
     BrushDynamics, BrushFalloff, CutPoint, EdgeKey, FaceKey, FaceSetRegistry, FfdCage, LazyMouse,
     ClothSculptSettings, Mesh, MirrorAxis, NgonMethod, NoiseDisplaceSettings, PolyPaintSettings,
     PoseBrush, Primitives, QuadMethod, SculptHistory, SculptMorphTargetStack, StrokeMirrorSettings,
-    RadialSymmetry, SculptLayerStack, SculptSettings, StrokeMode, SymmetrizeDirection, VertexKey,
+    RadialSymmetry, SculptLayerStack, SculptSettings, StrokeJitterSettings, StrokeMode,
+    SymmetrizeDirection, VertexKey,
 };
 use graph_engine::{
     AnimationManager, ConstraintStack, HistoryManager, NodeId, SceneGraph, SceneNode,
@@ -262,6 +263,11 @@ pub struct AppState {
     // v2.12.0 — Voxel Remesh, Trim/Fill Brush, Edge Loop Select
     pub sculpt_topology_hud_active: bool,
     pub voxel_remesh_resolution: u32,
+    // v2.13.0 — Mesh Weld, Polypaint Tools, Stroke Jitter
+    pub sculpt_polish_hud_active: bool,
+    pub weld_threshold: f32,
+    pub stroke_jitter: StrokeJitterSettings,
+    pub lazy_mouse_lag: f32,
 
     // Custom Object Colors (Albedo Tint)
     pub object_colors: HashMap<NodeId, [f32; 3]>,
@@ -824,6 +830,10 @@ impl AppState {
             topo_smooth_iterations: 3,
             sculpt_topology_hud_active: false,
             voxel_remesh_resolution: 32,
+            sculpt_polish_hud_active: false,
+            weld_threshold: 0.001,
+            stroke_jitter: StrokeJitterSettings::default(),
+            lazy_mouse_lag: 0.5,
             object_colors,
             object_materials,
             active_material_slot: 0,
