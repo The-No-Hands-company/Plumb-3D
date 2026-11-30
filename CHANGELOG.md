@@ -4,6 +4,18 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.17] - 2026-11-30 - v1.x LTS Capstone & Community Health Patch
+
+### Added
+- **Community Health & Security Standards**:
+  - Added [SECURITY.md](SECURITY.md) defining vulnerability disclosure policies, supported LTS versions, and private reporting channels.
+  - Added [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) establishing inclusive community participation standards, enforcement scope, and reporting guidelines.
+  - Formally sealed the `v1.27.x` series in [ROADMAP.md](ROADMAP.md) as the definitive Long-Term Stable (LTS) Pure Modeling & CAD milestone.
+
+### Fixed
+- **Repository Accuracy & Test Badge Synchronization**:
+  - Updated the test suite badge in [README.md](README.md) to reflect the full 530 passing workspace unit, integration, and CAD pipeline tests.
+
 ## [1.27.16] - 2026-11-30 - Zero-Tofu Custom Vector Icon Engine & Universal Clean Typography Patch
 
 ### Added

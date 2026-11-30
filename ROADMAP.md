@@ -8,7 +8,7 @@ This file separates what exists in the repository today from what is planned. De
 - **Partial**: code exists but is limited (see notes).
 - **Planned**: not started.
 
-## v1.x: The Modeler (current, LTS patch series v1.27.x)
+## v1.x: The Modeler (LTS baseline sealed at v1.27.17 Capstone)
 
 | Area | Status | Notes |
 | :--- | :--- | :--- |
@@ -27,15 +27,7 @@ This file separates what exists in the repository today from what is planned. De
 | CPU path tracer | Implemented | `render-pathtracer` |
 | Rhai scripting | Implemented | Full engine |
 | Python-style and Lua-style runners | Partial | Lightweight line interpreters exposing `plumb.*`, no external interpreter embedded |
-
-## Near-term (v1.28+ candidates)
-
-- Keep the README, developer guide, and badges in sync with the real test count.
-- Add more runnable examples (CAD workflow, Rhai script, path-traced render).
-- Platform support: CI builds and tests on Linux, Windows and macOS; keep the README claims limited to that.
-- Decide whether to embed real Python/Lua interpreters or keep the lightweight runners and document them as such.
-- Decompose the 16 source files that exceed the 630-line ceiling (largest: `state.rs`, `modals.rs`, `render.rs`, `command_palette/items_scene.rs`), then add a CI check that enforces it.
-- Code of conduct.
+| Community health & repository standards | Implemented | MIT LICENSE, SECURITY.md, CODE_OF_CONDUCT.md, 530 tests |
 
 ## Later generations
 
