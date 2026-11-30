@@ -9,21 +9,35 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         // Dedicated right-anchored panel and HUD toggles (never overlap tools)
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let insp_text = if state.show_inspector { "Inspector >" } else { "< Inspector" };
-            if ui.selectable_label(state.show_inspector, insp_text).clicked() {
+            if ui
+                .selectable_label(state.show_inspector, "⚙ Inspector")
+                .on_hover_text("Property & Engineering Inspector Panel (N)")
+                .clicked()
+            {
                 state.show_inspector = !state.show_inspector;
             }
 
-            let outl_text = if state.show_outliner { "< Outliner" } else { "Outliner >" };
-            if ui.selectable_label(state.show_outliner, outl_text).clicked() {
+            if ui
+                .selectable_label(state.show_outliner, "📑 Outliner")
+                .on_hover_text("Scene Hierarchy Tree Outliner")
+                .clicked()
+            {
                 state.show_outliner = !state.show_outliner;
             }
 
-            if ui.selectable_label(state.show_viewport_hud, "HUD").clicked() {
+            if ui
+                .selectable_label(state.show_viewport_hud, "📊 HUD")
+                .on_hover_text("Viewport Scene Statistics Heads-Up Display")
+                .clicked()
+            {
                 state.show_viewport_hud = !state.show_viewport_hud;
             }
 
-            if ui.selectable_label(state.show_left_toolbar, "Tools").clicked() {
+            if ui
+                .selectable_label(state.show_left_toolbar, "🔨 Tools")
+                .on_hover_text("Left Viewport Tool Strip (T)")
+                .clicked()
+            {
                 state.show_left_toolbar = !state.show_left_toolbar;
             }
 
@@ -35,46 +49,90 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
-                            // 1. Interaction Mode Switcher Pills
-                            ui.label(egui::RichText::new("MODE:").small().strong().color(egui::Color32::from_rgb(140, 150, 170)));
-                            if ui.selectable_label(state.interaction_mode == InteractionMode::Object, "Object").clicked() {
+                            // 1. Interaction Mode Switcher
+                            ui.label(
+                                egui::RichText::new("MODE:")
+                                    .small()
+                                    .strong()
+                                    .color(egui::Color32::from_rgb(140, 150, 170)),
+                            );
+                            if ui
+                                .selectable_label(state.interaction_mode == InteractionMode::Object, "Object")
+                                .on_hover_text("Object Mode (Tab)\nTransform, select, and organize complete objects, lights, and cameras.")
+                                .clicked()
+                            {
                                 state.interaction_mode = InteractionMode::Object;
                             }
-                            if ui.selectable_label(state.interaction_mode == InteractionMode::Edit, "Edit").clicked() {
+                            if ui
+                                .selectable_label(state.interaction_mode == InteractionMode::Edit, "Edit")
+                                .on_hover_text("Edit Mode (Tab)\nDirectly edit mesh geometry: vertices, edges, and faces.")
+                                .clicked()
+                            {
                                 state.interaction_mode = InteractionMode::Edit;
                             }
-                            if ui.selectable_label(state.interaction_mode == InteractionMode::CurveEdit, "Curve").clicked() {
+                            if ui
+                                .selectable_label(state.interaction_mode == InteractionMode::CurveEdit, "Curve")
+                                .on_hover_text("Curve Edit Mode\nManipulate 3D Bézier curves and splines.")
+                                .clicked()
+                            {
                                 state.interaction_mode = InteractionMode::CurveEdit;
                             }
-                            if ui.selectable_label(state.interaction_mode == InteractionMode::Sketch, "✏ Sketch").on_hover_text("2D CAD Constraint Sketcher Mode").clicked() {
+                            if ui
+                                .selectable_label(state.interaction_mode == InteractionMode::Sketch, "✏ Sketch")
+                                .on_hover_text("CAD Sketcher Mode (Shift+Space)\nDraw 2D parametric geometry with geometric constraints.")
+                                .clicked()
+                            {
                                 state.interaction_mode = InteractionMode::Sketch;
                             }
 
                             ui.separator();
 
-                            // 2. Sub-Element Level Pills (in Edit Mode)
+                            // 2. Sub-Element Level (in Edit Mode)
                             if state.interaction_mode == InteractionMode::Edit {
-                                if ui.selectable_label(state.sub_element_level == SubElementLevel::Vertex, "Vert (1)").clicked() {
+                                if ui
+                                    .selectable_label(state.sub_element_level == SubElementLevel::Vertex, "• Vert")
+                                    .on_hover_text("Vertex Select (1)\nSelect and manipulate individual mesh vertices.")
+                                    .clicked()
+                                {
                                     state.sub_element_level = SubElementLevel::Vertex;
                                 }
-                                if ui.selectable_label(state.sub_element_level == SubElementLevel::Edge, "Edge (2)").clicked() {
+                                if ui
+                                    .selectable_label(state.sub_element_level == SubElementLevel::Edge, "╱ Edge")
+                                    .on_hover_text("Edge Select (2)\nSelect and manipulate polygon boundary edges.")
+                                    .clicked()
+                                {
                                     state.sub_element_level = SubElementLevel::Edge;
                                 }
-                                if ui.selectable_label(state.sub_element_level == SubElementLevel::Face, "Face (3)").clicked() {
+                                if ui
+                                    .selectable_label(state.sub_element_level == SubElementLevel::Face, "■ Face")
+                                    .on_hover_text("Face Select (3)\nSelect and manipulate polygonal surface faces.")
+                                    .clicked()
+                                {
                                     state.sub_element_level = SubElementLevel::Face;
                                 }
                                 ui.separator();
                             }
 
-                            // 3. Transform Tool Pills (Translate, Rotate, Scale)
-                            ui.label(egui::RichText::new("TOOL:").small().strong().color(egui::Color32::from_rgb(140, 150, 170)));
-                            if ui.selectable_label(state.gizmo.mode == GizmoMode::Translate, "Move (W)").clicked() {
+                            // 3. Transform Tool Icon Buttons (Translate, Rotate, Scale)
+                            if ui
+                                .selectable_label(state.gizmo.mode == GizmoMode::Translate, "✢")
+                                .on_hover_text("Move / Translate Tool (W)\nTranslate selection along X, Y, Z axes.")
+                                .clicked()
+                            {
                                 state.gizmo.mode = GizmoMode::Translate;
                             }
-                            if ui.selectable_label(state.gizmo.mode == GizmoMode::Rotate, "Rotate (E)").clicked() {
+                            if ui
+                                .selectable_label(state.gizmo.mode == GizmoMode::Rotate, "↻")
+                                .on_hover_text("Rotate Tool (E)\nRotate selection around pivot point.")
+                                .clicked()
+                            {
                                 state.gizmo.mode = GizmoMode::Rotate;
                             }
-                            if ui.selectable_label(state.gizmo.mode == GizmoMode::Scale, "Scale (R)").clicked() {
+                            if ui
+                                .selectable_label(state.gizmo.mode == GizmoMode::Scale, "⤢")
+                                .on_hover_text("Scale Tool (R)\nScale selection relative to pivot point.")
+                                .clicked()
+                            {
                                 state.gizmo.mode = GizmoMode::Scale;
                             }
 
@@ -147,29 +205,53 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                     }
                                 });
 
-                            // 7. Viewport Options (Wireframe, Grid, Workplane)
-                            if ui.selectable_label(state.show_wireframe, "Wire").on_hover_text("Toggle Wireframe Display (Z)").clicked() {
+                            // 7. Viewport Options (Wireframe, Combs, Grid, Workplane, Symmetrize)
+                            if ui
+                                .selectable_label(state.show_wireframe, "⬡ Wire")
+                                .on_hover_text("Wireframe Overlay (Z)\nToggle wireframe overlay on all geometry.")
+                                .clicked()
+                            {
                                 state.show_wireframe = !state.show_wireframe;
                             }
-                            if ui.selectable_label(state.show_curvature_combs, "Combs").on_hover_text("Curvature Combs: Porcupine analysis needles for G1/G2 continuity").clicked() {
+                            if ui
+                                .selectable_label(state.show_curvature_combs, "⑃ Combs")
+                                .on_hover_text("Curvature Combs\nPorcupine analysis needles for G1/G2 continuity inspection.")
+                                .clicked()
+                            {
                                 state.show_curvature_combs = !state.show_curvature_combs;
                             }
-                            if ui.selectable_label(state.show_grid, "Grid").on_hover_text("Toggle Ground Construction Grid").clicked() {
+                            if ui
+                                .selectable_label(state.show_grid, "▦ Grid")
+                                .on_hover_text("Ground Grid\nToggle 3D world ground construction grid.")
+                                .clicked()
+                            {
                                 state.show_grid = !state.show_grid;
                             }
-                            let wp_label = if state.workplane.is_active { "Workplane [ON]" } else { "Workplane" };
-                            if ui.selectable_label(state.workplane.is_active, wp_label).on_hover_text("Align CAD Workplane to Face (Alt+W)").clicked() {
+                            let wp_label = if state.workplane.is_active { "▱ Plane [ON]" } else { "▱ Plane" };
+                            if ui
+                                .selectable_label(state.workplane.is_active, wp_label)
+                                .on_hover_text("CAD Workplane (Alt+W)\nAlign construction grid to selected face.")
+                                .clicked()
+                            {
                                 crate::commands::workplane::toggle_workplane_align(state);
                             }
-                            if ui.button("Symmetrize").on_hover_text("Symmetrize across Workplane (Alt+X)").clicked() {
+                            if ui
+                                .button("⧉ Mirror")
+                                .on_hover_text("Symmetrize (Alt+X)\nMirror and weld geometry across the active CAD workplane.")
+                                .clicked()
+                            {
                                 crate::commands::workplane::symmetrize_active(state);
                             }
 
                             ui.separator();
 
                             // 8. Snapping Controls
-                            let snap_text = if state.snap_enabled { "Snap [ON]" } else { "Snap" };
-                            if ui.selectable_label(state.snap_enabled, snap_text).on_hover_text("Toggle Grid & Element Snapping (Shift+Tab)").clicked() {
+                            let snap_text = if state.snap_enabled { "🧲 [ON]" } else { "🧲" };
+                            if ui
+                                .selectable_label(state.snap_enabled, snap_text)
+                                .on_hover_text("Snapping (Shift+Tab)\nSnap transformations to vertices, edge midpoints, face centers, or grid increments.")
+                                .clicked()
+                            {
                                 state.snap_enabled = !state.snap_enabled;
                             }
 
@@ -240,9 +322,10 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                 });
 
                             // Live Surface Snapping
-                            let snap_surf_text = if state.live_surface_snap { "Surface Snap [ON]" } else { "Surface Snap" };
-                            if ui.selectable_label(state.live_surface_snap, snap_surf_text)
-                                .on_hover_text("Live Surface Constraint: Projects geometry onto underlying reference hulls")
+                            let snap_surf_text = if state.live_surface_snap { "◬ Surf [ON]" } else { "◬ Surf" };
+                            if ui
+                                .selectable_label(state.live_surface_snap, snap_surf_text)
+                                .on_hover_text("Live Surface Constraint: Projects geometry onto underlying reference hulls during transforms")
                                 .clicked()
                             {
                                 state.live_surface_snap = !state.live_surface_snap;

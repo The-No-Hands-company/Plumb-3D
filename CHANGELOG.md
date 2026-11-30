@@ -4,6 +4,18 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.15] - 2026-11-30 - Viewport Ribbon Iconization & Universal Rich Tooltips Patch
+
+### Added
+- **Compact Viewport Ribbon Iconization (`crates/app/src/ui/top_menu/quick_controls.rs`)**:
+  - Iconized transform tools (`✢` Move, `↻` Rotate, `⤢` Scale) saving ~130px of horizontal space and completely eliminating the viewport ribbon horizontal scrollbar on standard displays.
+  - Iconized sub-element levels (`• Vert`, `╱ Edge`, `■ Face`) with quick key indicators (`1`, `2`, `3`).
+  - Added clean glyph identifiers to viewport options (`⬡ Wire`, `⑃ Combs`, `▦ Grid`, `▱ Plane`, `⧉ Mirror`, `🧲 Snap`, `◬ Surf`).
+- **Comprehensive Multi-Line Beginner-Friendly Tooltips Across Entire UI**:
+  - Every ribbon button, dropdown, and tool now provides multi-line explanations with shortcut keys and functional descriptions.
+  - Iconized left vertical toolbar (`crates/app/src/ui/overlays/tools.rs`) with rich contextual tooltips: `⬚ Select`, `✢ Move`, `↻ Rotate`, `⤢ Scale`, `📏 Measure`, `⫾ Align`, `✂ Cutter`, `⮑ Push-Pull`, `🧰 Kitbash`, `✒ Curve`, `☊ Nodes`, `◧ UV`, `⌨ Console`.
+  - Right-anchored toggle buttons now feature expressive icons and clear hover labels (`⚙ Inspector`, `📑 Outliner`, `📊 HUD`, `🔨 Tools`).
+
 ## [1.27.14] - 2026-11-30 - UI/UX Architecture & Beginner-Friendly Hierarchy Patch
 
 ### Added

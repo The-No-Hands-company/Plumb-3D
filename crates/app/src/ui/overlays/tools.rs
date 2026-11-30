@@ -491,13 +491,13 @@ pub fn render(state: &mut AppState) {
             .show(&state.egui_ctx, |ui| {
                 ui.vertical_centered(|ui| {
                     let sel_label = match (state.is_box_selecting, state.selection_tool_mode) {
-                        (false, _) => "Select",
-                        (true, SelectionToolMode::Box) => "Box",
-                        (true, SelectionToolMode::Lasso) => "Lasso",
-                        (true, SelectionToolMode::CirclePaint) => "Paint",
+                        (false, _) => "⬚ Select",
+                        (true, SelectionToolMode::Box) => "⬚ Box",
+                        (true, SelectionToolMode::Lasso) => "✎ Lasso",
+                        (true, SelectionToolMode::CirclePaint) => "🖌 Paint",
                     };
                     let resp = ui.selectable_label(state.is_box_selecting, sel_label)
-                        .on_hover_text("Select (Box 'B', Lasso 'Alt+B', Circle Paint 'Shift+C')\nClick to toggle, Secondary click to cycle mode");
+                        .on_hover_text("Selection Mode (Box 'B', Lasso 'Alt+B', Paint 'Shift+C')\nPrimary click to toggle selection tool.\nSecondary click to cycle modes.");
                     if resp.clicked() {
                         state.is_box_selecting = !state.is_box_selecting;
                     } else if resp.secondary_clicked() {
@@ -508,32 +508,59 @@ pub fn render(state: &mut AppState) {
                         };
                         state.is_box_selecting = true;
                     }
-                    if ui.selectable_label(state.gizmo.mode == render_viewport::GizmoMode::Translate, "Move").on_hover_text("Move Tool (W)").clicked() {
+                    if ui.selectable_label(state.gizmo.mode == render_viewport::GizmoMode::Translate, "✢ Move")
+                        .on_hover_text("Move / Translate Tool (W)\nTranslate active objects, vertices, edges, or faces.")
+                        .clicked()
+                    {
                         state.gizmo.mode = render_viewport::GizmoMode::Translate;
                     }
-                    if ui.selectable_label(state.gizmo.mode == render_viewport::GizmoMode::Rotate, "Rotate").on_hover_text("Rotate Tool (E)").clicked() {
+                    if ui.selectable_label(state.gizmo.mode == render_viewport::GizmoMode::Rotate, "↻ Rotate")
+                        .on_hover_text("Rotate Tool (E)\nRotate active elements around the pivot point.")
+                        .clicked()
+                    {
                         state.gizmo.mode = render_viewport::GizmoMode::Rotate;
                     }
-                    if ui.selectable_label(state.gizmo.mode == render_viewport::GizmoMode::Scale, "Scale").on_hover_text("Scale Tool (R)").clicked() {
+                    if ui.selectable_label(state.gizmo.mode == render_viewport::GizmoMode::Scale, "⤢ Scale")
+                        .on_hover_text("Scale Tool (R)\nScale active elements relative to the pivot point.")
+                        .clicked()
+                    {
                         state.gizmo.mode = render_viewport::GizmoMode::Scale;
                     }
                     ui.separator();
-                    if ui.selectable_label(state.measure_mode, "Measure").on_hover_text("Tape Measure Tool (M)").clicked() {
+                    if ui.selectable_label(state.measure_mode, "📏 Measure")
+                        .on_hover_text("Tape Measure Tool (M)\nInspect Euclidean distances and dimensions in real time.")
+                        .clicked()
+                    {
                         state.measure_mode = !state.measure_mode;
                     }
-                    if ui.button("Align").on_hover_text("Align Objects (Alt+A)").clicked() {
+                    if ui.button("⫾ Align")
+                        .on_hover_text("Align Objects (Alt+A)\nAlign multiple objects along common coordinate axes.")
+                        .clicked()
+                    {
                         state.show_align_dialog = !state.show_align_dialog;
                     }
-                    if ui.selectable_label(state.cutter_modal.is_some(), "Cutter").on_hover_text("Interactive Direct Cutter (C)").clicked() {
+                    if ui.selectable_label(state.cutter_modal.is_some(), "✂ Cutter")
+                        .on_hover_text("Interactive Direct Cutter (C)\nDirectly carve Box, Circle, Ngon, and Radial cuts into surfaces.")
+                        .clicked()
+                    {
                         toggle_cutter = true;
                     }
-                    if ui.selectable_label(state.push_pull_tool, "Push-Pull").on_hover_text("Direct Push-Pull (Shift+E / Click-Drag Face)").clicked() {
+                    if ui.selectable_label(state.push_pull_tool, "⮑ Push-Pull")
+                        .on_hover_text("Direct Push-Pull (Shift+E)\nClick and drag any face to extrude or pocket along its normal.")
+                        .clicked()
+                    {
                         toggle_push_pull = true;
                     }
-                    if ui.selectable_label(state.kitbash_modal.is_some(), "Kitbash").on_hover_text("Hardware Kitbash Tool (K / Shift+K)").clicked() {
+                    if ui.selectable_label(state.kitbash_modal.is_some(), "🧰 Kitbash")
+                        .on_hover_text("Hardware Kitbash Tool (K / Shift+K)\nStamp procedural mechanical fasteners and fittings onto geometry.")
+                        .clicked()
+                    {
                         toggle_kitbash = true;
                     }
-                    if ui.selectable_label(state.curve_pen_active, "Curve").on_hover_text("Bezier Curve Pen Tool (P)").clicked() {
+                    if ui.selectable_label(state.curve_pen_active, "✒ Curve")
+                        .on_hover_text("Bézier Curve Pen Tool (P)\nDraw 3D curves directly on the workplane with tangent handles.")
+                        .clicked()
+                    {
                         state.curve_pen_active = !state.curve_pen_active;
                         if state.curve_pen_active {
                             state.curve_pen_points.clear();
@@ -541,13 +568,22 @@ pub fn render(state: &mut AppState) {
                         }
                     }
                     ui.separator();
-                    if ui.selectable_label(state.show_node_editor, "Nodes").on_hover_text("Geometry Nodes Canvas").clicked() {
+                    if ui.selectable_label(state.show_node_editor, "☊ Nodes")
+                        .on_hover_text("Geometry Nodes Canvas\nOpen procedural modifier node network editor.")
+                        .clicked()
+                    {
                         state.show_node_editor = !state.show_node_editor;
                     }
-                    if ui.selectable_label(state.show_uv_editor, "UV").on_hover_text("2D UV Texture Editor").clicked() {
+                    if ui.selectable_label(state.show_uv_editor, "◧ UV")
+                        .on_hover_text("2D UV Texture Editor\nUnwrap and edit UV coordinates for surface texturing.")
+                        .clicked()
+                    {
                         state.show_uv_editor = !state.show_uv_editor;
                     }
-                    if ui.selectable_label(state.show_script_console, "Console").on_hover_text("Scripting Console (Rhai)").clicked() {
+                    if ui.selectable_label(state.show_script_console, "⌨ Console")
+                        .on_hover_text("Scripting Console (Rhai)\nExecute automation scripts and procedural modeling commands.")
+                        .clicked()
+                    {
                         state.show_script_console = !state.show_script_console;
                     }
                 });
