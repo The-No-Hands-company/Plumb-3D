@@ -47,7 +47,11 @@ pub mod primitives;
 pub mod quadriflow;
 pub mod radial_edge;
 pub mod raycast;
+pub mod brush_dynamics;
+pub mod morph_target;
+pub mod pose_brush;
 pub mod sculpt;
+pub mod sculpt_advanced;
 pub mod sculpt_dyntopo;
 pub mod sculpt_layers;
 pub mod sdf;
@@ -181,6 +185,11 @@ pub use radial_edge::{
     RadialVertex, RadialVertexHandle, WingedEdge, WingedEdgeMesh, WingedFace, WingedVertex,
 };
 pub use raycast::RaycastHit;
+pub use brush_dynamics::{
+    AccumulateMode, BrushDynamics, BrushJitter, BrushSpacing, StrokeFade, VelocityDynamics,
+};
+pub use morph_target::{SculptMorphTarget, SculptMorphTargetStack};
+pub use pose_brush::{FfdCage, PoseBrush};
 pub use sculpt::{BrushAlphaTexture, BrushFalloff, LazyMouse, SculptBrush, SculptSettings};
 pub use sculpt_dyntopo::{DyntopoDetailMode, DyntopoMode, DyntopoSettings, DyntopoStats};
 pub use sculpt_layers::{SculptLayer, SculptLayerBlendMode, SculptLayerStack};

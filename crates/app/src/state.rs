@@ -1,9 +1,9 @@
 use crate::types::*;
 use core_math::{Transform, Vec3};
 use geo_kernel::{
-    BrushFalloff, CutPoint, EdgeKey, FaceKey, FaceSetRegistry, LazyMouse, Mesh, MirrorAxis,
-    NgonMethod, Primitives, QuadMethod, RadialSymmetry, SculptLayerStack, SculptSettings,
-    StrokeMode, SymmetrizeDirection, VertexKey,
+    BrushDynamics, BrushFalloff, CutPoint, EdgeKey, FaceKey, FaceSetRegistry, FfdCage, LazyMouse,
+    Mesh, MirrorAxis, NgonMethod, PoseBrush, Primitives, QuadMethod, SculptMorphTargetStack,
+    RadialSymmetry, SculptLayerStack, SculptSettings, StrokeMode, SymmetrizeDirection, VertexKey,
 };
 use graph_engine::{
     AnimationManager, ConstraintStack, HistoryManager, NodeId, SceneGraph, SceneNode,
@@ -225,6 +225,14 @@ pub struct AppState {
     pub sculpt_stencil_angle: f32,
     pub sculpt_stencil_opacity: f32,
     pub sculpt_show_facesets: bool,
+
+    // v2.5.0: Morph Targets, Pose Brush, FFD Cage, Brush Dynamics
+    pub morph_targets: SculptMorphTargetStack,
+    pub sculpt_morph_hud_active: bool,
+    pub pose_brush: PoseBrush,
+    pub sculpt_pose_active: bool,
+    pub sculpt_ffd_cage: Option<FfdCage>,
+    pub brush_dynamics: BrushDynamics,
 
     // Custom Object Colors (Albedo Tint)
     pub object_colors: HashMap<NodeId, [f32; 3]>,
@@ -760,6 +768,12 @@ impl AppState {
             sculpt_stencil_angle: 0.0,
             sculpt_stencil_opacity: 0.40,
             sculpt_show_facesets: false,
+            morph_targets: SculptMorphTargetStack::new(),
+            sculpt_morph_hud_active: false,
+            pose_brush: PoseBrush::default(),
+            sculpt_pose_active: false,
+            sculpt_ffd_cage: None,
+            brush_dynamics: BrushDynamics::default(),
             object_colors,
             object_materials,
             active_material_slot: 0,

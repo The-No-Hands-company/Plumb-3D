@@ -32,6 +32,14 @@ pub enum SculptBrush {
     Cloth,
     /// Paints an immutable mask pinning vertices from deformation
     Mask,
+    /// Adapts the cutting plane to surface curvature to dynamically trim high peaks
+    TrimDynamic,
+    /// Strictly clips all geometry above a fixed brush hit-plane to that plane level
+    TrimFlat,
+    /// Paints a radial gradient mask: full intensity at center, zero at brush edge
+    GradientMask,
+    /// Uniform mask flood-fill across all vertices within the brush radius
+    FloodFillMask,
 }
 
 /// Falloff curves for sculpt brushes
@@ -226,6 +234,17 @@ impl Mesh {
         settings: &SculptSettings,
         motion_delta: Option<Vec3>,
     ) -> usize {
+        // Delegate advanced brush variants to sculpt_advanced.rs
+        match settings.brush {
+            SculptBrush::TrimDynamic
+            | SculptBrush::TrimFlat
+            | SculptBrush::GradientMask
+            | SculptBrush::FloodFillMask => {
+                return self.apply_advanced_brush_step(hit_point, hit_normal, settings);
+            }
+            _ => {}
+        }
+
         let r = settings.radius.max(1e-4);
         let sign = if settings.invert { -1.0 } else { 1.0 };
         let str_mag = settings.strength;
@@ -470,6 +489,11 @@ impl Mesh {
                     }
                 }
             }
+            // Advanced variants are handled by the early-return delegation above.
+            SculptBrush::TrimDynamic
+            | SculptBrush::TrimFlat
+            | SculptBrush::GradientMask
+            | SculptBrush::FloodFillMask => unreachable!(),
         }
 
         self.update_normals();

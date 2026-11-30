@@ -65,6 +65,10 @@ fn render_brush_tile(ui: &mut egui::Ui, state: &mut AppState) {
         SculptBrush::SnakeHook => ("SNK", "Snake", "K"),
         SculptBrush::Cloth => ("CLTH", "Cloth", "-"),
         SculptBrush::Mask => ("MASK", "Mask", "M"),
+        SculptBrush::TrimDynamic => ("TRMD", "Trim Dyn", "-"),
+        SculptBrush::TrimFlat => ("TRMF", "Trim Flat", "-"),
+        SculptBrush::GradientMask => ("GMSK", "Grad Mask", "-"),
+        SculptBrush::FloodFillMask => ("FFMK", "Flood Mask", "-"),
     };
 
     tile_frame().show(ui, |ui| {

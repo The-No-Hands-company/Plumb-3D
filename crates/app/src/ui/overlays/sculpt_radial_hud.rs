@@ -294,6 +294,61 @@ pub fn render(state: &mut AppState) {
 
                         ui.add_space(3.0);
                         ui.horizontal(|ui| {
+                            // Morph Target HUD Toggle
+                            let morph_active = state.sculpt_morph_hud_active;
+                            let morph_btn = egui::Button::new(
+                                egui::RichText::new(if morph_active {
+                                    "⟲ Morph: ON"
+                                } else {
+                                    "⟲ Morph: OFF"
+                                })
+                                .size(10.0)
+                                .color(if morph_active {
+                                    egui::Color32::from_rgb(100, 215, 130)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(110.0, 20.0));
+                            if ui
+                                .add(morph_btn)
+                                .on_hover_text("Toggle Morph Target HUD (T)")
+                                .clicked()
+                            {
+                                state.sculpt_morph_hud_active = !morph_active;
+                                state.window.request_redraw();
+                            }
+
+                            // Pose Brush Toggle
+                            let pose_active = state.sculpt_pose_active;
+                            let pose_btn = egui::Button::new(
+                                egui::RichText::new(if pose_active {
+                                    "🦴 Pose: ON"
+                                } else {
+                                    "🦴 Pose: OFF"
+                                })
+                                .size(10.0)
+                                .color(if pose_active {
+                                    egui::Color32::from_rgb(255, 220, 90)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(110.0, 20.0));
+                            if ui
+                                .add(pose_btn)
+                                .on_hover_text("Toggle Pose Brush for bone-free character posing (Z)")
+                                .clicked()
+                            {
+                                state.sculpt_pose_active = !pose_active;
+                                state.window.request_redraw();
+                            }
+                        });
+
+                        ui.add_space(3.0);
+                        ui.horizontal(|ui| {
                             // Stencil Projection Toggle
                             let sten_btn = egui::Button::new(
                                 egui::RichText::new(if state.sculpt_stencil_enabled {

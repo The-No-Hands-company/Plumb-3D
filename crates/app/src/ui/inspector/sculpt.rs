@@ -1,8 +1,8 @@
 use crate::ui::actions::UiActions;
 use geo_kernel::{
-    Axis3D, BrushAlphaTexture, BrushFalloff, DyntopoMode, DyntopoSettings, FaceSetRegistry,
-    RadialSymmetry, SculptBrush, SculptLayerBlendMode, SculptLayerStack, SculptSettings,
-    StrokeMode,
+    AccumulateMode, Axis3D, BrushAlphaTexture, BrushDynamics, BrushFalloff, DyntopoMode,
+    DyntopoSettings, FaceSetRegistry, RadialSymmetry, SculptBrush, SculptLayerBlendMode,
+    SculptLayerStack, SculptSettings, StrokeMode,
 };
 use render_viewport::ViewportShadingMode;
 
@@ -23,6 +23,7 @@ pub fn draw_sculpt_tools(
     decimate_ratio: &mut f32,
     viewport_shading: &mut ViewportShadingMode,
     bake_dialog_open: &mut bool,
+    brush_dynamics: &mut BrushDynamics,
     actions: &mut UiActions,
 ) {
     ui.heading("Sculpt Brushes (Digital Clay)");
@@ -542,6 +543,46 @@ pub fn draw_sculpt_tools(
                 ui.add(egui::Slider::new(&mut dyntopo.collapse_ratio, 0.1..=0.8));
             });
         }
+    });
+
+    // Brush Stroke Dynamics Panel (v2.5.0)
+    ui.collapsing("Brush Stroke Dynamics", |ui| {
+        ui.checkbox(&mut brush_dynamics.velocity.enabled, "Velocity → Radius")
+            .on_hover_text("Scale brush radius with stroke velocity for natural taper");
+        if brush_dynamics.velocity.enabled {
+            ui.add(
+                egui::Slider::new(&mut brush_dynamics.velocity.max_scale, 1.0..=3.0)
+                    .text("Max Scale"),
+            );
+        }
+        ui.separator();
+        ui.checkbox(&mut brush_dynamics.jitter.enabled, "Stroke Jitter")
+            .on_hover_text("Add random positional scatter to each brush stamp");
+        if brush_dynamics.jitter.enabled {
+            ui.add(
+                egui::Slider::new(&mut brush_dynamics.jitter.amount, 0.0..=0.5)
+                    .text("Amount"),
+            );
+        }
+        ui.separator();
+        ui.add(
+            egui::Slider::new(&mut brush_dynamics.spacing.fraction, 0.02..=1.0)
+                .text("Spacing")
+                .logarithmic(true),
+        )
+        .on_hover_text("Minimum arc-length distance between brush stamps (fraction of radius)");
+        ui.separator();
+        ui.add(egui::Slider::new(&mut brush_dynamics.fade.fade_in, 0.0..=0.3).text("Fade In"))
+            .on_hover_text("Stroke start fade-in length (normalized)");
+        ui.add(egui::Slider::new(&mut brush_dynamics.fade.fade_out, 0.0..=0.3).text("Fade Out"))
+            .on_hover_text("Stroke end fade-out length (normalized)");
+        ui.separator();
+        ui.label(egui::RichText::new("Accumulation:").small().strong());
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(&mut brush_dynamics.accumulate, AccumulateMode::Incremental, "Incremental");
+            ui.selectable_value(&mut brush_dynamics.accumulate, AccumulateMode::Max, "Max");
+            ui.selectable_value(&mut brush_dynamics.accumulate, AccumulateMode::Smooth, "Smooth");
+        });
     });
 
     ui.separator();

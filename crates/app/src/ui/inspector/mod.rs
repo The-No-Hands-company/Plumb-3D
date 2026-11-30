@@ -273,6 +273,7 @@ fn draw_tab_panel(
                     &mut state.sculpt_decimate_ratio,
                     &mut state.viewport_shading,
                     &mut state.bake_state.show_dialog,
+                    &mut state.brush_dynamics,
                     actions,
                 );
                 ui.separator();

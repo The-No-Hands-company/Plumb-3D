@@ -86,6 +86,8 @@ pub struct UiActions {
     pub trigger_voxel_remesh: Option<f32>,
     pub trigger_quadriflow_retopo: Option<usize>,
     pub trigger_decimate_mesh: Option<f32>,
+    pub trigger_record_morph_target: bool,
+    pub trigger_apply_morph_blend: bool,
     pub trigger_shrink_fatten: bool,
     pub trigger_relax_vertices: bool,
     pub trigger_rip_vertices: bool,
