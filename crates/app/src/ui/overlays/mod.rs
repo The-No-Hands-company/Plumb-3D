@@ -14,6 +14,7 @@ pub mod pie_menu_overlay;
 pub mod push_pull_overlay;
 pub mod sculpt_dock;
 pub mod sculpt_facesets_overlay;
+pub mod sculpt_deform_hud;
 pub mod sculpt_mask_ops_hud;
 pub mod sculpt_morph_hud;
 pub mod sculpt_multires_hud;
@@ -57,6 +58,7 @@ pub fn draw_overlays(state: &mut AppState) {
         sculpt_mask_ops_hud::render(state);
         sculpt_morph_hud::render(state);
         sculpt_polypaint_hud::render(state);
+        sculpt_deform_hud::render(state);
         sculpt_pose_overlay::render(state);
         sculpt_radial_hud::render(state);
         sculpt_stencil_overlay::render(state);

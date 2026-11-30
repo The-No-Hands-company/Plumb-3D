@@ -48,11 +48,15 @@ pub mod quadriflow;
 pub mod radial_edge;
 pub mod raycast;
 pub mod brush_dynamics;
+pub mod crease_tools;
+pub mod deform_ops;
 pub mod mask_ops;
 pub mod morph_target;
+pub mod noise_displace;
 pub mod polypaint;
 pub mod pose_brush;
 pub mod sculpt_history;
+pub mod symmetrize;
 pub mod sculpt;
 pub mod sculpt_advanced;
 pub mod sculpt_dyntopo;
@@ -192,6 +196,7 @@ pub use brush_dynamics::{
     AccumulateMode, BrushDynamics, BrushJitter, BrushSpacing, StrokeFade, VelocityDynamics,
 };
 pub use morph_target::{SculptMorphTarget, SculptMorphTargetStack};
+pub use noise_displace::{NoiseDisplaceSettings, NoiseType};
 pub use polypaint::{PolyPaintMode, PolyPaintSettings};
 pub use pose_brush::{FfdCage, PoseBrush};
 pub use sculpt_history::SculptHistory;

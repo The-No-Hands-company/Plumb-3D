@@ -454,6 +454,35 @@ pub fn render(state: &mut AppState) {
                                 state.window.request_redraw();
                             }
                         });
+
+                        ui.add_space(3.0);
+                        ui.horizontal(|ui| {
+                            // Deform Ops HUD Toggle
+                            let deform_active = state.sculpt_deform_hud_active;
+                            let deform_btn = egui::Button::new(
+                                egui::RichText::new(if deform_active {
+                                    "⬡ Deform: ON"
+                                } else {
+                                    "⬡ Deform: OFF"
+                                })
+                                .size(10.0)
+                                .color(if deform_active {
+                                    egui::Color32::from_rgb(200, 100, 255)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(110.0, 20.0));
+                            if ui
+                                .add(deform_btn)
+                                .on_hover_text("Toggle Deform Ops HUD (N)")
+                                .clicked()
+                            {
+                                state.sculpt_deform_hud_active = !deform_active;
+                                state.window.request_redraw();
+                            }
+                        });
                     });
                 });
         });

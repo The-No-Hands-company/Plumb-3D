@@ -2,8 +2,8 @@ use crate::types::*;
 use core_math::{Transform, Vec3};
 use geo_kernel::{
     BrushDynamics, BrushFalloff, CutPoint, EdgeKey, FaceKey, FaceSetRegistry, FfdCage, LazyMouse,
-    Mesh, MirrorAxis, NgonMethod, PolyPaintSettings, PoseBrush, Primitives, QuadMethod,
-    SculptHistory, SculptMorphTargetStack,
+    Mesh, MirrorAxis, NgonMethod, NoiseDisplaceSettings, PolyPaintSettings, PoseBrush, Primitives,
+    QuadMethod, SculptHistory, SculptMorphTargetStack,
     RadialSymmetry, SculptLayerStack, SculptSettings, StrokeMode, SymmetrizeDirection, VertexKey,
 };
 use graph_engine::{
@@ -239,6 +239,9 @@ pub struct AppState {
     pub polypaint_settings: PolyPaintSettings,
     pub sculpt_mask_ops_hud_active: bool,
     pub sculpt_history: SculptHistory,
+    // v2.7.0 — Noise, Crease, Deform, Symmetrize
+    pub sculpt_deform_hud_active: bool,
+    pub noise_displace_settings: NoiseDisplaceSettings,
 
     // Custom Object Colors (Albedo Tint)
     pub object_colors: HashMap<NodeId, [f32; 3]>,
@@ -784,6 +787,8 @@ impl AppState {
             polypaint_settings: PolyPaintSettings::default(),
             sculpt_mask_ops_hud_active: false,
             sculpt_history: SculptHistory::new(32),
+            sculpt_deform_hud_active: false,
+            noise_displace_settings: NoiseDisplaceSettings::default(),
             object_colors,
             object_materials,
             active_material_slot: 0,

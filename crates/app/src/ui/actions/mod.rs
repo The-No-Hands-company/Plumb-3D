@@ -96,6 +96,13 @@ pub struct UiActions {
     pub trigger_mask_from_curvature: bool,
     pub trigger_polypaint_fill: bool,
     pub trigger_sculpt_undo: bool,
+    // v2.7.0
+    pub trigger_noise_displace: bool,
+    pub trigger_auto_crease: bool,
+    pub trigger_clear_creases: bool,
+    pub trigger_symmetrize_x: bool,
+    pub trigger_symmetrize_y: bool,
+    pub trigger_symmetrize_z: bool,
     pub trigger_shrink_fatten: bool,
     pub trigger_relax_vertices: bool,
     pub trigger_rip_vertices: bool,
