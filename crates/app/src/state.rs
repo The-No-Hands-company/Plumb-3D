@@ -259,6 +259,9 @@ pub struct AppState {
     pub geodesic_strength: f32,
     pub geodesic_ring: u32,
     pub topo_smooth_iterations: u32,
+    // v2.12.0 — Voxel Remesh, Trim/Fill Brush, Edge Loop Select
+    pub sculpt_topology_hud_active: bool,
+    pub voxel_remesh_resolution: u32,
 
     // Custom Object Colors (Albedo Tint)
     pub object_colors: HashMap<NodeId, [f32; 3]>,
@@ -819,6 +822,8 @@ impl AppState {
             geodesic_strength: 1.0,
             geodesic_ring: 2,
             topo_smooth_iterations: 3,
+            sculpt_topology_hud_active: false,
+            voxel_remesh_resolution: 32,
             object_colors,
             object_materials,
             active_material_slot: 0,

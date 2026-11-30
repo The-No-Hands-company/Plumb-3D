@@ -593,6 +593,32 @@ pub fn render(state: &mut AppState) {
                                 state.sculpt_analytics_hud_active = !analytics_active;
                                 state.window.request_redraw();
                             }
+
+                            // Topology HUD Toggle
+                            let topo_active = state.sculpt_topology_hud_active;
+                            let topo_btn = egui::Button::new(
+                                egui::RichText::new(if topo_active {
+                                    "🔀 Topo: ON"
+                                } else {
+                                    "🔀 Topo: OFF"
+                                })
+                                .size(10.0)
+                                .color(if topo_active {
+                                    egui::Color32::from_rgb(200, 100, 255)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(110.0, 20.0));
+                            if ui
+                                .add(topo_btn)
+                                .on_hover_text("Toggle Topology HUD (T)")
+                                .clicked()
+                            {
+                                state.sculpt_topology_hud_active = !topo_active;
+                                state.window.request_redraw();
+                            }
                         });
                     });
                 });
