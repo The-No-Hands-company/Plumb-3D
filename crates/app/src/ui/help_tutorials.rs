@@ -178,7 +178,7 @@ pub fn draw_tab_tutorials(ui: &mut egui::Ui, state: &mut AppState, query: &str) 
         ui.horizontal(|ui| {
             if ui
                 .button(
-                    egui::RichText::new("🚀 Start Guided Tutorial (From Scratch)")
+                    egui::RichText::new("Start Guided Tutorial (From Scratch)")
                         .strong()
                         .color(egui::Color32::from_rgb(226, 179, 87)),
                 )
@@ -189,7 +189,7 @@ pub fn draw_tab_tutorials(ui: &mut egui::Ui, state: &mut AppState, query: &str) 
             }
             if ui
                 .button(
-                    egui::RichText::new("📦 Load Completed Crate Scene")
+                    egui::RichText::new("Load Completed Crate Scene")
                         .color(egui::Color32::from_rgb(130, 200, 255)),
                 )
                 .clicked()
@@ -212,7 +212,7 @@ pub fn draw_tab_tutorials(ui: &mut egui::Ui, state: &mut AppState, query: &str) 
         ui.horizontal(|ui| {
             if ui
                 .button(
-                    egui::RichText::new("🚀 Start Guided Tutorial (From Scratch)")
+                    egui::RichText::new("Start Guided Tutorial (From Scratch)")
                         .strong()
                         .color(egui::Color32::from_rgb(226, 179, 87)),
                 )
@@ -223,7 +223,7 @@ pub fn draw_tab_tutorials(ui: &mut egui::Ui, state: &mut AppState, query: &str) 
             }
             if ui
                 .button(
-                    egui::RichText::new("🏰 Load Completed Citadel Scene")
+                    egui::RichText::new("Load Completed Citadel Scene")
                         .color(egui::Color32::from_rgb(130, 200, 255)),
                 )
                 .clicked()
@@ -239,7 +239,7 @@ pub fn draw_tab_tutorials(ui: &mut egui::Ui, state: &mut AppState, query: &str) 
         ui.horizontal(|ui| {
             if ui
                 .button(
-                    egui::RichText::new("🚀 Start Guided Tutorial (From Scratch)")
+                    egui::RichText::new("Start Guided Tutorial (From Scratch)")
                         .strong()
                         .color(egui::Color32::from_rgb(226, 179, 87)),
                 )
@@ -250,7 +250,7 @@ pub fn draw_tab_tutorials(ui: &mut egui::Ui, state: &mut AppState, query: &str) 
             }
             if ui
                 .button(
-                    egui::RichText::new("🌕 Load Completed Showcase Scene")
+                    egui::RichText::new("Load Completed Showcase Scene")
                         .color(egui::Color32::from_rgb(130, 200, 255)),
                 )
                 .clicked()

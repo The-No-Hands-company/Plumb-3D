@@ -83,9 +83,9 @@ pub fn draw_mechanical_panel(ui: &mut egui::Ui, state: &mut AppState, _actions: 
     let mut cat = MechanicalCategory::Fasteners;
 
     ui.horizontal(|ui| {
-        ui.selectable_value(&mut cat, MechanicalCategory::Fasteners, "🔩 Fasteners");
-        ui.selectable_value(&mut cat, MechanicalCategory::Gears, "⚙ Involute Gears");
-        ui.selectable_value(&mut cat, MechanicalCategory::Sprockets, "⛓ Sprockets");
+        ui.selectable_value(&mut cat, MechanicalCategory::Fasteners, "Fasteners");
+        ui.selectable_value(&mut cat, MechanicalCategory::Gears, "Involute Gears");
+        ui.selectable_value(&mut cat, MechanicalCategory::Sprockets, "Sprockets");
     });
     ui.separator();
 

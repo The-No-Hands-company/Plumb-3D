@@ -54,12 +54,12 @@ fn draw_sidebar_controls(state: &mut AppState, ui: &mut egui::Ui) {
         ui.selectable_value(
             &mut state.production_render.engine,
             super::types::RenderEngine::PathTracer,
-            "✨ Path Tracer",
+            "Path Tracer",
         );
         ui.selectable_value(
             &mut state.production_render.engine,
             super::types::RenderEngine::DirectPbr,
-            "⚡ Instant Direct PBR",
+            "Instant Direct PBR",
         );
     });
     let desc = match state.production_render.engine {
@@ -350,7 +350,7 @@ fn draw_sidebar_controls(state: &mut AppState, ui: &mut egui::Ui) {
                 );
                 ui.checkbox(
                     &mut state.production_render.post_process.denoise_enabled,
-                    "✨ Wavelet Denoiser (OIDN-Style)",
+                    "Wavelet Denoiser (OIDN-Style)",
                 );
                 if state.production_render.post_process.denoise_enabled {
                     ui.horizontal(|ui| {
@@ -542,7 +542,7 @@ fn draw_preview_canvas(state: &mut AppState, ui: &mut egui::Ui, preview_h: f32) 
                     ui.vertical_centered(|ui| {
                         ui.add_space(canvas_size.y * 0.28);
                         ui.label(
-                            egui::RichText::new("🌕 Plumb 3D Production Renderer")
+                            egui::RichText::new("Plumb 3D Production Renderer")
                                 .size(17.0)
                                 .color(egui::Color32::WHITE),
                         );

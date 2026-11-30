@@ -195,11 +195,11 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
                     (ProjectTemplate::HardSurface, "Hard-Surface Modeling", "Sub-d quad mesh, face mode, wireframe active"),
                     (ProjectTemplate::CadPrecision, "CAD Precision Drafting", "1mm grid snapping, calipers active, orthogonal camera"),
                     (ProjectTemplate::Sculpting, "Organic Sculpting", "Sculpting sphere, MatCap Clay, brush tools active"),
-                    (ProjectTemplate::SciFiCrateTutorial, "📦 Sci-Fi Crate: Guided Tutorial", "Box modeling masterclass: Cube, Inset, Recessed Extrude & Bevel chamfers"),
-                    (ProjectTemplate::CastleTowerTutorial, "🏰 Castle Tower: Guided Tutorial", "Build from scratch: Cylinder, Inset parapet, Extrude sunken walkway & crenels"),
-                    (ProjectTemplate::CastleTower, "🏰 Medieval Citadel: Finished Scene", "Multi-mesh fortress with keep, ramparts, watchtower & torchlights"),
-                    (ProjectTemplate::LunarTutorialBlank, "🌕 Lunar Night Sky: Guided Tutorial", "Build from scratch: 128x128 UV Sphere, PBR regolith, sunlight & skybox"),
-                    (ProjectTemplate::LunarNightSky, "🌕 Lunar Night Sky: Ready Showcase", "Finished astrophotography scene with ESO 360 Milky Way & camera setup"),
+                    (ProjectTemplate::SciFiCrateTutorial, "Sci-Fi Crate: Guided Tutorial", "Box modeling masterclass: Cube, Inset, Recessed Extrude & Bevel chamfers"),
+                    (ProjectTemplate::CastleTowerTutorial, "Castle Tower: Guided Tutorial", "Build from scratch: Cylinder, Inset parapet, Extrude sunken walkway & crenels"),
+                    (ProjectTemplate::CastleTower, "Medieval Citadel: Finished Scene", "Multi-mesh fortress with keep, ramparts, watchtower & torchlights"),
+                    (ProjectTemplate::LunarTutorialBlank, "Lunar Night Sky: Guided Tutorial", "Build from scratch: 128x128 UV Sphere, PBR regolith, sunlight & skybox"),
+                    (ProjectTemplate::LunarNightSky, "Lunar Night Sky: Ready Showcase", "Finished astrophotography scene with ESO 360 Milky Way & camera setup"),
                 ];
 
                 let selected_title = templates
@@ -237,7 +237,7 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
                     ui.label(egui::RichText::new(current_desc).size(11.0).color(egui::Color32::from_rgb(150, 165, 185)));
                     ui.add_space(8.0);
                     let start_btn = egui::Button::new(
-                        egui::RichText::new("🚀 Start Project")
+                        egui::RichText::new("Start Project")
                             .strong()
                             .color(egui::Color32::from_rgb(226, 179, 87)),
                     );
@@ -248,7 +248,7 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
                 });
 
                 columns[0].add_space(6.0);
-                if columns[0].add_sized([columns[0].available_width(), 24.0], egui::Button::new("📄 Quick Blank Scene (Cube)")).clicked() {
+                if columns[0].add_sized([columns[0].available_width(), 24.0], egui::Button::new("Quick Blank Scene (Cube)")).clicked() {
                     selected_template = Some(ProjectTemplate::General);
                     close = true;
                 }
@@ -265,19 +265,19 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
 
                 doc_frame.show(&mut columns[1], |ui| {
                     let btn_w = ui.available_width();
-                    if ui.add_sized([btn_w, 24.0], egui::Button::new("📖 Open User Manual (F1)")).clicked() {
+                    if ui.add_sized([btn_w, 24.0], egui::Button::new("Open User Manual (F1)")).clicked() {
                         state.show_help_dialog = true;
                         state.help_dialog_tab = 0;
                         close = true;
                     }
                     ui.add_space(4.0);
-                    if ui.add_sized([btn_w, 24.0], egui::Button::new("🎓 Beginner Step-by-Step Tutorials")).clicked() {
+                    if ui.add_sized([btn_w, 24.0], egui::Button::new("Beginner Step-by-Step Tutorials")).clicked() {
                         state.show_help_dialog = true;
                         state.help_dialog_tab = 1;
                         close = true;
                     }
                     ui.add_space(4.0);
-                    if ui.add_sized([btn_w, 24.0], egui::Button::new("🔍 Search Commands (F3 / Ctrl+K)")).clicked() {
+                    if ui.add_sized([btn_w, 24.0], egui::Button::new("Search Commands (F3 / Ctrl+K)")).clicked() {
                         state.command_palette.is_open = true;
                         close = true;
                     }
@@ -415,7 +415,7 @@ pub fn apply_project_template(state: &mut AppState, template: ProjectTemplate) {
             state.viewport_shading = ViewportShadingMode::Studio;
             state.show_wireframe = true;
             state.sync_gpu_meshes();
-            state.set_status_message("📦 Loaded Finished Sci-Fi Storage Crate showcase scene!");
+            state.set_status_message("Loaded Finished Sci-Fi Storage Crate showcase scene!");
             return;
         }
         ProjectTemplate::CastleTowerTutorial => {

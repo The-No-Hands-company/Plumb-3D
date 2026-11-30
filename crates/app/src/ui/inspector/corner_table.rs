@@ -163,7 +163,7 @@ pub fn draw_corner_table_panel(
                 );
             }
 
-            if ui.button("🖌 Apply Clay Sculpt Stroke").clicked() {
+            if ui.button("Apply Clay Sculpt Stroke").clicked() {
                 let brush = CornerSculptBrush {
                     brush_type: ct_state.brush_type,
                     center: vec3(0.0, 0.5, 0.0),

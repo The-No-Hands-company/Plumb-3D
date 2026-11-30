@@ -232,7 +232,7 @@ pub fn draw_materials_panel(
                                 node.is_dirty = true;
                             }
                             if ui
-                                .button("📁")
+                                .button("Browse...")
                                 .on_hover_text("Browse for image texture (PNG, JPG, HDR, WebP)")
                                 .clicked()
                             {
@@ -262,7 +262,7 @@ pub fn draw_materials_panel(
                                 node.is_dirty = true;
                             }
                             if ui
-                                .button("📁")
+                                .button("Browse...")
                                 .on_hover_text("Browse for tangent normal map (PNG, JPG)")
                                 .clicked()
                             {
@@ -295,7 +295,7 @@ pub fn draw_materials_panel(
                                 node.is_dirty = true;
                             }
                             if ui
-                                .button("📁")
+                                .button("Browse...")
                                 .on_hover_text("Browse for roughness/metallic map (PNG, JPG)")
                                 .clicked()
                             {

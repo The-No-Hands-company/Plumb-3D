@@ -319,7 +319,7 @@ pub fn draw_assembly_panel(
             );
         });
 
-        if ui.button("🔍 Check Assembly Interference").clicked() {
+        if ui.button("Check Assembly Interference").clicked() {
             // Run clash check between all mesh body pairs
             let mut all_clashes = Vec::new();
             for i in 0..mesh_nodes.len() {
@@ -446,7 +446,7 @@ pub fn draw_assembly_panel(
 
         if mesh_nodes.len() >= 2 {
             ui.horizontal(|ui| {
-                if ui.button("💥 Apply Exploded Offset").clicked() {
+                if ui.button("Apply Exploded Offset").clicked() {
                     let mut exp = ExplodedView::new("ExplodedAssembly");
                     exp.add_step(ExplodedStep::new(
                         0,

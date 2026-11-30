@@ -17,9 +17,9 @@ pub fn render_scifi_crate_step_buttons(
                 .values()
                 .any(|n| n.name == "SciFi_Cargo_Crate");
             let btn_text = if has_crate {
-                "✓ Cargo Cube Ready (Refocus View)"
+                "[Ready] Cargo Cube (Refocus View)"
             } else {
-                "➕ Spawn Cargo Cube Primitive (2m x 2m x 2m)"
+                "Spawn Cargo Cube Primitive (2m x 2m x 2m)"
             };
             if ui.button(btn_text).clicked() {
                 if !has_crate {
@@ -45,14 +45,14 @@ pub fn render_scifi_crate_step_buttons(
                     let id = state.scene.add_node(node);
                     state.selected_node = Some(id);
                     state.sync_gpu_meshes();
-                    state.set_status_message("📦 Spawned SciFi_Cargo_Crate Cube (2m x 2m x 2m)");
+                    state.set_status_message("Spawned SciFi_Cargo_Crate Cube (2m x 2m x 2m)");
                 }
                 *focus_camera = true;
             }
         }
         1 => {
             if ui
-                .button("🔘 Enter Edit Mode & Select 4 Side Panels")
+                .button("Enter Edit Mode & Select 4 Side Panels")
                 .clicked()
             {
                 state.interaction_mode = InteractionMode::Edit;
@@ -69,7 +69,7 @@ pub fn render_scifi_crate_step_buttons(
                                 }
                             }
                             state.set_status_message(format!(
-                                "🔘 Edit Mode (Face 3): {} Side Panels Selected!",
+                                "Edit Mode (Face 3): {} Side Panels Selected!",
                                 state.selected_faces.len()
                             ));
                         }
@@ -79,7 +79,7 @@ pub fn render_scifi_crate_step_buttons(
         }
         2 => {
             if ui
-                .button("📐 Inset Individual Panels (0.18m Margins)")
+                .button("Inset Individual Panels (0.18m Margins)")
                 .clicked()
             {
                 if let Some(id) = state.selected_node {
@@ -118,7 +118,7 @@ pub fn render_scifi_crate_step_buttons(
                                 }
                             }
                             state.sync_gpu_meshes();
-                            state.set_status_message("📐 Inset individual side panels by 0.18m!");
+                            state.set_status_message("Inset individual side panels by 0.18m!");
                         }
                     }
                 }
@@ -126,7 +126,7 @@ pub fn render_scifi_crate_step_buttons(
         }
         3 => {
             if ui
-                .button("⚒ Extrude Inward (-0.12m Recessed Cavities)")
+                .button("Extrude Inward (-0.12m Recessed Cavities)")
                 .clicked()
             {
                 if let Some(id) = state.selected_node {
@@ -136,7 +136,7 @@ pub fn render_scifi_crate_step_buttons(
                         if state.history.execute(cmd, &mut state.scene).is_ok() {
                             state.sync_gpu_meshes();
                             state.set_status_message(
-                                "⚒ Extruded recessed panel cavities inward by -0.12m!",
+                                "Extruded recessed panel cavities inward by -0.12m!",
                             );
                         }
                     }
@@ -144,7 +144,7 @@ pub fn render_scifi_crate_step_buttons(
             }
         }
         4 => {
-            if ui.button("🛡 Add Chamfer Bevel Modifier (0.035m)").clicked() {
+            if ui.button("Add Chamfer Bevel Modifier (0.035m)").clicked() {
                 if let Some(id) = state.selected_node {
                     if let Some(node) = state.scene.nodes.get_mut(id) {
                         if let graph_engine::NodeData::Mesh {
@@ -156,7 +156,7 @@ pub fn render_scifi_crate_step_buttons(
                             modifier_stack.add_modifier(Box::new(bevel));
                             state.inspector_tab = InspectorTab::Modifiers;
                             state.sync_gpu_meshes();
-                            state.set_status_message("🛡 Added Bevel Modifier (Width 0.035m)!");
+                            state.set_status_message("Added Bevel Modifier (Width 0.035m)!");
                         }
                     }
                 }
@@ -164,7 +164,7 @@ pub fn render_scifi_crate_step_buttons(
         }
         5 => {
             if ui
-                .button("🎨 Assign Gunmetal Alloy & Cavity Shading")
+                .button("Assign Gunmetal Alloy & Cavity Shading")
                 .clicked()
             {
                 if let Some(id) = state.selected_node {
@@ -188,13 +188,15 @@ pub fn render_scifi_crate_step_buttons(
                 state.show_wireframe = true;
                 state.sync_gpu_meshes();
                 state.set_status_message(
-                    "🎨 Assigned Industrial Gunmetal PBR (Metallic 0.88, Roughness 0.32)!",
+                    "Assigned Industrial Gunmetal PBR (Metallic 0.88, Roughness 0.32)!",
                 );
             }
         }
-        6 if ui.button("✨ Open Render Dialog (F11 / F12)").clicked() => {
+        6 if ui.button("Open Render Dialog (F11 / F12)").clicked() => {
             state.production_render.show_dialog = true;
-            state.set_status_message("✨ Production Render Dialog opened! Press 'Direct PBR Snapshot' for instant render.");
+            state.set_status_message(
+                "Production Render Dialog opened! Press 'Direct PBR Snapshot' for instant render.",
+            );
         }
         _ => {}
     }

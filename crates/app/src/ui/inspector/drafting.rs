@@ -243,7 +243,7 @@ pub fn draw_drafting_panel(
         ui.label(egui::RichText::new("4. Export Production Vector Drawings").strong());
 
         ui.horizontal(|ui| {
-            if ui.button("📥 Export Scalable Vector (.svg)").clicked() {
+            if ui.button("Export SVG (.svg)").clicked() {
                 let mut cmd =
                     GenerateDrawingSheetCommand::new(node_id, cur_format, cur_proj, cur_scale);
                 if cmd.execute(&mut state.scene).is_ok() {
@@ -251,7 +251,7 @@ pub fn draw_drafting_panel(
                 }
             }
 
-            if ui.button("📥 Export AutoCAD DXF (.dxf)").clicked() {
+            if ui.button("Export DXF (.dxf)").clicked() {
                 let mut cmd =
                     GenerateDrawingSheetCommand::new(node_id, cur_format, cur_proj, cur_scale);
                 if cmd.execute(&mut state.scene).is_ok() {

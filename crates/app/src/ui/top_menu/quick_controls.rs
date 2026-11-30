@@ -3,6 +3,7 @@ use render_viewport::{GizmoMode, TransformOrientation, ViewportShadingMode};
 
 use crate::state::AppState;
 use crate::types::*;
+use crate::ui::icons::{icon_button, icon_text_button, IconType};
 
 /// Dedicated Viewport Ribbon Header Bar (Blender 4.x / Plasticity / Unreal Engine layout)
 pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
@@ -10,7 +11,7 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
         // Dedicated right-anchored panel and HUD toggles (never overlap tools)
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
-                .selectable_label(state.show_inspector, "⚙ Inspector")
+                .selectable_label(state.show_inspector, "Inspector")
                 .on_hover_text("Property & Engineering Inspector Panel (N)")
                 .clicked()
             {
@@ -18,7 +19,7 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
             }
 
             if ui
-                .selectable_label(state.show_outliner, "📑 Outliner")
+                .selectable_label(state.show_outliner, "Outliner")
                 .on_hover_text("Scene Hierarchy Tree Outliner")
                 .clicked()
             {
@@ -26,7 +27,7 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
             }
 
             if ui
-                .selectable_label(state.show_viewport_hud, "📊 HUD")
+                .selectable_label(state.show_viewport_hud, "HUD")
                 .on_hover_text("Viewport Scene Statistics Heads-Up Display")
                 .clicked()
             {
@@ -34,7 +35,7 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
             }
 
             if ui
-                .selectable_label(state.show_left_toolbar, "🔨 Tools")
+                .selectable_label(state.show_left_toolbar, "Tools")
                 .on_hover_text("Left Viewport Tool Strip (T)")
                 .clicked()
             {
@@ -78,7 +79,7 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                 state.interaction_mode = InteractionMode::CurveEdit;
                             }
                             if ui
-                                .selectable_label(state.interaction_mode == InteractionMode::Sketch, "✏ Sketch")
+                                .selectable_label(state.interaction_mode == InteractionMode::Sketch, "Sketch")
                                 .on_hover_text("CAD Sketcher Mode (Shift+Space)\nDraw 2D parametric geometry with geometric constraints.")
                                 .clicked()
                             {
@@ -89,49 +90,70 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
 
                             // 2. Sub-Element Level (in Edit Mode)
                             if state.interaction_mode == InteractionMode::Edit {
-                                if ui
-                                    .selectable_label(state.sub_element_level == SubElementLevel::Vertex, "• Vert")
-                                    .on_hover_text("Vertex Select (1)\nSelect and manipulate individual mesh vertices.")
-                                    .clicked()
+                                if icon_text_button(
+                                    ui,
+                                    IconType::Vertex,
+                                    "Vert (1)",
+                                    state.sub_element_level == SubElementLevel::Vertex,
+                                    "Vertex Select (1)\nSelect and manipulate individual mesh vertices.",
+                                )
+                                .clicked()
                                 {
                                     state.sub_element_level = SubElementLevel::Vertex;
                                 }
-                                if ui
-                                    .selectable_label(state.sub_element_level == SubElementLevel::Edge, "╱ Edge")
-                                    .on_hover_text("Edge Select (2)\nSelect and manipulate polygon boundary edges.")
-                                    .clicked()
+                                if icon_text_button(
+                                    ui,
+                                    IconType::Edge,
+                                    "Edge (2)",
+                                    state.sub_element_level == SubElementLevel::Edge,
+                                    "Edge Select (2)\nSelect and manipulate polygon boundary edges.",
+                                )
+                                .clicked()
                                 {
                                     state.sub_element_level = SubElementLevel::Edge;
                                 }
-                                if ui
-                                    .selectable_label(state.sub_element_level == SubElementLevel::Face, "■ Face")
-                                    .on_hover_text("Face Select (3)\nSelect and manipulate polygonal surface faces.")
-                                    .clicked()
+                                if icon_text_button(
+                                    ui,
+                                    IconType::Face,
+                                    "Face (3)",
+                                    state.sub_element_level == SubElementLevel::Face,
+                                    "Face Select (3)\nSelect and manipulate polygonal surface faces.",
+                                )
+                                .clicked()
                                 {
                                     state.sub_element_level = SubElementLevel::Face;
                                 }
                                 ui.separator();
                             }
 
-                            // 3. Transform Tool Icon Buttons (Translate, Rotate, Scale)
-                            if ui
-                                .selectable_label(state.gizmo.mode == GizmoMode::Translate, "✢")
-                                .on_hover_text("Move / Translate Tool (W)\nTranslate selection along X, Y, Z axes.")
-                                .clicked()
+                            // 3. Transform Tool Vector Icon Buttons (Translate, Rotate, Scale)
+                            if icon_button(
+                                ui,
+                                IconType::Translate,
+                                state.gizmo.mode == GizmoMode::Translate,
+                                "Move / Translate Tool (W)\nTranslate selection along X, Y, Z axes.",
+                            )
+                            .clicked()
                             {
                                 state.gizmo.mode = GizmoMode::Translate;
                             }
-                            if ui
-                                .selectable_label(state.gizmo.mode == GizmoMode::Rotate, "↻")
-                                .on_hover_text("Rotate Tool (E)\nRotate selection around pivot point.")
-                                .clicked()
+                            if icon_button(
+                                ui,
+                                IconType::Rotate,
+                                state.gizmo.mode == GizmoMode::Rotate,
+                                "Rotate Tool (E)\nRotate selection around pivot point.",
+                            )
+                            .clicked()
                             {
                                 state.gizmo.mode = GizmoMode::Rotate;
                             }
-                            if ui
-                                .selectable_label(state.gizmo.mode == GizmoMode::Scale, "⤢")
-                                .on_hover_text("Scale Tool (R)\nScale selection relative to pivot point.")
-                                .clicked()
+                            if icon_button(
+                                ui,
+                                IconType::Scale,
+                                state.gizmo.mode == GizmoMode::Scale,
+                                "Scale Tool (R)\nScale selection relative to pivot point.",
+                            )
+                            .clicked()
                             {
                                 state.gizmo.mode = GizmoMode::Scale;
                             }
@@ -206,39 +228,59 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                 });
 
                             // 7. Viewport Options (Wireframe, Combs, Grid, Workplane, Symmetrize)
-                            if ui
-                                .selectable_label(state.show_wireframe, "⬡ Wire")
-                                .on_hover_text("Wireframe Overlay (Z)\nToggle wireframe overlay on all geometry.")
-                                .clicked()
+                            if icon_text_button(
+                                ui,
+                                IconType::Wireframe,
+                                "Wire",
+                                state.show_wireframe,
+                                "Wireframe Overlay (Z)\nToggle wireframe overlay on all geometry.",
+                            )
+                            .clicked()
                             {
                                 state.show_wireframe = !state.show_wireframe;
                             }
-                            if ui
-                                .selectable_label(state.show_curvature_combs, "⑃ Combs")
-                                .on_hover_text("Curvature Combs\nPorcupine analysis needles for G1/G2 continuity inspection.")
-                                .clicked()
+                            if icon_text_button(
+                                ui,
+                                IconType::Combs,
+                                "Combs",
+                                state.show_curvature_combs,
+                                "Curvature Combs\nPorcupine analysis needles for G1/G2 continuity inspection.",
+                            )
+                            .clicked()
                             {
                                 state.show_curvature_combs = !state.show_curvature_combs;
                             }
-                            if ui
-                                .selectable_label(state.show_grid, "▦ Grid")
-                                .on_hover_text("Ground Grid\nToggle 3D world ground construction grid.")
-                                .clicked()
+                            if icon_text_button(
+                                ui,
+                                IconType::Grid,
+                                "Grid",
+                                state.show_grid,
+                                "Ground Grid\nToggle 3D world ground construction grid.",
+                            )
+                            .clicked()
                             {
                                 state.show_grid = !state.show_grid;
                             }
-                            let wp_label = if state.workplane.is_active { "▱ Plane [ON]" } else { "▱ Plane" };
-                            if ui
-                                .selectable_label(state.workplane.is_active, wp_label)
-                                .on_hover_text("CAD Workplane (Alt+W)\nAlign construction grid to selected face.")
-                                .clicked()
+                            let wp_label = if state.workplane.is_active { "Plane [ON]" } else { "Plane" };
+                            if icon_text_button(
+                                ui,
+                                IconType::Workplane,
+                                wp_label,
+                                state.workplane.is_active,
+                                "CAD Workplane (Alt+W)\nAlign construction grid to selected face.",
+                            )
+                            .clicked()
                             {
                                 crate::commands::workplane::toggle_workplane_align(state);
                             }
-                            if ui
-                                .button("⧉ Mirror")
-                                .on_hover_text("Symmetrize (Alt+X)\nMirror and weld geometry across the active CAD workplane.")
-                                .clicked()
+                            if icon_text_button(
+                                ui,
+                                IconType::Symmetrize,
+                                "Mirror",
+                                false,
+                                "Symmetrize (Alt+X)\nMirror and weld geometry across the active CAD workplane.",
+                            )
+                            .clicked()
                             {
                                 crate::commands::workplane::symmetrize_active(state);
                             }
@@ -246,11 +288,15 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                             ui.separator();
 
                             // 8. Snapping Controls
-                            let snap_text = if state.snap_enabled { "🧲 [ON]" } else { "🧲" };
-                            if ui
-                                .selectable_label(state.snap_enabled, snap_text)
-                                .on_hover_text("Snapping (Shift+Tab)\nSnap transformations to vertices, edge midpoints, face centers, or grid increments.")
-                                .clicked()
+                            let snap_text = if state.snap_enabled { "Snap [ON]" } else { "Snap" };
+                            if icon_text_button(
+                                ui,
+                                IconType::Snap,
+                                snap_text,
+                                state.snap_enabled,
+                                "Snapping (Shift+Tab)\nSnap transformations to vertices, edge midpoints, face centers, or grid increments.",
+                            )
+                            .clicked()
                             {
                                 state.snap_enabled = !state.snap_enabled;
                             }
@@ -260,9 +306,9 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                     SnapTarget::Vertex => "Vert",
                                     SnapTarget::EdgeMidpoint => "Mid",
                                     SnapTarget::FaceCenter => "Face",
-                                    SnapTarget::Perpendicular => "⟂ Perp",
-                                    SnapTarget::Tangent => "⌖ Tan",
-                                    SnapTarget::ObjectCenter => "◯ Obj",
+                                    SnapTarget::Perpendicular => "Perp",
+                                    SnapTarget::Tangent => "Tangent",
+                                    SnapTarget::ObjectCenter => "Object",
                                     SnapTarget::Grid => match state.grid_snap_size {
                                         s if (s - 0.001).abs() < 1e-4 => "1mm",
                                         s if (s - 0.01).abs() < 1e-4 => "10mm",
@@ -285,15 +331,15 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                         state.snap_target = SnapTarget::FaceCenter;
                                         state.snap_enabled = true;
                                     }
-                                    if ui.selectable_label(state.snap_target == SnapTarget::Perpendicular, "⟂ Perpendicular").clicked() {
+                                    if ui.selectable_label(state.snap_target == SnapTarget::Perpendicular, "Perpendicular").clicked() {
                                         state.snap_target = SnapTarget::Perpendicular;
                                         state.snap_enabled = true;
                                     }
-                                    if ui.selectable_label(state.snap_target == SnapTarget::Tangent, "⌖ Tangent").clicked() {
+                                    if ui.selectable_label(state.snap_target == SnapTarget::Tangent, "Tangent").clicked() {
                                         state.snap_target = SnapTarget::Tangent;
                                         state.snap_enabled = true;
                                     }
-                                    if ui.selectable_label(state.snap_target == SnapTarget::ObjectCenter, "◯ Object Center").clicked() {
+                                    if ui.selectable_label(state.snap_target == SnapTarget::ObjectCenter, "Object Center").clicked() {
                                         state.snap_target = SnapTarget::ObjectCenter;
                                         state.snap_enabled = true;
                                     }
@@ -322,11 +368,15 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                 });
 
                             // Live Surface Snapping
-                            let snap_surf_text = if state.live_surface_snap { "◬ Surf [ON]" } else { "◬ Surf" };
-                            if ui
-                                .selectable_label(state.live_surface_snap, snap_surf_text)
-                                .on_hover_text("Live Surface Constraint: Projects geometry onto underlying reference hulls during transforms")
-                                .clicked()
+                            let snap_surf_text = if state.live_surface_snap { "Surf [ON]" } else { "Surf" };
+                            if icon_text_button(
+                                ui,
+                                IconType::SurfaceSnap,
+                                snap_surf_text,
+                                state.live_surface_snap,
+                                "Live Surface Constraint: Projects geometry onto underlying reference hulls during transforms",
+                            )
+                            .clicked()
                             {
                                 state.live_surface_snap = !state.live_surface_snap;
                             }

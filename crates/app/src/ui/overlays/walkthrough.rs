@@ -42,7 +42,7 @@ impl WalkthroughState {
             id: WalkthroughId::LunarNightSky,
             is_active: true,
             current_step: 0,
-            title: "🌕 Tutorial: Lunar Night Sky & Astrophotography".to_string(),
+            title: "Tutorial: Lunar Night Sky & Astrophotography".to_string(),
             collapsed: false,
             steps: vec![
                 WalkthroughStep {
@@ -97,7 +97,7 @@ impl WalkthroughState {
             id: WalkthroughId::CastleTower,
             is_active: true,
             current_step: 0,
-            title: "🏰 Tutorial: Medieval Castle Tower".to_string(),
+            title: "Tutorial: Medieval Castle Tower".to_string(),
             collapsed: false,
             steps: vec![
                 WalkthroughStep {
@@ -159,7 +159,7 @@ impl WalkthroughState {
             id: WalkthroughId::SciFiCrate,
             is_active: true,
             current_step: 0,
-            title: "📦 Tutorial: Sci-Fi Storage Crate".to_string(),
+            title: "Tutorial: Sci-Fi Storage Crate".to_string(),
             collapsed: false,
             steps: vec![
                 WalkthroughStep {
@@ -263,7 +263,7 @@ pub fn render(state: &mut AppState) {
                 );
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("✕").on_hover_text("Close Walkthrough").clicked() {
+                    if ui.button("X").on_hover_text("Close Walkthrough").clicked() {
                         close = true;
                     }
                 });
@@ -307,7 +307,7 @@ pub fn render(state: &mut AppState) {
                     .inner_margin(egui::Margin::symmetric(8.0, 4.0))
                     .show(ui, |ui| {
                         ui.label(
-                            egui::RichText::new(format!("💡 {}", hk))
+                            egui::RichText::new(format!("Hotkey: {}", hk))
                                 .small()
                                 .color(egui::Color32::from_rgb(130, 200, 255)),
                         );
@@ -352,7 +352,7 @@ pub fn render(state: &mut AppState) {
             // Step Navigation Footer
             ui.horizontal(|ui| {
                 if current_step > 0 {
-                    if ui.button("◀ Back").clicked() {
+                    if ui.button("< Back").clicked() {
                         prev_clicked = true;
                     }
                 }
@@ -361,7 +361,7 @@ pub fn render(state: &mut AppState) {
                     if current_step + 1 < step_count {
                         if ui
                             .button(
-                                egui::RichText::new("Next Step ▶")
+                                egui::RichText::new("Next Step >")
                                     .strong()
                                     .color(egui::Color32::from_rgb(226, 179, 87)),
                             )
@@ -415,7 +415,7 @@ pub fn render(state: &mut AppState) {
             if node.name == "Sun_KeyLight" {
                 node.local_transform =
                     Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, 0.0, 0.05, 0.0));
-                state.set_status_message("🌕 Sunlight aligned for glowing Full Moon!");
+                state.set_status_message("Sunlight aligned for glowing Full Moon!");
                 break;
             }
         }
@@ -425,7 +425,7 @@ pub fn render(state: &mut AppState) {
             if node.name == "Sun_KeyLight" {
                 node.local_transform =
                     Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, -0.15, 1.45, 0.0));
-                state.set_status_message("🌙 Sunlight shifted for dramatic Crescent terminator!");
+                state.set_status_message("Sunlight shifted for dramatic Crescent terminator!");
                 break;
             }
         }

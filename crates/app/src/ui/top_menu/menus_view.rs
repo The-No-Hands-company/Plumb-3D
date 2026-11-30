@@ -460,7 +460,7 @@ pub fn draw_window_menu(state: &mut AppState, ui: &mut egui::Ui) {
 
 pub fn draw_help_menu(state: &mut AppState, ui: &mut egui::Ui) {
     ui.menu_button("Help", |ui| {
-        if ui.button("🌕 Lunar Night Sky Walkthrough").clicked() {
+        if ui.button("Lunar Night Sky Walkthrough").clicked() {
             crate::scenes::build_lunar_night_sky_scene(state);
             ui.close_menu();
         }

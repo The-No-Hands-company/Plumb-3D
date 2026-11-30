@@ -74,7 +74,7 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
         .show(&ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.label(
-                    egui::RichText::new("📐 CAD SKETCHER")
+                    egui::RichText::new("CAD SKETCHER")
                         .strong()
                         .color(egui::Color32::from_rgb(226, 179, 87)),
                 );
@@ -82,11 +82,11 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
 
                 // Tool Selectors
                 let tools = [
-                    (SketchTool::Select, "✋ Select"),
-                    (SketchTool::Line, "╱ Line"),
-                    (SketchTool::Rectangle, "▭ Rect"),
-                    (SketchTool::Circle, "○ Circle"),
-                    (SketchTool::Dimension, "📏 Dim"),
+                    (SketchTool::Select, "Select"),
+                    (SketchTool::Line, "Line"),
+                    (SketchTool::Rectangle, "Rect"),
+                    (SketchTool::Circle, "Circle"),
+                    (SketchTool::Dimension, "Dimension"),
                 ];
 
                 for (tool, label) in tools {
@@ -185,7 +185,7 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
 
                 if ui
                     .button(
-                        egui::RichText::new("🧊 Extrude to Solid")
+                        egui::RichText::new("Extrude to Solid")
                             .color(egui::Color32::from_rgb(100, 220, 140))
                             .strong(),
                     )

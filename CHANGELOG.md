@@ -4,6 +4,20 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.16] - 2026-11-30 - Zero-Tofu Custom Vector Icon Engine & Universal Clean Typography Patch
+
+### Added
+- **Pure Vector Icon Engine (`crates/app/src/ui/icons.rs`)**:
+  - Implemented crisp, DPI-independent vector icon rendering directly onto `egui::Painter` using lines, arcs, rectangles, and geometric shapes.
+  - 13 custom-engineered CAD/3D modeling vector icons: `Translate` (4-way directional cross with arrowheads), `Rotate` (circular orbit arc with direction arrow), `Scale` (anchor box with bounding expansion), `Vertex` (connected wireframe edges with central vertex hub), `Edge` (polygon boundary with dual vertices), `Face` (isometric quad with shaded fill), `Wireframe` (isometric box wireframe), `Combs` (porcupine curvature comb arc), `Grid` (coordinate ground grid), `Workplane` (parametric CAD construction sheet with normal indicator), `Symmetrize` (mirror centerline with opposing triangles), `Snap` (precision horseshoe magnet), and `SurfaceSnap` (reference surface contour with drop projection).
+  - Introduced `icon_button` (compact square icon toggle) and `icon_text_button` (hybrid vector icon with label) guaranteeing crisp vector display with 0 missing glyph tofu boxes on any platform or display DPI.
+
+### Fixed
+- **Complete Elimination of Font Tofu Square Glyphs (`[?]`) Across Entire UI**:
+  - Replaced unsupported Plane 1 emojis and unicode symbols in `quick_controls.rs` with the custom vector icon engine and clean, elegant typography.
+  - Eliminated emoji tofu prefixes across `Welcome Hub` (`welcome_hub.rs`), `Help & Tutorials` (`help_tutorials.rs`), `Inspector Tabs` (`assembly.rs`, `cam.rs`, `design_table.rs`, `drafting.rs`, `generative.rs`, `materials.rs`, `mechanical.rs`), and interactive `Walkthrough Overlays` (`walkthrough.rs`, `walkthrough_actions.rs`, `walkthrough_crate.rs`).
+  - Standardized Left Tool Strip (`crates/app/src/ui/overlays/tools.rs`) with uniform 78px button sizing, zero truncation, and rich multi-line contextual tooltips.
+
 ## [1.27.15] - 2026-11-30 - Viewport Ribbon Iconization & Universal Rich Tooltips Patch
 
 ### Added

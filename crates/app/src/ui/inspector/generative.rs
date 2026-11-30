@@ -295,7 +295,7 @@ pub fn draw_generative_panel(
 
             ui.horizontal(|ui| {
                 if ui
-                    .button(egui::RichText::new("🌱 Extract Optimized Solid Mesh").strong())
+                    .button(egui::RichText::new("Extract Optimized Solid Mesh").strong())
                     .clicked()
                 {
                     if let Some(node) = state.scene.nodes.get(node_id) {
@@ -322,7 +322,7 @@ pub fn draw_generative_panel(
                     }
                 }
 
-                if ui.button("🕸 Extract Organic Lattice").clicked() {
+                if ui.button("Extract Organic Lattice").clicked() {
                     if let Some(node) = state.scene.nodes.get(node_id) {
                         if let NodeData::Mesh { base_mesh, .. } = &node.data {
                             let tet_mesh = TetMesh::from_surface_mesh(base_mesh);

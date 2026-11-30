@@ -461,12 +461,12 @@ pub fn draw_cam_panel(
         }
 
         if let Some(ref gcode) = cam_state.last_gcode {
-            if ui.button("📋 Copy G-Code").clicked() {
+            if ui.button("Copy G-Code").clicked() {
                 ui.ctx().output_mut(|o| o.copied_text = gcode.clone());
                 cam_state.status_msg = Some("G-Code copied to clipboard!".to_string());
             }
 
-            if ui.button("💾 Export .nc File").clicked() {
+            if ui.button("Export .nc File").clicked() {
                 let filename = format!("{}.nc", cam_state.program_name);
                 if std::fs::write(&filename, gcode).is_ok() {
                     cam_state.status_msg = Some(format!("Exported to {}", filename));

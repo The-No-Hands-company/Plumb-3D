@@ -97,8 +97,8 @@ pub fn draw_design_table_panel(ui: &mut egui::Ui, state: &mut AppState, _actions
 
     // Mode tabs: Global Variables vs Configuration Table
     ui.horizontal(|ui| {
-        ui.selectable_value(&mut dt_state.active_tab_idx, 0, "📐 Global Variables");
-        ui.selectable_value(&mut dt_state.active_tab_idx, 1, "📊 Design Configurations");
+        ui.selectable_value(&mut dt_state.active_tab_idx, 0, "Global Variables");
+        ui.selectable_value(&mut dt_state.active_tab_idx, 1, "Design Configurations");
     });
     ui.separator();
 
@@ -244,7 +244,7 @@ pub fn draw_design_table_panel(ui: &mut egui::Ui, state: &mut AppState, _actions
                                     );
                                 }
 
-                                if ui.small_button("🗑").clicked() {
+                                if ui.small_button("Del").clicked() {
                                     to_remove = Some(var.name.clone());
                                 }
                             });
@@ -391,13 +391,13 @@ pub fn draw_design_table_panel(ui: &mut egui::Ui, state: &mut AppState, _actions
 
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            if ui.button("📋 Copy Table CSV").clicked() {
+            if ui.button("Copy Table CSV").clicked() {
                 let csv = dt_state.table.to_csv();
                 ui.ctx().output_mut(|o| o.copied_text = csv);
                 dt_state.status_msg = Some("CSV copied to clipboard".to_string());
             }
 
-            if ui.button("💾 Export .csv File").clicked() {
+            if ui.button("Export .csv File").clicked() {
                 let csv = dt_state.table.to_csv();
                 if std::fs::write("design_table.csv", csv).is_ok() {
                     dt_state.status_msg = Some("Exported to design_table.csv".to_string());

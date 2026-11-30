@@ -15,9 +15,9 @@ pub fn render_lunar_step_buttons(
         0 => {
             let has_moon = state.scene.nodes.values().any(|n| n.name == "Moon_Body");
             let btn_text = if has_moon {
-                "✓ Moon Sphere Ready (Refocus View)"
+                "[Ready] Moon Sphere (Refocus View)"
             } else {
-                "➕ Spawn Moon UV Sphere (128x128)"
+                "Spawn Moon UV Sphere (128x128)"
             };
             if ui.button(btn_text).clicked() {
                 if !has_moon {
@@ -30,14 +30,14 @@ pub fn render_lunar_step_buttons(
                     let id = state.scene.add_node(moon_node);
                     state.selected_node = Some(id);
                     state.sync_gpu_meshes();
-                    state.set_status_message("🌕 Spawned Moon_Body UV Sphere (128x128 segments)");
+                    state.set_status_message("Spawned Moon_Body UV Sphere (128x128 segments)");
                 }
                 *focus_camera = true;
             }
         }
         1 => {
             if ui
-                .button("🎨 Assign NASA 2K Cartography & Regolith Maps")
+                .button("Assign NASA 2K Cartography & Regolith Maps")
                 .clicked()
             {
                 let (albedo_path, normal_path) =
@@ -67,16 +67,14 @@ pub fn render_lunar_step_buttons(
                     }
                 }
                 state.sync_gpu_meshes();
-                state.set_status_message(
-                    "🎨 Assigned 2K NASA Regolith PBR Material & Normal Relief!",
-                );
+                state.set_status_message("Assigned 2K NASA Regolith PBR Material & Normal Relief!");
             }
         }
         2 => {
             let has_sun = state.scene.nodes.values().any(|n| n.name == "Sun_KeyLight");
             if !has_sun {
                 if ui
-                    .button("➕ Add Directional Sun & Earthshine Lights")
+                    .button("Add Directional Sun & Earthshine Lights")
                     .clicked()
                 {
                     let sun = graph_engine::SceneNode::new_directional_light(
@@ -93,16 +91,14 @@ pub fn render_lunar_step_buttons(
                         0.25,
                     );
                     state.scene.add_node(earthshine);
-                    state.set_status_message(
-                        "☀️ Solar Key Light and Earthshine Fill added to scene!",
-                    );
+                    state.set_status_message("Solar Key Light and Earthshine Fill added to scene!");
                 }
             } else {
                 ui.horizontal(|ui| {
-                    if ui.button("🌕 Full Moon Sunlight").clicked() {
+                    if ui.button("Full Moon Sunlight").clicked() {
                         *set_full_moon = true;
                     }
-                    if ui.button("🌙 Crescent Moon Sunlight").clicked() {
+                    if ui.button("Crescent Moon Sunlight").clicked() {
                         *set_crescent = true;
                     }
                 });
@@ -110,17 +106,15 @@ pub fn render_lunar_step_buttons(
         }
         3 => {
             if ui
-                .button("🌌 Bind ESO 360 Deep Space Milky Way Skybox")
+                .button("Bind ESO 360 Deep Space Milky Way Skybox")
                 .clicked()
             {
-                state.set_status_message(
-                    "🌌 ESO 360 Deep Space Milky Way Panorama active in Skybox!",
-                );
+                state.set_status_message("ESO 360 Deep Space Milky Way Panorama active in Skybox!");
             }
         }
         4 => {
             if ui
-                .button("📷 Setup Telephoto Astrophotography Camera")
+                .button("Setup Telephoto Astrophotography Camera")
                 .clicked()
             {
                 let has_cam = state
@@ -140,7 +134,7 @@ pub fn render_lunar_step_buttons(
                 }
                 *focus_camera = true;
                 state.set_status_message(
-                    "📷 Telephoto Astrophotography Camera aligned (40° FOV, 8.5m)",
+                    "Telephoto Astrophotography Camera aligned (40 deg FOV, 8.5m)",
                 );
             }
         }
@@ -149,7 +143,7 @@ pub fn render_lunar_step_buttons(
             ui.horizontal(|ui| {
                 if ui
                     .button(
-                        egui::RichText::new("⚡ Direct PBR (F11)")
+                        egui::RichText::new("Direct PBR (F11)")
                             .strong()
                             .color(egui::Color32::from_rgb(130, 200, 255)),
                     )
@@ -162,7 +156,7 @@ pub fn render_lunar_step_buttons(
                 }
                 if ui
                     .button(
-                        egui::RichText::new("✨ Path Tracer (F12)")
+                        egui::RichText::new("Path Tracer (F12)")
                             .strong()
                             .color(egui::Color32::from_rgb(226, 179, 87)),
                     )
@@ -190,9 +184,9 @@ pub fn render_castle_tower_step_buttons(
         0 => {
             let has_tower = state.scene.nodes.values().any(|n| n.name == "Castle_Tower");
             let btn_text = if has_tower {
-                "✓ Cylinder Base Ready (Refocus)"
+                "[Ready] Cylinder Base (Refocus)"
             } else {
-                "➕ Spawn Base Tower Cylinder (16 Segs)"
+                "Spawn Base Tower Cylinder (16 Segs)"
             };
             if ui.button(btn_text).clicked() {
                 if !has_tower {
@@ -219,14 +213,14 @@ pub fn render_castle_tower_step_buttons(
                     state.selected_node = Some(id);
                     state.sync_gpu_meshes();
                     state.set_status_message(
-                        "🏰 Spawned Castle_Tower Cylinder (R: 2m, H: 6m, 16 segments)",
+                        "Spawned Castle_Tower Cylinder (R: 2m, H: 6m, 16 segments)",
                     );
                 }
                 *focus_camera = true;
             }
         }
         1 => {
-            if ui.button("🔘 Enter Edit Mode & Select Top Cap").clicked() {
+            if ui.button("Enter Edit Mode & Select Top Cap").clicked() {
                 state.interaction_mode = InteractionMode::Edit;
                 state.sub_element_level = SubElementLevel::Face;
                 state.selected_faces.clear();
@@ -243,7 +237,7 @@ pub fn render_castle_tower_step_buttons(
                             {
                                 state.selected_faces.insert(top_cap);
                                 state.set_status_message(
-                                    "🔘 Edit Mode Active (Face 3): Top Circular Cap Selected!",
+                                    "Edit Mode Active (Face 3): Top Circular Cap Selected!",
                                 );
                             }
                         }
@@ -253,7 +247,7 @@ pub fn render_castle_tower_step_buttons(
         }
         2 => {
             if ui
-                .button("📐 Inset Outer Parapet Wall (0.3m Thickness)")
+                .button("Inset Outer Parapet Wall (0.3m Thickness)")
                 .clicked()
             {
                 if let Some(id) = state.selected_node {
@@ -278,7 +272,7 @@ pub fn render_castle_tower_step_buttons(
                             }
                             state.sync_gpu_meshes();
                             state.set_status_message(
-                                "📐 Outer stone parapet wall inset by 0.3m (R: 2.0m -> 1.7m)!",
+                                "Outer stone parapet wall inset by 0.3m (R: 2.0m -> 1.7m)!",
                             );
                         }
                     }
@@ -287,7 +281,7 @@ pub fn render_castle_tower_step_buttons(
         }
         3 => {
             if ui
-                .button("📐 Inset Sentry Walkway Loop (0.8m Width)")
+                .button("Inset Sentry Walkway Loop (0.8m Width)")
                 .clicked()
             {
                 if let Some(id) = state.selected_node {
@@ -320,17 +314,14 @@ pub fn render_castle_tower_step_buttons(
                                 }
                             }
                             state.sync_gpu_meshes();
-                            state.set_status_message("📐 Sentry walkway loop defined (0.8m width) & 16 ring quads selected!");
+                            state.set_status_message("Sentry walkway loop defined (0.8m width) & 16 ring quads selected!");
                         }
                     }
                 }
             }
         }
         4 => {
-            if ui
-                .button("⬇ Extrude Sunken Walkway Trench (-0.8m)")
-                .clicked()
-            {
+            if ui.button("Extrude Sunken Walkway Trench (-0.8m)").clicked() {
                 if let Some(id) = state.selected_node {
                     let faces: Vec<_> = state.selected_faces.iter().copied().collect();
                     if !faces.is_empty() {
@@ -358,17 +349,16 @@ pub fn render_castle_tower_step_buttons(
                                 }
                             }
                             state.sync_gpu_meshes();
-                            state.set_status_message("⬇ Sentry walkway sunken -0.8m! Parapet walls now shield defenders.");
+                            state.set_status_message(
+                                "Sentry walkway sunken -0.8m! Parapet walls now shield defenders.",
+                            );
                         }
                     }
                 }
             }
         }
         5 => {
-            if ui
-                .button("🏰 Extrude 8 Battlement Merlons (+0.5m)")
-                .clicked()
-            {
+            if ui.button("Extrude 8 Battlement Merlons (+0.5m)").clicked() {
                 if let Some(id) = state.selected_node {
                     let mut rim_faces: Vec<_> = state.selected_faces.iter().copied().collect();
                     rim_faces.sort_unstable();
@@ -384,16 +374,15 @@ pub fn render_castle_tower_step_buttons(
                         if state.history.execute(cmd, &mut state.scene).is_ok() {
                             state.selected_faces.clear();
                             state.sync_gpu_meshes();
-                            state.set_status_message("🏰 Extruded 8 battlement merlons! Defensive crenel gaps are formed.");
+                            state.set_status_message(
+                                "Extruded 8 battlement merlons! Defensive crenel gaps are formed.",
+                            );
                         }
                     }
                 }
             }
         }
-        6 if ui
-            .button("✨ Add Bevel Modifier & Granite Material")
-            .clicked() =>
-        {
+        6 if ui.button("Add Bevel Modifier & Granite Material").clicked() => {
             if let Some(id) = state.selected_node {
                 if let Some(node) = state.scene.nodes.get_mut(id) {
                     if let graph_engine::NodeData::Mesh {
@@ -425,7 +414,7 @@ pub fn render_castle_tower_step_buttons(
                 state.cavity_intensity = 0.8;
                 state.sync_gpu_meshes();
                 state.set_status_message(
-                    "✨ Bevel Modifier (0.05m chamfers) and Weathered Granite stone applied!",
+                    "Bevel Modifier (0.05m chamfers) and Weathered Granite stone applied!",
                 );
             }
         }
