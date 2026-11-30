@@ -620,6 +620,32 @@ pub fn render(state: &mut AppState) {
                                 state.window.request_redraw();
                             }
 
+                            // Layers HUD Toggle
+                            let layers_active = state.sculpt_layers_hud_active;
+                            let layers_btn = egui::Button::new(
+                                egui::RichText::new(if layers_active {
+                                    "🗂 Layers: ON"
+                                } else {
+                                    "🗂 Layers: OFF"
+                                })
+                                .size(10.0)
+                                .color(if layers_active {
+                                    egui::Color32::from_rgb(80, 160, 255)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(110.0, 20.0));
+                            if ui
+                                .add(layers_btn)
+                                .on_hover_text("Toggle Sculpt Layers HUD")
+                                .clicked()
+                            {
+                                state.sculpt_layers_hud_active = !layers_active;
+                                state.window.request_redraw();
+                            }
+
                             // Presets HUD Toggle
                             let presets_active = state.sculpt_presets_hud_active;
                             let presets_btn = egui::Button::new(

@@ -274,6 +274,13 @@ pub struct AppState {
     pub height_map_resolution: usize,
     pub height_map_amplitude: f32,
     pub crease_threshold: f32,
+    // v2.15.0 — Sculpt Layers HUD, UV Island Mask, Boundary Ops
+    pub sculpt_layers_hud_active: bool,
+    pub uv_mask_u0: f32,
+    pub uv_mask_v0: f32,
+    pub uv_mask_u1: f32,
+    pub uv_mask_v1: f32,
+    pub uv_mask_strength: f32,
 
     // Custom Object Colors (Albedo Tint)
     pub object_colors: HashMap<NodeId, [f32; 3]>,
@@ -845,6 +852,12 @@ impl AppState {
             height_map_resolution: 64,
             height_map_amplitude: 1.0,
             crease_threshold: 0.5,
+            sculpt_layers_hud_active: false,
+            uv_mask_u0: 0.0,
+            uv_mask_v0: 0.0,
+            uv_mask_u1: 1.0,
+            uv_mask_v1: 1.0,
+            uv_mask_strength: 1.0,
             object_colors,
             object_materials,
             active_material_slot: 0,
