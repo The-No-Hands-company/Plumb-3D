@@ -11,6 +11,7 @@ pub mod operator_panel;
 pub mod pie_menu_overlay;
 pub mod push_pull_overlay;
 pub mod selection_overlay;
+pub mod sheet_metal_overlay;
 pub mod sketch_overlay;
 pub mod tools;
 pub mod walkthrough;
@@ -27,6 +28,7 @@ pub fn draw_overlays(state: &mut AppState) {
     cam_toolpath_overlay::render(state);
     mold_draft_overlay::render(state);
     assembly_mate_overlay::render(state);
+    sheet_metal_overlay::render(state);
     selection_overlay::render_selection_overlay(state);
     tools::render(state);
     modals::render(state);

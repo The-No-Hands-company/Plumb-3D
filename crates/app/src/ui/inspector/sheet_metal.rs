@@ -67,6 +67,15 @@ pub fn draw_sheet_metal_panel(
     );
     ui.separator();
 
+    let state_id = ui.make_persistent_id("cad_sheet_metal_ui_state");
+    let mut sheet_state = ui
+        .data_mut(|d| d.get_temp::<SheetMetalUiState>(state_id))
+        .unwrap_or_default();
+
+    if sheet_state.last_pattern.is_none() && state.flat_pattern.is_some() {
+        sheet_state.last_pattern = state.flat_pattern.clone();
+    }
+
     let target_node_id = sel_id.or_else(|| {
         state.scene.nodes.iter().find_map(|(id, n)| {
             if matches!(n.data, NodeData::Mesh { .. }) {
@@ -89,10 +98,6 @@ pub fn draw_sheet_metal_panel(
     ui.label(format!("Active Part: {}", node_name));
     ui.add_space(4.0);
 
-    let mut thickness = 1.5f32;
-    let mut bend_radius = 2.0f32;
-    let mut k_factor = 0.44f32;
-
     // 1. Material & Bend Standards (DIN 6935 / K-Factor)
     ui.group(|ui| {
         ui.label(egui::RichText::new("1. Material & Bend Standards").strong());
@@ -100,29 +105,50 @@ pub fn draw_sheet_metal_panel(
         ui.horizontal(|ui| {
             ui.label("Material Preset:");
             if ui.button("Mild Steel (K=0.44)").clicked() {
-                // preset standard values
+                sheet_state.k_factor = 0.44;
             }
             if ui.button("Aluminum (K=0.40)").clicked() {
-                // preset standard values
+                sheet_state.k_factor = 0.40;
+            }
+            if ui.button("Stainless (K=0.45)").clicked() {
+                sheet_state.k_factor = 0.45;
             }
         });
 
         ui.horizontal(|ui| {
             ui.label("Thickness (T):");
-            ui.add(egui::DragValue::new(&mut thickness).speed(0.1).range(0.1..=20.0).suffix(" mm"));
+            ui.add(
+                egui::DragValue::new(&mut sheet_state.thickness)
+                    .speed(0.1)
+                    .range(0.1..=20.0)
+                    .suffix(" mm"),
+            );
         });
 
         ui.horizontal(|ui| {
             ui.label("Inner Radius (R):");
-            ui.add(egui::DragValue::new(&mut bend_radius).speed(0.1).range(0.1..=50.0).suffix(" mm"));
+            ui.add(
+                egui::DragValue::new(&mut sheet_state.bend_radius)
+                    .speed(0.1)
+                    .range(0.1..=50.0)
+                    .suffix(" mm"),
+            );
         });
 
         ui.horizontal(|ui| {
             ui.label("K-Factor (K):");
-            ui.add(egui::DragValue::new(&mut k_factor).speed(0.01).range(0.1..=0.6));
+            ui.add(
+                egui::DragValue::new(&mut sheet_state.k_factor)
+                    .speed(0.01)
+                    .range(0.1..=0.6),
+            );
         });
 
-        let params = SheetMetalParams::new(thickness, bend_radius, k_factor);
+        let params = SheetMetalParams::new(
+            sheet_state.thickness,
+            sheet_state.bend_radius,
+            sheet_state.k_factor,
+        );
         let ba_90 = params.bend_allowance(std::f32::consts::FRAC_PI_2);
         let bd_90 = params.bend_deduction(std::f32::consts::FRAC_PI_2);
         let ossb_90 = params.outside_setback(std::f32::consts::FRAC_PI_2);
@@ -143,21 +169,33 @@ pub fn draw_sheet_metal_panel(
     // 2. Base Flange Creator
     ui.group(|ui| {
         ui.label(egui::RichText::new("2. Base Flange").strong());
-        let mut width = 100.0f32;
-        let mut length = 80.0f32;
 
         ui.horizontal(|ui| {
             ui.label("Width:");
-            ui.add(egui::DragValue::new(&mut width).speed(1.0).range(1.0..=2000.0).suffix(" mm"));
+            ui.add(
+                egui::DragValue::new(&mut sheet_state.base_width)
+                    .speed(1.0)
+                    .range(1.0..=2000.0)
+                    .suffix(" mm"),
+            );
             ui.label("Length:");
-            ui.add(egui::DragValue::new(&mut length).speed(1.0).range(1.0..=2000.0).suffix(" mm"));
+            ui.add(
+                egui::DragValue::new(&mut sheet_state.base_length)
+                    .speed(1.0)
+                    .range(1.0..=2000.0)
+                    .suffix(" mm"),
+            );
         });
 
         if ui.button("Create / Replace with Base Flange").clicked() {
             let settings = BaseFlangeSettings {
-                width,
-                length,
-                params: SheetMetalParams::new(1.5, 2.0, 0.44),
+                width: sheet_state.base_width,
+                length: sheet_state.base_length,
+                params: SheetMetalParams::new(
+                    sheet_state.thickness,
+                    sheet_state.bend_radius,
+                    sheet_state.k_factor,
+                ),
             };
             let mut cmd = CreateBaseFlangeCommand::new(node_id, settings);
             let _ = cmd.execute(&mut state.scene);
@@ -169,33 +207,58 @@ pub fn draw_sheet_metal_panel(
     // 3. Edge Flange Builder
     ui.group(|ui| {
         ui.label(egui::RichText::new("3. Edge Flange").strong());
-        let mut flange_len = 25.0f32;
-        let mut flange_angle = 90.0f32;
-        let mut bend_up = true;
 
         ui.horizontal(|ui| {
             ui.label("Length:");
-            ui.add(egui::DragValue::new(&mut flange_len).speed(0.5).range(1.0..=500.0).suffix(" mm"));
+            ui.add(
+                egui::DragValue::new(&mut sheet_state.flange_length)
+                    .speed(0.5)
+                    .range(1.0..=500.0)
+                    .suffix(" mm"),
+            );
             ui.label("Angle:");
-            ui.add(egui::DragValue::new(&mut flange_angle).speed(1.0).range(15.0..=175.0).suffix("°"));
+            ui.add(
+                egui::DragValue::new(&mut sheet_state.flange_angle_deg)
+                    .speed(1.0)
+                    .range(15.0..=175.0)
+                    .suffix("°"),
+            );
         });
 
         ui.horizontal(|ui| {
-            ui.checkbox(&mut bend_up, "Bend Up (vs Down)");
+            ui.checkbox(&mut sheet_state.bend_up, "Bend Up (vs Down)");
         });
 
         let selected_edges: Vec<_> = state.selected_edges.iter().copied().collect();
         if selected_edges.is_empty() {
-            ui.label(egui::RichText::new("Select an outer boundary edge in Edit Mode to bend.").italics().weak());
-        } else if ui.button(format!("Bend Flange on Selected Edge ({:?})", selected_edges[0])).clicked() {
+            ui.label(
+                egui::RichText::new("Select an outer boundary edge in Edit Mode to bend.")
+                    .italics()
+                    .weak(),
+            );
+        } else if ui
+            .button(format!(
+                "Bend Flange on Selected Edge ({:?})",
+                selected_edges[0]
+            ))
+            .clicked()
+        {
             let edge = selected_edges[0];
             let settings = EdgeFlangeSettings {
-                length: flange_len,
-                angle_deg: flange_angle,
-                bend_radius: Some(bend_radius),
-                direction: if bend_up { BendDirection::Up } else { BendDirection::Down },
+                length: sheet_state.flange_length,
+                angle_deg: sheet_state.flange_angle_deg,
+                bend_radius: Some(sheet_state.bend_radius),
+                direction: if sheet_state.bend_up {
+                    BendDirection::Up
+                } else {
+                    BendDirection::Down
+                },
             };
-            let params = SheetMetalParams::new(thickness, bend_radius, k_factor);
+            let params = SheetMetalParams::new(
+                sheet_state.thickness,
+                sheet_state.bend_radius,
+                sheet_state.k_factor,
+            );
             let mut cmd = AddEdgeFlangeCommand::new(node_id, edge, settings, params);
             let _ = cmd.execute(&mut state.scene);
         }
@@ -213,16 +276,20 @@ pub fn draw_sheet_metal_panel(
         );
 
         if ui.button("1-Click Unfold Flat Pattern").clicked() {
-            let params = SheetMetalParams::new(1.5, 2.0, 0.44);
+            let params = SheetMetalParams::new(
+                sheet_state.thickness,
+                sheet_state.bend_radius,
+                sheet_state.k_factor,
+            );
             let mut cmd = UnfoldSheetMetalCommand::new(node_id, params);
             if let Ok(()) = cmd.execute(&mut state.scene) {
                 if let Some(pattern) = &cmd.flat_pattern {
                     let dxf = pattern.export_dxf();
                     let svg = pattern.export_svg();
-                    let (bw, bl) = pattern.blank_size();
 
-                    ui.label(format!("Flat Blank: {:.2} x {:.2} mm", bw, bl));
-                    ui.label(format!("Bend Lines: {}", pattern.bend_lines.len()));
+                    state.flat_pattern = Some(pattern.clone());
+                    sheet_state.last_pattern = Some(pattern.clone());
+                    state.show_flat_pattern = true;
 
                     let _ = std::fs::write("flat_pattern.dxf", &dxf);
                     let _ = std::fs::write("flat_pattern.svg", &svg);
@@ -230,9 +297,35 @@ pub fn draw_sheet_metal_panel(
             }
         }
 
+        if state.flat_pattern.is_some() {
+            ui.add_space(4.0);
+            if let Some(pattern) = &state.flat_pattern {
+                let (bw, bl) = pattern.blank_size();
+                ui.label(format!("Flat Blank: {:.1} x {:.1} mm", bw, bl));
+                ui.label(format!("Bend Lines: {}", pattern.bend_lines.len()));
+            }
+
+            ui.horizontal(|ui| {
+                ui.checkbox(
+                    &mut state.show_flat_pattern,
+                    "Display Viewport Flat Pattern Preview",
+                );
+                if ui.button("Clear Pattern").clicked() {
+                    state.flat_pattern = None;
+                    state.show_flat_pattern = false;
+                    sheet_state.last_pattern = None;
+                }
+            });
+        }
+
+        ui.add_space(4.0);
         ui.horizontal(|ui| {
-            if ui.button("Export DXF (OUTER_CUT, BEND_UP, BEND_DOWN)").clicked() {
-                let params = SheetMetalParams::new(1.5, 2.0, 0.44);
+            if ui.button("Export DXF").clicked() {
+                let params = SheetMetalParams::new(
+                    sheet_state.thickness,
+                    sheet_state.bend_radius,
+                    sheet_state.k_factor,
+                );
                 let mut cmd = UnfoldSheetMetalCommand::new(node_id, params);
                 if let Ok(()) = cmd.execute(&mut state.scene) {
                     if let Some(dxf) = cmd.dxf_output {
@@ -241,7 +334,11 @@ pub fn draw_sheet_metal_panel(
                 }
             }
             if ui.button("Export SVG").clicked() {
-                let params = SheetMetalParams::new(1.5, 2.0, 0.44);
+                let params = SheetMetalParams::new(
+                    sheet_state.thickness,
+                    sheet_state.bend_radius,
+                    sheet_state.k_factor,
+                );
                 let mut cmd = UnfoldSheetMetalCommand::new(node_id, params);
                 if let Ok(()) = cmd.execute(&mut state.scene) {
                     if let Some(svg) = cmd.svg_output {
@@ -251,4 +348,6 @@ pub fn draw_sheet_metal_panel(
             }
         });
     });
+
+    ui.data_mut(|d| d.insert_temp(state_id, sheet_state));
 }

@@ -4,6 +4,20 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.9] - 2026-11-30 - CAD Sheet Metal Flat Pattern 2D Projection & Press-Brake Bend Overlays Patch
+
+### Added
+- **2D CNC Flat Pattern Viewport Overlay (`sheet_metal_overlay.rs`)**:
+  - Implemented 2D engineering blueprint canvas directly in the viewport for unfolded sheet metal parts:
+    - Outer laser/punch cutting perimeter contour rendered in high-contrast cyan (`#22D3EE`).
+    - Press-brake bend centerlines color-coded by direction: Bend UP in magenta (`#D8B4FE`) and Bend DOWN in amber (`#FBBF24`).
+    - Floating press-brake operator callout tags showing bend sequence, direction, angle, and bend allowance (e.g. `BEND UP #1: 90° (BA=3.6)`).
+    - Caliper dimension lines and millimeter readout tags along blank width and length axes.
+  - Engineering title block header with blank dimensions ($W \times L$ mm), sheet thickness, bend count, and DIN 6935 neutral-axis indicator.
+- **Sheet Metal Inspector State Persistence (`crates/app/src/ui/inspector/sheet_metal.rs`)**:
+  - Persisted material presets (Mild Steel $K=0.44$, Aluminum $K=0.40$, Stainless $K=0.45$), thickness, and bend radius.
+  - Bound 1-click CNC unfolding directly to `state.flat_pattern` with live viewport display toggle and pattern clearance controls.
+
 ## [1.27.8] - 2026-11-30 - Assembly Kinematic Mate Connector Triads & Exploded Trails Patch
 
 ### Added
