@@ -359,7 +359,8 @@ pub fn draw_cam_panel(
 
             let mut cmd = GenerateToolpathCommand::new(node_id, tool, settings, gcode_cfg);
             if let Ok(()) = cmd.execute(&mut state.scene) {
-                cam_state.last_toolpath = cmd.toolpath;
+                cam_state.last_toolpath = cmd.toolpath.clone();
+                state.cam_toolpath = cmd.toolpath;
                 cam_state.last_gcode = cmd.gcode;
                 cam_state.status_msg = Some("Toolpath & G-Code generated successfully!".to_string());
             } else {
@@ -387,6 +388,15 @@ pub fn draw_cam_panel(
     if let Some(ref msg) = cam_state.status_msg {
         ui.label(egui::RichText::new(msg).color(egui::Color32::from_rgb(80, 220, 120)));
     }
+
+    ui.horizontal(|ui| {
+        ui.checkbox(&mut state.show_cam_toolpath, "Show 3D Toolpath in Viewport");
+        if state.cam_toolpath.is_some() && ui.button("Clear Toolpath").clicked() {
+            state.cam_toolpath = None;
+            cam_state.last_toolpath = None;
+            cam_state.last_gcode = None;
+        }
+    });
 
     // 5. Toolpath Statistics & G-Code Viewer
     if let Some(ref tp) = cam_state.last_toolpath {

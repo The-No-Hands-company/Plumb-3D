@@ -1,3 +1,4 @@
+pub mod cam_toolpath_overlay;
 pub mod camera_gate;
 pub mod curvature_comb_overlay;
 pub mod cutter_overlay;
@@ -21,6 +22,7 @@ pub fn draw_overlays(state: &mut AppState) {
     crate::live_pathtracer::render_live_pathtracer_overlay(state);
     camera_gate::render(state);
     cutter_overlay::render(state);
+    cam_toolpath_overlay::render(state);
     selection_overlay::render_selection_overlay(state);
     tools::render(state);
     modals::render(state);

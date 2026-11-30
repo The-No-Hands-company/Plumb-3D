@@ -357,6 +357,10 @@ pub struct AppState {
     pub measure_points: Vec<Vec3>,
     pub workplane: core_math::Workplane,
 
+    // CNC Machining & CAM Toolpath Visualizer
+    pub cam_toolpath: Option<geo_kernel::CncToolpath>,
+    pub show_cam_toolpath: bool,
+
     // Interactive 3D Bézier Curve Pen Tool (Plasticity / Illustrator Pen)
     pub curve_pen_active: bool,
     pub curve_pen_points: Vec<geo_kernel::BezierPoint>,
@@ -813,6 +817,8 @@ impl AppState {
             measure_mode: false,
             measure_points: Vec::new(),
             workplane: core_math::Workplane::default(),
+            cam_toolpath: None,
+            show_cam_toolpath: true,
             curve_pen_active: false,
             curve_pen_points: Vec::new(),
             curve_pen_is_closed: false,

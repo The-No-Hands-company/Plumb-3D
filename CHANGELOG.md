@@ -4,6 +4,21 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.5] - 2026-11-30 - CAM 3D Toolpath & CNC Machining Viewport Overlay Patch
+
+### Added
+- **3D CAM CNC Toolpath Viewport Overlay (`cam_toolpath_overlay.rs`)**:
+  - Implemented 3D toolpath visualization directly in the viewport:
+    - Rapid traverse moves (G00) rendered in bright yellow (`#FACC15`) at clearance planes.
+    - Retract moves to safe Z rendered in safety orange (`#FB923C`).
+    - Z-axis vertical plunge cuts into raw stock rendered in crimson red (`#F43F5E`).
+    - Linear (G01) and circular arc cutting passes rendered in vibrant cyan (`#22D3EE`).
+    - Coordinate start marker (green halo labeled `START (WCS G54)`) and program end marker (red halo labeled `END (M30)`).
+  - Floating CNC Machining Telemetry HUD badge in the viewport displaying active operation type, tool name/diameter, total trajectory points, cut distance (m), rapid distance (m), and estimated cycle time (min).
+- **CAM State Synchronization**:
+  - Added `cam_toolpath` and `show_cam_toolpath` fields to `AppState`.
+  - Added "Show 3D Toolpath in Viewport" toggle and "Clear Toolpath" button to the CAM Inspector panel.
+
 ## [1.27.4] - 2026-11-29 - Modeler UI Connection & Inspector Restoration Patch
 
 ### Added
