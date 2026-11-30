@@ -4,6 +4,19 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.11] - 2026-11-30 - FEA Structural Stress & Von Mises False-Color Viewport Heatmap Patch
+
+### Added
+- **FEA Structural Stress Viewport Heatmap Overlay (`fea_overlay.rs`)**:
+  - Implemented 3D false-color stress tensor heatmap rendering directly on deformed nodes via Jet/Rainbow gradient mapping (Blue = minimum stress $\to$ Cyan $\to$ Green $\to$ Yellow $\to$ Red = peak Von Mises equivalent stress).
+  - High-stress glow halos on nodes with stress exceeding 80% of peak.
+  - Floating Peak Stress Hot-Spot badge (`⚡ PEAK: {:.1} MPa`) with displacement readout and `[YIELD EXCEEDED]` plastic deformation warning with leader line connecting to the critical node.
+  - Structural Engineering Telemetry HUD Card with Factor of Safety (FoS) rating pill (`SAFE`, `MARGINAL YIELD`, `CRITICAL FAILURE`), peak Von Mises stress, peak displacement (mm), and solved node count.
+  - Viewport Stress Colormap Legend gradient bar with graduated MPa scale markers on the right sidebar.
+- **FEA Inspector Live Binding & State Synchronization (`crates/app/src/ui/inspector/fea.rs`)**:
+  - Wired simulation output directly to `state.fea_report`, `state.show_fea_heatmap`, and `state.fea_node_id`.
+  - Added viewport heatmap display toggle checkbox and "Clear Heatmap" control for quick reset.
+
 ## [1.27.10] - 2026-11-30 - 2D Engineering Drawing Sheet & Orthographic Multi-View (HLR) Overlay Patch
 
 ### Added

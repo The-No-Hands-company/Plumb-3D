@@ -168,11 +168,31 @@ pub fn draw_fea_panel(
 
                 let mut cmd = RunFeaSimulationCommand::new(node_id, config);
                 if cmd.execute(&mut state.scene).is_ok() {
+                    state.fea_report = cmd.report.clone();
+                    state.fea_node_id = Some(node_id);
+                    state.show_fea_heatmap = true;
                     fea_state.last_report = cmd.report;
                     state.scene.mark_dirty(node_id);
                 }
             }
         }
+    }
+
+    // Synchronize if report exists in state
+    if fea_state.last_report.is_none() && state.fea_report.is_some() {
+        fea_state.last_report = state.fea_report.clone();
+    }
+
+    if fea_state.last_report.is_some() || state.fea_report.is_some() {
+        ui.add_space(2.0);
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut state.show_fea_heatmap, "Display Viewport Heatmap");
+            if ui.button("Clear Heatmap").clicked() {
+                state.fea_report = None;
+                state.fea_node_id = None;
+                fea_state.last_report = None;
+            }
+        });
     }
 
     ui.add_space(4.0);

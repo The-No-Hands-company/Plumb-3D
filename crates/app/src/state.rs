@@ -380,6 +380,11 @@ pub struct AppState {
     pub active_drawing_sheet: Option<geo_kernel::DrawingSheet>,
     pub show_drawing_sheet: bool,
 
+    // FEA Structural Stress & Von Mises False-Color Viewport Heatmap
+    pub fea_report: Option<geo_kernel::FeaReport>,
+    pub show_fea_heatmap: bool,
+    pub fea_node_id: Option<graph_engine::NodeId>,
+
     // Interactive 3D Bézier Curve Pen Tool (Plasticity / Illustrator Pen)
     pub curve_pen_active: bool,
     pub curve_pen_points: Vec<geo_kernel::BezierPoint>,
@@ -849,6 +854,9 @@ impl AppState {
             show_flat_pattern: true,
             active_drawing_sheet: None,
             show_drawing_sheet: true,
+            fea_report: None,
+            show_fea_heatmap: true,
+            fea_node_id: None,
             curve_pen_active: false,
             curve_pen_points: Vec::new(),
             curve_pen_is_closed: false,
