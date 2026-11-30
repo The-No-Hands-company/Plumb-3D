@@ -253,6 +253,12 @@ pub struct AppState {
     // v2.10.0 — Cloth Brush, Cavity Mask, Snake Hook
     pub sculpt_cloth_hud_active: bool,
     pub cloth_settings: ClothSculptSettings,
+    // v2.11.0 — Geodesic Mask, Topo Smooth, Analytics
+    pub sculpt_analytics_hud_active: bool,
+    pub geodesic_max_dist: f32,
+    pub geodesic_strength: f32,
+    pub geodesic_ring: u32,
+    pub topo_smooth_iterations: u32,
 
     // Custom Object Colors (Albedo Tint)
     pub object_colors: HashMap<NodeId, [f32; 3]>,
@@ -808,6 +814,11 @@ impl AppState {
             alpha_stamp_strength: 0.3,
             sculpt_cloth_hud_active: false,
             cloth_settings: ClothSculptSettings::default(),
+            sculpt_analytics_hud_active: false,
+            geodesic_max_dist: 3.0,
+            geodesic_strength: 1.0,
+            geodesic_ring: 2,
+            topo_smooth_iterations: 3,
             object_colors,
             object_materials,
             active_material_slot: 0,
