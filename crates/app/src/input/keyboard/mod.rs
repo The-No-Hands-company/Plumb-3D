@@ -2,6 +2,7 @@ pub mod animation;
 pub mod cad_ops;
 pub mod modeling_ops;
 pub mod scene_history;
+pub mod sculpt_mode;
 pub mod selection_mode;
 pub mod transform_gizmo;
 pub mod view_camera;
@@ -16,6 +17,10 @@ pub fn handle_keyboard_input(state: &mut AppState, key_code: KeyCode) {
     }
 
     if view_camera::handle_view_camera_key(state, key_code) {
+        return;
+    }
+
+    if sculpt_mode::handle_sculpt_key(state, key_code) {
         return;
     }
 

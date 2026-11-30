@@ -577,3 +577,15 @@ fn test_sculpt_brushes() {
     assert!(clayed > 0);
     assert!(plane.validate().is_ok());
 }
+
+#[test]
+fn test_create_clay_sphere() {
+    let clay_sphere = Primitives::create_clay_sphere(1.5, 3);
+    assert_eq!(clay_sphere.faces.len(), 6 * (8 * 8)); // 384 quads
+    assert!(clay_sphere.validate().is_ok());
+    // Verify radius on all vertices
+    for (_, v) in &clay_sphere.vertices {
+        let r = v.position.length();
+        assert!((r - 1.5).abs() < 1e-3);
+    }
+}

@@ -72,6 +72,15 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                 state.interaction_mode = InteractionMode::Edit;
                             }
                             if ui
+                                .selectable_label(state.interaction_mode == InteractionMode::Sculpt, "Sculpt")
+                                .on_hover_text("Digital Sculpting Mode\nOrganic clay modeling, dynamic topology, multi-res Catmull-Clark, and surface details.")
+                                .clicked()
+                            {
+                                state.interaction_mode = InteractionMode::Sculpt;
+                                state.show_wireframe = false;
+                                state.viewport_shading = ViewportShadingMode::MatCapClay;
+                            }
+                            if ui
                                 .selectable_label(state.interaction_mode == InteractionMode::CurveEdit, "Curve")
                                 .on_hover_text("Curve Edit Mode\nManipulate 3D Bézier curves and splines.")
                                 .clicked()
@@ -88,93 +97,164 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
 
                             ui.separator();
 
-                            // 2. Sub-Element Level (in Edit Mode)
-                            if state.interaction_mode == InteractionMode::Edit {
-                                if icon_text_button(
+                            // 2. Mode Context Strip
+                            if state.interaction_mode == InteractionMode::Sculpt {
+                                // Active Brush Selector
+                                egui::ComboBox::from_id_salt("quick_sculpt_brush_combo")
+                                    .selected_text(match state.sculpt_settings.brush {
+                                        geo_kernel::SculptBrush::Draw => "Draw",
+                                        geo_kernel::SculptBrush::Clay => "Clay",
+                                        geo_kernel::SculptBrush::ClayBuildup => "Buildup",
+                                        geo_kernel::SculptBrush::Smooth => "Smooth",
+                                        geo_kernel::SculptBrush::Inflate => "Inflate",
+                                        geo_kernel::SculptBrush::Flatten => "Flatten",
+                                        geo_kernel::SculptBrush::Scrape => "Scrape",
+                                        geo_kernel::SculptBrush::Polish => "Polish",
+                                        geo_kernel::SculptBrush::Grab => "Grab",
+                                        geo_kernel::SculptBrush::Pinch => "Pinch",
+                                        geo_kernel::SculptBrush::Crease => "Crease",
+                                        geo_kernel::SculptBrush::SnakeHook => "Snake",
+                                        geo_kernel::SculptBrush::Cloth => "Cloth",
+                                        geo_kernel::SculptBrush::Mask => "Mask",
+                                    })
+                                    .width(80.0)
+                                    .show_ui(ui, |ui| {
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Draw, "Draw [D]");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Clay, "Clay [C]");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::ClayBuildup, "Clay Buildup [B]");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Smooth, "Smooth [Shift]");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Inflate, "Inflate [I]");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Flatten, "Flatten [F]");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Scrape, "Scrape [S]");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Polish, "Polish [P]");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Grab, "Grab [G]");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Pinch, "Pinch");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Crease, "Crease");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::SnakeHook, "Snake [K]");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Cloth, "Cloth");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Mask, "Mask [M]");
+                                    });
+
+                                ui.separator();
+
+                                ui.label(egui::RichText::new("R:").small().strong().color(egui::Color32::from_rgb(140, 150, 170)));
+                                ui.add(egui::DragValue::new(&mut state.sculpt_settings.radius).speed(0.02).range(0.05..=3.0))
+                                    .on_hover_text("Brush Radius (Bracket keys [ / ])");
+
+                                ui.label(egui::RichText::new("S:").small().strong().color(egui::Color32::from_rgb(140, 150, 170)));
+                                ui.add(egui::DragValue::new(&mut state.sculpt_settings.strength).speed(0.01).range(0.01..=2.0))
+                                    .on_hover_text("Brush Strength (- / + keys)");
+
+                                let inv_lbl = if state.sculpt_settings.invert { "[-] Invert" } else { "[+] Add" };
+                                ui.toggle_value(&mut state.sculpt_settings.invert, inv_lbl)
+                                    .on_hover_text("Invert Stroke (Hold Ctrl)");
+
+                                ui.separator();
+
+                                ui.label(egui::RichText::new("SYM:").small().strong().color(egui::Color32::from_rgb(140, 150, 170)));
+                                ui.toggle_value(&mut state.sculpt_symmetry_x, "X")
+                                    .on_hover_text("Mirror Symmetry along X-axis (Toggle X key)");
+                                ui.toggle_value(&mut state.sculpt_symmetry_y, "Y")
+                                    .on_hover_text("Mirror Symmetry along Y-axis");
+                                ui.toggle_value(&mut state.sculpt_symmetry_z, "Z")
+                                    .on_hover_text("Mirror Symmetry along Z-axis");
+
+                                ui.separator();
+
+                                let dyn_lbl = if state.dyntopo.enabled { "DynTopo [ON]" } else { "DynTopo [OFF]" };
+                                ui.toggle_value(&mut state.dyntopo.enabled, dyn_lbl)
+                                    .on_hover_text("Live Dynamic Topology (DynTopo)\nReal-time triangle decimation & subdivision during stroke.");
+
+                                ui.separator();
+                            } else {
+                                // Sub-Element Level (in Edit Mode)
+                                if state.interaction_mode == InteractionMode::Edit {
+                                    if icon_text_button(
+                                        ui,
+                                        IconType::Vertex,
+                                        "Vert (1)",
+                                        state.sub_element_level == SubElementLevel::Vertex,
+                                        "Vertex Select (1)\nSelect and manipulate individual mesh vertices.",
+                                    )
+                                    .clicked()
+                                    {
+                                        state.sub_element_level = SubElementLevel::Vertex;
+                                    }
+                                    if icon_text_button(
+                                        ui,
+                                        IconType::Edge,
+                                        "Edge (2)",
+                                        state.sub_element_level == SubElementLevel::Edge,
+                                        "Edge Select (2)\nSelect and manipulate polygon boundary edges.",
+                                    )
+                                    .clicked()
+                                    {
+                                        state.sub_element_level = SubElementLevel::Edge;
+                                    }
+                                    if icon_text_button(
+                                        ui,
+                                        IconType::Face,
+                                        "Face (3)",
+                                        state.sub_element_level == SubElementLevel::Face,
+                                        "Face Select (3)\nSelect and manipulate polygonal surface faces.",
+                                    )
+                                    .clicked()
+                                    {
+                                        state.sub_element_level = SubElementLevel::Face;
+                                    }
+                                    ui.separator();
+                                }
+
+                                // Transform Tool Vector Icon Buttons (Translate, Rotate, Scale)
+                                if icon_button(
                                     ui,
-                                    IconType::Vertex,
-                                    "Vert (1)",
-                                    state.sub_element_level == SubElementLevel::Vertex,
-                                    "Vertex Select (1)\nSelect and manipulate individual mesh vertices.",
+                                    IconType::Translate,
+                                    state.gizmo.mode == GizmoMode::Translate,
+                                    "Move / Translate Tool (W)\nTranslate selection along X, Y, Z axes.",
                                 )
                                 .clicked()
                                 {
-                                    state.sub_element_level = SubElementLevel::Vertex;
+                                    state.gizmo.mode = GizmoMode::Translate;
                                 }
-                                if icon_text_button(
+                                if icon_button(
                                     ui,
-                                    IconType::Edge,
-                                    "Edge (2)",
-                                    state.sub_element_level == SubElementLevel::Edge,
-                                    "Edge Select (2)\nSelect and manipulate polygon boundary edges.",
+                                    IconType::Rotate,
+                                    state.gizmo.mode == GizmoMode::Rotate,
+                                    "Rotate Tool (E)\nRotate selection around pivot point.",
                                 )
                                 .clicked()
                                 {
-                                    state.sub_element_level = SubElementLevel::Edge;
+                                    state.gizmo.mode = GizmoMode::Rotate;
                                 }
-                                if icon_text_button(
+                                if icon_button(
                                     ui,
-                                    IconType::Face,
-                                    "Face (3)",
-                                    state.sub_element_level == SubElementLevel::Face,
-                                    "Face Select (3)\nSelect and manipulate polygonal surface faces.",
+                                    IconType::Scale,
+                                    state.gizmo.mode == GizmoMode::Scale,
+                                    "Scale Tool (R)\nScale selection relative to pivot point.",
                                 )
                                 .clicked()
                                 {
-                                    state.sub_element_level = SubElementLevel::Face;
+                                    state.gizmo.mode = GizmoMode::Scale;
                                 }
+
+                                // Orientation Space Dropdown Pill
+                                egui::ComboBox::from_id_salt("quick_orientation_combo")
+                                    .selected_text(match state.transform_orientation {
+                                        TransformOrientation::Global => "Global",
+                                        TransformOrientation::Local => "Local",
+                                        TransformOrientation::Normal => "Normal",
+                                        TransformOrientation::View => "View",
+                                    })
+                                    .width(65.0)
+                                    .show_ui(ui, |ui| {
+                                        ui.selectable_value(&mut state.transform_orientation, TransformOrientation::Global, "Global");
+                                        ui.selectable_value(&mut state.transform_orientation, TransformOrientation::Local, "Local");
+                                        ui.selectable_value(&mut state.transform_orientation, TransformOrientation::Normal, "Normal");
+                                        ui.selectable_value(&mut state.transform_orientation, TransformOrientation::View, "View");
+                                    });
+
                                 ui.separator();
                             }
-
-                            // 3. Transform Tool Vector Icon Buttons (Translate, Rotate, Scale)
-                            if icon_button(
-                                ui,
-                                IconType::Translate,
-                                state.gizmo.mode == GizmoMode::Translate,
-                                "Move / Translate Tool (W)\nTranslate selection along X, Y, Z axes.",
-                            )
-                            .clicked()
-                            {
-                                state.gizmo.mode = GizmoMode::Translate;
-                            }
-                            if icon_button(
-                                ui,
-                                IconType::Rotate,
-                                state.gizmo.mode == GizmoMode::Rotate,
-                                "Rotate Tool (E)\nRotate selection around pivot point.",
-                            )
-                            .clicked()
-                            {
-                                state.gizmo.mode = GizmoMode::Rotate;
-                            }
-                            if icon_button(
-                                ui,
-                                IconType::Scale,
-                                state.gizmo.mode == GizmoMode::Scale,
-                                "Scale Tool (R)\nScale selection relative to pivot point.",
-                            )
-                            .clicked()
-                            {
-                                state.gizmo.mode = GizmoMode::Scale;
-                            }
-
-                            // 4. Orientation Space Dropdown Pill
-                            egui::ComboBox::from_id_salt("quick_orientation_combo")
-                                .selected_text(match state.transform_orientation {
-                                    TransformOrientation::Global => "Global",
-                                    TransformOrientation::Local => "Local",
-                                    TransformOrientation::Normal => "Normal",
-                                    TransformOrientation::View => "View",
-                                })
-                                .width(65.0)
-                                .show_ui(ui, |ui| {
-                                    ui.selectable_value(&mut state.transform_orientation, TransformOrientation::Global, "Global");
-                                    ui.selectable_value(&mut state.transform_orientation, TransformOrientation::Local, "Local");
-                                    ui.selectable_value(&mut state.transform_orientation, TransformOrientation::Normal, "Normal");
-                                    ui.selectable_value(&mut state.transform_orientation, TransformOrientation::View, "View");
-                                });
-
-                            ui.separator();
 
                             // 5. Viewport Shading Dropdown Pill
                             egui::ComboBox::from_id_salt("quick_shading_combo")

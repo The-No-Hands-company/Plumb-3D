@@ -388,14 +388,15 @@ pub fn apply_project_template(state: &mut AppState, template: ProjectTemplate) {
         ProjectTemplate::Sculpting => {
             apply_studio_domain(state, StudioDomain::CompleteSuite);
             apply_workspace(state, WorkspaceTemplate::Sculpting);
-            let sphere = Primitives::create_uv_sphere(1.5, 32, 32);
-            let node = SceneNode::new_mesh("ModelSphere", Transform::IDENTITY, sphere);
+            let sphere = Primitives::create_clay_sphere(1.5, 4);
+            let node = SceneNode::new_mesh("DigitalClay", Transform::IDENTITY, sphere);
             let id = state.scene.add_node(node);
             state.selected_node = Some(id);
             state.interaction_mode = InteractionMode::Sculpt;
             state.viewport_shading = ViewportShadingMode::MatCapClay;
             state.show_wireframe = false;
-            state.show_outliner = true;
+            state.show_outliner = false;
+            state.show_left_toolbar = true;
             state.inspector_tab = InspectorTab::Tools;
         }
         ProjectTemplate::SciFiCrateTutorial => {

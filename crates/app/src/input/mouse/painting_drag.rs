@@ -7,6 +7,8 @@ use winit::dpi::PhysicalPosition;
 pub fn handle_painting_cursor_moved(state: &mut AppState, position: PhysicalPosition<f64>) -> bool {
     if state.interaction_mode != InteractionMode::WeightPaint
         && state.interaction_mode != InteractionMode::VertexPaint
+        && state.interaction_mode != InteractionMode::TexturePaint
+        && state.interaction_mode != InteractionMode::Sculpt
     {
         return false;
     }
@@ -60,6 +62,20 @@ pub fn handle_painting_cursor_moved(state: &mut AppState, position: PhysicalPosi
         state.vertex_paint_step(position.x, position.y);
     } else if state.interaction_mode == InteractionMode::TexturePaint && state.is_texture_painting {
         state.texture_paint_step(position.x, position.y);
+    } else if state.interaction_mode == InteractionMode::Sculpt {
+        if state.is_sculpting {
+            let motion_delta = state.last_mouse_pos.map(|(lx, ly)| {
+                let dx = (position.x - lx) as f32;
+                let dy = (position.y - ly) as f32;
+                let cam_right = (state.camera.target - state.camera.eye_position())
+                    .cross(Vec3::Y)
+                    .normalize_or_zero();
+                let cam_up = Vec3::Y;
+                (cam_right * dx - cam_up * dy) * 0.005
+            });
+            state.sculpt_step(position.x, position.y, motion_delta);
+            state.sync_gpu_meshes();
+        }
     }
 
     state.last_mouse_pos = Some((position.x, position.y));
@@ -68,7 +84,6 @@ pub fn handle_painting_cursor_moved(state: &mut AppState, position: PhysicalPosi
 }
 
 impl AppState {
-    #[allow(dead_code)]
     pub fn sculpt_step(&mut self, x: f64, y: f64, motion_delta: Option<Vec3>) {
         let ray = self.get_screen_ray(x, y);
         if let Some(sel_id) = self.selected_node {

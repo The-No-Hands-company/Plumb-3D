@@ -13,6 +13,10 @@ impl AppState {
     }
 
     pub fn get_gizmo_world_position(&self) -> Option<Vec3> {
+        if self.interaction_mode == InteractionMode::Sculpt {
+            return None;
+        }
+
         let sel_id = self.selected_node?;
         let node = self.scene.nodes.get(sel_id)?;
 

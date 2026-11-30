@@ -457,3 +457,92 @@ pub fn create_icosphere(radius: f32, subdivisions: u32) -> Mesh {
     mesh.update_normals();
     mesh
 }
+
+/// Creates an all-quad Digital Clay Sphere (subdivided normalized cube) ideal for digital sculpting.
+/// Zero polar pinching, uniform quad density across the entire surface, and seamless manifold topology.
+pub fn create_clay_sphere(radius: f32, subdivisions: u32) -> Mesh {
+    let mut mesh = Mesh::new();
+    let res = (1 << subdivisions.clamp(1, 6)) as usize;
+    let mut vertex_map = std::collections::HashMap::new();
+
+    // 6 cube faces: (normal, right, up)
+    let faces = [
+        (
+            vec3(0.0, 0.0, 1.0),
+            vec3(1.0, 0.0, 0.0),
+            vec3(0.0, 1.0, 0.0),
+        ), // +Z
+        (
+            vec3(0.0, 0.0, -1.0),
+            vec3(-1.0, 0.0, 0.0),
+            vec3(0.0, 1.0, 0.0),
+        ), // -Z
+        (
+            vec3(1.0, 0.0, 0.0),
+            vec3(0.0, 0.0, -1.0),
+            vec3(0.0, 1.0, 0.0),
+        ), // +X
+        (
+            vec3(-1.0, 0.0, 0.0),
+            vec3(0.0, 0.0, 1.0),
+            vec3(0.0, 1.0, 0.0),
+        ), // -X
+        (
+            vec3(0.0, 1.0, 0.0),
+            vec3(1.0, 0.0, 0.0),
+            vec3(0.0, 0.0, -1.0),
+        ), // +Y
+        (
+            vec3(0.0, -1.0, 0.0),
+            vec3(1.0, 0.0, 0.0),
+            vec3(0.0, 0.0, 1.0),
+        ), // -Y
+    ];
+
+    let mut get_or_create_vertex = |p: Vec3, m: &mut Mesh| -> crate::mesh::VertexKey {
+        let n = p.normalize();
+        let sp = n * radius;
+        let key = (
+            (sp.x * 2000.0).round() as i32,
+            (sp.y * 2000.0).round() as i32,
+            (sp.z * 2000.0).round() as i32,
+        );
+        if let Some(&vk) = vertex_map.get(&key) {
+            return vk;
+        }
+        let u = 0.5 + n.z.atan2(n.x) / (2.0 * PI);
+        let v = 0.5 - n.y.asin() / PI;
+        let vk = m.add_vertex_with_uv(sp, vec2(u, v));
+        if let Some(v_mut) = m.vertices.get_mut(vk) {
+            v_mut.normal = n;
+        }
+        vertex_map.insert(key, vk);
+        vk
+    };
+
+    for &(normal, right, up) in &faces {
+        for j in 0..res {
+            for i in 0..res {
+                let u0 = (i as f32) / (res as f32);
+                let u1 = ((i + 1) as f32) / (res as f32);
+                let v0 = (j as f32) / (res as f32);
+                let v1 = ((j + 1) as f32) / (res as f32);
+
+                let p00 = normal + right * (u0 * 2.0 - 1.0) + up * (v0 * 2.0 - 1.0);
+                let p10 = normal + right * (u1 * 2.0 - 1.0) + up * (v0 * 2.0 - 1.0);
+                let p11 = normal + right * (u1 * 2.0 - 1.0) + up * (v1 * 2.0 - 1.0);
+                let p01 = normal + right * (u0 * 2.0 - 1.0) + up * (v1 * 2.0 - 1.0);
+
+                let v_00 = get_or_create_vertex(p00, &mut mesh);
+                let v_10 = get_or_create_vertex(p10, &mut mesh);
+                let v_11 = get_or_create_vertex(p11, &mut mesh);
+                let v_01 = get_or_create_vertex(p01, &mut mesh);
+
+                let _ = mesh.add_face(&[v_00, v_10, v_11, v_01]);
+            }
+        }
+    }
+
+    mesh.update_normals();
+    mesh
+}

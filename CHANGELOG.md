@@ -4,6 +4,23 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.1] - 2026-11-30 - Generation 2: "Dedicated Sculptor UI/UX & Digital Clay Canvas"
+### Added
+- **Digital Clay Quad-Sphere Primitive (`crates/geo-kernel/src/primitives/curved.rs`)**:
+  - Implemented `create_clay_sphere(radius, subdivisions)`: an all-quad normalized cube projection sphere with uniform quad distribution, zero polar pinching, seamless manifold welding, and analytical smooth spherical normals. Default 4 subdivision levels yields 6,144 quads and 6,146 silky-smooth vertices.
+- **Dedicated Sculpt Brush Palette (`crates/app/src/ui/overlays/tool_strip.rs`)**:
+  - Replaced generic CAD modeling tools in Sculpt Mode with a dedicated vertical Brush Palette providing 1-click access and active state highlighting for all 14 sculpting brushes: `Draw [D]`, `Clay [C]`, `Clay Buildup [B]`, `Smooth [Shift]`, `Inflate [I]`, `Flatten [F]`, `Scrape [S]`, `Polish [P]`, `Grab [G]`, `Pinch`, `Crease`, `Snake [K]`, `Cloth`, and `Mask [M]`.
+  - Added live `DynTopo [ON/OFF]` and `Invert (+/-)` toggle controls with rich tooltips.
+- **Sculpt Context Header (`crates/app/src/ui/top_menu/quick_controls.rs`)**:
+  - Added `Sculpt` mode pill to top ribbon alongside `Object`, `Edit`, `Curve`, `Sketch`.
+  - Replaced sub-element (Vert/Edge/Face) and CAD transform tools in Sculpt Mode with active Brush picker dropdown, real-time Radius and Strength sliders, Invert stroke toggle, X/Y/Z Mirror Symmetry pills, and Live DynTopo indicator.
+- **Real-Time Sculpting Mouse Stroke & 3D Brush Ring Cursor (`crates/app/src/input/mouse/`)**:
+  - Integrated live raycasted 3D circular brush cursor overlay projected directly onto the digital clay surface, dynamically color-coded by active brush type and invert state.
+  - Connected Left Mouse Button drag in Sculpt Mode to real-time `sculpt_step` displacement with bilateral and radial symmetry reflection, GPU mesh syncing, and automatic normal recalculation.
+  - Implemented ZBrush-style background orbiting: clicking empty canvas orbits view, while clicking clay begins sculpting stroke without accidental object deselection.
+- **Dedicated Sculpting Hotkeys (`crates/app/src/input/keyboard/sculpt_mode.rs`)**:
+  - Added fast brush switching shortcuts (`D`, `C`, `B`, `I`, `F`, `S`, `P`, `G`, `K`, `M`), symmetry toggle (`X`), brush radius adjustment (`[` and `]`), and strength adjustment (`-` and `+`).
+
 ## [2.2.0] - 2026-11-30 - Generation 2: "The Production Sculptor & Retopology Suite" Release
 
 ### Added

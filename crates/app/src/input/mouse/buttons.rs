@@ -143,12 +143,48 @@ pub fn handle_mouse_left_down(state: &mut AppState) {
                 state.drag_start_transform = Some(node.local_transform);
             }
         }
+    } else if state.interaction_mode == InteractionMode::Sculpt {
+        if let Some((mx, my)) = state.last_mouse_pos {
+            let ray = state.get_screen_ray(mx, my);
+            let mut hit_found = false;
+            if let Some(sel_id) = state.selected_node {
+                if let Some(node) = state.scene.nodes.get(sel_id) {
+                    if let NodeData::Mesh { base_mesh, .. } = &node.data {
+                        if let Some(hit) = base_mesh.raycast(&ray, &node.world_matrix) {
+                            state.last_sculpt_hit = Some((hit.point, hit.normal));
+                            hit_found = true;
+                        }
+                    }
+                }
+            }
+            if hit_found {
+                state.is_sculpting = true;
+                state.sculpt_step(mx, my, None);
+                state.sync_gpu_meshes();
+                state.window.request_redraw();
+                return;
+            }
+        }
+        state.is_orbiting = true;
     } else {
         state.is_orbiting = true;
     }
 }
 
 pub fn handle_mouse_left_up(state: &mut AppState) {
+    if state.interaction_mode == InteractionMode::Sculpt && state.is_sculpting {
+        state.is_sculpting = false;
+        if let Some(sel_id) = state.selected_node {
+            if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+                if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
+                    base_mesh.update_normals();
+                }
+            }
+        }
+        state.sync_gpu_meshes();
+        state.window.request_redraw();
+        return;
+    }
     if state.push_pull_tool && state.extrude_modal_active {
         if state.extrude_modal_distance.abs() > 0.001 {
             crate::modals::extrude::commit(state);
@@ -273,6 +309,7 @@ pub fn handle_mouse_left_up(state: &mut AppState) {
     if !crate::modals::is_any_modal_active(state)
         && !state.measure_mode
         && !state.curve_pen_active
+        && state.interaction_mode != InteractionMode::Sculpt
         && state.mouse_drag_distance < 5.0
     {
         if let Some((x, y)) = state.last_mouse_pos {

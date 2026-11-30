@@ -15,6 +15,7 @@ pub mod push_pull_overlay;
 pub mod selection_overlay;
 pub mod sheet_metal_overlay;
 pub mod sketch_overlay;
+pub mod tool_strip;
 pub mod tools;
 pub mod walkthrough;
 pub mod walkthrough_actions;

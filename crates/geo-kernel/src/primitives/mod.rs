@@ -8,7 +8,7 @@ pub mod polyhedral;
 pub use architectural::{create_geodesic_dome, create_pipe_thread};
 pub use box_plane::{create_box_parametric, create_cube, create_plane};
 pub use curved::{
-    create_capsule, create_cone, create_cone_parametric, create_cylinder,
+    create_capsule, create_clay_sphere, create_cone, create_cone_parametric, create_cylinder,
     create_cylinder_parametric, create_icosphere, create_torus, create_uv_sphere, CapFillType,
 };
 pub use polyhedral::{
@@ -46,6 +46,11 @@ impl Primitives {
     #[inline]
     pub fn create_uv_sphere(radius: f32, segments: u32, rings: u32) -> Mesh {
         create_uv_sphere(radius, segments, rings)
+    }
+
+    #[inline]
+    pub fn create_clay_sphere(radius: f32, subdivisions: u32) -> Mesh {
+        create_clay_sphere(radius, subdivisions)
     }
 
     #[inline]
