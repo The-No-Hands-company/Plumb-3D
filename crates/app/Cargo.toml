@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "1.27.5"
+version = "1.27.6"
 edition = "2021"
 default-run = "app"
 

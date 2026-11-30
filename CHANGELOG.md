@@ -4,6 +4,19 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.6] - 2026-11-30 - CAD Precision Caliper & Angle Overlays Patch
+
+### Added
+- **3-Point Vertex Corner Angle Caliper (`mesh_features.rs`)**:
+  - Implemented live corner angle measurement overlay when 3 vertices are selected in Edit Mode.
+  - Automatically identifies the corner apex via topological edge adjacency or selection order, computing the exact interior angle in degrees ($\theta = \arccos(\hat{u} \cdot \hat{v})$).
+  - Renders yellow angle arm guides, arc curves, and a floating badge (e.g. `∠ 90.0°`).
+- **Selected Edge Length Calipers (`mesh_features.rs`)**:
+  - Displays live 3D dimension badges at the midpoint of selected edges in Edge Selection Level (e.g. `1.500m`), giving instant dimensioning feedback while modeling.
+- **Selected Face Total Surface Area Caliper (`mesh_features.rs`)**:
+  - Computes the true 3D polygon surface area across all selected faces via cross-product summation.
+  - Renders a floating area badge at the selection centroid (e.g. `Area: 1.4520 m²` or `Total Area: 3.2500 m² (4 Faces)`).
+
 ## [1.27.5] - 2026-11-30 - CAM 3D Toolpath & CNC Machining Viewport Overlay Patch
 
 ### Added
