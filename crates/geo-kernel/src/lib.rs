@@ -25,6 +25,7 @@ pub mod differential;
 pub mod drafting;
 pub mod face_sets;
 pub mod fea;
+pub mod fiber_mesh;
 pub mod fluid_sph;
 pub mod gaussian_splat;
 pub mod gradient_mask;
@@ -105,6 +106,7 @@ pub mod triangles_to_quads;
 pub mod trim_brush;
 pub mod uv_island_mask;
 pub mod uv_seam_tools;
+pub mod volume_displace;
 pub mod voxel_remesh;
 pub mod sculpt;
 pub mod sculpt_advanced;
@@ -125,6 +127,7 @@ pub mod trimmed_nurbs;
 pub mod uv;
 pub mod validation;
 pub mod xpbd_cloth;
+pub mod zremesh_guides;
 
 pub use analysis::MeshAnalysisReport;
 pub use assembly::{
@@ -251,8 +254,11 @@ pub use pivot_ops::{PivotMode, PivotReport};
 pub use stroke_path::{PathSample, StrokePath};
 pub use render_turntable::TurntableSettings;
 pub use path_deform::PathDeformSettings;
+pub use fiber_mesh::FiberMeshSettings;
 pub use imm_library::{IMMLibrary, IMMSettings, IMMShape};
 pub use stencil_mask::{StencilImage, StencilProjection, StencilSettings};
+pub use volume_displace::{VolumeDisplaceSettings, VolumeNoiseType};
+pub use zremesh_guides::{GuideMode, GuideNetwork, GuideStroke};
 pub use polypaint_projection::{PaintProjection, PolyPaintProjectionSettings, ProjectionImage};
 pub use brush_dynamics::{
     AccumulateMode, BrushDynamics, BrushJitter, BrushSpacing, StrokeFade, VelocityDynamics,

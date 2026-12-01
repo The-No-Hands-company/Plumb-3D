@@ -799,6 +799,29 @@ pub fn render(state: &mut AppState) {
                                 state.window.request_redraw();
                             }
 
+                            // Fiber Mesh + Volume Displace + ZRemesh Guides HUD Toggle
+                            let fiber_active = state.sculpt_fiber_hud_active;
+                            let fiber_btn = egui::Button::new(
+                                egui::RichText::new(if fiber_active {
+                                    "❧ Fiber: ON"
+                                } else {
+                                    "❧ Fiber: OFF"
+                                })
+                                .size(10.0)
+                                .color(if fiber_active {
+                                    egui::Color32::from_rgb(255, 160, 50)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .min_size(egui::vec2(130.0, 20.0));
+                            if ui.add(fiber_btn)
+                                .on_hover_text("Fiber Mesh / Volume Displace / ZRemesh Guides")
+                                .clicked()
+                            {
+                                state.sculpt_fiber_hud_active = !fiber_active;
+                            }
+
                             // Turntable + Path Deform + IMM Library HUD Toggle
                             let imm_active = state.sculpt_imm_hud_active;
                             let imm_btn = egui::Button::new(
