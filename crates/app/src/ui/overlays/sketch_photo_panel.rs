@@ -2,9 +2,11 @@
 
 use core_math::{Transform, Vec2};
 use geo_kernel::{
-    inflate_2d_silhouette, solve_two_vanishing_point_camera, PhotoMatchResult, Primitives,
+    inflate_2d_silhouette, intersect_lines_2d, solve_two_vanishing_point_camera, PhotoMatchResult,
+    Primitives,
 };
-use graph_engine::SceneNode;
+use graph_engine::{Material, NodeData, SceneNode};
+use std::path::PathBuf;
 
 use crate::state::AppState;
 
@@ -15,7 +17,7 @@ pub enum SketchPhotoTab {
     PhotoMatch,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct SketchPhotoStudioState {
     pub is_open: bool,
     pub tab: SketchPhotoTab,
@@ -23,12 +25,30 @@ pub struct SketchPhotoStudioState {
     pub contour: Vec<Vec2>,
     pub thickness: f32,
     pub rings: usize,
-    // fSpy Vanishing-Point Solver
+    // fSpy Vanishing-Point Solver + Reference Photo
+    pub photo_path: Option<PathBuf>,
+    pub photo_tex: Option<egui::TextureHandle>,
     pub image_size: [f32; 2],
+    /// Normalized [0..1] endpoints for two X-axis and two Z-axis perspective guide lines.
+    pub x_line_a: [[f32; 2]; 2],
+    pub x_line_b: [[f32; 2]; 2],
+    pub z_line_a: [[f32; 2]; 2],
+    pub z_line_b: [[f32; 2]; 2],
+    pub dragging_handle: Option<(usize, usize)>,
     pub vp1: [f32; 2],
     pub vp2: [f32; 2],
     pub last_solve: Option<PhotoMatchResult>,
     pub status: Option<String>,
+}
+
+impl std::fmt::Debug for SketchPhotoStudioState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SketchPhotoStudioState")
+            .field("is_open", &self.is_open)
+            .field("tab", &self.tab)
+            .field("has_photo", &self.photo_tex.is_some())
+            .finish()
+    }
 }
 
 impl Default for SketchPhotoStudioState {
@@ -39,7 +59,14 @@ impl Default for SketchPhotoStudioState {
             contour: preset_star_contour(),
             thickness: 0.45,
             rings: 5,
+            photo_path: None,
+            photo_tex: None,
             image_size: [1920.0, 1080.0],
+            x_line_a: [[0.55, 0.72], [0.22, 0.56]],
+            x_line_b: [[0.55, 0.32], [0.22, 0.44]],
+            z_line_a: [[0.50, 0.72], [0.80, 0.56]],
+            z_line_b: [[0.50, 0.32], [0.80, 0.44]],
+            dragging_handle: None,
             vp1: [120.0, 520.0],
             vp2: [1800.0, 520.0],
             last_solve: None,
@@ -57,12 +84,14 @@ pub fn render(state: &mut AppState) {
     let ctx = state.egui_ctx.clone();
     let mut open = state.sketch_photo.is_open;
     let mut do_inflate = false;
+    let mut do_load_photo = false;
     let mut do_solve_camera = false;
     let mut do_spawn_ref_box = false;
+    let mut do_project_texture = false;
 
     egui::Window::new("Sketch Inflate (Teddy) & Photo-Match (fSpy)")
         .open(&mut open)
-        .default_width(320.0)
+        .default_width(350.0)
         .resizable(true)
         .show(&ctx, |ui| {
             ui.horizontal(|ui| {
@@ -100,7 +129,6 @@ pub fn render(state: &mut AppState) {
                         }
                     });
 
-                    // Interactive 2D Silhouette Drawing Canvas
                     let (rect, resp) = ui.allocate_exact_size(
                         egui::vec2(ui.available_width().max(220.0), 170.0),
                         egui::Sense::click_and_drag(),
@@ -170,34 +198,49 @@ pub fn render(state: &mut AppState) {
                     }
                 }
                 SketchPhotoTab::PhotoMatch => {
-                    ui.label(
-                        egui::RichText::new(
-                            "Enter 2 orthogonal vanishing points (X & Z axes) in image pixels to solve camera FOV and orientation.",
-                        )
-                        .small()
-                        .weak(),
+                    ui.horizontal(|ui| {
+                        if ui.button("Load Reference Photo...").clicked() {
+                            do_load_photo = true;
+                        }
+                        ui.label(format!(
+                            "{:.0}x{:.0}",
+                            state.sketch_photo.image_size[0], state.sketch_photo.image_size[1]
+                        ));
+                    });
+
+                    // Interactive VP Calibration Canvas with optional reference photo
+                    let (rect, resp) = ui.allocate_exact_size(
+                        egui::vec2(ui.available_width().max(260.0), 175.0),
+                        egui::Sense::click_and_drag(),
                     );
-                    ui.horizontal(|ui| {
-                        ui.label("Image:");
-                        ui.add(egui::DragValue::new(&mut state.sketch_photo.image_size[0]).prefix("W "));
-                        ui.add(egui::DragValue::new(&mut state.sketch_photo.image_size[1]).prefix("H "));
-                    });
-                    ui.horizontal(|ui| {
-                        ui.label("VP1 (X):");
-                        ui.add(egui::DragValue::new(&mut state.sketch_photo.vp1[0]).prefix("X "));
-                        ui.add(egui::DragValue::new(&mut state.sketch_photo.vp1[1]).prefix("Y "));
-                    });
-                    ui.horizontal(|ui| {
-                        ui.label("VP2 (Z):");
-                        ui.add(egui::DragValue::new(&mut state.sketch_photo.vp2[0]).prefix("X "));
-                        ui.add(egui::DragValue::new(&mut state.sketch_photo.vp2[1]).prefix("Y "));
-                    });
-                    ui.horizontal(|ui| {
+                    let painter = ui.painter_at(rect);
+                    painter.rect_filled(rect, 6.0, egui::Color32::from_rgb(18, 21, 28));
+                    if let Some(ref tex) = state.sketch_photo.photo_tex {
+                        painter.image(
+                            tex.id(),
+                            rect,
+                            egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                            egui::Color32::WHITE,
+                        );
+                    }
+                    draw_and_drag_vp_lines(&mut state.sketch_photo, rect, &resp, &painter);
+
+                    ui.horizontal_wrapped(|ui| {
                         if ui.button("Solve Camera & Align").clicked() {
                             do_solve_camera = true;
                         }
                         if ui.button("+ Reference Box").clicked() {
                             do_spawn_ref_box = true;
+                        }
+                        if ui
+                            .add_enabled(
+                                state.sketch_photo.photo_path.is_some()
+                                    && state.selected_node.is_some(),
+                                egui::Button::new("Project Photo Texture"),
+                            )
+                            .clicked()
+                        {
+                            do_project_texture = true;
                         }
                     });
                     if let Some(res) = state.sketch_photo.last_solve {
@@ -211,7 +254,11 @@ pub fn render(state: &mut AppState) {
 
             if let Some(ref msg) = state.sketch_photo.status {
                 ui.separator();
-                ui.label(egui::RichText::new(msg).small().color(egui::Color32::from_rgb(150, 210, 255)));
+                ui.label(
+                    egui::RichText::new(msg)
+                        .small()
+                        .color(egui::Color32::from_rgb(150, 210, 255)),
+                );
             }
         });
 
@@ -231,14 +278,56 @@ pub fn render(state: &mut AppState) {
             ));
             state.selected_node = Some(id);
             state.sync_gpu_meshes();
-            state.sketch_photo.status = Some("Inflated 2D silhouette into watertight 3D mesh!".to_string());
+            state.sketch_photo.status =
+                Some("Inflated 2D silhouette into watertight 3D mesh!".to_string());
+        }
+    }
+
+    if do_load_photo {
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter("Images", &["png", "jpg", "jpeg"])
+            .pick_file()
+        {
+            if let Ok(img) = image::open(&path) {
+                let rgba = img.to_rgba8();
+                let w = rgba.width();
+                let h = rgba.height();
+                let color_img =
+                    egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &rgba);
+                let tex = ctx.load_texture(
+                    "photomatch_ref_tex",
+                    color_img,
+                    egui::TextureOptions::LINEAR,
+                );
+                state.sketch_photo.photo_tex = Some(tex);
+                state.sketch_photo.photo_path = Some(path);
+                state.sketch_photo.image_size = [w as f32, h as f32];
+                state.sketch_photo.status =
+                    Some("Loaded reference photo! Drag red (X) & blue (Z) guide lines.".to_string());
+            }
         }
     }
 
     if do_solve_camera {
-        let vp1 = Vec2::from_array(state.sketch_photo.vp1);
-        let vp2 = Vec2::from_array(state.sketch_photo.vp2);
         let img = Vec2::from_array(state.sketch_photo.image_size);
+        let to_px = |uv: [f32; 2]| Vec2::new(uv[0] * img.x, uv[1] * img.y);
+        let vp1 = intersect_lines_2d(
+            to_px(state.sketch_photo.x_line_a[0]),
+            to_px(state.sketch_photo.x_line_a[1]),
+            to_px(state.sketch_photo.x_line_b[0]),
+            to_px(state.sketch_photo.x_line_b[1]),
+        )
+        .unwrap_or_else(|| Vec2::from_array(state.sketch_photo.vp1));
+        let vp2 = intersect_lines_2d(
+            to_px(state.sketch_photo.z_line_a[0]),
+            to_px(state.sketch_photo.z_line_a[1]),
+            to_px(state.sketch_photo.z_line_b[0]),
+            to_px(state.sketch_photo.z_line_b[1]),
+        )
+        .unwrap_or_else(|| Vec2::from_array(state.sketch_photo.vp2));
+        state.sketch_photo.vp1 = [vp1.x, vp1.y];
+        state.sketch_photo.vp2 = [vp2.x, vp2.y];
+
         match solve_two_vanishing_point_camera(vp1, vp2, img) {
             Ok(res) => {
                 state.camera.fov_y = res.fov_y_radians;
@@ -265,6 +354,112 @@ pub fn render(state: &mut AppState) {
         state.selected_node = Some(id);
         state.sync_gpu_meshes();
         state.sketch_photo.status = Some("Spawned calibrated reference box at origin!".to_string());
+    }
+
+    if do_project_texture {
+        if let (Some(path), Some(sel_id)) = (
+            state.sketch_photo.photo_path.as_ref(),
+            state.selected_node,
+        ) {
+            let path_str = path.to_string_lossy().to_string();
+            if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+                if let NodeData::Mesh {
+                    base_mesh,
+                    materials,
+                    cached_render_mesh,
+                    ..
+                } = &mut node.data
+                {
+                    let vp = state.camera.view_projection_matrix();
+                    for v in base_mesh.vertices.values_mut() {
+                        let world = node.world_matrix.transform_point3(v.position);
+                        let clip = vp.project_point3(world);
+                        v.uv = Vec2::new(clip.x * 0.5 + 0.5, 0.5 - clip.y * 0.5);
+                    }
+                    let mut mat = Material::new("PhotoProjected", [1.0; 4], 0.0, 0.75, 0.0, 0);
+                    mat.albedo_texture_path = Some(path_str);
+                    if materials.is_empty() {
+                        materials.push(mat);
+                    } else {
+                        materials[0] = mat;
+                    }
+                    *cached_render_mesh = None;
+                }
+            }
+            state.scene.mark_dirty(sel_id);
+            state.sync_gpu_meshes();
+            state.sketch_photo.status =
+                Some("Projected reference photo onto selected mesh UVs!".to_string());
+        }
+    }
+}
+
+fn draw_and_drag_vp_lines(
+    st: &mut SketchPhotoStudioState,
+    rect: egui::Rect,
+    resp: &egui::Response,
+    painter: &egui::Painter,
+) {
+    let to_pos = |uv: [f32; 2]| {
+        egui::pos2(
+            rect.min.x + uv[0] * rect.width(),
+            rect.min.y + uv[1] * rect.height(),
+        )
+    };
+
+    if resp.drag_started() {
+        if let Some(mp) = resp.interact_pointer_pos() {
+            let handles = [
+                st.x_line_a[0],
+                st.x_line_a[1],
+                st.x_line_b[0],
+                st.x_line_b[1],
+                st.z_line_a[0],
+                st.z_line_a[1],
+                st.z_line_b[0],
+                st.z_line_b[1],
+            ];
+            let mut best = None;
+            let mut best_d = 18.0_f32 * 18.0_f32;
+            for (idx, uv) in handles.iter().enumerate() {
+                let d = to_pos(*uv).distance_sq(mp);
+                if d < best_d {
+                    best_d = d;
+                    best = Some((idx / 2, idx % 2));
+                }
+            }
+            st.dragging_handle = best;
+        }
+    }
+    if resp.drag_stopped() {
+        st.dragging_handle = None;
+    }
+    if resp.dragged() {
+        if let (Some((li, ei)), Some(mp)) = (st.dragging_handle, resp.interact_pointer_pos()) {
+            let u = ((mp.x - rect.min.x) / rect.width().max(1.0)).clamp(0.0, 1.0);
+            let v = ((mp.y - rect.min.y) / rect.height().max(1.0)).clamp(0.0, 1.0);
+            let line = match li {
+                0 => &mut st.x_line_a,
+                1 => &mut st.x_line_b,
+                2 => &mut st.z_line_a,
+                _ => &mut st.z_line_b,
+            };
+            line[ei] = [u, v];
+        }
+    }
+
+    let lines = [
+        (st.x_line_a, egui::Color32::from_rgb(245, 90, 90)),
+        (st.x_line_b, egui::Color32::from_rgb(245, 90, 90)),
+        (st.z_line_a, egui::Color32::from_rgb(90, 175, 255)),
+        (st.z_line_b, egui::Color32::from_rgb(90, 175, 255)),
+    ];
+    for (pts, col) in lines {
+        let p0 = to_pos(pts[0]);
+        let p1 = to_pos(pts[1]);
+        painter.line_segment([p0, p1], egui::Stroke::new(2.0_f32, col));
+        painter.circle_filled(p0, 4.5, col);
+        painter.circle_filled(p1, 4.5, col);
     }
 }
 

@@ -52,6 +52,21 @@ impl SplineCage {
         idx
     }
 
+    /// Evaluates the derivative tangent of edge `edge_idx` at `t in [0, 1]`.
+    pub fn eval_edge_tangent(&self, edge_idx: usize, t: f32, forward: bool) -> Vec3 {
+        let e = self.edges[edge_idx];
+        let u = if forward { t } else { 1.0 - t };
+        let p0 = self.points[e.a];
+        let p3 = self.points[e.b];
+        let p1 = p0 + e.handle_a;
+        let p2 = p3 + e.handle_b;
+        let omt = 1.0 - u;
+        let d = (p1 - p0) * (3.0 * omt * omt)
+            + (p2 - p1) * (6.0 * omt * u)
+            + (p3 - p2) * (3.0 * u * u);
+        if forward { d } else { -d }
+    }
+
     /// Evaluates edge `edge_idx` at `t in [0, 1]`, optionally reversed.
     pub fn eval_edge(&self, edge_idx: usize, t: f32, forward: bool) -> Vec3 {
         let e = self.edges[edge_idx];
@@ -244,27 +259,43 @@ impl SplineCage {
     }
 
     fn eval_coons_loop(&self, lp: &SplineLoop, u: f32, v: f32) -> Vec3 {
-        // Loop segments in order:
-        // 4-sided: e0 (u: 0->1 at v=0), e1 (v: 0->1 at u=1), e2 (u: 1->0 at v=1), e3 (v: 1->0 at u=0)
-        // 3-sided: e0, e1, e2, plus degenerate e3 collapsed to start of e0.
+        // C1/G1 Bicubic Hermite-Coons patch: blends both boundary positions and
+        // cross-boundary tangent vectors from adjacent corner spline handles.
         let (e0, f0) = lp[0];
         let (e1, f1) = lp[1];
         let (e2, f2) = lp[2];
 
         let c_u0 = self.eval_edge(e0, u, f0);
         let c_1v = self.eval_edge(e1, v, f1);
-        let (c_u1, c_0v) = if lp.len() >= 4 {
-            let (e3, f3) = lp[3];
-            (
-                self.eval_edge(e2, 1.0 - u, f2),
-                self.eval_edge(e3, 1.0 - v, f3),
-            )
-        } else {
-            (
-                self.eval_edge(e2, 1.0 - u, f2),
-                self.eval_edge(e0, 0.0, f0),
-            )
-        };
+        let (c_u1, c_0v, t_v0_a, t_v0_b, t_v1_a, t_v1_b, t_u0_a, t_u0_b, t_u1_a, t_u1_b) =
+            if lp.len() >= 4 {
+                let (e3, f3) = lp[3];
+                (
+                    self.eval_edge(e2, 1.0 - u, f2),
+                    self.eval_edge(e3, 1.0 - v, f3),
+                    -self.eval_edge_tangent(e3, 1.0, f3),
+                    self.eval_edge_tangent(e1, 0.0, f1),
+                    -self.eval_edge_tangent(e3, 0.0, f3),
+                    self.eval_edge_tangent(e1, 1.0, f1),
+                    self.eval_edge_tangent(e0, 0.0, f0),
+                    -self.eval_edge_tangent(e2, 1.0, f2),
+                    self.eval_edge_tangent(e0, 1.0, f0),
+                    -self.eval_edge_tangent(e2, 0.0, f2),
+                )
+            } else {
+                (
+                    self.eval_edge(e2, 1.0 - u, f2),
+                    self.eval_edge(e0, 0.0, f0),
+                    Vec3::ZERO,
+                    self.eval_edge_tangent(e1, 0.0, f1),
+                    Vec3::ZERO,
+                    self.eval_edge_tangent(e1, 1.0, f1),
+                    self.eval_edge_tangent(e0, 0.0, f0),
+                    -self.eval_edge_tangent(e2, 1.0, f2),
+                    self.eval_edge_tangent(e0, 1.0, f0),
+                    -self.eval_edge_tangent(e2, 0.0, f2),
+                )
+            };
 
         let p00 = self.eval_edge(e0, 0.0, f0);
         let p10 = self.eval_edge(e0, 1.0, f0);
@@ -275,15 +306,34 @@ impl SplineCage {
             p00
         };
 
-        let lu = c_u0 * (1.0 - v) + c_u1 * v;
-        let lv = c_0v * (1.0 - u) + c_1v * u;
-        let bil = p00 * ((1.0 - u) * (1.0 - v))
-            + p10 * (u * (1.0 - v))
-            + p11 * (u * v)
-            + p01 * ((1.0 - u) * v);
+        let (h0u, h1u, m0u, m1u) = hermite_basis(u);
+        let (h0v, h1v, m0v, m1v) = hermite_basis(v);
+
+        let dv_0 = t_v0_a * (1.0 - u) + t_v0_b * u;
+        let dv_1 = t_v1_a * (1.0 - u) + t_v1_b * u;
+        let du_0 = t_u0_a * (1.0 - v) + t_u0_b * v;
+        let du_1 = t_u1_a * (1.0 - v) + t_u1_b * v;
+
+        let lu = c_u0 * h0v + c_u1 * h1v + dv_0 * (m0v * 0.35) + dv_1 * (m1v * 0.35);
+        let lv = c_0v * h0u + c_1v * h1u + du_0 * (m0u * 0.35) + du_1 * (m1u * 0.35);
+        let bil = p00 * (h0u * h0v)
+            + p10 * (h1u * h0v)
+            + p11 * (h1u * h1v)
+            + p01 * (h0u * h1v);
 
         lu + lv - bil
     }
+}
+
+#[inline]
+fn hermite_basis(t: f32) -> (f32, f32, f32, f32) {
+    let t2 = t * t;
+    let t3 = t2 * t;
+    let h0 = 2.0 * t3 - 3.0 * t2 + 1.0;
+    let h1 = -2.0 * t3 + 3.0 * t2;
+    let m0 = t3 - 2.0 * t2 + t;
+    let m1 = t3 - t2;
+    (h0, h1, m0, m1)
 }
 
 fn get_or_add_point(cage: &mut SplineCage, p: Vec3, tol_sq: f32) -> usize {

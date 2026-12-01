@@ -314,6 +314,20 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
     {
         run_planar_split(state, PlanarSplitShape::Circle);
     }
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::Knife,
+        "Draw Split",
+        state.planar_draw_active,
+        "Freehand Face Loop Split\nClick 3+ points directly on any face in the viewport, then click Close & Split.",
+    )
+    .clicked()
+    {
+        state.planar_draw_active = !state.planar_draw_active;
+        state.planar_draw_face = None;
+        state.planar_draw_points.clear();
+    }
 }
 
 fn toggle_extrude(state: &mut AppState) {

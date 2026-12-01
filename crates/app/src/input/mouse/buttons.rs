@@ -5,6 +5,14 @@ use graph_engine::NodeData;
 
 pub fn handle_mouse_left_down(state: &mut AppState) {
     state.mouse_drag_distance = 0.0;
+    if let Some((mx, my)) = state.last_mouse_pos {
+        if crate::ui::overlays::voxel_panel::handle_voxel_viewport_click(state, mx, my) {
+            return;
+        }
+        if crate::ui::overlays::planar_draw::handle_planar_draw_click(state, mx, my) {
+            return;
+        }
+    }
     if state.push_pull_tool {
         if let Some((mx, my)) = state.last_mouse_pos {
             let ray = state.get_screen_ray(mx, my);

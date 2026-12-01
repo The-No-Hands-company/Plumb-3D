@@ -12,6 +12,7 @@ pub mod modals;
 pub mod mold_draft_overlay;
 pub mod operator_panel;
 pub mod pie_menu_overlay;
+pub mod planar_draw;
 pub mod push_pull_overlay;
 pub mod sculpt_dock;
 pub mod sculpt_facesets_overlay;
@@ -130,6 +131,7 @@ pub fn draw_overlays(state: &mut AppState) {
     sdf_studio_panel::render(state);
     voxel_panel::render(state);
     sketch_photo_panel::render(state);
+    planar_draw::render(state);
     modals::render(state);
     push_pull_overlay::render(state);
     operator_panel::render(state);

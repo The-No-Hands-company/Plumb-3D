@@ -14,6 +14,7 @@ pub fn render(state: &mut AppState) {
     }
 
     let ctx = state.egui_ctx.clone();
+    draw_csg_viewport_wireframes(state, &ctx);
     let mut open = state.show_csg_panel;
     let mut needs_eval = false;
     let mut bake_requested = false;
@@ -96,12 +97,21 @@ pub fn render(state: &mut AppState) {
             egui::ScrollArea::vertical().max_height(280.0).show(ui, |ui| {
                 let brush_count = state.csg_tree.brushes.len();
                 for (idx, brush) in state.csg_tree.brushes.iter_mut().enumerate() {
-                    egui::CollapsingHeader::new(format!("{}  [{}]", brush.name, brush.op.label()))
-                        .id_salt(("csg_brush", brush.id))
-                        .default_open(idx + 1 == brush_count)
-                        .show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                if ui.checkbox(&mut brush.enabled, "Active").changed() {
+                    let is_sel = state.csg_selected_brush == Some(brush.id);
+                    egui::CollapsingHeader::new(format!(
+                        "{}{}  [{}]",
+                        if is_sel { "* " } else { "" },
+                        brush.name,
+                        brush.op.label()
+                    ))
+                    .id_salt(("csg_brush", brush.id))
+                    .default_open(idx + 1 == brush_count)
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            if ui.selectable_label(is_sel, "Select").clicked() {
+                                state.csg_selected_brush = Some(brush.id);
+                            }
+                            if ui.checkbox(&mut brush.enabled, "Active").changed() {
                                     needs_eval = true;
                                 }
                                 if ui.selectable_label(brush.op == CsgOp::Union, "Union").clicked() {
@@ -206,4 +216,62 @@ fn ensure_csg_target_node(state: &mut AppState) -> graph_engine::NodeId {
     state.selected_node = Some(id);
     state.csg_target_node = Some(id);
     id
+}
+
+fn draw_csg_viewport_wireframes(state: &mut AppState, ctx: &egui::Context) {
+    let rect = ctx.available_rect();
+    let painter = ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Background,
+        egui::Id::new("csg_brush_wireframes"),
+    ));
+
+    for brush in state.csg_tree.brushes.iter().filter(|b| b.enabled) {
+        let is_sel = state.csg_selected_brush == Some(brush.id);
+        let base_col = match brush.op {
+            CsgOp::Union => egui::Color32::from_rgb(90, 220, 120),
+            CsgOp::Subtract => egui::Color32::from_rgb(245, 95, 95),
+            CsgOp::Intersect => egui::Color32::from_rgb(90, 200, 255),
+        };
+        let stroke = egui::Stroke::new(
+            if is_sel { 2.0_f32 } else { 1.0_f32 },
+            if is_sel { base_col } else { base_col.gamma_multiply(0.55) },
+        );
+        let he = match brush.shape {
+            CsgBrushShape::Box { half_extents } | CsgBrushShape::Wedge { half_extents } => half_extents,
+            CsgBrushShape::Cylinder { radius, height, .. } => vec3(radius, height * 0.5, radius),
+            CsgBrushShape::Sphere { radius } => core_math::Vec3::splat(radius),
+        };
+        let c = brush.center;
+        let corners = [
+            c + vec3(-he.x, -he.y, -he.z),
+            c + vec3(he.x, -he.y, -he.z),
+            c + vec3(he.x, he.y, -he.z),
+            c + vec3(-he.x, he.y, -he.z),
+            c + vec3(-he.x, -he.y, he.z),
+            c + vec3(he.x, -he.y, he.z),
+            c + vec3(he.x, he.y, he.z),
+            c + vec3(-he.x, he.y, he.z),
+        ];
+        let proj: Vec<Option<egui::Pos2>> = corners
+            .iter()
+            .map(|&p| {
+                state
+                    .camera
+                    .world_to_screen(p, rect.width(), rect.height())
+                    .map(|sp| egui::pos2(sp.x, sp.y))
+            })
+            .collect();
+        for (a, b) in [
+            (0, 1), (1, 2), (2, 3), (3, 0),
+            (4, 5), (5, 6), (6, 7), (7, 4),
+            (0, 4), (1, 5), (2, 6), (3, 7),
+        ] {
+            if let (Some(pa), Some(pb)) = (proj[a], proj[b]) {
+                painter.line_segment([pa, pb], stroke);
+            }
+        }
+        if let Some(cp) = state.camera.world_to_screen(c, rect.width(), rect.height()) {
+            painter.circle_filled(egui::pos2(cp.x, cp.y), if is_sel { 4.5 } else { 3.0 }, base_col);
+        }
+    }
 }
