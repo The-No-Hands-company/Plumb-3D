@@ -143,6 +143,19 @@ pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
     if icon_strip_button(
         ui,
         btn_w,
+        IconType::Grid,
+        "Voxels",
+        state.voxel_studio.is_open,
+        "Discrete Voxel Block Studio (MagicaVoxel / Greedy Mesh)\nPlace, erase, mirror & extrude voxel blocks.",
+    )
+    .clicked()
+    {
+        state.voxel_studio.is_open = !state.voxel_studio.is_open;
+    }
+
+    if icon_strip_button(
+        ui,
+        btn_w,
         IconType::Trash,
         "Delete",
         false,
