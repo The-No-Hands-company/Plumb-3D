@@ -51,6 +51,7 @@ pub mod sculpt_pose_overlay;
 pub mod sculpt_radial_hud;
 pub mod sculpt_stencil_overlay;
 pub mod sculpt_tiles;
+pub mod sdf_studio_panel;
 pub mod selection_overlay;
 pub mod sheet_metal_overlay;
 pub mod sketch_overlay;
@@ -124,6 +125,7 @@ pub fn draw_overlays(state: &mut AppState) {
     }
     tools::render(state);
     csg_panel::render(state);
+    sdf_studio_panel::render(state);
     modals::render(state);
     push_pull_overlay::render(state);
     operator_panel::render(state);

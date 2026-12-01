@@ -130,6 +130,19 @@ pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
     if icon_strip_button(
         ui,
         btn_w,
+        IconType::Merge,
+        "SDF Blobs",
+        state.sdf_studio.is_open,
+        "Direct Interactive SDF Modeling (MagicaCSG / Womp)\nSmoothly blend implicit spheres, boxes, tori & cuts.",
+    )
+    .clicked()
+    {
+        state.sdf_studio.is_open = !state.sdf_studio.is_open;
+    }
+
+    if icon_strip_button(
+        ui,
+        btn_w,
         IconType::Trash,
         "Delete",
         false,
