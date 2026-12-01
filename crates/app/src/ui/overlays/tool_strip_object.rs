@@ -156,6 +156,19 @@ pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
     if icon_strip_button(
         ui,
         btn_w,
+        IconType::Knife,
+        "Teddy/Photo",
+        state.sketch_photo.is_open,
+        "Sketch-Based 3D Inflation (Teddy) & Photo-Match Camera Solver (fSpy)",
+    )
+    .clicked()
+    {
+        state.sketch_photo.is_open = !state.sketch_photo.is_open;
+    }
+
+    if icon_strip_button(
+        ui,
+        btn_w,
         IconType::Trash,
         "Delete",
         false,

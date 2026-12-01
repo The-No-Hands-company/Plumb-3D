@@ -55,6 +55,7 @@ pub mod sdf_studio_panel;
 pub mod selection_overlay;
 pub mod sheet_metal_overlay;
 pub mod sketch_overlay;
+pub mod sketch_photo_panel;
 pub mod tool_strip;
 pub mod tool_strip_edit;
 pub mod tool_strip_object;
@@ -128,6 +129,7 @@ pub fn draw_overlays(state: &mut AppState) {
     csg_panel::render(state);
     sdf_studio_panel::render(state);
     voxel_panel::render(state);
+    sketch_photo_panel::render(state);
     modals::render(state);
     push_pull_overlay::render(state);
     operator_panel::render(state);

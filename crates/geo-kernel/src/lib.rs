@@ -22,6 +22,8 @@ pub mod cage_deform;
 pub mod csg_brush;
 pub mod spline_cage;
 pub mod voxel_grid;
+pub mod teddy_inflate;
+pub mod photo_match;
 pub mod decimate;
 pub mod design_table;
 pub mod diagnostics;
@@ -185,6 +187,8 @@ pub use corner_table::{CornerBrushType, CornerSculptBrush, CornerTable};
 pub use csg_brush::{CsgBrush, CsgBrushShape, CsgBrushTree, CsgOp};
 pub use spline_cage::{SplineCage, SplineEdge, SplineLoop};
 pub use voxel_grid::VoxelGrid;
+pub use teddy_inflate::inflate_2d_silhouette;
+pub use photo_match::{intersect_lines_2d, solve_two_vanishing_point_camera, PhotoMatchResult};
 pub use decimate::{decimate_mesh, DecimateModifier, SymmQuadric};
 pub use design_table::{
     BinaryOp, DesignConfiguration, DesignTable, Expr, ExpressionError, Lexer, LexerError, Parser,
