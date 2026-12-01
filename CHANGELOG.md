@@ -4,6 +4,17 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.31.0] - 2026-12-01 - Generation 2: "Panel Loops, Polypaint Curvature Baker & Mirror & Weld"
+### Added
+- **Polygroup Panel Loops Extruder (`crates/geo-kernel/src/panel_loops.rs`)**:
+  - Added `Mesh::apply_panel_loops` to inset and extrude faces grouped by `material_id` polygroup, generating beveled panel caps and recessed seam quads.
+- **Polypaint Curvature & Cavity Color Baker (`crates/geo-kernel/src/polypaint_generators.rs`)**:
+  - Added `Mesh::bake_polypaint_from_curvature` to evaluate 1-ring discrete curvature/cavity energy and bake a 3-stop gradient (Cavity -> Base -> Ridge) into vertex `color` RGBA while respecting `sculpt_mask`.
+- **Mirror & Weld Across Symmetry Plane (`crates/geo-kernel/src/mirror_weld.rs`)**:
+  - Added `Mesh::mirror_and_weld` to bisect a mesh along `X`, `Y`, or `Z`, mirror the kept side with reversed face winding, and snap/weld seam vertices within `weld_tolerance`.
+- **Panel Loops / Curvature Paint / Mirror & Weld HUD (`crates/app/src/ui/overlays/sculpt_panel_paint_hud.rs`)**:
+  - Added floating HUD accessible from the Sculpt Radial HUD (`⬡ Panels/Paint`) with 1-click controls for `Extrude Panel Loops`, `Bake Cavity/Ridge Paint`, and `Mirror & Weld`.
+
 ## [2.30.0] - 2026-12-01 - Generation 2: "Shell Solidify, Non-Linear Deformers & Shrinkwrap Conform"
 ### Added
 - **Shell / Solidify Thickness Generator (`crates/geo-kernel/src/mesh_solidify.rs`)**:

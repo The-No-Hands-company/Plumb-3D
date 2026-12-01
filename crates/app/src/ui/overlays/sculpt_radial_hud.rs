@@ -1044,6 +1044,32 @@ pub fn render(state: &mut AppState) {
                                 state.sculpt_solidify_deform_hud_active = !sol_active;
                                 state.window.request_redraw();
                             }
+
+                            // Panel Loops / Curvature Paint / Mirror & Weld HUD Toggle (v2.31.0)
+                            let pp_active = state.sculpt_panel_paint_hud_active;
+                            let pp_btn = egui::Button::new(
+                                egui::RichText::new(if pp_active {
+                                    "⬡ Panels/Paint: ON"
+                                } else {
+                                    "⬡ Panels/Paint: OFF"
+                                })
+                                .size(10.0)
+                                .color(if pp_active {
+                                    egui::Color32::from_rgb(100, 220, 160)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(130.0, 20.0));
+                            if ui
+                                .add(pp_btn)
+                                .on_hover_text("Toggle Panel Loops / Curvature Polypaint / Mirror & Weld HUD")
+                                .clicked()
+                            {
+                                state.sculpt_panel_paint_hud_active = !pp_active;
+                                state.window.request_redraw();
+                            }
                         });
                     });
                 });

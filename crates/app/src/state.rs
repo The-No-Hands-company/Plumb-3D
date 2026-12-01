@@ -384,6 +384,14 @@ pub struct AppState {
     pub shrinkwrap_strength: f32,
     pub shrinkwrap_offset: f32,
 
+    // v2.31.0 — Panel Loops, Polypaint Curvature Baker, Mirror & Weld
+    pub sculpt_panel_paint_hud_active: bool,
+    pub panel_loop_thickness: f32,
+    pub panel_loop_bevel_inset: f32,
+    pub polypaint_curv_contrast: f32,
+    pub mirror_weld_axis_idx: usize,
+    pub mirror_weld_keep_pos: bool,
+
     // v2.22.0 — Stroke Path + Gradient Mask + Pivot HUD
     pub sculpt_stroke_hud_active: bool,
     pub stroke_path_spacing: f32,
@@ -1091,6 +1099,12 @@ impl AppState {
             nonlinear_deform_amount: 45.0,
             shrinkwrap_strength: 1.0,
             shrinkwrap_offset: 0.0,
+            sculpt_panel_paint_hud_active: false,
+            panel_loop_thickness: 0.08,
+            panel_loop_bevel_inset: 0.12,
+            polypaint_curv_contrast: 2.5,
+            mirror_weld_axis_idx: 0,
+            mirror_weld_keep_pos: true,
             sculpt_stroke_hud_active: false,
             stroke_path_spacing: 0.1,
             stroke_path_warp: true,
