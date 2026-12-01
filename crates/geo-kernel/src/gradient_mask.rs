@@ -94,7 +94,7 @@ impl Mesh {
             let proj = (v.position - s.start).dot(dir) / len_sq;
             let raw = proj.clamp(0.0, 1.0);
             let val = if s.invert { 1.0 - raw } else { raw };
-            v.sculpt_mask = blend(v.sculpt_mask, val, s.blend);
+            v.sculpt_mask = blend_mask(v.sculpt_mask, val, s.blend);
         }
     }
 
@@ -107,7 +107,7 @@ impl Mesh {
             let dist = (v.position - s.center).length();
             let raw = (1.0 - (dist / r).powf(s.exponent)).clamp(0.0, 1.0);
             let val = if s.invert { 1.0 - raw } else { raw };
-            v.sculpt_mask = blend(v.sculpt_mask, val, s.blend);
+            v.sculpt_mask = blend_mask(v.sculpt_mask, val, s.blend);
         }
     }
 
@@ -124,7 +124,7 @@ impl Mesh {
             let h = v.position.dot(ax);
             let raw = ((h - s.height_min) / range).clamp(0.0, 1.0);
             let val = if s.invert { 1.0 - raw } else { raw };
-            v.sculpt_mask = blend(v.sculpt_mask, val, s.blend);
+            v.sculpt_mask = blend_mask(v.sculpt_mask, val, s.blend);
         }
     }
 
@@ -145,7 +145,7 @@ impl Mesh {
             let dot = n.dot(vd).clamp(-1.0, 1.0);
             let raw = ((dot - cos_outer) / range).clamp(0.0, 1.0);
             let val = if s.invert { 1.0 - raw } else { raw };
-            v.sculpt_mask = blend(v.sculpt_mask, val, s.blend);
+            v.sculpt_mask = blend_mask(v.sculpt_mask, val, s.blend);
         }
     }
 
@@ -176,7 +176,7 @@ impl Mesh {
 
         for (vk, curv) in curvatures {
             let Some(v) = self.vertices.get_mut(vk) else { continue };
-            v.sculpt_mask = blend(v.sculpt_mask, (curv * strength).clamp(0.0, 1.0), blend_mode);
+            v.sculpt_mask = blend_mask(v.sculpt_mask, (curv * strength).clamp(0.0, 1.0), blend_mode);
         }
     }
 
@@ -190,7 +190,7 @@ impl Mesh {
 
 // ─── Internal ─────────────────────────────────────────────────────────────────
 
-fn blend(existing: f32, new_val: f32, mode: MaskBlend) -> f32 {
+pub fn blend_mask(existing: f32, new_val: f32, mode: MaskBlend) -> f32 {
     match mode {
         MaskBlend::Replace  => new_val,
         MaskBlend::Add      => (existing + new_val).clamp(0.0, 1.0),

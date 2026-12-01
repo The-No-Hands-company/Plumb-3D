@@ -799,6 +799,31 @@ pub fn render(state: &mut AppState) {
                                 state.window.request_redraw();
                             }
 
+                            // Stencil Mask + UV Seam + Polypaint Projection HUD Toggle
+                            let stencil_active = state.sculpt_stencil_hud_active;
+                            let stencil_btn = egui::Button::new(
+                                egui::RichText::new(if stencil_active {
+                                    "◧ Stencil: ON"
+                                } else {
+                                    "◧ Stencil: OFF"
+                                })
+                                .size(10.0)
+                                .color(if stencil_active {
+                                    egui::Color32::from_rgb(50, 200, 255)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .min_size(egui::vec2(130.0, 20.0));
+                            if ui
+                                .add(stencil_btn)
+                                .on_hover_text("Toggle Stencil Mask / UV Seam / Polypaint Projection HUD")
+                                .clicked()
+                            {
+                                state.sculpt_stencil_hud_active = !stencil_active;
+                                state.window.request_redraw();
+                            }
+
                             // Perf & LOD HUD Toggle
                             let perf_active = state.sculpt_perf_hud_active;
                             let perf_btn = egui::Button::new(

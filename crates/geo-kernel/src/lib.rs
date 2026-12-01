@@ -93,12 +93,15 @@ pub mod symmetrize;
 pub mod sculpt_layer_ops;
 pub mod stroke_jitter;
 pub mod stroke_path;
+pub mod stencil_mask;
+pub mod polypaint_projection;
 pub mod spatial_hash;
 pub mod surface_dynamics;
 pub mod topo_smooth;
 pub mod triangles_to_quads;
 pub mod trim_brush;
 pub mod uv_island_mask;
+pub mod uv_seam_tools;
 pub mod voxel_remesh;
 pub mod sculpt;
 pub mod sculpt_advanced;
@@ -238,11 +241,13 @@ pub use radial_edge::{
 pub use raycast::RaycastHit;
 pub use brush_curve::BrushCurve;
 pub use gradient_mask::{
-    HeightGradientSettings, LinearGradientSettings, MaskBlend, RadialGradientSettings,
-    ViewAngleMaskSettings,
+    blend_mask, HeightGradientSettings, LinearGradientSettings, MaskBlend,
+    RadialGradientSettings, ViewAngleMaskSettings,
 };
 pub use pivot_ops::{PivotMode, PivotReport};
 pub use stroke_path::{PathSample, StrokePath};
+pub use stencil_mask::{StencilImage, StencilProjection, StencilSettings};
+pub use polypaint_projection::{PaintProjection, PolyPaintProjectionSettings, ProjectionImage};
 pub use brush_dynamics::{
     AccumulateMode, BrushDynamics, BrushJitter, BrushSpacing, StrokeFade, VelocityDynamics,
 };

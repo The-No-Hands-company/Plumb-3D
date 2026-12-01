@@ -22,6 +22,7 @@ pub mod sculpt_polish_hud;
 pub mod sculpt_presets_hud;
 pub mod sculpt_bake_hud;
 pub mod sculpt_stroke_hud;
+pub mod sculpt_stencil_hud;
 pub mod sculpt_extract_hud;
 pub mod sculpt_retopo_hud;
 pub mod sculpt_perf_hud;
@@ -80,6 +81,7 @@ pub fn draw_overlays(state: &mut AppState) {
         sculpt_presets_hud::render(state);
         sculpt_bake_hud::render(state);
         sculpt_stroke_hud::render(state);
+        sculpt_stencil_hud::render(state);
         sculpt_extract_hud::render(state);
         sculpt_retopo_hud::render(state);
         sculpt_perf_hud::render(state);

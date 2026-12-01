@@ -292,6 +292,17 @@ pub struct AppState {
     pub project_search_radius: f32,
     pub project_strength: f32,
 
+    // v2.23.0 — Stencil Mask + UV Seam Tools + Polypaint Projection HUD
+    pub sculpt_stencil_hud_active: bool,
+    pub stencil_projection_idx: usize,
+    pub stencil_blend_idx: usize,
+    pub stencil_strength: f32,
+    pub stencil_invert: bool,
+    pub uv_seam_angle: f32,
+    pub paint_proj_idx: usize,
+    pub paint_proj_strength: f32,
+    pub paint_proj_mask_threshold: f32,
+
     // v2.22.0 — Stroke Path + Gradient Mask + Pivot HUD
     pub sculpt_stroke_hud_active: bool,
     pub stroke_path_spacing: f32,
@@ -923,6 +934,15 @@ impl AppState {
             uv_mask_v1: 1.0,
             uv_mask_strength: 1.0,
             sculpt_bake_hud_active: false,
+            sculpt_stencil_hud_active: false,
+            stencil_projection_idx: 0,
+            stencil_blend_idx: 0,
+            stencil_strength: 1.0,
+            stencil_invert: false,
+            uv_seam_angle: 60.0,
+            paint_proj_idx: 0,
+            paint_proj_strength: 1.0,
+            paint_proj_mask_threshold: 1.0,
             sculpt_stroke_hud_active: false,
             stroke_path_spacing: 0.1,
             stroke_path_warp: true,
