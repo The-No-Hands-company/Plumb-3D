@@ -4,6 +4,17 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.33.0] - 2026-12-01 - Generation 2: "UV Laplacian Relax, Attribute Transfer & Flat Hard-Surface Subdivide"
+### Added
+- **UV-Space Laplacian Relax & Pin-Border Smooth (`crates/geo-kernel/src/uv_smooth.rs`)**:
+  - Added `Mesh::smooth_uv_coordinates` to relax 2D `Vertex::uv` coordinates across 1-ring neighborhoods while pinning open UV borders/seams and respecting `sculpt_mask`.
+- **Polypaint & Sculpt Mask Attribute Transfer (`crates/geo-kernel/src/attribute_transfer.rs`)**:
+  - Added `Mesh::transfer_attributes_from` to transfer vertex `color` (Polypaint RGBA), `sculpt_mask`, and/or UVs from a source mesh onto a retopologized target mesh.
+- **Sharp-Silhouette Flat Subdivide (`crates/geo-kernel/src/edge_subdivide.rs`)**:
+  - Added `Mesh::flat_subdivide_once` to subdivide polygon meshes into quads without Catmull-Clark smoothing, preserving hard-surface silhouettes, UVs, masks, and polypaint colors.
+- **UV Relax / Transfer / Flat Subdiv HUD (`crates/app/src/ui/overlays/sculpt_uv_transfer_hud.rs`)**:
+  - Added floating HUD accessible from the Sculpt Radial HUD (`⬡ UV/Transfer`) with 1-click controls for `Relax UV Coordinates`, `Transfer From Prev Node`, and `Flat Subdivide Once`.
+
 ## [2.32.0] - 2026-12-01 - Generation 2: "Mesh Poke, Mask Blur/Sharpen/Grow & Wall Thickness Diagnostics"
 ### Added
 - **Mesh Poke & Star-Split (`crates/geo-kernel/src/mesh_poke.rs`)**:

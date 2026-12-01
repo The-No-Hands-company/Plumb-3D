@@ -1096,6 +1096,32 @@ pub fn render(state: &mut AppState) {
                                 state.sculpt_poke_mask_hud_active = !pm_active;
                                 state.window.request_redraw();
                             }
+
+                            // UV Relax / Attribute Transfer / Flat Subdiv HUD Toggle (v2.33.0)
+                            let uv_active = state.sculpt_uv_transfer_hud_active;
+                            let uv_btn = egui::Button::new(
+                                egui::RichText::new(if uv_active {
+                                    "⬡ UV/Transfer: ON"
+                                } else {
+                                    "⬡ UV/Transfer: OFF"
+                                })
+                                .size(10.0)
+                                .color(if uv_active {
+                                    egui::Color32::from_rgb(120, 175, 255)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(130.0, 20.0));
+                            if ui
+                                .add(uv_btn)
+                                .on_hover_text("Toggle UV Relax / Attribute Transfer / Flat Subdivide HUD")
+                                .clicked()
+                            {
+                                state.sculpt_uv_transfer_hud_active = !uv_active;
+                                state.window.request_redraw();
+                            }
                         });
                     });
                 });

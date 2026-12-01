@@ -399,6 +399,14 @@ pub struct AppState {
     pub mask_filter_strength: f32,
     pub wall_min_threshold: f32,
 
+    // v2.33.0 — UV Smooth, Attribute Transfer, Flat Hard-Surface Subdivide
+    pub sculpt_uv_transfer_hud_active: bool,
+    pub uv_smooth_iters: usize,
+    pub uv_smooth_strength: f32,
+    pub uv_smooth_pin_borders: bool,
+    pub transfer_polypaint: bool,
+    pub transfer_mask: bool,
+
     // v2.22.0 — Stroke Path + Gradient Mask + Pivot HUD
     pub sculpt_stroke_hud_active: bool,
     pub stroke_path_spacing: f32,
@@ -1117,6 +1125,12 @@ impl AppState {
             mask_filter_iters: 2,
             mask_filter_strength: 0.65,
             wall_min_threshold: 0.25,
+            sculpt_uv_transfer_hud_active: false,
+            uv_smooth_iters: 4,
+            uv_smooth_strength: 0.5,
+            uv_smooth_pin_borders: true,
+            transfer_polypaint: true,
+            transfer_mask: true,
             sculpt_stroke_hud_active: false,
             stroke_path_spacing: 0.1,
             stroke_path_warp: true,
