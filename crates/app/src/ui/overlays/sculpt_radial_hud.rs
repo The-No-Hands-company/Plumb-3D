@@ -822,6 +822,29 @@ pub fn render(state: &mut AppState) {
                                 state.sculpt_fiber_hud_active = !fiber_active;
                             }
 
+                            // Cage Deform + Mesh Decal + Edge Flow HUD Toggle
+                            let cage_active = state.sculpt_cage_hud_active;
+                            let cage_btn = egui::Button::new(
+                                egui::RichText::new(if cage_active {
+                                    "◈ Cage: ON"
+                                } else {
+                                    "◈ Cage: OFF"
+                                })
+                                .size(10.0)
+                                .color(if cage_active {
+                                    egui::Color32::from_rgb(80, 220, 100)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .min_size(egui::vec2(130.0, 20.0));
+                            if ui.add(cage_btn)
+                                .on_hover_text("Cage Deform / Mesh Decal / Edge Flow")
+                                .clicked()
+                            {
+                                state.sculpt_cage_hud_active = !cage_active;
+                            }
+
                             // Mesh Warp + UV Atlas + PSD HUD Toggle
                             let warp_active = state.sculpt_warp_hud_active;
                             let warp_btn = egui::Button::new(

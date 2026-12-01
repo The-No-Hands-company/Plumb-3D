@@ -345,6 +345,15 @@ pub struct AppState {
     pub psd_radius_deg: f32,
     pub psd_drive_pose_count: usize,
 
+    // v2.27.0 — Cage Deform, Mesh Decal, Edge Flow
+    pub sculpt_cage_hud_active: bool,
+    pub cage_deform_strength: f32,
+    pub decal_scale: f32,
+    pub decal_depth: f32,
+    pub decal_segments: u32,
+    pub edge_flow_strength: f32,
+    pub edge_flow_relax_iters: u32,
+
     // v2.22.0 — Stroke Path + Gradient Mask + Pivot HUD
     pub sculpt_stroke_hud_active: bool,
     pub stroke_path_spacing: f32,
@@ -1021,6 +1030,13 @@ impl AppState {
             psd_strength: 1.0,
             psd_radius_deg: 30.0,
             psd_drive_pose_count: 0,
+            sculpt_cage_hud_active: false,
+            cage_deform_strength: 1.0,
+            decal_scale: 0.2,
+            decal_depth: 0.002,
+            decal_segments: 8,
+            edge_flow_strength: 1.0,
+            edge_flow_relax_iters: 3,
             sculpt_stroke_hud_active: false,
             stroke_path_spacing: 0.1,
             stroke_path_warp: true,
