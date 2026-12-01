@@ -822,6 +822,29 @@ pub fn render(state: &mut AppState) {
                                 state.sculpt_fiber_hud_active = !fiber_active;
                             }
 
+                            // Mesh Warp + UV Atlas + PSD HUD Toggle
+                            let warp_active = state.sculpt_warp_hud_active;
+                            let warp_btn = egui::Button::new(
+                                egui::RichText::new(if warp_active {
+                                    "⌁ Warp: ON"
+                                } else {
+                                    "⌁ Warp: OFF"
+                                })
+                                .size(10.0)
+                                .color(if warp_active {
+                                    egui::Color32::from_rgb(50, 190, 255)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .min_size(egui::vec2(130.0, 20.0));
+                            if ui.add(warp_btn)
+                                .on_hover_text("Mesh Warp / UV Atlas / Pose Space Deform")
+                                .clicked()
+                            {
+                                state.sculpt_warp_hud_active = !warp_active;
+                            }
+
                             // Turntable + Path Deform + IMM Library HUD Toggle
                             let imm_active = state.sculpt_imm_hud_active;
                             let imm_btn = egui::Button::new(
