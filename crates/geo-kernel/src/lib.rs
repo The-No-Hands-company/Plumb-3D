@@ -73,8 +73,11 @@ pub mod mesh_repair;
 pub mod mesh_simplify;
 pub mod mesh_weld;
 pub mod polypaint_tools;
+pub mod insert_mesh;
+pub mod mask_extract;
 pub mod morph_target;
 pub mod noise_displace;
+pub mod noise_maker;
 pub mod polypaint;
 pub mod pose_brush;
 pub mod sculpt_history;
@@ -228,8 +231,10 @@ pub use raycast::RaycastHit;
 pub use brush_dynamics::{
     AccumulateMode, BrushDynamics, BrushJitter, BrushSpacing, StrokeFade, VelocityDynamics,
 };
+pub use insert_mesh::InsertMeshSettings;
 pub use morph_target::{SculptMorphTarget, SculptMorphTargetStack};
 pub use noise_displace::{NoiseDisplaceSettings, NoiseType};
+pub use noise_maker::{NoiseMakerSettings, NoiseMakerType};
 pub use polypaint::{PolyPaintMode, PolyPaintSettings};
 pub use pose_brush::{FfdCage, PoseBrush};
 pub use sculpt_history::SculptHistory;

@@ -724,6 +724,31 @@ pub fn render(state: &mut AppState) {
                                 state.window.request_redraw();
                             }
 
+                            // Extract / Noise / Insert Mesh HUD Toggle
+                            let extract_active = state.sculpt_extract_hud_active;
+                            let extract_btn = egui::Button::new(
+                                egui::RichText::new(if extract_active {
+                                    "⚗ Extract: ON"
+                                } else {
+                                    "⚗ Extract: OFF"
+                                })
+                                .size(10.0)
+                                .color(if extract_active {
+                                    egui::Color32::from_rgb(80, 200, 160)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .min_size(egui::vec2(130.0, 20.0));
+                            if ui
+                                .add(extract_btn)
+                                .on_hover_text("Toggle Mask Extract / Noise Maker / Insert Mesh HUD")
+                                .clicked()
+                            {
+                                state.sculpt_extract_hud_active = !extract_active;
+                                state.window.request_redraw();
+                            }
+
                             // Perf & LOD HUD Toggle
                             let perf_active = state.sculpt_perf_hud_active;
                             let perf_btn = egui::Button::new(
