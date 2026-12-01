@@ -292,6 +292,16 @@ pub struct AppState {
     pub project_search_radius: f32,
     pub project_strength: f32,
 
+    // v2.22.0 — Stroke Path + Gradient Mask + Pivot HUD
+    pub sculpt_stroke_hud_active: bool,
+    pub stroke_path_spacing: f32,
+    pub stroke_path_warp: bool,
+    pub gradient_blend_idx: usize,
+    pub gradient_invert: bool,
+    pub gradient_radius: f32,
+    pub gradient_exponent: f32,
+    pub pivot_mode_idx: usize,
+
     // v2.21.0 — Bake HUD (DynaMesh + Brush Curve + Texture Bake)
     pub dynamesher_resolution: u32,
     pub dynamesher_strength: f32,
@@ -913,6 +923,14 @@ impl AppState {
             uv_mask_v1: 1.0,
             uv_mask_strength: 1.0,
             sculpt_bake_hud_active: false,
+            sculpt_stroke_hud_active: false,
+            stroke_path_spacing: 0.1,
+            stroke_path_warp: true,
+            gradient_blend_idx: 0,
+            gradient_invert: false,
+            gradient_radius: 1.0,
+            gradient_exponent: 1.0,
+            pivot_mode_idx: 0,
             dynamesher_resolution: 128,
             dynamesher_strength: 0.8,
             brush_curve_preset_idx: 0,

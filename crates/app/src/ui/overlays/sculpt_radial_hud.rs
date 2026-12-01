@@ -774,6 +774,31 @@ pub fn render(state: &mut AppState) {
                                 state.window.request_redraw();
                             }
 
+                            // Stroke Path + Gradient Mask + Pivot HUD Toggle
+                            let stroke_active = state.sculpt_stroke_hud_active;
+                            let stroke_btn = egui::Button::new(
+                                egui::RichText::new(if stroke_active {
+                                    "〜 Stroke: ON"
+                                } else {
+                                    "〜 Stroke: OFF"
+                                })
+                                .size(10.0)
+                                .color(if stroke_active {
+                                    egui::Color32::from_rgb(200, 100, 255)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .min_size(egui::vec2(130.0, 20.0));
+                            if ui
+                                .add(stroke_btn)
+                                .on_hover_text("Toggle Stroke Path / Gradient Mask / Pivot HUD")
+                                .clicked()
+                            {
+                                state.sculpt_stroke_hud_active = !stroke_active;
+                                state.window.request_redraw();
+                            }
+
                             // Perf & LOD HUD Toggle
                             let perf_active = state.sculpt_perf_hud_active;
                             let perf_btn = egui::Button::new(

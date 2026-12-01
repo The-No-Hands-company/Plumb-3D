@@ -27,6 +27,7 @@ pub mod face_sets;
 pub mod fea;
 pub mod fluid_sph;
 pub mod gaussian_splat;
+pub mod gradient_mask;
 pub mod generative;
 pub mod groom;
 pub mod half_face;
@@ -42,6 +43,7 @@ pub mod mold;
 pub mod multires;
 pub mod openvdb;
 pub mod operators;
+pub mod pivot_ops;
 pub mod plugin;
 pub mod primitives;
 pub mod quadriflow;
@@ -90,6 +92,7 @@ pub mod stroke_mirror;
 pub mod symmetrize;
 pub mod sculpt_layer_ops;
 pub mod stroke_jitter;
+pub mod stroke_path;
 pub mod spatial_hash;
 pub mod surface_dynamics;
 pub mod topo_smooth;
@@ -234,6 +237,12 @@ pub use radial_edge::{
 };
 pub use raycast::RaycastHit;
 pub use brush_curve::BrushCurve;
+pub use gradient_mask::{
+    HeightGradientSettings, LinearGradientSettings, MaskBlend, RadialGradientSettings,
+    ViewAngleMaskSettings,
+};
+pub use pivot_ops::{PivotMode, PivotReport};
+pub use stroke_path::{PathSample, StrokePath};
 pub use brush_dynamics::{
     AccumulateMode, BrushDynamics, BrushJitter, BrushSpacing, StrokeFade, VelocityDynamics,
 };
