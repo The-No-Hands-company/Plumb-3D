@@ -7,6 +7,7 @@ use graph_engine::NodeData;
 use crate::commands::DuplicateNodeCommand;
 use crate::state::AppState;
 use crate::types::{InteractionMode, SketchTool};
+use crate::ui::icons::{icon_strip_button, IconType};
 
 /// Renders Object-Mode quick actions (Duplicate, Delete, Ground Y=0, Mirror, Boolean).
 pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32) {
@@ -21,10 +22,15 @@ pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
             .color(egui::Color32::from_rgb(150, 165, 185)),
     );
 
-    if ui
-        .add_sized([btn_w, 20.0], egui::Button::new("Duplicate"))
-        .on_hover_text("Duplicate Object (Shift+D)\nCreate an editable copy next to the selected object.")
-        .clicked()
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::Duplicate,
+        "Duplicate",
+        false,
+        "Duplicate Object (Shift+D)\nCreate an editable copy next to the selected object.",
+    )
+    .clicked()
     {
         let cmd = Box::new(DuplicateNodeCommand::new(sel_id, vec3(0.5, 0.0, 0.0)));
         if state.history.execute(cmd, &mut state.scene).is_ok() {
@@ -33,18 +39,28 @@ pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
         }
     }
 
-    if ui
-        .add_sized([btn_w, 20.0], egui::Button::new("Ground Y=0"))
-        .on_hover_text("Drop to Ground\nMove selected object so its bottom sits cleanly on Y = 0.")
-        .clicked()
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::DropGround,
+        "Ground Y=0",
+        false,
+        "Drop to Ground\nMove selected object so its bottom sits cleanly on Y = 0.",
+    )
+    .clicked()
     {
         drop_selected_to_ground(state, sel_id);
     }
 
-    if ui
-        .add_sized([btn_w, 20.0], egui::Button::new("Mirror X"))
-        .on_hover_text("Mirror Across X\nAdd a live symmetric Mirror modifier on the X axis.")
-        .clicked()
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::Symmetrize,
+        "Mirror X",
+        false,
+        "Mirror Across X\nAdd a live symmetric Mirror modifier on the X axis.",
+    )
+    .clicked()
     {
         if let Some(node) = state.scene.nodes.get_mut(sel_id) {
             if let NodeData::Mesh { modifier_stack, .. } = &mut node.data {
@@ -98,15 +114,15 @@ pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
     .response
     .on_hover_text("Boolean Combine / Cut\nSelect object A, Shift+Click (or select) object B, then pick Union / Subtract / Intersect.");
 
-    if ui
-        .add_sized(
-            [btn_w, 20.0],
-            egui::Button::new(
-                egui::RichText::new("Delete").color(egui::Color32::from_rgb(235, 120, 120)),
-            ),
-        )
-        .on_hover_text("Delete Selected Object")
-        .clicked()
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::Trash,
+        "Delete",
+        false,
+        "Delete Selected Object",
+    )
+    .clicked()
     {
         state.scene.remove_node(sel_id);
         state.selected_node = None;

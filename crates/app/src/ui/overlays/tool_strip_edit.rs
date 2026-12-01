@@ -10,6 +10,7 @@ use crate::commands::{
 use crate::state::AppState;
 use crate::types::{InteractionMode, SubElementLevel};
 use crate::ui::actions::spawning::spawn_primitive_node;
+use crate::ui::icons::{icon_strip_button, IconType};
 
 /// Renders a "+ Add" popup button directly in the Left Tool Strip so beginners
 /// can spawn starter shapes without hunting through the top menu bar.
@@ -135,46 +136,54 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
             .color(egui::Color32::from_rgb(226, 179, 87)),
     );
 
-    if ui
-        .add_sized(
-            [btn_w, 22.0],
-            egui::SelectableLabel::new(state.extrude_modal_active, "Extrude"),
-        )
-        .on_hover_text("Extrude (E)\nPull selected face(s) outward or inward to add depth or arms (like a cross).")
-        .clicked()
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::Extrude,
+        "Extrude",
+        state.extrude_modal_active,
+        "Extrude (E)\nPull selected face(s) outward or inward to add depth or arms (like a cross).",
+    )
+    .clicked()
     {
         toggle_extrude(state);
     }
 
-    if ui
-        .add_sized(
-            [btn_w, 22.0],
-            egui::SelectableLabel::new(state.inset_modal_active, "Inset"),
-        )
-        .on_hover_text("Inset (I)\nCreate a smaller inner frame inside a selected face.")
-        .clicked()
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::Inset,
+        "Inset",
+        state.inset_modal_active,
+        "Inset (I)\nCreate a smaller inner frame inside a selected face.",
+    )
+    .clicked()
     {
         toggle_inset(state);
     }
 
-    if ui
-        .add_sized(
-            [btn_w, 22.0],
-            egui::SelectableLabel::new(state.bevel_modal_active, "Bevel"),
-        )
-        .on_hover_text("Bevel (Ctrl+B)\nRound or chamfer sharp edges and corners (scroll wheel adds smoothness).")
-        .clicked()
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::Bevel,
+        "Bevel",
+        state.bevel_modal_active,
+        "Bevel (Ctrl+B)\nRound or chamfer sharp edges and corners (scroll wheel adds smoothness).",
+    )
+    .clicked()
     {
         toggle_bevel(state);
     }
 
-    if ui
-        .add_sized(
-            [btn_w, 22.0],
-            egui::SelectableLabel::new(state.loop_cut_active, "Loop Cut"),
-        )
-        .on_hover_text("Loop Cut (Ctrl+R)\nSlice a clean ring around a box so you can extrude new parts.")
-        .clicked()
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::LoopCut,
+        "Loop Cut",
+        state.loop_cut_active,
+        "Loop Cut (Ctrl+R)\nSlice a clean ring around a box so you can extrude new parts.",
+    )
+    .clicked()
     {
         state.loop_cut_active = !state.loop_cut_active;
         state.loop_cut_sliding = false;
@@ -183,13 +192,15 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
         state.loop_cut_hovered_edge = state.selected_edges.iter().copied().next();
     }
 
-    if ui
-        .add_sized(
-            [btn_w, 22.0],
-            egui::SelectableLabel::new(state.knife_active, "Knife"),
-        )
-        .on_hover_text("Knife Cut (K)\nClick points across edges/faces to draw a custom cut, then press Enter.")
-        .clicked()
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::Knife,
+        "Knife",
+        state.knife_active,
+        "Knife Cut (K)\nClick points across edges/faces to draw a custom cut, then press Enter.",
+    )
+    .clicked()
     {
         state.knife_active = !state.knife_active;
         if !state.knife_active {
@@ -206,45 +217,75 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
             .color(egui::Color32::from_rgb(150, 165, 185)),
     );
 
-    if ui
-        .add_sized([btn_w, 20.0], egui::Button::new("Bridge"))
-        .on_hover_text("Bridge Edge Loops\nConnect two selected edge loops or edges with new quad faces.")
-        .clicked()
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::Bridge,
+        "Bridge",
+        false,
+        "Bridge Edge Loops\nConnect two selected edge loops or edges with new quad faces.",
+    )
+    .clicked()
     {
         run_bridge_edges(state);
     }
-    if ui
-        .add_sized([btn_w, 20.0], egui::Button::new("Merge (M)"))
-        .on_hover_text("Merge Vertices at Center (M)\nWeld selected vertices into a single point.")
-        .clicked()
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::Merge,
+        "Merge (M)",
+        false,
+        "Merge Vertices at Center (M)\nWeld selected vertices into a single point.",
+    )
+    .clicked()
     {
         run_merge_verts(state);
     }
-    if ui
-        .add_sized([btn_w, 20.0], egui::Button::new("Dissolve"))
-        .on_hover_text("Dissolve Selected Faces/Edges (X)\nCleanly remove faces or edges without leaving a hole.")
-        .clicked()
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::Dissolve,
+        "Dissolve",
+        false,
+        "Dissolve Selected Faces/Edges (X)\nCleanly remove faces or edges without leaving a hole.",
+    )
+    .clicked()
     {
         run_dissolve(state);
     }
-    if ui
-        .add_sized([btn_w, 20.0], egui::Button::new("Flip Norm"))
-        .on_hover_text("Flip Normals (Alt+N)\nReverse face orientation if lighting looks inside-out.")
-        .clicked()
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::Flip,
+        "Flip Norm",
+        false,
+        "Flip Normals (Alt+N)\nReverse face orientation if lighting looks inside-out.",
+    )
+    .clicked()
     {
         run_flip_normals(state);
     }
-    if ui
-        .add_sized([btn_w, 20.0], egui::Button::new("Separate"))
-        .on_hover_text("Separate Faces (P)\nSplit selected faces into their own object.")
-        .clicked()
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::Separate,
+        "Separate",
+        false,
+        "Separate Faces (P)\nSplit selected faces into their own object.",
+    )
+    .clicked()
     {
         run_separate_faces(state);
     }
-    if ui
-        .add_sized([btn_w, 20.0], egui::Button::new("Shell"))
-        .on_hover_text("Shell / Thicken\nGive thin surfaces solid wall thickness (selected faces stay open).")
-        .clicked()
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::Shell,
+        "Shell",
+        false,
+        "Shell / Thicken\nGive thin surfaces solid wall thickness (selected faces stay open).",
+    )
+    .clicked()
     {
         run_shell(state);
     }

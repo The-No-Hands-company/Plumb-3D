@@ -5,7 +5,9 @@ use render_viewport::GizmoMode;
 
 pub fn draw_transform_panel(ui: &mut egui::Ui, state: &mut AppState, sel_id: NodeId) {
     if let Some(node) = state.scene.nodes.get_mut(sel_id) {
-        ui.collapsing("Transform", |ui| {
+        egui::CollapsingHeader::new("Transform")
+            .default_open(true)
+            .show(ui, |ui| {
             let mut pos = node.local_transform.translation;
             let mut changed = false;
 
@@ -96,68 +98,58 @@ pub fn draw_transform_panel(ui: &mut egui::Ui, state: &mut AppState, sel_id: Nod
                     );
                 });
         });
-        ui.horizontal(|ui| {
-            ui.label("CAD Snapping:");
-            ui.checkbox(&mut state.snap_enabled, "Enable (Shift+Tab)");
-        });
-        if state.snap_enabled {
-            ui.horizontal_wrapped(|ui| {
-                ui.label("Target:");
-                ui.selectable_value(&mut state.snap_target, SnapTarget::Vertex, "Vert (V)");
-                ui.selectable_value(&mut state.snap_target, SnapTarget::EdgeMidpoint, "Mid");
-                ui.selectable_value(&mut state.snap_target, SnapTarget::FaceCenter, "Face");
-                ui.selectable_value(&mut state.snap_target, SnapTarget::Perpendicular, "⟂ Perp");
-                ui.selectable_value(&mut state.snap_target, SnapTarget::Tangent, "⌖ Tan");
-                ui.selectable_value(&mut state.snap_target, SnapTarget::ObjectCenter, "◯ Obj");
-                ui.selectable_value(&mut state.snap_target, SnapTarget::Grid, "Grid");
-            });
-            if state.snap_target == SnapTarget::Grid {
+        let default_snap_open =
+            state.current_workspace == crate::ui::workspaces::WorkspaceTemplate::CadPrecision;
+        egui::CollapsingHeader::new("CAD Snapping & Precision")
+            .default_open(default_snap_open)
+            .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Step:");
-                    if ui
-                        .selectable_label((state.grid_snap_size - 0.001).abs() < 1e-4, "1mm")
-                        .clicked()
-                    {
-                        state.grid_snap_size = 0.001;
-                    }
-                    if ui
-                        .selectable_label((state.grid_snap_size - 0.01).abs() < 1e-4, "10mm")
-                        .clicked()
-                    {
-                        state.grid_snap_size = 0.01;
-                    }
-                    if ui
-                        .selectable_label((state.grid_snap_size - 0.1).abs() < 1e-4, "10cm")
-                        .clicked()
-                    {
-                        state.grid_snap_size = 0.1;
-                    }
-                    if ui
-                        .selectable_label((state.grid_snap_size - 1.0).abs() < 1e-4, "1m")
-                        .clicked()
-                    {
-                        state.grid_snap_size = 1.0;
-                    }
-                    ui.add(
-                        egui::DragValue::new(&mut state.grid_snap_size)
-                            .speed(0.01)
-                            .range(0.001..=10.0)
-                            .suffix("m"),
-                    );
+                    ui.label("Snapping:");
+                    ui.checkbox(&mut state.snap_enabled, "Enable (Shift+Tab)");
                 });
-            }
-        }
-        ui.horizontal(|ui| {
-            ui.checkbox(&mut state.snap_angle, "Angle Snap");
-            if state.snap_angle {
-                ui.add(
-                    egui::DragValue::new(&mut state.angle_snap_degrees)
-                        .speed(1.0)
-                        .range(1.0..=180.0)
-                        .suffix(" deg"),
-                );
-            }
-        });
+                if state.snap_enabled {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label("Target:");
+                        ui.selectable_value(&mut state.snap_target, SnapTarget::Vertex, "Vert (V)");
+                        ui.selectable_value(&mut state.snap_target, SnapTarget::EdgeMidpoint, "Mid");
+                        ui.selectable_value(&mut state.snap_target, SnapTarget::FaceCenter, "Face");
+                        ui.selectable_value(&mut state.snap_target, SnapTarget::Perpendicular, "Perp");
+                        ui.selectable_value(&mut state.snap_target, SnapTarget::Tangent, "Tan");
+                        ui.selectable_value(&mut state.snap_target, SnapTarget::ObjectCenter, "Obj");
+                        ui.selectable_value(&mut state.snap_target, SnapTarget::Grid, "Grid");
+                    });
+                    if state.snap_target == SnapTarget::Grid {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label("Step:");
+                            for (val, lbl) in [(0.001, "1mm"), (0.01, "10mm"), (0.1, "10cm"), (1.0, "1m")] {
+                                if ui
+                                    .selectable_label((state.grid_snap_size - val).abs() < 1e-4, lbl)
+                                    .clicked()
+                                {
+                                    state.grid_snap_size = val;
+                                }
+                            }
+                            ui.add(
+                                egui::DragValue::new(&mut state.grid_snap_size)
+                                    .speed(0.01)
+                                    .range(0.001..=10.0)
+                                    .suffix("m"),
+                            );
+                        });
+                    }
+                }
+                ui.horizontal(|ui| {
+                    ui.checkbox(&mut state.snap_angle, "Angle Snap");
+                    if state.snap_angle {
+                        ui.add(
+                            egui::DragValue::new(&mut state.angle_snap_degrees)
+                                .speed(1.0)
+                                .range(1.0..=180.0)
+                                .suffix(" deg"),
+                        );
+                    }
+                });
+            });
         ui.separator();
     }
 }

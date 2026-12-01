@@ -2,6 +2,7 @@
 
 use crate::state::AppState;
 use crate::types::*;
+use crate::ui::icons::{icon_strip_button, IconType};
 
 use super::tool_strip_edit::{render_edit_mode_tools, render_quick_add_menu};
 use super::tool_strip_object::{render_object_actions, render_sketch_curve_tools};
@@ -28,7 +29,7 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
     egui::Window::new("Tools")
         .id(egui::Id::new("left_viewport_tool_strip_window"))
         .default_pos(egui::pos2(tool_x, tool_y))
-        .default_width(88.0)
+        .default_width(106.0)
         .resizable(false)
         .collapsible(true)
         .title_bar(true)
@@ -89,12 +90,14 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
                     (true, SelectionToolMode::Lasso) => "Lasso",
                     (true, SelectionToolMode::CirclePaint) => "Paint",
                 };
-                let resp = ui
-                    .add_sized(
-                        [btn_w, 20.0],
-                        egui::SelectableLabel::new(state.is_box_selecting, sel_label),
-                    )
-                    .on_hover_text("Selection Mode (Box 'B', Lasso 'Alt+B', Paint 'Shift+C')\nClick to toggle box select; right-click to cycle modes.");
+                let resp = icon_strip_button(
+                    ui,
+                    btn_w,
+                    IconType::SelectBox,
+                    sel_label,
+                    state.is_box_selecting,
+                    "Selection Mode (Box 'B', Lasso 'Alt+B', Paint 'Shift+C')\nClick to toggle box select; right-click to cycle modes.",
+                );
                 if resp.clicked() {
                     state.is_box_selecting = !state.is_box_selecting;
                 } else if resp.secondary_clicked() {
@@ -106,16 +109,15 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
                     state.is_box_selecting = true;
                 }
 
-                if ui
-                    .add_sized(
-                        [btn_w, 20.0],
-                        egui::SelectableLabel::new(
-                            state.gizmo.mode == render_viewport::GizmoMode::Translate,
-                            "Move",
-                        ),
-                    )
-                    .on_hover_text("Move Tool (W)\nSlide objects, vertices, edges, or faces along X, Y, Z arrows.")
-                    .clicked()
+                if icon_strip_button(
+                    ui,
+                    btn_w,
+                    IconType::Translate,
+                    "Move",
+                    state.gizmo.mode == render_viewport::GizmoMode::Translate,
+                    "Move Tool (W)\nSlide objects, vertices, edges, or faces along X, Y, Z arrows.",
+                )
+                .clicked()
                 {
                     state.gizmo.mode = render_viewport::GizmoMode::Translate;
                 }
@@ -125,30 +127,28 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
                 } else {
                     "Rotate Tool (E)\nSpin selected object around its center."
                 };
-                if ui
-                    .add_sized(
-                        [btn_w, 20.0],
-                        egui::SelectableLabel::new(
-                            state.gizmo.mode == render_viewport::GizmoMode::Rotate,
-                            "Rotate",
-                        ),
-                    )
-                    .on_hover_text(rot_tip)
-                    .clicked()
+                if icon_strip_button(
+                    ui,
+                    btn_w,
+                    IconType::Rotate,
+                    "Rotate",
+                    state.gizmo.mode == render_viewport::GizmoMode::Rotate,
+                    rot_tip,
+                )
+                .clicked()
                 {
                     state.gizmo.mode = render_viewport::GizmoMode::Rotate;
                 }
 
-                if ui
-                    .add_sized(
-                        [btn_w, 20.0],
-                        egui::SelectableLabel::new(
-                            state.gizmo.mode == render_viewport::GizmoMode::Scale,
-                            "Scale",
-                        ),
-                    )
-                    .on_hover_text("Scale Tool (R)\nStretch, squash, or resize along X, Y, Z axes.")
-                    .clicked()
+                if icon_strip_button(
+                    ui,
+                    btn_w,
+                    IconType::Scale,
+                    "Scale",
+                    state.gizmo.mode == render_viewport::GizmoMode::Scale,
+                    "Scale Tool (R)\nStretch, squash, or resize along X, Y, Z axes.",
+                )
+                .clicked()
                 {
                     state.gizmo.mode = render_viewport::GizmoMode::Scale;
                 }
@@ -170,13 +170,15 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
                 ui.separator();
 
                 // 4. Direct & Pro / CAD Tools (tucked cleanly so beginners aren't overwhelmed)
-                if ui
-                    .add_sized(
-                        [btn_w, 20.0],
-                        egui::SelectableLabel::new(state.push_pull_tool, "Push-Pull"),
-                    )
-                    .on_hover_text("Direct Push-Pull (Shift+E)\nClick and drag any face in/out along its surface normal.")
-                    .clicked()
+                if icon_strip_button(
+                    ui,
+                    btn_w,
+                    IconType::PushPull,
+                    "Push-Pull",
+                    state.push_pull_tool,
+                    "Direct Push-Pull (Shift+E)\nClick and drag any face in/out along its surface normal.",
+                )
+                .clicked()
                 {
                     toggle_push_pull = true;
                 }

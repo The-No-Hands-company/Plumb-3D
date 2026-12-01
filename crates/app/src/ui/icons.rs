@@ -22,6 +22,22 @@ pub enum IconType {
     Symmetrize,
     Snap,
     SurfaceSnap,
+    SelectBox,
+    Duplicate,
+    DropGround,
+    Trash,
+    Extrude,
+    Inset,
+    Bevel,
+    LoopCut,
+    Knife,
+    Bridge,
+    Merge,
+    Dissolve,
+    Flip,
+    Separate,
+    Shell,
+    PushPull,
 }
 
 /// Draws an icon of `IconType` centered at point `c` with the specified `color`.
@@ -246,6 +262,99 @@ pub fn draw_icon(painter: &Painter, c: Pos2, icon: IconType, color: Color32) {
             painter.circle_filled(pt, 2.0, color);
             painter.line_segment([pt, pos2(c.x, c.y + 3.0)], faint_stroke);
         }
+        IconType::SelectBox => {
+            let r = Rect::from_center_size(c, vec2(9.0, 9.0));
+            painter.rect_stroke(r, Rounding::same(1.0), faint_stroke);
+            painter.circle_filled(r.min, 1.5, color);
+            painter.circle_filled(r.max, 1.5, color);
+        }
+        IconType::Duplicate => {
+            let r1 = Rect::from_min_size(pos2(c.x - 5.0, c.y - 2.0), vec2(6.5, 6.5));
+            let r2 = Rect::from_min_size(pos2(c.x - 1.5, c.y - 5.0), vec2(6.5, 6.5));
+            painter.rect_stroke(r1, Rounding::ZERO, faint_stroke);
+            painter.rect_stroke(r2, Rounding::ZERO, stroke);
+        }
+        IconType::DropGround => {
+            painter.line_segment([pos2(c.x - 5.5, c.y + 4.5), pos2(c.x + 5.5, c.y + 4.5)], stroke);
+            painter.line_segment([pos2(c.x, c.y - 5.0), pos2(c.x, c.y + 2.5)], stroke);
+            painter.line_segment([pos2(c.x - 2.5, c.y), pos2(c.x, c.y + 2.5)], stroke);
+            painter.line_segment([pos2(c.x + 2.5, c.y), pos2(c.x, c.y + 2.5)], stroke);
+        }
+        IconType::Trash => {
+            painter.line_segment([pos2(c.x - 4.5, c.y - 3.5), pos2(c.x + 4.5, c.y - 3.5)], stroke);
+            painter.rect_stroke(
+                Rect::from_min_max(pos2(c.x - 3.5, c.y - 3.5), pos2(c.x + 3.5, c.y + 5.0)),
+                Rounding::same(1.0),
+                stroke,
+            );
+        }
+        IconType::Extrude => {
+            let base = Rect::from_min_max(pos2(c.x - 4.5, c.y + 1.0), pos2(c.x + 4.5, c.y + 5.0));
+            painter.rect_stroke(base, Rounding::ZERO, faint_stroke);
+            painter.line_segment([pos2(c.x, c.y + 1.0), pos2(c.x, c.y - 5.0)], stroke);
+            painter.line_segment([pos2(c.x - 2.5, c.y - 2.5), pos2(c.x, c.y - 5.0)], stroke);
+            painter.line_segment([pos2(c.x + 2.5, c.y - 2.5), pos2(c.x, c.y - 5.0)], stroke);
+        }
+        IconType::Inset => {
+            let outer = Rect::from_center_size(c, vec2(10.0, 10.0));
+            let inner = Rect::from_center_size(c, vec2(4.5, 4.5));
+            painter.rect_stroke(outer, Rounding::ZERO, faint_stroke);
+            painter.rect_stroke(inner, Rounding::ZERO, stroke);
+        }
+        IconType::Bevel => {
+            painter.line_segment([pos2(c.x - 5.0, c.y + 4.5), pos2(c.x - 5.0, c.y - 1.5)], stroke);
+            painter.line_segment([pos2(c.x - 5.0, c.y - 1.5), pos2(c.x + 1.5, c.y - 5.0)], stroke);
+            painter.line_segment([pos2(c.x + 1.5, c.y - 5.0), pos2(c.x + 5.0, c.y - 5.0)], stroke);
+        }
+        IconType::LoopCut => {
+            let r = Rect::from_center_size(c, vec2(9.0, 9.0));
+            painter.rect_stroke(r, Rounding::ZERO, faint_stroke);
+            painter.line_segment([pos2(c.x, c.y - 5.5), pos2(c.x, c.y + 5.5)], stroke);
+        }
+        IconType::Knife => {
+            painter.line_segment([pos2(c.x - 4.5, c.y + 4.5), pos2(c.x + 4.5, c.y - 4.5)], stroke);
+            painter.circle_filled(pos2(c.x - 4.5, c.y + 4.5), 1.5, color);
+        }
+        IconType::Bridge => {
+            painter.line_segment([pos2(c.x - 5.0, c.y - 4.0), pos2(c.x - 5.0, c.y + 4.0)], stroke);
+            painter.line_segment([pos2(c.x + 5.0, c.y - 4.0), pos2(c.x + 5.0, c.y + 4.0)], stroke);
+            painter.line_segment([pos2(c.x - 5.0, c.y), pos2(c.x + 5.0, c.y)], stroke);
+        }
+        IconType::Merge => {
+            painter.line_segment([pos2(c.x - 5.0, c.y - 4.0), pos2(c.x, c.y)], stroke);
+            painter.line_segment([pos2(c.x + 5.0, c.y + 4.0), pos2(c.x, c.y)], stroke);
+            painter.circle_filled(c, 2.0, color);
+        }
+        IconType::Dissolve => {
+            painter.line_segment([pos2(c.x - 4.0, c.y - 4.0), pos2(c.x + 4.0, c.y + 4.0)], stroke);
+            painter.line_segment([pos2(c.x + 4.0, c.y - 4.0), pos2(c.x - 4.0, c.y + 4.0)], stroke);
+        }
+        IconType::Flip => {
+            painter.line_segment([pos2(c.x - 4.5, c.y), pos2(c.x + 4.5, c.y)], faint_stroke);
+            painter.line_segment([pos2(c.x, c.y - 5.0), pos2(c.x, c.y + 5.0)], stroke);
+            painter.line_segment([pos2(c.x - 2.0, c.y - 3.0), pos2(c.x, c.y - 5.0)], stroke);
+            painter.line_segment([pos2(c.x + 2.0, c.y - 3.0), pos2(c.x, c.y - 5.0)], stroke);
+        }
+        IconType::Separate => {
+            let l = Rect::from_min_size(pos2(c.x - 5.5, c.y - 3.0), vec2(4.0, 6.0));
+            let r = Rect::from_min_size(pos2(c.x + 1.5, c.y - 3.0), vec2(4.0, 6.0));
+            painter.rect_stroke(l, Rounding::ZERO, stroke);
+            painter.rect_stroke(r, Rounding::ZERO, stroke);
+        }
+        IconType::Shell => {
+            let outer = Rect::from_center_size(c, vec2(10.0, 10.0));
+            let inner = Rect::from_center_size(c, vec2(6.0, 6.0));
+            painter.rect_stroke(outer, Rounding::ZERO, stroke);
+            painter.rect_stroke(inner, Rounding::ZERO, stroke);
+        }
+        IconType::PushPull => {
+            let f = Rect::from_center_size(pos2(c.x, c.y + 2.0), vec2(8.0, 4.0));
+            painter.rect_filled(f, Rounding::ZERO, color.gamma_multiply(0.35));
+            painter.rect_stroke(f, Rounding::ZERO, stroke);
+            painter.line_segment([pos2(c.x, c.y + 1.0), pos2(c.x, c.y - 5.0)], stroke);
+            painter.line_segment([pos2(c.x - 2.0, c.y - 3.0), pos2(c.x, c.y - 5.0)], stroke);
+            painter.line_segment([pos2(c.x + 2.0, c.y - 3.0), pos2(c.x, c.y - 5.0)], stroke);
+        }
     }
 }
 
@@ -318,6 +427,51 @@ pub fn icon_text_button(
             egui::Align2::LEFT_TOP,
             label,
             egui::TextStyle::Button.resolve(ui.style()),
+            fg_color,
+        );
+    }
+    response.on_hover_text(tooltip)
+}
+
+/// Renders a full-width left-tool-strip button with a crisp vector icon + label.
+pub fn icon_strip_button(
+    ui: &mut Ui,
+    width: f32,
+    icon: IconType,
+    label: &str,
+    selected: bool,
+    tooltip: &str,
+) -> Response {
+    let font_id = egui::TextStyle::Button.resolve(ui.style());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_string(), font_id.clone(), Color32::WHITE);
+    let size = vec2(width.max(78.0), 21.0);
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+
+    if ui.is_rect_visible(rect) {
+        let visuals = ui.style().interact_selectable(&response, selected);
+        ui.painter().rect(
+            rect,
+            Rounding::same(4.0),
+            visuals.bg_fill,
+            visuals.bg_stroke,
+        );
+        let fg_color = if selected {
+            ui.visuals().strong_text_color()
+        } else if response.hovered() {
+            ui.visuals().text_color()
+        } else {
+            Color32::from_rgb(190, 200, 215)
+        };
+        let icon_c = pos2(rect.min.x + 11.0, rect.center().y);
+        draw_icon(ui.painter(), icon_c, icon, fg_color);
+        let text_pos = pos2(rect.min.x + 21.0, rect.center().y - galley.size().y * 0.5);
+        ui.painter().text(
+            text_pos,
+            egui::Align2::LEFT_TOP,
+            label,
+            font_id,
             fg_color,
         );
     }

@@ -157,7 +157,7 @@ pub fn render(state: &mut AppState) {
 
     // 1. Render Viewport Statistics Heads-Up Display (HUD)
     if state.show_viewport_hud {
-        let left_offset = if state.show_left_toolbar { 90.0 } else { 14.0 };
+        let left_offset = if state.show_left_toolbar { 132.0 } else { 14.0 };
         let hud_x = vp.min.x + left_offset;
         let hud_y = vp.min.y + 12.0;
 
