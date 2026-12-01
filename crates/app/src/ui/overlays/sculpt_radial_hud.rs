@@ -1070,6 +1070,32 @@ pub fn render(state: &mut AppState) {
                                 state.sculpt_panel_paint_hud_active = !pp_active;
                                 state.window.request_redraw();
                             }
+
+                            // Poke / Mask Filter / Wall Thickness HUD Toggle (v2.32.0)
+                            let pm_active = state.sculpt_poke_mask_hud_active;
+                            let pm_btn = egui::Button::new(
+                                egui::RichText::new(if pm_active {
+                                    "⬡ Poke/Mask: ON"
+                                } else {
+                                    "⬡ Poke/Mask: OFF"
+                                })
+                                .size(10.0)
+                                .color(if pm_active {
+                                    egui::Color32::from_rgb(235, 115, 165)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(125.0, 20.0));
+                            if ui
+                                .add(pm_btn)
+                                .on_hover_text("Toggle Poke Faces / Mask Filter / Wall Thickness HUD")
+                                .clicked()
+                            {
+                                state.sculpt_poke_mask_hud_active = !pm_active;
+                                state.window.request_redraw();
+                            }
                         });
                     });
                 });

@@ -4,6 +4,17 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.32.0] - 2026-12-01 - Generation 2: "Mesh Poke, Mask Blur/Sharpen/Grow & Wall Thickness Diagnostics"
+### Added
+- **Mesh Poke & Star-Split (`crates/geo-kernel/src/mesh_poke.rs`)**:
+  - Added `Mesh::poke_faces` to split faces into radial triangles around an inserted centroid vertex with configurable normal spike/quilt offset and `sculpt_mask` respect.
+- **Topological Mask Blur, Sharpen, Grow & Shrink (`crates/geo-kernel/src/mask_blur_sharpen.rs`)**:
+  - Added `Mesh::filter_sculpt_mask` supporting 1-ring `Blur`, `Sharpen`, `Grow`, and `Shrink` operations on `Vertex::sculpt_mask`.
+- **Wall Thickness & Thin-Wall Diagnostics (`crates/geo-kernel/src/wall_thickness.rs`)**:
+  - Added `Mesh::analyze_wall_thickness` casting inward normal rays against mesh triangles to measure per-vertex wall thickness, flag thin walls below threshold, and bake a Red/Yellow/Green diagnostic heatmap into vertex `color`.
+- **Poke / Mask Filter / Wall Check HUD (`crates/app/src/ui/overlays/sculpt_poke_mask_hud.rs`)**:
+  - Added floating HUD accessible from the Sculpt Radial HUD (`⬡ Poke/Mask`) with 1-click controls for `Poke Unmasked Faces`, `Blur`/`Sharpen`/`Grow`/`Shrink` mask filters, and `Analyze & Bake Heatmap`.
+
 ## [2.31.0] - 2026-12-01 - Generation 2: "Panel Loops, Polypaint Curvature Baker & Mirror & Weld"
 ### Added
 - **Polygroup Panel Loops Extruder (`crates/geo-kernel/src/panel_loops.rs`)**:

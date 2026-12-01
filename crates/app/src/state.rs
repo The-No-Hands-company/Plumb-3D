@@ -392,6 +392,13 @@ pub struct AppState {
     pub mirror_weld_axis_idx: usize,
     pub mirror_weld_keep_pos: bool,
 
+    // v2.32.0 — Poke Faces, Mask Blur/Sharpen/Grow, Wall Thickness
+    pub sculpt_poke_mask_hud_active: bool,
+    pub poke_offset: f32,
+    pub mask_filter_iters: usize,
+    pub mask_filter_strength: f32,
+    pub wall_min_threshold: f32,
+
     // v2.22.0 — Stroke Path + Gradient Mask + Pivot HUD
     pub sculpt_stroke_hud_active: bool,
     pub stroke_path_spacing: f32,
@@ -1105,6 +1112,11 @@ impl AppState {
             polypaint_curv_contrast: 2.5,
             mirror_weld_axis_idx: 0,
             mirror_weld_keep_pos: true,
+            sculpt_poke_mask_hud_active: false,
+            poke_offset: 0.0,
+            mask_filter_iters: 2,
+            mask_filter_strength: 0.65,
+            wall_min_threshold: 0.25,
             sculpt_stroke_hud_active: false,
             stroke_path_spacing: 0.1,
             stroke_path_warp: true,
