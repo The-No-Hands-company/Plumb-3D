@@ -4,6 +4,17 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.30.0] - 2026-12-01 - Generation 2: "Shell Solidify, Non-Linear Deformers & Shrinkwrap Conform"
+### Added
+- **Shell / Solidify Thickness Generator (`crates/geo-kernel/src/mesh_solidify.rs`)**:
+  - Added `Mesh::solidify_shell` to extrude open surface shells into watertight solids with configurable thickness, offset bias (`-1.0..=1.0`), reversed inner shell winding, and automatic boundary loop rim stitching.
+- **Non-Linear Parametric Deformers (`crates/geo-kernel/src/nonlinear_deform.rs`)**:
+  - Added `Mesh::apply_nonlinear_deform` supporting `Twist`, `Bend`, `Taper`, and `Spherize` deformations along `X`, `Y`, or `Z` axes, centered on the bounding box and respecting `sculpt_mask`.
+- **Shrinkwrap & Surface Conform (`crates/geo-kernel/src/mesh_shrinkwrap.rs`)**:
+  - Added `Mesh::shrinkwrap_to_target` using exact triangle closest-point projection with blend strength, normal offset, optional max distance, and `sculpt_mask` protection.
+- **Solidify / Deform / Shrinkwrap HUD (`crates/app/src/ui/overlays/sculpt_solidify_deform_hud.rs`)**:
+  - Added floating HUD accessible from the Sculpt Radial HUD (`⬡ Solidify/Deform`) for 1-click shell solidification, Twist/Bend/Taper/Spherize deformation, and Shrinkwrap surface conforming.
+
 ## [2.29.0] - 2026-12-01 - Generation 2: "Mesh Slice, ArrayMesh & Ridge Sharpen / Auto-Crease"
 ### Added
 - **Mesh Slice & Polygroup Split (`crates/geo-kernel/src/mesh_slice.rs`)**:

@@ -373,6 +373,17 @@ pub struct AppState {
     pub ridge_sharpen_strength: f32,
     pub ridge_angle_threshold_deg: f32,
 
+    // v2.30.0 — Solidify Shell, Non-Linear Deformers, Shrinkwrap Conform
+    pub sculpt_solidify_deform_hud_active: bool,
+    pub solidify_thickness: f32,
+    pub solidify_bias: f32,
+    pub solidify_fill_rim: bool,
+    pub nonlinear_deform_kind_idx: usize,
+    pub nonlinear_deform_axis_idx: usize,
+    pub nonlinear_deform_amount: f32,
+    pub shrinkwrap_strength: f32,
+    pub shrinkwrap_offset: f32,
+
     // v2.22.0 — Stroke Path + Gradient Mask + Pivot HUD
     pub sculpt_stroke_hud_active: bool,
     pub stroke_path_spacing: f32,
@@ -1071,6 +1082,15 @@ impl AppState {
             array_scale_step: 1.0,
             ridge_sharpen_strength: 0.35,
             ridge_angle_threshold_deg: 30.0,
+            sculpt_solidify_deform_hud_active: false,
+            solidify_thickness: 0.1,
+            solidify_bias: 0.0,
+            solidify_fill_rim: true,
+            nonlinear_deform_kind_idx: 0,
+            nonlinear_deform_axis_idx: 1,
+            nonlinear_deform_amount: 45.0,
+            shrinkwrap_strength: 1.0,
+            shrinkwrap_offset: 0.0,
             sculpt_stroke_hud_active: false,
             stroke_path_spacing: 0.1,
             stroke_path_warp: true,

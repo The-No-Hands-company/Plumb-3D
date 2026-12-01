@@ -1018,6 +1018,32 @@ pub fn render(state: &mut AppState) {
                                 state.sculpt_slice_array_hud_active = !slice_active;
                                 state.window.request_redraw();
                             }
+
+                            // Solidify / Deform / Shrinkwrap HUD Toggle (v2.30.0)
+                            let sol_active = state.sculpt_solidify_deform_hud_active;
+                            let sol_btn = egui::Button::new(
+                                egui::RichText::new(if sol_active {
+                                    "⬡ Solidify/Deform: ON"
+                                } else {
+                                    "⬡ Solidify/Deform: OFF"
+                                })
+                                .size(10.0)
+                                .color(if sol_active {
+                                    egui::Color32::from_rgb(240, 150, 70)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(135.0, 20.0));
+                            if ui
+                                .add(sol_btn)
+                                .on_hover_text("Toggle Solidify Shell / Non-Linear Deform / Shrinkwrap HUD")
+                                .clicked()
+                            {
+                                state.sculpt_solidify_deform_hud_active = !sol_active;
+                                state.window.request_redraw();
+                            }
                         });
                     });
                 });
