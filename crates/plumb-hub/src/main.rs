@@ -170,7 +170,7 @@ impl HubState {
                         if let Some(open_sel) = render_app_card(
                             &mut cols[0],
                             "Plumb Modeler",
-                            "v1.28.1",
+                            "v1.28.2",
                             "Beginner-friendly polygon, box, and CAD modeling. Clean interface without sculpting clutter.",
                             egui::Color32::from_rgb(110, 185, 255),
                             self.selected_project.as_deref(),

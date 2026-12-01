@@ -147,6 +147,24 @@ pub fn draw_status_bar(state: &mut AppState) {
                     );
                 }
             }
+
+            if state.app_profile == AppProfile::Modeler {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let hint = match state.interaction_mode {
+                        InteractionMode::Edit => {
+                            "1/2/3: Vert/Edge/Face | E: Extrude | I: Inset | Ctrl+B: Bevel | Ctrl+R: Loop Cut | Tab: Done"
+                        }
+                        _ => {
+                            "MMB: Orbit | Shift+MMB: Pan | W: Move | E: Rotate | R: Scale | Tab: Edit Shape | F3: Search"
+                        }
+                    };
+                    ui.label(
+                        egui::RichText::new(hint)
+                            .size(11.0)
+                            .color(egui::Color32::from_rgb(165, 178, 200)),
+                    );
+                });
+            }
         });
     });
 

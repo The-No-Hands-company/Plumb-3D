@@ -3,6 +3,18 @@ use crate::types::*;
 
 /// Draws the dynamic, context-sensitive Viewport Action Hints badge (HUD overlay).
 pub fn draw_viewport_hints(state: &mut AppState) {
+    let any_modal = state.inset_modal_active
+        || state.extrude_modal_active
+        || state.bevel_modal_active
+        || state.knife_active
+        || state.loop_cut_active
+        || state.edge_crease_modal_active
+        || state.vertex_crease_modal_active;
+    // In standalone Modeler, idle hints live inside the bottom status bar to avoid stacked bars.
+    if state.app_profile == AppProfile::Modeler && !any_modal {
+        return;
+    }
+
     let ctx = state.egui_ctx.clone();
 
     // Determine the active operational context and appropriate hint text

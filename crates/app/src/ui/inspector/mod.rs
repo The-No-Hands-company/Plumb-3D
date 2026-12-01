@@ -139,7 +139,12 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
         WorkspaceTemplate::UvRetopo => Some("UV Tools"),
         _ => Some("Tools"),
     };
-    tabs::draw_tab_bar(ui, &mut state.inspector_tab, tools_label);
+    tabs::draw_tab_bar_with_pro(
+        ui,
+        &mut state.inspector_tab,
+        tools_label,
+        &mut state.show_pro_inspector_tabs,
+    );
     ui.separator();
 
     let tab = state.inspector_tab;

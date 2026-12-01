@@ -113,10 +113,27 @@ pub fn draw_tab_bar(
     current: &mut InspectorTab,
     tools_label: Option<&'static str>,
 ) {
+    let mut show_pro = true;
+    draw_tab_bar_with_pro(ui, current, tools_label, &mut show_pro);
+}
+
+/// Draws the category + tab selector, optionally collapsing Engineering/Advanced categories.
+pub fn draw_tab_bar_with_pro(
+    ui: &mut egui::Ui,
+    current: &mut InspectorTab,
+    tools_label: Option<&'static str>,
+    show_pro: &mut bool,
+) {
     let active_cat = info(*current).category;
+    if active_cat != TabCategory::Object {
+        *show_pro = true;
+    }
 
     ui.horizontal_wrapped(|ui| {
         for cat in TabCategory::ALL {
+            if !*show_pro && cat != TabCategory::Object {
+                continue;
+            }
             let resp = ui
                 .selectable_label(cat == active_cat, egui::RichText::new(cat.label()).strong())
                 .on_hover_text(cat.description());
@@ -125,6 +142,22 @@ pub fn draw_tab_bar(
                     *current = first.tab;
                 }
             }
+        }
+        if !*show_pro {
+            if ui
+                .small_button("+ Pro")
+                .on_hover_text("Show CAD Design, Analyze & Make, and Advanced engineering tabs")
+                .clicked()
+            {
+                *show_pro = true;
+            }
+        } else if active_cat == TabCategory::Object
+            && ui
+                .small_button("Simple")
+                .on_hover_text("Hide CAD/Engineering/Advanced tabs for clean modeling")
+                .clicked()
+        {
+            *show_pro = false;
         }
     });
 
