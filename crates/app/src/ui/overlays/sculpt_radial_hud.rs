@@ -799,6 +799,31 @@ pub fn render(state: &mut AppState) {
                                 state.window.request_redraw();
                             }
 
+                            // Turntable + Path Deform + IMM Library HUD Toggle
+                            let imm_active = state.sculpt_imm_hud_active;
+                            let imm_btn = egui::Button::new(
+                                egui::RichText::new(if imm_active {
+                                    "◎ IMM: ON"
+                                } else {
+                                    "◎ IMM: OFF"
+                                })
+                                .size(10.0)
+                                .color(if imm_active {
+                                    egui::Color32::from_rgb(80, 255, 140)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .min_size(egui::vec2(130.0, 20.0));
+                            if ui
+                                .add(imm_btn)
+                                .on_hover_text("Toggle Turntable / Path Deform / IMM Library HUD")
+                                .clicked()
+                            {
+                                state.sculpt_imm_hud_active = !imm_active;
+                                state.window.request_redraw();
+                            }
+
                             // Stencil Mask + UV Seam + Polypaint Projection HUD Toggle
                             let stencil_active = state.sculpt_stencil_hud_active;
                             let stencil_btn = egui::Button::new(
