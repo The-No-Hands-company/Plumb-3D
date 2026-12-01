@@ -1122,6 +1122,32 @@ pub fn render(state: &mut AppState) {
                                 state.sculpt_uv_transfer_hud_active = !uv_active;
                                 state.window.request_redraw();
                             }
+
+                            // Auto-Polygroups / Vertex AO / Align HUD Toggle (v2.34.0)
+                            let pao_active = state.sculpt_polygroups_ao_hud_active;
+                            let pao_btn = egui::Button::new(
+                                egui::RichText::new(if pao_active {
+                                    "⬡ Groups/AO: ON"
+                                } else {
+                                    "⬡ Groups/AO: OFF"
+                                })
+                                .size(10.0)
+                                .color(if pao_active {
+                                    egui::Color32::from_rgb(240, 195, 65)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(130.0, 20.0));
+                            if ui
+                                .add(pao_btn)
+                                .on_hover_text("Toggle Auto-Polygroups / Vertex AO / Align HUD")
+                                .clicked()
+                            {
+                                state.sculpt_polygroups_ao_hud_active = !pao_active;
+                                state.window.request_redraw();
+                            }
                         });
                     });
                 });

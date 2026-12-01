@@ -4,6 +4,17 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.34.0] - 2026-12-01 - Generation 2: "Auto-Polygroups, Vertex AO Mask & Align / Ground-Snap"
+### Added
+- **Polygroup Auto-Grouping Operations (`crates/geo-kernel/src/polygroup_ops.rs`)**:
+  - Added `Mesh::auto_assign_polygroups` supporting `ByNormals` (6-axis directional polygroups), `ByIslands` (connected shell flood-fill), and `Checkerboard`, plus `Mesh::polygroup_centroid`.
+- **Vertex Ambient Occlusion & Crevice Mask Generator (`crates/geo-kernel/src/vertex_ao_mask.rs`)**:
+  - Added `Mesh::compute_vertex_ao` casting Fibonacci hemisphere rays around each vertex normal to compute per-vertex AO and write crevice masks (`1.0 - ao`) and/or grayscale AO polypaint.
+- **Mesh Centering, Ground-Snap & Unit Normalization (`crates/geo-kernel/src/mesh_align.rs`)**:
+  - Added `Mesh::align_bounding_box` supporting `CenterOrigin`, `GroundY0`, `CenterXZGroundY0`, and `NormalizeUnitBox`.
+- **Polygroups / AO / Align HUD (`crates/app/src/ui/overlays/sculpt_polygroups_ao_hud.rs`)**:
+  - Added floating HUD accessible from the Sculpt Radial HUD (`⬡ Groups/AO`) with 1-click controls for Auto-Polygroups, Vertex AO computation, and bounding-box alignment.
+
 ## [2.33.0] - 2026-12-01 - Generation 2: "UV Laplacian Relax, Attribute Transfer & Flat Hard-Surface Subdivide"
 ### Added
 - **UV-Space Laplacian Relax & Pin-Border Smooth (`crates/geo-kernel/src/uv_smooth.rs`)**:

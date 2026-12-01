@@ -407,6 +407,13 @@ pub struct AppState {
     pub transfer_polypaint: bool,
     pub transfer_mask: bool,
 
+    // v2.34.0 — Auto-Polygroups, Vertex AO Mask, Align & Ground-Snap
+    pub sculpt_polygroups_ao_hud_active: bool,
+    pub vertex_ao_samples: usize,
+    pub vertex_ao_max_dist: f32,
+    pub vertex_ao_to_mask: bool,
+    pub vertex_ao_to_paint: bool,
+
     // v2.22.0 — Stroke Path + Gradient Mask + Pivot HUD
     pub sculpt_stroke_hud_active: bool,
     pub stroke_path_spacing: f32,
@@ -1131,6 +1138,11 @@ impl AppState {
             uv_smooth_pin_borders: true,
             transfer_polypaint: true,
             transfer_mask: true,
+            sculpt_polygroups_ao_hud_active: false,
+            vertex_ao_samples: 12,
+            vertex_ao_max_dist: 2.0,
+            vertex_ao_to_mask: true,
+            vertex_ao_to_paint: true,
             sculpt_stroke_hud_active: false,
             stroke_path_spacing: 0.1,
             stroke_path_warp: true,

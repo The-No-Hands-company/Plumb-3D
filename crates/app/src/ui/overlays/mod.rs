@@ -28,6 +28,7 @@ pub mod sculpt_solidify_deform_hud;
 pub mod sculpt_panel_paint_hud;
 pub mod sculpt_poke_mask_hud;
 pub mod sculpt_uv_transfer_hud;
+pub mod sculpt_polygroups_ao_hud;
 pub mod sculpt_cage_hud;
 pub mod sculpt_fiber_hud;
 pub mod sculpt_warp_hud;
@@ -97,6 +98,7 @@ pub fn draw_overlays(state: &mut AppState) {
         sculpt_panel_paint_hud::render(state);
         sculpt_poke_mask_hud::render(state);
         sculpt_uv_transfer_hud::render(state);
+        sculpt_polygroups_ao_hud::render(state);
         sculpt_cage_hud::render(state);
         sculpt_fiber_hud::render(state);
         sculpt_warp_hud::render(state);
