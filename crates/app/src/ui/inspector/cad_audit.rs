@@ -5,7 +5,8 @@
 //! and geometric kernel benchmark telemetry.
 
 use crate::commands::modeling::{
-    AnalyzeAssemblyMobilityCommand, ComputeMassPropertiesCommand, RunCadAuditCommand,
+    AnalyzeAssemblyMobilityCommand, ComputeMassPropertiesCommand, DetectClashCommand,
+    RunCadAuditCommand,
 };
 use crate::state::AppState;
 use crate::ui::actions::UiActions;
@@ -407,6 +408,52 @@ pub fn draw_cad_audit_panel(
                         ui.end_row();
                     }
                 });
+        }
+    });
+
+    ui.group(|ui| {
+        ui.label(egui::RichText::new("5. 3D Interference & Clash Detection").strong());
+        let can_clash = state.selected_node.is_some()
+            && state.previous_selected_node.is_some()
+            && state.selected_node != state.previous_selected_node;
+        if ui
+            .add_enabled(
+                can_clash,
+                egui::Button::new("Check Clash (Active vs Previous)"),
+            )
+            .on_hover_text("Select two mesh objects to test for geometric intersection.")
+            .clicked()
+        {
+            if let (Some(a), Some(b)) = (state.selected_node, state.previous_selected_node) {
+                let mut cmd = DetectClashCommand::new(a, b, 0.001);
+                match cmd.execute(&mut state.scene) {
+                    Ok(()) => {
+                        if let Some(res) = cmd.result {
+                            audit_state.status_message = Some(match res.clash_type {
+                                geo_kernel::ClashType::Interference {
+                                    penetration_depth,
+                                    clash_points,
+                                    ..
+                                } => format!(
+                                    "INTERFERENCE: {} clash point(s), depth {:.4}m.",
+                                    clash_points.len(),
+                                    penetration_depth
+                                ),
+                                geo_kernel::ClashType::Contact { .. } => {
+                                    "CONTACT: Bodies are touching at boundary surfaces.".to_string()
+                                }
+                                geo_kernel::ClashType::Clearance { min_distance } => format!(
+                                    "CLEAR: No clash (minimum clearance {:.4}m).",
+                                    min_distance
+                                ),
+                            });
+                        }
+                    }
+                    Err(e) => {
+                        audit_state.status_message = Some(format!("Clash check error: {}", e));
+                    }
+                }
+            }
         }
     });
 

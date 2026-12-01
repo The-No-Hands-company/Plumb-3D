@@ -4,7 +4,7 @@
 
 use crate::commands::{
     FieldRemeshCommand, PatchFillCoonsCommand, RollingBallFilletCommand, ShellSolidCommand,
-    SubdLimitCommand,
+    SubdLimitCommand, VariableRadiusFilletCommand,
 };
 use crate::state::AppState;
 use crate::ui::actions::UiActions;
@@ -379,6 +379,34 @@ pub fn draw_topology_cad_panel(
                 }
             }
         });
+
+        ui.add_space(4.0);
+        if ui
+            .button("Variable-Radius Edge Fillet (0.08m -> 0.20m)")
+            .on_hover_text("Apply smooth variable-radius fillet along selected edges (Edit Mode).")
+            .clicked()
+        {
+            let edges: Vec<_> = if state.selected_edges.is_empty() {
+                base_mesh.edges.keys().take(1).collect()
+            } else {
+                state.selected_edges.iter().copied().collect()
+            };
+            if !edges.is_empty() {
+                let cmd = Box::new(VariableRadiusFilletCommand {
+                    node_id: sel_id,
+                    edges,
+                    r1: 0.08,
+                    r2: 0.20,
+                    segments: 4,
+                    continuity: geo_kernel::FilletContinuity::G1Tangent,
+                    old_mesh: None,
+                });
+                if state.history.execute(cmd, &mut state.scene).is_ok() {
+                    state.sync_gpu_meshes();
+                    state.set_status_message("Applied Variable-Radius Edge Fillet!");
+                }
+            }
+        }
     });
 }
 
