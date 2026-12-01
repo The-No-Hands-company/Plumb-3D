@@ -10,6 +10,7 @@ pub mod field_remesh;
 pub mod flow_guide;
 pub mod generation;
 pub mod inscribe;
+pub mod planar_split;
 pub mod push_pull;
 pub mod remesh;
 pub mod remesh_tables;

@@ -5,7 +5,8 @@ use graph_engine::NodeData;
 
 use crate::commands::{
     BridgeEdgeLoopsCommand, DissolveEdgeCommand, DissolveFacesCommand, FlipNormalsCommand,
-    MergeVerticesCommand, SeparateFacesCommand, ShellSolidCommand,
+    MergeVerticesCommand, PlanarSplitFaceCommand, PlanarSplitShape, SeparateFacesCommand,
+    ShellSolidCommand,
 };
 use crate::state::AppState;
 use crate::types::{InteractionMode, SubElementLevel};
@@ -289,6 +290,30 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
     {
         run_shell(state);
     }
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::Inset,
+        "Rect Split",
+        false,
+        "SketchUp Planar Rect Split\nSplit selected face with an inner rectangle ready for Push-Pull.",
+    )
+    .clicked()
+    {
+        run_planar_split(state, PlanarSplitShape::Rectangle);
+    }
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::SelectBox,
+        "Circ Split",
+        false,
+        "SketchUp Planar Circle Split\nSplit selected face with an inner circle ready for Push-Pull.",
+    )
+    .clicked()
+    {
+        run_planar_split(state, PlanarSplitShape::Circle);
+    }
 }
 
 fn toggle_extrude(state: &mut AppState) {
@@ -494,5 +519,39 @@ fn run_shell(state: &mut AppState) {
     if state.history.execute(cmd, &mut state.scene).is_ok() {
         state.sync_gpu_meshes();
         state.set_status_message("Applied Shell thickness (0.12m)!");
+    }
+}
+
+fn run_planar_split(state: &mut AppState, shape: PlanarSplitShape) {
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+    let face = if let Some(&f) = state.selected_faces.iter().next() {
+        f
+    } else if let Some(node) = state.scene.nodes.get(sel_id) {
+        if let NodeData::Mesh { base_mesh, .. } = &node.data {
+            let Some(f) = base_mesh.faces.keys().next() else {
+                return;
+            };
+            f
+        } else {
+            return;
+        }
+    } else {
+        return;
+    };
+
+    let cmd = PlanarSplitFaceCommand {
+        node_id: sel_id,
+        face,
+        shape,
+        ratio: 0.55,
+        created_inner_face: None,
+        old_mesh: None,
+    };
+    if state.history.execute(Box::new(cmd), &mut state.scene).is_ok() {
+        state.sub_element_level = SubElementLevel::Face;
+        state.sync_gpu_meshes();
+        state.set_status_message("Split face! Drag with Push-Pull (Shift+E) or Extrude (E).");
     }
 }
