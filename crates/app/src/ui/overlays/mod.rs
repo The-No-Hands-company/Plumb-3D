@@ -22,6 +22,7 @@ pub mod sculpt_polish_hud;
 pub mod sculpt_presets_hud;
 pub mod sculpt_bake_hud;
 pub mod sculpt_stroke_hud;
+pub mod sculpt_bisect_hud;
 pub mod sculpt_cage_hud;
 pub mod sculpt_fiber_hud;
 pub mod sculpt_warp_hud;
@@ -85,6 +86,7 @@ pub fn draw_overlays(state: &mut AppState) {
         sculpt_presets_hud::render(state);
         sculpt_bake_hud::render(state);
         sculpt_stroke_hud::render(state);
+        sculpt_bisect_hud::render(state);
         sculpt_cage_hud::render(state);
         sculpt_fiber_hud::render(state);
         sculpt_warp_hud::render(state);

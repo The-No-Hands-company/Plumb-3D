@@ -822,6 +822,29 @@ pub fn render(state: &mut AppState) {
                                 state.sculpt_fiber_hud_active = !fiber_active;
                             }
 
+                            // Bisect + Smoothing Groups + Proximity Weld HUD Toggle
+                            let bisect_active = state.sculpt_bisect_hud_active;
+                            let bisect_btn = egui::Button::new(
+                                egui::RichText::new(if bisect_active {
+                                    "⬡ Bisect: ON"
+                                } else {
+                                    "⬡ Bisect: OFF"
+                                })
+                                .size(10.0)
+                                .color(if bisect_active {
+                                    egui::Color32::from_rgb(190, 80, 255)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .min_size(egui::vec2(130.0, 20.0));
+                            if ui.add(bisect_btn)
+                                .on_hover_text("Mesh Bisect / Smoothing Groups / Proximity Weld")
+                                .clicked()
+                            {
+                                state.sculpt_bisect_hud_active = !bisect_active;
+                            }
+
                             // Cage Deform + Mesh Decal + Edge Flow HUD Toggle
                             let cage_active = state.sculpt_cage_hud_active;
                             let cage_btn = egui::Button::new(

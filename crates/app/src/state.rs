@@ -354,6 +354,14 @@ pub struct AppState {
     pub edge_flow_strength: f32,
     pub edge_flow_relax_iters: u32,
 
+    // v2.28.0 — Mesh Bisect, Smoothing Groups, Proximity Weld
+    pub sculpt_bisect_hud_active: bool,
+    pub bisect_fill_cap: bool,
+    pub bisect_keep_positive: bool,
+    pub smooth_group_angle: f32,
+    pub proximity_weld_threshold: f32,
+    pub weld_preserve_seams: bool,
+
     // v2.22.0 — Stroke Path + Gradient Mask + Pivot HUD
     pub sculpt_stroke_hud_active: bool,
     pub stroke_path_spacing: f32,
@@ -1037,6 +1045,12 @@ impl AppState {
             decal_segments: 8,
             edge_flow_strength: 1.0,
             edge_flow_relax_iters: 3,
+            sculpt_bisect_hud_active: false,
+            bisect_fill_cap: true,
+            bisect_keep_positive: true,
+            smooth_group_angle: 60.0,
+            proximity_weld_threshold: 0.0001,
+            weld_preserve_seams: true,
             sculpt_stroke_hud_active: false,
             stroke_path_spacing: 0.1,
             stroke_path_warp: true,
