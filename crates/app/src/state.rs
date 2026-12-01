@@ -282,6 +282,14 @@ pub struct AppState {
     pub uv_mask_v1: f32,
     pub uv_mask_strength: f32,
 
+    // v2.17.0 — Perf & LOD HUD
+    pub sculpt_perf_hud_active: bool,
+    pub deferred_normals_enabled: bool,
+    pub deferred_normals_radius_scale: f32,
+    pub spatial_hash_cell_size: f32,
+    pub simplify_target_ratio: f32,
+    pub lod_levels: Vec<geo_kernel::Mesh>,
+
     // v2.16.0 — Repair & Dynamics HUD
     pub sculpt_repair_hud_active: bool,
     pub normal_smooth_iterations: u32,
@@ -865,6 +873,12 @@ impl AppState {
             uv_mask_u1: 1.0,
             uv_mask_v1: 1.0,
             uv_mask_strength: 1.0,
+            sculpt_perf_hud_active: false,
+            deferred_normals_enabled: true,
+            deferred_normals_radius_scale: 1.5,
+            spatial_hash_cell_size: 0.25,
+            simplify_target_ratio: 0.5,
+            lod_levels: Vec::new(),
             sculpt_repair_hud_active: false,
             normal_smooth_iterations: 3,
             repair_min_area: 1e-6,

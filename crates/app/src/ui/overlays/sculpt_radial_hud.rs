@@ -698,6 +698,32 @@ pub fn render(state: &mut AppState) {
                                 state.window.request_redraw();
                             }
 
+                            // Perf & LOD HUD Toggle
+                            let perf_active = state.sculpt_perf_hud_active;
+                            let perf_btn = egui::Button::new(
+                                egui::RichText::new(if perf_active {
+                                    "⚡ Perf: ON"
+                                } else {
+                                    "⚡ Perf: OFF"
+                                })
+                                .size(10.0)
+                                .color(if perf_active {
+                                    egui::Color32::from_rgb(80, 160, 255)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(110.0, 20.0));
+                            if ui
+                                .add(perf_btn)
+                                .on_hover_text("Toggle Perf & LOD HUD")
+                                .clicked()
+                            {
+                                state.sculpt_perf_hud_active = !perf_active;
+                                state.window.request_redraw();
+                            }
+
                             // Repair & Dynamics HUD Toggle
                             let repair_active = state.sculpt_repair_hud_active;
                             let repair_btn = egui::Button::new(
