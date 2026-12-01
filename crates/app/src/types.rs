@@ -1,5 +1,17 @@
 pub use render_viewport::TransformOrientation;
 
+/// Selects which standalone Plumb Studio application profile is running on top of the shared shell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AppProfile {
+    /// Complete unified suite (all modes and tools).
+    #[default]
+    CompleteSuite,
+    /// Standalone Plumb Modeler (`v1.x` line: Object, Edit, Curve, Sketch, CAD).
+    Modeler,
+    /// Standalone Plumb Sculptor (`v2.x` line: Clay Sculpting, DynTopo, MatCap, Object).
+    Sculptor,
+}
+
 /// Interaction modes for the DCC Suite viewport (Blender / Maya style).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InteractionMode {

@@ -7,6 +7,9 @@ members = [
     "crates/render-pathtracer",
     "crates/render-viewport",
     "crates/app",
+    "crates/plumb-modeler",
+    "crates/plumb-sculptor",
+    "crates/plumb-hub",
 ]
 default-members = ["crates/app"]
 resolver = "2"

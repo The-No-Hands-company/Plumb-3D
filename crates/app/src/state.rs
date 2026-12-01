@@ -698,6 +698,7 @@ pub struct AppState {
     pub production_render: crate::ui::render_dialog::ProductionRenderState,
 
     // UI, Theming & UX Customization
+    pub app_profile: AppProfile,
     pub current_theme: crate::ui::theme::ThemePreset,
     pub studio_domain: crate::ui::workspaces::StudioDomain,
     pub current_workspace: crate::ui::workspaces::WorkspaceTemplate,
@@ -1379,6 +1380,7 @@ impl AppState {
             production_render: crate::ui::render_dialog::ProductionRenderState::default(),
             bake_state: crate::ui::bake_dialog::BakeDialogState::default(),
             print_inspector: crate::ui::print_inspector::PrintInspectorState::default(),
+            app_profile: AppProfile::CompleteSuite,
             current_theme: crate::ui::theme::ThemePreset::PlumbSlate,
             studio_domain: crate::ui::workspaces::StudioDomain::HardSurfaceCad,
             current_workspace: crate::ui::workspaces::WorkspaceTemplate::HardSurface,

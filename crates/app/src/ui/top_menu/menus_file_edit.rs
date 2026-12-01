@@ -38,6 +38,24 @@ pub fn draw_file_menu(state: &mut AppState, actions: &mut UiActions, ui: &mut eg
             actions.trigger_open_plmb = true;
             ui.close_menu();
         }
+        if state.app_profile != AppProfile::Sculptor
+            && ui
+                .button("Send to Plumb Sculptor...")
+                .on_hover_text("Save active model (.plmb) and open it directly in Plumb Sculptor.")
+                .clicked()
+        {
+            crate::ui::actions::handoff_to_app(state, "plumb-sculptor");
+            ui.close_menu();
+        }
+        if state.app_profile != AppProfile::Modeler
+            && ui
+                .button("Send to Plumb Modeler...")
+                .on_hover_text("Save active model (.plmb) and open it directly in Plumb Modeler.")
+                .clicked()
+        {
+            crate::ui::actions::handoff_to_app(state, "plumb-modeler");
+            ui.close_menu();
+        }
         if ui
             .button("Import 3D Model... (plmb, obj, stl, ply, gltf, glb, step)")
             .clicked()

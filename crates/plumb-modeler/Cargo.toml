@@ -1,0 +1,12 @@
+[package]
+name = "plumb-modeler"
+version = "1.28.0"
+edition = "2021"
+
+[lints]
+workspace = true
+
+[dependencies]
+app = { path = "../app" }
+winit = { workspace = true }
+env_logger = { workspace = true }

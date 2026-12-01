@@ -35,34 +35,7 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
             .add_filter("Plumb 3D Project (*.plmb)", &["plmb"])
             .pick_file()
         {
-            if let Ok(bytes) = std::fs::read(&path) {
-                if let Ok((imported_mesh, meta)) = Mesh::from_plmb(&bytes) {
-                    state.scene.nodes.clear();
-                    state.gpu_mesh_cache.clear();
-                    state.selected_vertices.clear();
-                    state.selected_edges.clear();
-                    state.selected_faces.clear();
-
-                    let node_name = if !meta.model_name.is_empty() {
-                        meta.model_name
-                    } else {
-                        path.file_stem()
-                            .and_then(|s| s.to_str())
-                            .unwrap_or("PlumbModel")
-                            .to_string()
-                    };
-
-                    let id = state.scene.add_node(SceneNode::new_mesh(
-                        node_name,
-                        Transform::IDENTITY,
-                        imported_mesh,
-                    ));
-                    state.selected_node = Some(id);
-                    state.project_file_path = Some(path.clone());
-                    state.sync_gpu_meshes();
-                    state.set_status_message(format!("Opened project: {}", path.display()));
-                }
-            }
+            open_plmb_file(state, &path);
         }
     }
 
@@ -363,6 +336,82 @@ fn save_current_project_to(state: &mut AppState, path: &Path) {
         if std::fs::write(path, bytes).is_ok() {
             state.set_status_message(format!("Saved project to: {}", path.display()));
         }
+    }
+}
+
+/// Loads a `.plmb` project file into the active scene and refreshes GPU meshes.
+pub fn open_plmb_file(state: &mut AppState, path: &Path) -> bool {
+    let Ok(bytes) = std::fs::read(path) else {
+        return false;
+    };
+    let Ok((imported_mesh, meta)) = Mesh::from_plmb(&bytes) else {
+        return false;
+    };
+    state.scene.nodes.clear();
+    state.gpu_mesh_cache.clear();
+    state.selected_vertices.clear();
+    state.selected_edges.clear();
+    state.selected_faces.clear();
+
+    let node_name = if !meta.model_name.is_empty() {
+        meta.model_name
+    } else {
+        path.file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("PlumbModel")
+            .to_string()
+    };
+
+    let id = state.scene.add_node(SceneNode::new_mesh(
+        node_name,
+        Transform::IDENTITY,
+        imported_mesh,
+    ));
+    state.selected_node = Some(id);
+    state.project_file_path = Some(path.to_path_buf());
+    state.welcome_hub.show_dialog = false;
+    state.sync_gpu_meshes();
+    state.set_status_message(format!("Opened project: {}", path.display()));
+    true
+}
+
+/// Saves the active project (or handoff `.plmb` snapshot) and launches a sibling Plumb Studio app.
+pub fn handoff_to_app(state: &mut AppState, target_bin: &str) {
+    let handoff_path = if let Some(ref existing) = state.project_file_path {
+        existing.clone()
+    } else {
+        let home = std::env::var("HOME")
+            .or_else(|_| std::env::var("USERPROFILE"))
+            .unwrap_or_else(|_| ".".to_string());
+        let dir = std::path::PathBuf::from(home).join(".plumb3d").join("handoff");
+        let _ = std::fs::create_dir_all(&dir);
+        dir.join("active_session.plmb")
+    };
+
+    save_current_project_to(state, &handoff_path);
+    state.project_file_path = Some(handoff_path.clone());
+
+    let sibling_exe = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join(target_bin)))
+        .filter(|p| p.exists());
+
+    let program = sibling_exe
+        .as_deref()
+        .unwrap_or_else(|| Path::new(target_bin));
+
+    match std::process::Command::new(program)
+        .arg("--open")
+        .arg(&handoff_path)
+        .spawn()
+    {
+        Ok(_) => state.set_status_message(format!("Sent active model to {}!", target_bin)),
+        Err(e) => state.set_status_message(format!(
+            "Saved {}, but could not launch {}: {}",
+            handoff_path.display(),
+            target_bin,
+            e
+        )),
     }
 }
 

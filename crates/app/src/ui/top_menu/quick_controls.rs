@@ -64,35 +64,41 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                             {
                                 state.interaction_mode = InteractionMode::Object;
                             }
-                            if ui
-                                .selectable_label(state.interaction_mode == InteractionMode::Edit, "Edit")
-                                .on_hover_text("Edit Mode (Tab)\nDirectly edit mesh geometry: vertices, edges, and faces.")
-                                .clicked()
-                            {
-                                state.interaction_mode = InteractionMode::Edit;
+                            if state.app_profile != AppProfile::Sculptor {
+                                if ui
+                                    .selectable_label(state.interaction_mode == InteractionMode::Edit, "Edit")
+                                    .on_hover_text("Edit Mode (Tab)\nDirectly edit mesh geometry: vertices, edges, and faces.")
+                                    .clicked()
+                                {
+                                    state.interaction_mode = InteractionMode::Edit;
+                                }
                             }
-                            if ui
-                                .selectable_label(state.interaction_mode == InteractionMode::Sculpt, "Sculpt")
-                                .on_hover_text("Digital Sculpting Mode\nOrganic clay modeling, dynamic topology, multi-res Catmull-Clark, and surface details.")
-                                .clicked()
-                            {
-                                state.interaction_mode = InteractionMode::Sculpt;
-                                state.show_wireframe = false;
-                                state.viewport_shading = ViewportShadingMode::MatCapClay;
+                            if state.app_profile != AppProfile::Modeler {
+                                if ui
+                                    .selectable_label(state.interaction_mode == InteractionMode::Sculpt, "Sculpt")
+                                    .on_hover_text("Digital Sculpting Mode\nOrganic clay modeling, dynamic topology, multi-res Catmull-Clark, and surface details.")
+                                    .clicked()
+                                {
+                                    state.interaction_mode = InteractionMode::Sculpt;
+                                    state.show_wireframe = false;
+                                    state.viewport_shading = ViewportShadingMode::MatCapClay;
+                                }
                             }
-                            if ui
-                                .selectable_label(state.interaction_mode == InteractionMode::CurveEdit, "Curve")
-                                .on_hover_text("Curve Edit Mode\nManipulate 3D Bézier curves and splines.")
-                                .clicked()
-                            {
-                                state.interaction_mode = InteractionMode::CurveEdit;
-                            }
-                            if ui
-                                .selectable_label(state.interaction_mode == InteractionMode::Sketch, "Sketch")
-                                .on_hover_text("CAD Sketcher Mode (Shift+Space)\nDraw 2D parametric geometry with geometric constraints.")
-                                .clicked()
-                            {
-                                state.interaction_mode = InteractionMode::Sketch;
+                            if state.app_profile != AppProfile::Sculptor {
+                                if ui
+                                    .selectable_label(state.interaction_mode == InteractionMode::CurveEdit, "Curve")
+                                    .on_hover_text("Curve Edit Mode\nManipulate 3D Bézier curves and splines.")
+                                    .clicked()
+                                {
+                                    state.interaction_mode = InteractionMode::CurveEdit;
+                                }
+                                if ui
+                                    .selectable_label(state.interaction_mode == InteractionMode::Sketch, "Sketch")
+                                    .on_hover_text("CAD Sketcher Mode (Shift+Space)\nDraw 2D parametric geometry with geometric constraints.")
+                                    .clicked()
+                                {
+                                    state.interaction_mode = InteractionMode::Sketch;
+                                }
                             }
 
                             ui.separator();

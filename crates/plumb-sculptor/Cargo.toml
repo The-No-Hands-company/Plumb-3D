@@ -1,0 +1,12 @@
+[package]
+name = "plumb-sculptor"
+version = "2.37.0"
+edition = "2021"
+
+[lints]
+workspace = true
+
+[dependencies]
+app = { path = "../app" }
+winit = { workspace = true }
+env_logger = { workspace = true }

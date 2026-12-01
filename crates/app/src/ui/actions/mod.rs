@@ -7,7 +7,7 @@ mod selection;
 pub mod spawning;
 mod uv_ops;
 
-pub use io_ops::import_model_from_file;
+pub use io_ops::{handoff_to_app, import_model_from_file, open_plmb_file};
 
 use geo_kernel::{Mesh, MirrorAxis};
 use graph_engine::{LightType, NodeId};

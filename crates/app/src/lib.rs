@@ -35,6 +35,7 @@ pub use state::*;
 pub use types::*;
 pub use ui::*;
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, KeyEvent, WindowEvent};
@@ -42,8 +43,24 @@ use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::PhysicalKey;
 use winit::window::{Window, WindowId};
 
+/// Parses `--open <path.plmb>` (or a positional `.plmb` argument) from process CLI arguments.
+pub fn parse_open_arg() -> Option<PathBuf> {
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        if arg == "--open" {
+            return args.next().map(PathBuf::from);
+        }
+        if !arg.starts_with('-') && arg.ends_with(".plmb") {
+            return Some(PathBuf::from(arg));
+        }
+    }
+    None
+}
+
 pub struct App {
     state: Option<AppState>,
+    profile: AppProfile,
+    open_path: Option<PathBuf>,
 }
 
 impl Default for App {
@@ -54,19 +71,72 @@ impl Default for App {
 
 impl App {
     pub fn new() -> Self {
-        Self { state: None }
+        Self::with_profile(AppProfile::CompleteSuite, parse_open_arg())
+    }
+
+    pub fn with_profile(profile: AppProfile, open_path: Option<PathBuf>) -> Self {
+        Self {
+            state: None,
+            profile,
+            open_path,
+        }
     }
 }
 
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.state.is_none() {
+            let title = match self.profile {
+                AppProfile::Modeler => "Plumb Modeler v1.28.0 — Beginner & Hard-Surface Modeling",
+                AppProfile::Sculptor => "Plumb Sculptor v2.37.0 — Digital Clay & Dynamic Topology",
+                AppProfile::CompleteSuite => "Plumb 3D — Architectural & CAD DCC Suite",
+            };
             let window_attributes = Window::default_attributes()
-                .with_title("Plumb 3D — Architectural & CAD DCC Suite")
+                .with_title(title)
                 .with_inner_size(winit::dpi::LogicalSize::new(1280, 800));
 
             let window = Arc::new(event_loop.create_window(window_attributes).unwrap());
-            self.state = Some(AppState::new(window));
+            let mut app_state = AppState::new(window);
+            app_state.app_profile = self.profile;
+
+            match self.profile {
+                AppProfile::Modeler => {
+                    crate::ui::workspaces::apply_studio_domain(
+                        &mut app_state,
+                        crate::ui::workspaces::StudioDomain::HardSurfaceCad,
+                    );
+                    app_state.interaction_mode = InteractionMode::Object;
+                    app_state.show_left_toolbar = true;
+                }
+                AppProfile::Sculptor => {
+                    crate::ui::workspaces::apply_studio_domain(
+                        &mut app_state,
+                        crate::ui::workspaces::StudioDomain::Sculpting,
+                    );
+                    app_state.interaction_mode = InteractionMode::Sculpt;
+                    app_state.viewport_shading = render_viewport::ViewportShadingMode::MatCapClay;
+                    app_state.show_wireframe = false;
+                    app_state.show_outliner = false;
+                    app_state.show_left_toolbar = true;
+                    if self.open_path.is_none() && app_state.scene.nodes.is_empty() {
+                        let sphere = geo_kernel::Primitives::create_clay_sphere(1.5, 4);
+                        let id = app_state.scene.add_node(graph_engine::SceneNode::new_mesh(
+                            "DigitalClay",
+                            core_math::Transform::IDENTITY,
+                            sphere,
+                        ));
+                        app_state.selected_node = Some(id);
+                        app_state.sync_gpu_meshes();
+                    }
+                }
+                AppProfile::CompleteSuite => {}
+            }
+
+            if let Some(ref path) = self.open_path {
+                crate::ui::actions::open_plmb_file(&mut app_state, path);
+            }
+
+            self.state = Some(app_state);
         }
     }
 
