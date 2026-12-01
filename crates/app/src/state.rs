@@ -282,6 +282,16 @@ pub struct AppState {
     pub uv_mask_v1: f32,
     pub uv_mask_strength: f32,
 
+    // v2.18.0 — Bake / Clip / Project HUD
+    pub sculpt_bake_hud_active: bool,
+    pub clip_plane_d: f32,
+    pub clip_brush_radius: f32,
+    pub clip_brush_strength: f32,
+    pub ao_ray_count: u32,
+    pub ao_strength: f32,
+    pub project_search_radius: f32,
+    pub project_strength: f32,
+
     // v2.17.0 — Perf & LOD HUD
     pub sculpt_perf_hud_active: bool,
     pub deferred_normals_enabled: bool,
@@ -873,6 +883,14 @@ impl AppState {
             uv_mask_u1: 1.0,
             uv_mask_v1: 1.0,
             uv_mask_strength: 1.0,
+            sculpt_bake_hud_active: false,
+            clip_plane_d: 0.0,
+            clip_brush_radius: 1.0,
+            clip_brush_strength: 1.0,
+            ao_ray_count: 16,
+            ao_strength: 0.8,
+            project_search_radius: 0.5,
+            project_strength: 1.0,
             sculpt_perf_hud_active: false,
             deferred_normals_enabled: true,
             deferred_normals_radius_scale: 1.5,

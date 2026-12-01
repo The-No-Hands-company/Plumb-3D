@@ -698,6 +698,32 @@ pub fn render(state: &mut AppState) {
                                 state.window.request_redraw();
                             }
 
+                            // Bake / Clip / Project HUD Toggle
+                            let bake_active = state.sculpt_bake_hud_active;
+                            let bake_btn = egui::Button::new(
+                                egui::RichText::new(if bake_active {
+                                    "✂ Bake: ON"
+                                } else {
+                                    "✂ Bake: OFF"
+                                })
+                                .size(10.0)
+                                .color(if bake_active {
+                                    egui::Color32::from_rgb(180, 80, 255)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(110.0, 20.0));
+                            if ui
+                                .add(bake_btn)
+                                .on_hover_text("Toggle Clip / AO Bake / Projection HUD")
+                                .clicked()
+                            {
+                                state.sculpt_bake_hud_active = !bake_active;
+                                state.window.request_redraw();
+                            }
+
                             // Perf & LOD HUD Toggle
                             let perf_active = state.sculpt_perf_hud_active;
                             let perf_btn = egui::Button::new(
