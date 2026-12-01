@@ -292,6 +292,14 @@ pub struct AppState {
     pub project_search_radius: f32,
     pub project_strength: f32,
 
+    // v2.21.0 — Bake HUD (DynaMesh + Brush Curve + Texture Bake)
+    pub dynamesher_resolution: u32,
+    pub dynamesher_strength: f32,
+    pub brush_curve_preset_idx: usize,
+    pub bake_channel_idx: usize,
+    pub bake_width: u32,
+    pub bake_ao_rays: u32,
+
     // v2.20.0 — Retopo HUD (Loose Parts + Tris-to-Quads)
     pub sculpt_retopo_hud_active: bool,
     pub tris_to_quads_max_angle: f32,
@@ -905,6 +913,12 @@ impl AppState {
             uv_mask_v1: 1.0,
             uv_mask_strength: 1.0,
             sculpt_bake_hud_active: false,
+            dynamesher_resolution: 128,
+            dynamesher_strength: 0.8,
+            brush_curve_preset_idx: 0,
+            bake_channel_idx: 0,
+            bake_width: 1024,
+            bake_ao_rays: 16,
             clip_plane_d: 0.0,
             clip_brush_radius: 1.0,
             clip_brush_strength: 1.0,

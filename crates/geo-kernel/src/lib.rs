@@ -48,12 +48,14 @@ pub mod quadriflow;
 pub mod radial_edge;
 pub mod raycast;
 pub mod alpha_stamp;
+pub mod brush_curve;
 pub mod brush_dynamics;
 pub mod cavity_mask;
 pub mod cloth_sculpt;
 pub mod crease_tools;
 pub mod curvature_brush;
 pub mod deform_ops;
+pub mod dynamesher;
 pub mod ambient_occlusion;
 pub mod auto_smooth;
 pub mod clip_brush;
@@ -107,6 +109,7 @@ pub mod spline;
 pub mod stroke;
 pub mod subd_nurbs;
 pub mod subdivision;
+pub mod texture_bake;
 pub mod texture_paint;
 pub mod triangulation;
 pub mod trimmed_nurbs;
@@ -230,9 +233,12 @@ pub use radial_edge::{
     RadialVertex, RadialVertexHandle, WingedEdge, WingedEdgeMesh, WingedFace, WingedVertex,
 };
 pub use raycast::RaycastHit;
+pub use brush_curve::BrushCurve;
 pub use brush_dynamics::{
     AccumulateMode, BrushDynamics, BrushJitter, BrushSpacing, StrokeFade, VelocityDynamics,
 };
+pub use dynamesher::DynaMeshSettings;
+pub use texture_bake::{BakeChannel, BakeSettings};
 pub use insert_mesh::InsertMeshSettings;
 pub use loose_parts::merge_meshes;
 pub use triangles_to_quads::QuadTopologyReport;
