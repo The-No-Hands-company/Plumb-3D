@@ -4,6 +4,9 @@ on:
   push:
     tags:
       - 'v*'
+      - 'hub-v*'
+      - 'modeler-v*'
+      - 'sculptor-v*'
 
 permissions:
   contents: write
@@ -43,14 +46,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev
 
-      - name: Build Binary
-        run: cargo build --release --target ${{ matrix.target }}
+      - name: Build Studio Binaries
+        run: cargo build --release --target ${{ matrix.target }} -p plumb-hub -p plumb-modeler -p plumb-sculptor
 
       - name: Package Release Assets (Unix)
         if: runner.os != 'Windows'
         run: |
           mkdir -p staging
-          cp target/${{ matrix.target }}/release/app staging/${{ matrix.artifact_name }}
+          cp target/${{ matrix.target }}/release/plumb-hub staging/${{ matrix.artifact_name }}
+          cp target/${{ matrix.target }}/release/plumb-modeler staging/plumb-modeler
+          cp target/${{ matrix.target }}/release/plumb-sculptor staging/plumb-sculptor
           cp README.md CHANGELOG.md staging/
           tar -czf ${{ matrix.asset_name }} -C staging .
 
@@ -59,7 +64,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path staging
-          Copy-Item target/${{ matrix.target }}/release/app.exe staging/${{ matrix.artifact_name }}
+          Copy-Item target/${{ matrix.target }}/release/plumb-hub.exe staging/${{ matrix.artifact_name }}
+          Copy-Item target/${{ matrix.target }}/release/plumb-modeler.exe staging/plumb-modeler.exe
+          Copy-Item target/${{ matrix.target }}/release/plumb-sculptor.exe staging/plumb-sculptor.exe
           Copy-Item README.md, CHANGELOG.md staging/
           Compress-Archive -Path staging/* -DestinationPath ${{ matrix.asset_name }}
 
