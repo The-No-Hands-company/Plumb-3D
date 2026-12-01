@@ -17,10 +17,11 @@ pub fn draw_context_menu(state: &mut AppState, actions: &mut UiActions) {
 
     let mut close_menu = false;
 
+    let egui_ctx = state.egui_ctx.clone();
     egui::Area::new(egui::Id::new("viewport_rmb_context_menu"))
         .fixed_pos(egui::pos2(pos.0, pos.1))
         .order(egui::Order::Foreground)
-        .show(&state.egui_ctx, |ui| {
+        .show(&egui_ctx, |ui| {
             let frame = egui::Frame::popup(ui.style())
                 .fill(egui::Color32::from_rgba_premultiplied(22, 25, 32, 245))
                 .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(60, 68, 85)))
@@ -116,6 +117,24 @@ pub fn draw_context_menu(state: &mut AppState, actions: &mut UiActions) {
 
                             // Hierarchy & Organization
                             ui.label(egui::RichText::new("HIERARCHY & OPS").small().color(egui::Color32::GRAY));
+                            if ui.button("Duplicate Object (Shift+D)").clicked() {
+                                actions.trigger_duplicate_node = true;
+                                close_menu = true;
+                            }
+                            if ui.button("Drop to Ground (Y = 0)").clicked() {
+                                crate::ui::overlays::tool_strip_object::drop_selected_to_ground(state, sel_id);
+                                close_menu = true;
+                            }
+                            if ui
+                                .button(egui::RichText::new("Delete Object").color(egui::Color32::from_rgb(235, 120, 120)))
+                                .clicked()
+                            {
+                                state.scene.remove_node(sel_id);
+                                state.selected_node = None;
+                                state.previous_selected_node = None;
+                                state.sync_gpu_meshes();
+                                close_menu = true;
+                            }
                             let can_parent = state.previous_selected_node.is_some() && state.previous_selected_node != state.selected_node;
                             if ui.button("Group Selected (Ctrl+G)").clicked() {
                                 actions.trigger_group_nodes = true;

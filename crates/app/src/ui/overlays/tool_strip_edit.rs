@@ -1,8 +1,12 @@
 //! Beginner-Friendly Quick Add & Edit Mode Tool Helpers for the Left Tool Strip.
 
-use geo_kernel::Primitives;
+use geo_kernel::{Primitives, ShellSettings};
 use graph_engine::NodeData;
 
+use crate::commands::{
+    BridgeEdgeLoopsCommand, DissolveEdgeCommand, DissolveFacesCommand, FlipNormalsCommand,
+    MergeVerticesCommand, SeparateFacesCommand, ShellSolidCommand,
+};
 use crate::state::AppState;
 use crate::types::{InteractionMode, SubElementLevel};
 use crate::ui::actions::spawning::spawn_primitive_node;
@@ -193,6 +197,57 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
             state.knife_hovered_hit = None;
         }
     }
+
+    ui.separator();
+    ui.label(
+        egui::RichText::new("CLEANUP")
+            .size(10.0)
+            .strong()
+            .color(egui::Color32::from_rgb(150, 165, 185)),
+    );
+
+    if ui
+        .add_sized([btn_w, 20.0], egui::Button::new("Bridge"))
+        .on_hover_text("Bridge Edge Loops\nConnect two selected edge loops or edges with new quad faces.")
+        .clicked()
+    {
+        run_bridge_edges(state);
+    }
+    if ui
+        .add_sized([btn_w, 20.0], egui::Button::new("Merge (M)"))
+        .on_hover_text("Merge Vertices at Center (M)\nWeld selected vertices into a single point.")
+        .clicked()
+    {
+        run_merge_verts(state);
+    }
+    if ui
+        .add_sized([btn_w, 20.0], egui::Button::new("Dissolve"))
+        .on_hover_text("Dissolve Selected Faces/Edges (X)\nCleanly remove faces or edges without leaving a hole.")
+        .clicked()
+    {
+        run_dissolve(state);
+    }
+    if ui
+        .add_sized([btn_w, 20.0], egui::Button::new("Flip Norm"))
+        .on_hover_text("Flip Normals (Alt+N)\nReverse face orientation if lighting looks inside-out.")
+        .clicked()
+    {
+        run_flip_normals(state);
+    }
+    if ui
+        .add_sized([btn_w, 20.0], egui::Button::new("Separate"))
+        .on_hover_text("Separate Faces (P)\nSplit selected faces into their own object.")
+        .clicked()
+    {
+        run_separate_faces(state);
+    }
+    if ui
+        .add_sized([btn_w, 20.0], egui::Button::new("Shell"))
+        .on_hover_text("Shell / Thicken\nGive thin surfaces solid wall thickness (selected faces stay open).")
+        .clicked()
+    {
+        run_shell(state);
+    }
 }
 
 fn toggle_extrude(state: &mut AppState) {
@@ -270,4 +325,133 @@ fn toggle_bevel(state: &mut AppState) {
         Vec::new()
     };
     state.bevel_modal_faces = state.selected_faces.iter().copied().collect();
+}
+
+fn run_bridge_edges(state: &mut AppState) {
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+    let edges: Vec<_> = state.selected_edges.iter().copied().collect();
+    if edges.len() < 2 {
+        state.set_status_message("Select at least 2 edges/loops to Bridge.");
+        return;
+    }
+    let cmd = Box::new(BridgeEdgeLoopsCommand {
+        node_id: sel_id,
+        selected_edges: edges,
+        loop_a: None,
+        loop_b: None,
+        twist: 0,
+        cuts: 1,
+        created_faces: Vec::new(),
+        old_mesh: None,
+    });
+    if state.history.execute(cmd, &mut state.scene).is_ok() {
+        state.sync_gpu_meshes();
+        state.set_status_message("Bridged selected edge loops!");
+    }
+}
+
+fn run_merge_verts(state: &mut AppState) {
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+    let verts: Vec<_> = state.selected_vertices.iter().copied().collect();
+    if verts.len() < 2 {
+        state.set_status_message("Select at least 2 vertices to Merge.");
+        return;
+    }
+    let cmd = Box::new(MergeVerticesCommand {
+        node_id: sel_id,
+        vertices: verts,
+        old_mesh: None,
+    });
+    if state.history.execute(cmd, &mut state.scene).is_ok() {
+        state.selected_vertices.clear();
+        state.sync_gpu_meshes();
+        state.set_status_message("Merged vertices at center!");
+    }
+}
+
+fn run_dissolve(state: &mut AppState) {
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+    if !state.selected_faces.is_empty() {
+        let cmd = Box::new(DissolveFacesCommand {
+            node_id: sel_id,
+            faces: state.selected_faces.iter().copied().collect(),
+            old_mesh: None,
+        });
+        if state.history.execute(cmd, &mut state.scene).is_ok() {
+            state.selected_faces.clear();
+            state.sync_gpu_meshes();
+            state.set_status_message("Dissolved selected faces.");
+        }
+    } else if let Some(&edge_key) = state.selected_edges.iter().next() {
+        let cmd = Box::new(DissolveEdgeCommand {
+            node_id: sel_id,
+            edge_key,
+            old_mesh: None,
+        });
+        if state.history.execute(cmd, &mut state.scene).is_ok() {
+            state.selected_edges.clear();
+            state.sync_gpu_meshes();
+            state.set_status_message("Dissolved selected edge.");
+        }
+    } else {
+        state.set_status_message("Select faces or edges to Dissolve.");
+    }
+}
+
+fn run_flip_normals(state: &mut AppState) {
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+    let cmd = Box::new(FlipNormalsCommand {
+        node_id: sel_id,
+        faces: state.selected_faces.iter().copied().collect(),
+        old_mesh: None,
+    });
+    if state.history.execute(cmd, &mut state.scene).is_ok() {
+        state.sync_gpu_meshes();
+        state.set_status_message("Flipped face normals!");
+    }
+}
+
+fn run_separate_faces(state: &mut AppState) {
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+    if state.selected_faces.is_empty() {
+        state.set_status_message("Select face(s) first to Separate.");
+        return;
+    }
+    let cmd = Box::new(SeparateFacesCommand {
+        source_id: sel_id,
+        faces_to_extract: state.selected_faces.iter().copied().collect(),
+        created_node_id: None,
+        old_source_mesh: None,
+    });
+    if state.history.execute(cmd, &mut state.scene).is_ok() {
+        state.selected_faces.clear();
+        state.sync_gpu_meshes();
+        state.set_status_message("Separated faces into new object!");
+    }
+}
+
+fn run_shell(state: &mut AppState) {
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+    let settings = ShellSettings {
+        thickness: 0.12,
+        open_faces: state.selected_faces.iter().copied().collect(),
+        ..Default::default()
+    };
+    let cmd = Box::new(ShellSolidCommand::new(sel_id, settings));
+    if state.history.execute(cmd, &mut state.scene).is_ok() {
+        state.sync_gpu_meshes();
+        state.set_status_message("Applied Shell thickness (0.12m)!");
+    }
 }

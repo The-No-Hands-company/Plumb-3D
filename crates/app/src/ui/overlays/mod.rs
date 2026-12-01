@@ -55,6 +55,7 @@ pub mod sheet_metal_overlay;
 pub mod sketch_overlay;
 pub mod tool_strip;
 pub mod tool_strip_edit;
+pub mod tool_strip_object;
 pub mod tools;
 pub mod walkthrough;
 pub mod walkthrough_actions;

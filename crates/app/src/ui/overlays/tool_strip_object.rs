@@ -1,0 +1,250 @@
+//! Object-Mode Everyday Actions & Sketch/Curve Tool Strips for the Left Tool Strip.
+
+use core_math::vec3;
+use geo_kernel::{BooleanModifier, BooleanOp, MirrorAxis, MirrorModifier};
+use graph_engine::NodeData;
+
+use crate::commands::DuplicateNodeCommand;
+use crate::state::AppState;
+use crate::types::{InteractionMode, SketchTool};
+
+/// Renders Object-Mode quick actions (Duplicate, Delete, Ground Y=0, Mirror, Boolean).
+pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32) {
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+
+    ui.label(
+        egui::RichText::new("OBJECT")
+            .size(10.0)
+            .strong()
+            .color(egui::Color32::from_rgb(150, 165, 185)),
+    );
+
+    if ui
+        .add_sized([btn_w, 20.0], egui::Button::new("Duplicate"))
+        .on_hover_text("Duplicate Object (Shift+D)\nCreate an editable copy next to the selected object.")
+        .clicked()
+    {
+        let cmd = Box::new(DuplicateNodeCommand::new(sel_id, vec3(0.5, 0.0, 0.0)));
+        if state.history.execute(cmd, &mut state.scene).is_ok() {
+            state.sync_gpu_meshes();
+            state.set_status_message("Duplicated selected object!");
+        }
+    }
+
+    if ui
+        .add_sized([btn_w, 20.0], egui::Button::new("Ground Y=0"))
+        .on_hover_text("Drop to Ground\nMove selected object so its bottom sits cleanly on Y = 0.")
+        .clicked()
+    {
+        drop_selected_to_ground(state, sel_id);
+    }
+
+    if ui
+        .add_sized([btn_w, 20.0], egui::Button::new("Mirror X"))
+        .on_hover_text("Mirror Across X\nAdd a live symmetric Mirror modifier on the X axis.")
+        .clicked()
+    {
+        if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+            if let NodeData::Mesh { modifier_stack, .. } = &mut node.data {
+                modifier_stack.add_modifier(Box::new(MirrorModifier::new(MirrorAxis::X)));
+                state.scene.mark_dirty(sel_id);
+                state.sync_gpu_meshes();
+                state.set_status_message("Added Mirror X modifier!");
+            }
+        }
+    }
+
+    let can_bool = state.previous_selected_node.is_some()
+        && state.previous_selected_node != Some(sel_id);
+    ui.menu_button("Boolean", |ui| {
+        ui.set_min_width(145.0);
+        ui.label(
+            egui::RichText::new(if can_bool {
+                "Combine with Previous"
+            } else {
+                "Select 2 objects first"
+            })
+            .small()
+            .color(egui::Color32::from_rgb(160, 175, 195)),
+        );
+        ui.separator();
+        if ui
+            .add_enabled(can_bool, egui::Button::new("Union (Merge)"))
+            .on_hover_text("Merge previous selected object into active object.")
+            .clicked()
+        {
+            apply_boolean_between_selected(state, BooleanOp::Union);
+            ui.close_menu();
+        }
+        if ui
+            .add_enabled(can_bool, egui::Button::new("Subtract (Cut)"))
+            .on_hover_text("Carve previous selected object out of active object.")
+            .clicked()
+        {
+            apply_boolean_between_selected(state, BooleanOp::Difference);
+            ui.close_menu();
+        }
+        if ui
+            .add_enabled(can_bool, egui::Button::new("Intersect"))
+            .on_hover_text("Keep only the overlapping volume.")
+            .clicked()
+        {
+            apply_boolean_between_selected(state, BooleanOp::Intersection);
+            ui.close_menu();
+        }
+    })
+    .response
+    .on_hover_text("Boolean Combine / Cut\nSelect object A, Shift+Click (or select) object B, then pick Union / Subtract / Intersect.");
+
+    if ui
+        .add_sized(
+            [btn_w, 20.0],
+            egui::Button::new(
+                egui::RichText::new("Delete").color(egui::Color32::from_rgb(235, 120, 120)),
+            ),
+        )
+        .on_hover_text("Delete Selected Object")
+        .clicked()
+    {
+        state.scene.remove_node(sel_id);
+        state.selected_node = None;
+        state.previous_selected_node = None;
+        state.sync_gpu_meshes();
+        state.set_status_message("Deleted object.");
+    }
+}
+
+/// Renders dedicated tools when in 2D Sketcher or Curve Edit mode.
+pub fn render_sketch_curve_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32) {
+    if state.interaction_mode == InteractionMode::Sketch {
+        ui.label(
+            egui::RichText::new("SKETCH")
+                .size(10.0)
+                .strong()
+                .color(egui::Color32::from_rgb(110, 220, 180)),
+        );
+        for (tool, label, tip) in [
+            (SketchTool::Select, "Select", "Pick sketch entities"),
+            (SketchTool::Line, "Line", "Draw straight 2D segments"),
+            (SketchTool::Rectangle, "Rect", "Draw constrained rectangle"),
+            (SketchTool::Circle, "Circle", "Draw circle from center & radius"),
+            (SketchTool::Arc, "Arc", "Draw 3-point arc"),
+            (SketchTool::Dimension, "Dim", "Add length/radius constraint"),
+        ] {
+            if ui
+                .add_sized(
+                    [btn_w, 20.0],
+                    egui::SelectableLabel::new(state.sketch_tool == tool, label),
+                )
+                .on_hover_text(tip)
+                .clicked()
+            {
+                state.sketch_tool = tool;
+            }
+        }
+        ui.separator();
+    } else if state.interaction_mode == InteractionMode::CurveEdit {
+        ui.label(
+            egui::RichText::new("CURVE")
+                .size(10.0)
+                .strong()
+                .color(egui::Color32::from_rgb(110, 200, 255)),
+        );
+        if ui
+            .add_sized(
+                [btn_w, 22.0],
+                egui::SelectableLabel::new(state.curve_pen_active, "Pen (P)"),
+            )
+            .on_hover_text("Bezier Curve Pen (P)\nClick to place spline points.")
+            .clicked()
+        {
+            state.curve_pen_active = !state.curve_pen_active;
+            if state.curve_pen_active {
+                state.curve_pen_points.clear();
+                state.curve_pen_is_closed = false;
+            }
+        }
+        if ui
+            .add_sized([btn_w, 20.0], egui::Button::new("Close Loop"))
+            .on_hover_text("Toggle closed/open spline on active curve.")
+            .clicked()
+        {
+            if let Some(sel_id) = state.selected_node {
+                if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+                    if let NodeData::Curve {
+                        spline,
+                        cached_render_mesh,
+                        ..
+                    } = &mut node.data
+                    {
+                        spline.is_closed = !spline.is_closed;
+                        *cached_render_mesh = None;
+                        state.scene.mark_dirty(sel_id);
+                    }
+                }
+            }
+        }
+        ui.separator();
+    }
+}
+
+/// Shifts a mesh node along Y so its world-space bounding box bottom rests on `Y = 0`.
+pub fn drop_selected_to_ground(state: &mut AppState, sel_id: graph_engine::NodeId) {
+    let min_y = {
+        let Some(node) = state.scene.nodes.get(sel_id) else {
+            return;
+        };
+        let NodeData::Mesh { base_mesh, .. } = &node.data else {
+            return;
+        };
+        let mat = node.local_transform.to_matrix();
+        base_mesh
+            .vertices
+            .values()
+            .map(|v| mat.transform_point3(v.position).y)
+            .fold(f32::INFINITY, f32::min)
+    };
+    if min_y.is_finite() {
+        if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+            node.local_transform.translation.y -= min_y;
+            state.scene.mark_dirty(sel_id);
+            state.sync_gpu_meshes();
+            state.set_status_message("Dropped object onto ground plane (Y = 0).");
+        }
+    }
+}
+
+fn apply_boolean_between_selected(state: &mut AppState, op: BooleanOp) {
+    let (Some(target_id), Some(cutter_id)) = (state.selected_node, state.previous_selected_node)
+    else {
+        return;
+    };
+    let Some(cutter_node) = state.scene.nodes.get(cutter_id) else {
+        return;
+    };
+    let NodeData::Mesh { base_mesh, .. } = &cutter_node.data else {
+        return;
+    };
+    let Some(target_node) = state.scene.nodes.get(target_id) else {
+        return;
+    };
+    let inv_target = target_node.local_transform.to_matrix().inverse();
+    let cutter_world = cutter_node.local_transform.to_matrix();
+    let rel_mat = inv_target * cutter_world;
+
+    let mut local_cutter = base_mesh.clone();
+    for v in local_cutter.vertices.values_mut() {
+        v.position = rel_mat.transform_point3(v.position);
+    }
+
+    if let Some(node) = state.scene.nodes.get_mut(target_id) {
+        if let NodeData::Mesh { modifier_stack, .. } = &mut node.data {
+            modifier_stack.add_modifier(Box::new(BooleanModifier::new(local_cutter, op)));
+            state.scene.mark_dirty(target_id);
+            state.sync_gpu_meshes();
+            state.set_status_message("Applied Boolean modifier!");
+        }
+    }
+}

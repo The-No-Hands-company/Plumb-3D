@@ -4,6 +4,7 @@ use crate::state::AppState;
 use crate::types::*;
 
 use super::tool_strip_edit::{render_edit_mode_tools, render_quick_add_menu};
+use super::tool_strip_object::{render_object_actions, render_sketch_curve_tools};
 
 pub fn render_tool_strip(state: &mut AppState) {
     if !state.show_left_toolbar || state.interaction_mode == InteractionMode::Sculpt {
@@ -152,10 +153,18 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
                     state.gizmo.mode = render_viewport::GizmoMode::Scale;
                 }
 
-                // 3. Edit Mode Shaping Tools (Extrude, Inset, Bevel, Loop Cut, Knife)
+                // 3. Mode-Specific Shaping Tools (Edit, Object, Sketch, Curve)
                 if in_edit {
                     ui.separator();
                     render_edit_mode_tools(state, ui, btn_w);
+                } else if state.interaction_mode == InteractionMode::Sketch
+                    || state.interaction_mode == InteractionMode::CurveEdit
+                {
+                    ui.separator();
+                    render_sketch_curve_tools(state, ui, btn_w);
+                } else {
+                    ui.separator();
+                    render_object_actions(state, ui, btn_w);
                 }
 
                 ui.separator();
