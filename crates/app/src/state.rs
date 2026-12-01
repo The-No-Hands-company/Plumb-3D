@@ -292,6 +292,13 @@ pub struct AppState {
     pub project_search_radius: f32,
     pub project_strength: f32,
 
+    // v2.20.0 — Retopo HUD (Loose Parts + Tris-to-Quads)
+    pub sculpt_retopo_hud_active: bool,
+    pub tris_to_quads_max_angle: f32,
+    pub tris_to_quads_crease_threshold: f32,
+    pub edge_flip_target_valence: u32,
+    pub loose_part_min_faces: usize,
+
     // v2.19.0 — Extract, Noise Maker, Insert Mesh HUD
     pub sculpt_extract_hud_active: bool,
     pub extract_threshold: f32,
@@ -905,6 +912,11 @@ impl AppState {
             ao_strength: 0.8,
             project_search_radius: 0.5,
             project_strength: 1.0,
+            sculpt_retopo_hud_active: false,
+            tris_to_quads_max_angle: 25.0,
+            tris_to_quads_crease_threshold: 0.5,
+            edge_flip_target_valence: 6,
+            loose_part_min_faces: 4,
             sculpt_extract_hud_active: false,
             extract_threshold: 0.5,
             extract_offset: 0.02,

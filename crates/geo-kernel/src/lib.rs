@@ -74,6 +74,7 @@ pub mod mesh_simplify;
 pub mod mesh_weld;
 pub mod polypaint_tools;
 pub mod insert_mesh;
+pub mod loose_parts;
 pub mod mask_extract;
 pub mod morph_target;
 pub mod noise_displace;
@@ -90,6 +91,7 @@ pub mod stroke_jitter;
 pub mod spatial_hash;
 pub mod surface_dynamics;
 pub mod topo_smooth;
+pub mod triangles_to_quads;
 pub mod trim_brush;
 pub mod uv_island_mask;
 pub mod voxel_remesh;
@@ -232,6 +234,8 @@ pub use brush_dynamics::{
     AccumulateMode, BrushDynamics, BrushJitter, BrushSpacing, StrokeFade, VelocityDynamics,
 };
 pub use insert_mesh::InsertMeshSettings;
+pub use loose_parts::merge_meshes;
+pub use triangles_to_quads::QuadTopologyReport;
 pub use morph_target::{SculptMorphTarget, SculptMorphTargetStack};
 pub use noise_displace::{NoiseDisplaceSettings, NoiseType};
 pub use noise_maker::{NoiseMakerSettings, NoiseMakerType};

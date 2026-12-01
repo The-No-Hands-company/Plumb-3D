@@ -749,6 +749,31 @@ pub fn render(state: &mut AppState) {
                                 state.window.request_redraw();
                             }
 
+                            // Retopo / Topology HUD Toggle
+                            let retopo_active = state.sculpt_retopo_hud_active;
+                            let retopo_btn = egui::Button::new(
+                                egui::RichText::new(if retopo_active {
+                                    "⬡ Retopo: ON"
+                                } else {
+                                    "⬡ Retopo: OFF"
+                                })
+                                .size(10.0)
+                                .color(if retopo_active {
+                                    egui::Color32::from_rgb(100, 220, 80)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .min_size(egui::vec2(130.0, 20.0));
+                            if ui
+                                .add(retopo_btn)
+                                .on_hover_text("Toggle Retopo / Topology HUD (Loose Parts, Tris→Quads)")
+                                .clicked()
+                            {
+                                state.sculpt_retopo_hud_active = !retopo_active;
+                                state.window.request_redraw();
+                            }
+
                             // Perf & LOD HUD Toggle
                             let perf_active = state.sculpt_perf_hud_active;
                             let perf_btn = egui::Button::new(

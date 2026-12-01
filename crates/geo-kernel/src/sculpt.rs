@@ -1,4 +1,5 @@
 use crate::mesh::{Mesh, VertexKey};
+use crate::spatial_hash::SpatialHash;
 use core_math::Vec3;
 
 /// Available sculpt brush types (Blender / Maya / ZBrush style)
@@ -249,35 +250,30 @@ impl Mesh {
         let sign = if settings.invert { -1.0 } else { 1.0 };
         let str_mag = settings.strength;
 
-        // 1. Identify all vertices within the spherical brush footprint
-        let mut affected: Vec<(VertexKey, f32, f32)> = Vec::new(); // (VertexKey, dist, weight)
-
-        for (vk, v) in &self.vertices {
+        let sh = SpatialHash::build(self, r * 0.5);
+        let candidates = sh.query_radius(hit_point, r);
+        let mut affected: Vec<(VertexKey, f32, f32)> = Vec::new();
+        for vk in candidates {
+            let Some(v) = self.vertices.get(vk) else { continue };
             let dist = (v.position - hit_point).length();
-            if dist <= r {
-                // Automask back-facing surfaces
-                if settings.automask_backface && v.normal.dot(hit_normal) < 0.15 {
-                    continue;
-                }
-
-                let norm_dist = dist / r;
-                let local_p = v.position - hit_point;
-                let normal_proj = hit_normal * local_p.dot(hit_normal);
-                let tangent_p = local_p - normal_proj;
-                let u = tangent_p.x / r;
-                let v_coord = tangent_p.z / r;
-                let alpha_val = settings.alpha.evaluate(u, v_coord);
-                let raw_weight = settings.falloff.evaluate(norm_dist) * alpha_val;
-                let unmasked = (1.0 - v.sculpt_mask).clamp(0.0, 1.0);
-                let weight = if settings.brush == SculptBrush::Mask {
-                    raw_weight
-                } else {
-                    raw_weight * unmasked
-                };
-                if weight > 1e-5 {
-                    affected.push((vk, dist, weight));
-                }
+            if dist > r { continue; }
+            if settings.automask_backface && v.normal.dot(hit_normal) < 0.15 {
+                continue;
             }
+            let norm_dist = dist / r;
+            let local_p = v.position - hit_point;
+            let tangent_p = local_p - hit_normal * local_p.dot(hit_normal);
+            let u = tangent_p.x / r;
+            let v_coord = tangent_p.z / r;
+            let alpha_val = settings.alpha.evaluate(u, v_coord);
+            let raw_weight = settings.falloff.evaluate(norm_dist) * alpha_val;
+            let unmasked = (1.0 - v.sculpt_mask).clamp(0.0, 1.0);
+            let weight = if settings.brush == SculptBrush::Mask {
+                raw_weight
+            } else {
+                raw_weight * unmasked
+            };
+            if weight > 1e-5 { affected.push((vk, dist, weight)); }
         }
 
         if affected.is_empty() {
@@ -496,7 +492,7 @@ impl Mesh {
             | SculptBrush::FloodFillMask => unreachable!(),
         }
 
-        self.update_normals();
+        self.update_normals_region(hit_point, r * 1.5);
         count
     }
 
