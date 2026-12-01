@@ -992,6 +992,32 @@ pub fn render(state: &mut AppState) {
                                 state.sculpt_repair_hud_active = !repair_active;
                                 state.window.request_redraw();
                             }
+
+                            // Slice / ArrayMesh / Ridge Sharpen HUD Toggle (v2.29.0)
+                            let slice_active = state.sculpt_slice_array_hud_active;
+                            let slice_btn = egui::Button::new(
+                                egui::RichText::new(if slice_active {
+                                    "⬡ Slice/Array: ON"
+                                } else {
+                                    "⬡ Slice/Array: OFF"
+                                })
+                                .size(10.0)
+                                .color(if slice_active {
+                                    egui::Color32::from_rgb(70, 200, 220)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(125.0, 20.0));
+                            if ui
+                                .add(slice_btn)
+                                .on_hover_text("Toggle Slice / ArrayMesh / Ridge Sharpen HUD")
+                                .clicked()
+                            {
+                                state.sculpt_slice_array_hud_active = !slice_active;
+                                state.window.request_redraw();
+                            }
                         });
                     });
                 });

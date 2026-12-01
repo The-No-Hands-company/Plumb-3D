@@ -4,6 +4,18 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.29.0] - 2026-12-01 - Generation 2: "Mesh Slice, ArrayMesh & Ridge Sharpen / Auto-Crease"
+### Added
+- **Mesh Slice & Polygroup Split (`crates/geo-kernel/src/mesh_slice.rs`)**:
+  - Added `Mesh::slice_plane` to slice any mesh along an arbitrary 3D plane without discarding either half, creating shared watertight boundary vertices along straddling edges and partitioning positive/negative faces into distinct material groups.
+  - Added `Mesh::split_into_halves` to split a mesh into two independent capped halves.
+- **ArrayMesh Instance Generator (`crates/geo-kernel/src/array_mesh.rs`)**:
+  - Added `Mesh::build_array_mesh` and `Mesh::apply_array_mesh` supporting `Linear`, `Radial`, and `Grid` instancing with progressive translation, Euler rotation, and per-step scaling while preserving UVs, sculpt masks, polypaint colors, and material IDs.
+- **Curvature-Driven Ridge Sharpen & Auto-Crease (`crates/geo-kernel/src/ridge_sharpen.rs`)**:
+  - Added `Mesh::sharpen_ridges_and_auto_crease` evaluating dihedral angles across manifold edges to tag subdivision creases and applying normal-projected Laplacian unsharp-mask displacement to sharpen ridges while respecting `sculpt_mask`.
+- **Slice / Array / Ridge Sharpen HUD (`crates/app/src/ui/overlays/sculpt_slice_array_hud.rs`)**:
+  - Added floating HUD accessible from the Sculpt Radial HUD (`⬡ Slice/Array`) with 1-click `Slice Y=0`, `Slice X=0`, `Apply ArrayMesh`, `Sharpen + Crease`, and `Auto-Crease Only` controls.
+
 ## [2.4.0] - 2026-11-30 - Generation 2: "Screen-Space Stencils, Face Sets Polygrouping & 3D VDM Engine"
 ### Added
 - **Screen-Space Viewport Stencil Projection HUD (`crates/app/src/ui/overlays/sculpt_stencil_overlay.rs`)**:

@@ -362,6 +362,17 @@ pub struct AppState {
     pub proximity_weld_threshold: f32,
     pub weld_preserve_seams: bool,
 
+    // v2.29.0 — Mesh Slice, ArrayMesh, Ridge Sharpen & Auto-Crease
+    pub sculpt_slice_array_hud_active: bool,
+    pub slice_split_groups: bool,
+    pub array_mode_idx: usize,
+    pub array_count: usize,
+    pub array_offset_x: f32,
+    pub array_radial_radius: f32,
+    pub array_scale_step: f32,
+    pub ridge_sharpen_strength: f32,
+    pub ridge_angle_threshold_deg: f32,
+
     // v2.22.0 — Stroke Path + Gradient Mask + Pivot HUD
     pub sculpt_stroke_hud_active: bool,
     pub stroke_path_spacing: f32,
@@ -1051,6 +1062,15 @@ impl AppState {
             smooth_group_angle: 60.0,
             proximity_weld_threshold: 0.0001,
             weld_preserve_seams: true,
+            sculpt_slice_array_hud_active: false,
+            slice_split_groups: true,
+            array_mode_idx: 0,
+            array_count: 4,
+            array_offset_x: 1.5,
+            array_radial_radius: 2.0,
+            array_scale_step: 1.0,
+            ridge_sharpen_strength: 0.35,
+            ridge_angle_threshold_deg: 30.0,
             sculpt_stroke_hud_active: false,
             stroke_path_spacing: 0.1,
             stroke_path_warp: true,
