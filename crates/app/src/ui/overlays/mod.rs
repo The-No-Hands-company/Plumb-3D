@@ -54,10 +54,12 @@ pub mod selection_overlay;
 pub mod sheet_metal_overlay;
 pub mod sketch_overlay;
 pub mod tool_strip;
+pub mod tool_strip_edit;
 pub mod tools;
 pub mod walkthrough;
 pub mod walkthrough_actions;
 pub mod walkthrough_crate;
+pub mod walkthrough_graveyard;
 
 use crate::state::AppState;
 

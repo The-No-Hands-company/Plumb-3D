@@ -3,6 +3,7 @@ use core_math::{vec3, EulerRot, Quat, Transform};
 
 use super::walkthrough_actions::{render_castle_tower_step_buttons, render_lunar_step_buttons};
 use super::walkthrough_crate::render_scifi_crate_step_buttons;
+use super::walkthrough_graveyard::render_graveyard_step_buttons;
 
 /// Identifies which tutorial journey is currently loaded in the walkthrough overlay.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -12,6 +13,7 @@ pub enum WalkthroughId {
     LunarNightSky,
     CastleTower,
     SciFiCrate,
+    GraveyardCross,
 }
 
 /// Single step definition in an interactive in-viewport walkthrough tutorial.
@@ -322,6 +324,9 @@ pub fn render(state: &mut AppState) {
                 WalkthroughId::SciFiCrate => {
                     render_scifi_crate_step_buttons(ui, state, current_step, &mut focus_camera);
                 }
+                WalkthroughId::GraveyardCross => {
+                    render_graveyard_step_buttons(ui, state, current_step, &mut focus_camera);
+                }
                 _ => {
                     render_lunar_step_buttons(
                         ui,
@@ -399,6 +404,13 @@ pub fn render(state: &mut AppState) {
                 state.camera.distance = 5.2;
                 state.camera.pitch = 0.32;
                 state.camera.yaw = 0.65;
+                state.camera.fov_y = 45.0_f32.to_radians();
+            }
+            WalkthroughId::GraveyardCross => {
+                state.camera.target = vec3(0.0, 0.9, 0.0);
+                state.camera.distance = 6.2;
+                state.camera.pitch = 0.30;
+                state.camera.yaw = 0.55;
                 state.camera.fov_y = 45.0_f32.to_radians();
             }
             _ => {

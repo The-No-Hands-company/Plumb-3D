@@ -4,7 +4,7 @@ mod modeling;
 mod modifiers;
 mod scene_ops;
 mod selection;
-mod spawning;
+pub mod spawning;
 mod uv_ops;
 
 pub use io_ops::import_model_from_file;

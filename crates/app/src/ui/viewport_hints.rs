@@ -62,20 +62,20 @@ pub fn draw_viewport_hints(state: &mut AppState) {
         )
     } else if state.interaction_mode == InteractionMode::Edit {
         let level_str = match state.sub_element_level {
-            SubElementLevel::Vertex => "1: Vertices",
-            SubElementLevel::Edge => "2: Edges",
-            SubElementLevel::Face => "3: Faces",
+            SubElementLevel::Vertex => "1: Vertices  |  W: Move  R: Scale  |  Tab: Done (Object Mode)",
+            SubElementLevel::Edge => "2: Edges  |  Ctrl+B: Bevel  Ctrl+R: Loop Cut  |  Tab: Done",
+            SubElementLevel::Face => "3: Faces  |  E: Extrude  I: Inset  |  Tab: Done (Object Mode)",
         };
         (
             "EDIT",
-            "LMB: Select  |  Shift+LMB: Multi  |  E: Extrude  |  I: Inset  |  Ctrl+B: Bevel  |  K: Knife",
+            "LMB: Pick  |  Shift+LMB: Multi  |  E: Extrude  |  I: Inset  |  Ctrl+B: Bevel  |  Ctrl+R: Loop Cut",
             level_str,
         )
     } else {
         (
             "OBJECT",
-            "LMB: Select  |  MMB: Orbit View  |  Shift+MMB: Pan  |  W/E/R: Move/Rot/Scale",
-            "Tab: Edit Mode  |  F3: Command Palette  |  F1: Manual",
+            "LMB: Select  |  MMB: Orbit  |  Shift+MMB: Pan  |  W: Move  E: Rotate  R: Scale",
+            "Tab: Edit Shape  |  + Add (Left Strip)  |  F3: Search  |  F1: Manual",
         )
     };
 

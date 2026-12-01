@@ -1,0 +1,273 @@
+//! Beginner-Friendly Quick Add & Edit Mode Tool Helpers for the Left Tool Strip.
+
+use geo_kernel::Primitives;
+use graph_engine::NodeData;
+
+use crate::state::AppState;
+use crate::types::{InteractionMode, SubElementLevel};
+use crate::ui::actions::spawning::spawn_primitive_node;
+
+/// Renders a "+ Add" popup button directly in the Left Tool Strip so beginners
+/// can spawn starter shapes without hunting through the top menu bar.
+pub fn render_quick_add_menu(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32) {
+    let mut spawn: Option<(&'static str, geo_kernel::Mesh)> = None;
+    ui.menu_button("+ Add", |ui| {
+        ui.set_min_width(155.0);
+        ui.label(
+            egui::RichText::new("Starter Shapes")
+                .small()
+                .strong()
+                .color(egui::Color32::from_rgb(226, 179, 87)),
+        );
+        ui.separator();
+        if ui
+            .button("Cube / Box")
+            .on_hover_text("Great starting block for walls, pillars, tombstones, and crosses.")
+            .clicked()
+        {
+            spawn = Some(("Cube", Primitives::create_cube(2.0)));
+            ui.close_menu();
+        }
+        if ui
+            .button("Plane / Ground")
+            .on_hover_text("Flat surface for floors, yards, and terrain.")
+            .clicked()
+        {
+            spawn = Some(("Plane", Primitives::create_plane(4.0, 4.0, 4, 4)));
+            ui.close_menu();
+        }
+        if ui
+            .button("Cylinder")
+            .on_hover_text("Round pillar, tower, pipe, or tree trunk.")
+            .clicked()
+        {
+            spawn = Some(("Cylinder", Primitives::create_cylinder(1.0, 2.5, 16)));
+            ui.close_menu();
+        }
+        if ui
+            .button("Sphere")
+            .on_hover_text("Round ball for domes, planets, or sculpting clay.")
+            .clicked()
+        {
+            spawn = Some(("Sphere", Primitives::create_uv_sphere(1.2, 16, 16)));
+            ui.close_menu();
+        }
+        if ui
+            .button("Cone")
+            .on_hover_text("Pointed roof, spire, or spike.")
+            .clicked()
+        {
+            spawn = Some(("Cone", Primitives::create_cone(1.2, 2.5, 16)));
+            ui.close_menu();
+        }
+        if ui
+            .button("Pyramid")
+            .on_hover_text("Four-sided pyramid or obelisk cap.")
+            .clicked()
+        {
+            spawn = Some(("Pyramid", Primitives::create_pyramid(2.0, 2.5)));
+            ui.close_menu();
+        }
+        if ui
+            .button("Torus / Ring")
+            .on_hover_text("Donut or ring shape.")
+            .clicked()
+        {
+            spawn = Some(("Torus", Primitives::create_torus(1.5, 0.4, 24, 16)));
+            ui.close_menu();
+        }
+    })
+    .response
+    .on_hover_text("Add a new 3D shape (Cube, Plane, Cylinder, Sphere...)");
+
+    if let Some((name, mesh)) = spawn {
+        state.interaction_mode = InteractionMode::Object;
+        spawn_primitive_node(state, name, mesh);
+        state.set_status_message(format!(
+            "Added {}! Use Move (W) / Scale (R), or click 'Edit Shape' to model it.",
+            name
+        ));
+    }
+    let _ = btn_w;
+}
+
+/// Renders core polygon modeling tools directly in the Left Tool Strip when in Edit Mode.
+pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32) {
+    ui.label(
+        egui::RichText::new("PICK")
+            .size(10.0)
+            .strong()
+            .color(egui::Color32::from_rgb(150, 165, 185)),
+    );
+    ui.horizontal(|ui| {
+        if ui
+            .selectable_label(state.sub_element_level == SubElementLevel::Vertex, "1:V")
+            .on_hover_text("Vertex Mode (1): Pick corner points.")
+            .clicked()
+        {
+            state.sub_element_level = SubElementLevel::Vertex;
+        }
+        if ui
+            .selectable_label(state.sub_element_level == SubElementLevel::Edge, "2:E")
+            .on_hover_text("Edge Mode (2): Pick lines/edges (great for Bevel).")
+            .clicked()
+        {
+            state.sub_element_level = SubElementLevel::Edge;
+        }
+        if ui
+            .selectable_label(state.sub_element_level == SubElementLevel::Face, "3:F")
+            .on_hover_text("Face Mode (3): Pick flat surfaces (great for Extrude/Inset).")
+            .clicked()
+        {
+            state.sub_element_level = SubElementLevel::Face;
+        }
+    });
+
+    ui.separator();
+    ui.label(
+        egui::RichText::new("SHAPE")
+            .size(10.0)
+            .strong()
+            .color(egui::Color32::from_rgb(226, 179, 87)),
+    );
+
+    if ui
+        .add_sized(
+            [btn_w, 22.0],
+            egui::SelectableLabel::new(state.extrude_modal_active, "Extrude"),
+        )
+        .on_hover_text("Extrude (E)\nPull selected face(s) outward or inward to add depth or arms (like a cross).")
+        .clicked()
+    {
+        toggle_extrude(state);
+    }
+
+    if ui
+        .add_sized(
+            [btn_w, 22.0],
+            egui::SelectableLabel::new(state.inset_modal_active, "Inset"),
+        )
+        .on_hover_text("Inset (I)\nCreate a smaller inner frame inside a selected face.")
+        .clicked()
+    {
+        toggle_inset(state);
+    }
+
+    if ui
+        .add_sized(
+            [btn_w, 22.0],
+            egui::SelectableLabel::new(state.bevel_modal_active, "Bevel"),
+        )
+        .on_hover_text("Bevel (Ctrl+B)\nRound or chamfer sharp edges and corners (scroll wheel adds smoothness).")
+        .clicked()
+    {
+        toggle_bevel(state);
+    }
+
+    if ui
+        .add_sized(
+            [btn_w, 22.0],
+            egui::SelectableLabel::new(state.loop_cut_active, "Loop Cut"),
+        )
+        .on_hover_text("Loop Cut (Ctrl+R)\nSlice a clean ring around a box so you can extrude new parts.")
+        .clicked()
+    {
+        state.loop_cut_active = !state.loop_cut_active;
+        state.loop_cut_sliding = false;
+        state.loop_cut_factor = 0.5;
+        state.loop_cut_num_cuts = 1;
+        state.loop_cut_hovered_edge = state.selected_edges.iter().copied().next();
+    }
+
+    if ui
+        .add_sized(
+            [btn_w, 22.0],
+            egui::SelectableLabel::new(state.knife_active, "Knife"),
+        )
+        .on_hover_text("Knife Cut (K)\nClick points across edges/faces to draw a custom cut, then press Enter.")
+        .clicked()
+    {
+        state.knife_active = !state.knife_active;
+        if !state.knife_active {
+            state.knife_points.clear();
+            state.knife_hovered_hit = None;
+        }
+    }
+}
+
+fn toggle_extrude(state: &mut AppState) {
+    state.extrude_modal_active = !state.extrude_modal_active;
+    if !state.extrude_modal_active {
+        return;
+    }
+    state.extrude_modal_distance = 0.0;
+    state.extrude_modal_axis_constraint = None;
+    state.extrude_modal_start_mouse = state.last_mouse_pos.unwrap_or((0.0, 0.0));
+    state.extrude_modal_faces = if !state.selected_faces.is_empty() {
+        state.selected_faces.iter().copied().collect()
+    } else if let Some(sel_id) = state.selected_node {
+        state
+            .scene
+            .nodes
+            .get(sel_id)
+            .and_then(|n| match &n.data {
+                NodeData::Mesh { base_mesh, .. } => Some(base_mesh.faces.keys().take(1).collect()),
+                _ => None,
+            })
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+}
+
+fn toggle_inset(state: &mut AppState) {
+    state.inset_modal_active = !state.inset_modal_active;
+    if !state.inset_modal_active {
+        return;
+    }
+    state.modal_numeric_buffer.clear();
+    state.inset_modal_factor = 0.8;
+    state.inset_modal_start_mouse = state.last_mouse_pos.unwrap_or((0.0, 0.0));
+    state.inset_modal_faces = if !state.selected_faces.is_empty() {
+        state.selected_faces.iter().copied().collect()
+    } else if let Some(sel_id) = state.selected_node {
+        state
+            .scene
+            .nodes
+            .get(sel_id)
+            .and_then(|n| match &n.data {
+                NodeData::Mesh { base_mesh, .. } => Some(base_mesh.faces.keys().take(1).collect()),
+                _ => None,
+            })
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    state.inset_modal_initial_radius = 1.0;
+}
+
+fn toggle_bevel(state: &mut AppState) {
+    state.bevel_modal_active = !state.bevel_modal_active;
+    if !state.bevel_modal_active {
+        return;
+    }
+    state.bevel_modal_width = 0.15;
+    state.bevel_modal_segments = 1;
+    state.bevel_modal_start_mouse = state.last_mouse_pos.unwrap_or((0.0, 0.0));
+    state.bevel_modal_edges = if !state.selected_edges.is_empty() {
+        state.selected_edges.iter().copied().collect()
+    } else if let Some(sel_id) = state.selected_node {
+        state
+            .scene
+            .nodes
+            .get(sel_id)
+            .and_then(|n| match &n.data {
+                NodeData::Mesh { base_mesh, .. } => Some(base_mesh.edges.keys().take(1).collect()),
+                _ => None,
+            })
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    state.bevel_modal_faces = state.selected_faces.iter().copied().collect();
+}

@@ -53,6 +53,7 @@ pub enum ProjectTemplate {
     Sculpting,
     SciFiCrateTutorial,
     SciFiCrate,
+    GraveyardTutorial,
     CastleTowerTutorial,
     CastleTower,
     LunarTutorialBlank,
@@ -192,6 +193,7 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
 
                 let templates = [
                     (ProjectTemplate::General, "General 3D", "Standard scene with default cube and studio lighting"),
+                    (ProjectTemplate::GraveyardTutorial, "Beginner: Tombstone & Cross", "Zero-experience guided build: Ground plane, grave mound, beveled tombstone & cross"),
                     (ProjectTemplate::HardSurface, "Hard-Surface Modeling", "Sub-d quad mesh, face mode, wireframe active"),
                     (ProjectTemplate::CadPrecision, "CAD Precision Drafting", "1mm grid snapping, calipers active, orthogonal camera"),
                     (ProjectTemplate::Sculpting, "Organic Sculpting", "Sculpting sphere, MatCap Clay, brush tools active"),
@@ -418,6 +420,20 @@ pub fn apply_project_template(state: &mut AppState, template: ProjectTemplate) {
             state.sync_gpu_meshes();
             state.set_status_message("Loaded Finished Sci-Fi Storage Crate showcase scene!");
             return;
+        }
+        ProjectTemplate::GraveyardTutorial => {
+            apply_studio_domain(state, StudioDomain::HardSurfaceCad);
+            apply_workspace(state, WorkspaceTemplate::General);
+            state.interaction_mode = InteractionMode::Object;
+            state.viewport_shading = ViewportShadingMode::Studio;
+            state.show_wireframe = true;
+            state.show_left_toolbar = true;
+            state.camera.target = core_math::vec3(0.0, 0.9, 0.0);
+            state.camera.distance = 6.2;
+            state.camera.pitch = 0.30;
+            state.camera.yaw = 0.55;
+            state.walkthrough = crate::ui::overlays::walkthrough_graveyard::graveyard_cross_walkthrough();
+            state.set_status_message("Started Beginner Guide: Grave, Tombstone & Cross!");
         }
         ProjectTemplate::CastleTowerTutorial => {
             apply_studio_domain(state, StudioDomain::HardSurfaceCad);

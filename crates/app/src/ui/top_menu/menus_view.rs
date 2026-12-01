@@ -460,6 +460,13 @@ pub fn draw_window_menu(state: &mut AppState, ui: &mut egui::Ui) {
 
 pub fn draw_help_menu(state: &mut AppState, ui: &mut egui::Ui) {
     ui.menu_button("Help", |ui| {
+        if ui.button("Beginner Guide: Tombstone & Cross").clicked() {
+            crate::ui::welcome_hub::apply_project_template(
+                state,
+                crate::ui::welcome_hub::ProjectTemplate::GraveyardTutorial,
+            );
+            ui.close_menu();
+        }
         if ui.button("Lunar Night Sky Walkthrough").clicked() {
             crate::scenes::build_lunar_night_sky_scene(state);
             ui.close_menu();
