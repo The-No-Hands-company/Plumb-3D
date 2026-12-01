@@ -215,6 +215,43 @@ pub fn render_sketch_curve_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w:
                 }
             }
         }
+        if ui
+            .add_sized([btn_w, 20.0], egui::Button::new("Skin Cage"))
+            .on_hover_text("Skin Intersecting Scene Curves\nDetect closed 3/4-sided spline loops and build smooth Coons patches.")
+            .clicked()
+        {
+            let cage = crate::commands::build_cage_from_scene_curves(&state.scene);
+            let cmd = Box::new(crate::commands::SkinSplineCageCommand::from_cage(
+                "SplineCage_Patch",
+                &cage,
+                8,
+            ));
+            match state.history.execute(cmd, &mut state.scene) {
+                Ok(()) => {
+                    state.sync_gpu_meshes();
+                    state.interaction_mode = InteractionMode::Object;
+                    state.set_status_message("Skinned 3D Spline Cage into Coons patches!");
+                }
+                Err(e) => state.set_status_message(e),
+            }
+        }
+        if ui
+            .add_sized([btn_w, 20.0], egui::Button::new("Demo Dome"))
+            .on_hover_text("Build & Skin a 4-Patch Curved Dome Spline Cage")
+            .clicked()
+        {
+            let cage = geo_kernel::SplineCage::demo_dome();
+            let cmd = Box::new(crate::commands::SkinSplineCageCommand::from_cage(
+                "SplineDome_Patch",
+                &cage,
+                8,
+            ));
+            if state.history.execute(cmd, &mut state.scene).is_ok() {
+                state.sync_gpu_meshes();
+                state.interaction_mode = InteractionMode::Object;
+                state.set_status_message("Built 4-patch Spline Cage Dome!");
+            }
+        }
         ui.separator();
     }
 }

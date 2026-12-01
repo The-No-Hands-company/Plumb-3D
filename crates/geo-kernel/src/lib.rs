@@ -20,6 +20,7 @@ pub mod cam;
 pub mod corner_table;
 pub mod cage_deform;
 pub mod csg_brush;
+pub mod spline_cage;
 pub mod decimate;
 pub mod design_table;
 pub mod diagnostics;
@@ -181,6 +182,7 @@ pub use cam::{
 };
 pub use corner_table::{CornerBrushType, CornerSculptBrush, CornerTable};
 pub use csg_brush::{CsgBrush, CsgBrushShape, CsgBrushTree, CsgOp};
+pub use spline_cage::{SplineCage, SplineEdge, SplineLoop};
 pub use decimate::{decimate_mesh, DecimateModifier, SymmQuadric};
 pub use design_table::{
     BinaryOp, DesignConfiguration, DesignTable, Expr, ExpressionError, Lexer, LexerError, Parser,
