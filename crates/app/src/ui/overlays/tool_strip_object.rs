@@ -117,6 +117,19 @@ pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
     if icon_strip_button(
         ui,
         btn_w,
+        IconType::Shell,
+        "CSG Brushes",
+        state.show_csg_panel,
+        "Live CSG Brush Tree (Hammer / TrenchBroom)\nAdd, subtract, and intersect live primitive brushes.",
+    )
+    .clicked()
+    {
+        state.show_csg_panel = !state.show_csg_panel;
+    }
+
+    if icon_strip_button(
+        ui,
+        btn_w,
         IconType::Trash,
         "Delete",
         false,

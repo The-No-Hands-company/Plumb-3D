@@ -1,6 +1,7 @@
 pub mod assembly_mate_overlay;
 pub mod cam_toolpath_overlay;
 pub mod camera_gate;
+pub mod csg_panel;
 pub mod curvature_comb_overlay;
 pub mod cutter_overlay;
 pub mod drafting_sheet_overlay;
@@ -122,6 +123,7 @@ pub fn draw_overlays(state: &mut AppState) {
         sculpt_facesets_overlay::render(state);
     }
     tools::render(state);
+    csg_panel::render(state);
     modals::render(state);
     push_pull_overlay::render(state);
     operator_panel::render(state);

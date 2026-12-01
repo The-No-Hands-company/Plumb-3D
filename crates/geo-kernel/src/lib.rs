@@ -19,6 +19,7 @@ pub mod cad_audit;
 pub mod cam;
 pub mod corner_table;
 pub mod cage_deform;
+pub mod csg_brush;
 pub mod decimate;
 pub mod design_table;
 pub mod diagnostics;
@@ -179,6 +180,7 @@ pub use cam::{
     GCodePostProcessor,
 };
 pub use corner_table::{CornerBrushType, CornerSculptBrush, CornerTable};
+pub use csg_brush::{CsgBrush, CsgBrushShape, CsgBrushTree, CsgOp};
 pub use decimate::{decimate_mesh, DecimateModifier, SymmQuadric};
 pub use design_table::{
     BinaryOp, DesignConfiguration, DesignTable, Expr, ExpressionError, Lexer, LexerError, Parser,
