@@ -250,20 +250,22 @@ pub fn apply_custom_workspace(state: &mut AppState, index: usize) {
 /// Renders the one-click workspace template switcher pill bar.
 pub fn draw_workspace_bar(state: &mut AppState, ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
-        egui::ComboBox::from_id_salt("studio_domain_selector")
-            .selected_text(state.studio_domain.label())
-            .show_ui(ui, |ui| {
-                for domain in StudioDomain::ALL {
-                    if ui
-                        .selectable_label(state.studio_domain == domain, domain.label())
-                        .clicked()
-                    {
-                        apply_studio_domain(state, domain);
+        if state.app_profile == AppProfile::CompleteSuite {
+            egui::ComboBox::from_id_salt("studio_domain_selector")
+                .selected_text(state.studio_domain.label())
+                .show_ui(ui, |ui| {
+                    for domain in StudioDomain::ALL {
+                        if ui
+                            .selectable_label(state.studio_domain == domain, domain.label())
+                            .clicked()
+                        {
+                            apply_studio_domain(state, domain);
+                        }
                     }
-                }
-            });
+                });
 
-        ui.separator();
+            ui.separator();
+        }
 
         for &template in state.studio_domain.workspaces() {
             let is_active = state.current_workspace == template;

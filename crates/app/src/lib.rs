@@ -87,7 +87,7 @@ impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.state.is_none() {
             let title = match self.profile {
-                AppProfile::Modeler => "Plumb Modeler v1.28.0 — Beginner & Hard-Surface Modeling",
+                AppProfile::Modeler => "Plumb Modeler v1.28.1 — Beginner & Hard-Surface Modeling",
                 AppProfile::Sculptor => "Plumb Sculptor v2.37.0 — Digital Clay & Dynamic Topology",
                 AppProfile::CompleteSuite => "Plumb 3D — Architectural & CAD DCC Suite",
             };
@@ -107,6 +107,8 @@ impl ApplicationHandler for App {
                     );
                     app_state.interaction_mode = InteractionMode::Object;
                     app_state.show_left_toolbar = true;
+                    // Launched from Plumb Hub (or standalone): go straight to the live viewport.
+                    app_state.welcome_hub.show_dialog = false;
                 }
                 AppProfile::Sculptor => {
                     crate::ui::workspaces::apply_studio_domain(
@@ -118,6 +120,7 @@ impl ApplicationHandler for App {
                     app_state.show_wireframe = false;
                     app_state.show_outliner = false;
                     app_state.show_left_toolbar = true;
+                    app_state.welcome_hub.show_dialog = false;
                     if self.open_path.is_none() && app_state.scene.nodes.is_empty() {
                         let sphere = geo_kernel::Primitives::create_clay_sphere(1.5, 4);
                         let id = app_state.scene.add_node(graph_engine::SceneNode::new_mesh(

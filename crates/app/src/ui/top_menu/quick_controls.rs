@@ -361,8 +361,13 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                 state.show_grid = !state.show_grid;
                             }
 
-                            // 8. Modeling-Only Surfacing & CAD Precision Snapping (Hidden in Sculpt Mode to prevent scrollbar overflow)
-                            if state.interaction_mode != InteractionMode::Sculpt {
+                            // 8. Modeling-Only Surfacing & CAD Precision Snapping
+                            // Keep beginner/general Modeler ribbon clean; show Combs/Plane/Surf in CAD Precision or CompleteSuite.
+                            let show_cad_ribbon = state.interaction_mode != InteractionMode::Sculpt
+                                && (state.app_profile == AppProfile::CompleteSuite
+                                    || state.current_workspace
+                                        == crate::ui::workspaces::WorkspaceTemplate::CadPrecision);
+                            if show_cad_ribbon {
                                 if icon_text_button(
                                     ui,
                                     IconType::Combs,

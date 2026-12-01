@@ -145,10 +145,20 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
             }
 
             // Header Banner
+            let (hub_title, hub_sub) = match state.app_profile {
+                AppProfile::Modeler => ("PLUMB MODELER", "3D Modeling & CAD  |  v1.28.1"),
+                AppProfile::Sculptor => ("PLUMB SCULPTOR", "Digital Clay & Sculpting  |  v2.37.0"),
+                AppProfile::CompleteSuite => ("PLUMB 3D", "3D modeling & CAD"),
+            };
+            let sub_line = if state.app_profile == AppProfile::CompleteSuite {
+                format!("{}  |  v{}", hub_sub, env!("CARGO_PKG_VERSION"))
+            } else {
+                hub_sub.to_string()
+            };
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
-                    ui.label(egui::RichText::new("PLUMB 3D").size(24.0).strong().color(egui::Color32::from_rgb(226, 179, 87)));
-                    ui.label(egui::RichText::new(format!("3D modeling & CAD  |  v{}", env!("CARGO_PKG_VERSION"))).size(12.0).color(egui::Color32::from_rgb(160, 170, 190)));
+                    ui.label(egui::RichText::new(hub_title).size(24.0).strong().color(egui::Color32::from_rgb(226, 179, 87)));
+                    ui.label(egui::RichText::new(sub_line).size(12.0).color(egui::Color32::from_rgb(160, 170, 190)));
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Close").clicked() {
