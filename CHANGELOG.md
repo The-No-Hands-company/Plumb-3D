@@ -4,6 +4,17 @@ All notable changes to the Plumb 3D DCC Suite are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.35.0] - 2026-12-01 - Generation 2: "Planar Face Inset, Surface Jitter & Polygroup Filter"
+### Added
+- **Planar Face Inset & Cap Generator (`crates/geo-kernel/src/face_inset.rs`)**:
+  - Added `Mesh::inset_faces_region` to inset unmasked or group-filtered faces toward their centroid, extrude recessed/raised inner caps along face normals, and stitch connecting border quads.
+- **Deterministic Organic Surface Jitter (`crates/geo-kernel/src/surface_jitter.rs`)**:
+  - Added `Mesh::apply_surface_jitter` for multi-frequency normal micro-displacement respecting `sculpt_mask`.
+- **Polygroup Isolate, Delete-Hidden & Mask-Delete (`crates/geo-kernel/src/polygroup_filter.rs`)**:
+  - Added `Mesh::keep_only_polygroup`, `Mesh::delete_masked_faces`, and `Mesh::extract_polygroup_mesh`.
+- **Inset / Jitter / Group Filter HUD (`crates/app/src/ui/overlays/sculpt_inset_jitter_hud.rs`)**:
+  - Added floating HUD accessible from the Sculpt Radial HUD (`⬡ Inset/Jitter`).
+
 ## [2.34.0] - 2026-12-01 - Generation 2: "Auto-Polygroups, Vertex AO Mask & Align / Ground-Snap"
 ### Added
 - **Polygroup Auto-Grouping Operations (`crates/geo-kernel/src/polygroup_ops.rs`)**:

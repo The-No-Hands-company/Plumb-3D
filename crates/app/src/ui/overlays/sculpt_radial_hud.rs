@@ -1148,6 +1148,32 @@ pub fn render(state: &mut AppState) {
                                 state.sculpt_polygroups_ao_hud_active = !pao_active;
                                 state.window.request_redraw();
                             }
+
+                            // Face Inset / Surface Jitter / Group Filter HUD Toggle (v2.35.0)
+                            let ij_active = state.sculpt_inset_jitter_hud_active;
+                            let ij_btn = egui::Button::new(
+                                egui::RichText::new(if ij_active {
+                                    "⬡ Inset/Jitter: ON"
+                                } else {
+                                    "⬡ Inset/Jitter: OFF"
+                                })
+                                .size(10.0)
+                                .color(if ij_active {
+                                    egui::Color32::from_rgb(80, 225, 195)
+                                } else {
+                                    egui::Color32::GRAY
+                                }),
+                            )
+                            .rounding(egui::Rounding::same(4.0))
+                            .min_size(egui::vec2(130.0, 20.0));
+                            if ui
+                                .add(ij_btn)
+                                .on_hover_text("Toggle Face Inset / Surface Jitter / Group Filter HUD")
+                                .clicked()
+                            {
+                                state.sculpt_inset_jitter_hud_active = !ij_active;
+                                state.window.request_redraw();
+                            }
                         });
                     });
                 });

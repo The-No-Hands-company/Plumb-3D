@@ -414,6 +414,14 @@ pub struct AppState {
     pub vertex_ao_to_mask: bool,
     pub vertex_ao_to_paint: bool,
 
+    // v2.35.0 — Face Inset, Surface Jitter, Polygroup Delete/Isolate
+    pub sculpt_inset_jitter_hud_active: bool,
+    pub face_inset_ratio: f32,
+    pub face_inset_depth: f32,
+    pub surface_jitter_amp: f32,
+    pub surface_jitter_freq: f32,
+    pub polygroup_filter_id: u32,
+
     // v2.22.0 — Stroke Path + Gradient Mask + Pivot HUD
     pub sculpt_stroke_hud_active: bool,
     pub stroke_path_spacing: f32,
@@ -1143,6 +1151,12 @@ impl AppState {
             vertex_ao_max_dist: 2.0,
             vertex_ao_to_mask: true,
             vertex_ao_to_paint: true,
+            sculpt_inset_jitter_hud_active: false,
+            face_inset_ratio: 0.2,
+            face_inset_depth: 0.0,
+            surface_jitter_amp: 0.04,
+            surface_jitter_freq: 6.0,
+            polygroup_filter_id: 0,
             sculpt_stroke_hud_active: false,
             stroke_path_spacing: 0.1,
             stroke_path_warp: true,
