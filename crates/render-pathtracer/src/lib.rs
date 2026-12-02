@@ -48,5 +48,5 @@ pub use hardware_rt::{
 pub use integrator::{trace_path, trace_path_with_aovs, PathTraceSample};
 pub use material::{BsdfSample, Material};
 pub use post_process::{apply_post_processing, apply_post_processing_with_aovs, PostProcessSettings};
-pub use renderer::{RenderBuffer, RenderSettings};
+pub use renderer::{RenderBuffer, RenderPassView, RenderSettings};
 pub use scene::PathTracerScene;

@@ -119,12 +119,7 @@ impl Default for ProductionRenderState {
         Self {
             engine: RenderEngine::PathTracer,
             show_dialog: false,
-            settings: RenderSettings {
-                width: 640,
-                height: 360,
-                max_bounces: 4,
-                target_samples: 64,
-            },
+            settings: RenderSettings::default(),
             resolution_preset: ResolutionPreset::Preview360p,
             sample_preset: SamplePreset::Preview64,
             buffer: None,

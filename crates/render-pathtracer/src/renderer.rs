@@ -5,6 +5,15 @@ use core_math::Vec3;
 use rayon::prelude::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+/// Diagnostic / AOV pass view mode for inspecting path-traced buffers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RenderPassView {
+    #[default]
+    Beauty,
+    Albedo,
+    Normal,
+}
+
 /// Configuration parameters for an offline production render job
 #[derive(Debug, Clone, Copy)]
 pub struct RenderSettings {
@@ -12,6 +21,8 @@ pub struct RenderSettings {
     pub height: u32,
     pub max_bounces: u32,
     pub target_samples: u32,
+    /// Adaptive noise threshold (0.0 disables adaptive early-out; ~0.015 skips converged pixels).
+    pub adaptive_threshold: f32,
 }
 
 impl Default for RenderSettings {
@@ -21,11 +32,13 @@ impl Default for RenderSettings {
             height: 360,
             max_bounces: 4,
             target_samples: 64,
+            adaptive_threshold: 0.015,
         }
     }
 }
 
 /// Accumulating progressive floating-point radiance buffer with first-hit feature AOVs
+/// and per-pixel adaptive sampling statistics.
 #[derive(Debug, Clone)]
 pub struct RenderBuffer {
     pub width: u32,
@@ -33,6 +46,9 @@ pub struct RenderBuffer {
     pub accumulated_radiance: Vec<Vec3>,
     pub albedo_aov: Vec<Vec3>,
     pub normal_aov: Vec<Vec3>,
+    pub accumulated_lum_sq: Vec<f32>,
+    pub pixel_sample_counts: Vec<u32>,
+    pub converged_mask: Vec<bool>,
     pub samples_rendered: u32,
 }
 
@@ -45,6 +61,9 @@ impl RenderBuffer {
             accumulated_radiance: vec![Vec3::ZERO; size],
             albedo_aov: vec![Vec3::ZERO; size],
             normal_aov: vec![Vec3::ZERO; size],
+            accumulated_lum_sq: vec![0.0; size],
+            pixel_sample_counts: vec![0; size],
+            converged_mask: vec![false; size],
             samples_rendered: 0,
         }
     }
@@ -53,7 +72,19 @@ impl RenderBuffer {
         self.accumulated_radiance.fill(Vec3::ZERO);
         self.albedo_aov.fill(Vec3::ZERO);
         self.normal_aov.fill(Vec3::ZERO);
+        self.accumulated_lum_sq.fill(0.0);
+        self.pixel_sample_counts.fill(0);
+        self.converged_mask.fill(false);
         self.samples_rendered = 0;
+    }
+
+    /// Fraction of pixels that have converged under adaptive sampling (`0.0..=1.0`).
+    pub fn converged_ratio(&self) -> f32 {
+        if self.converged_mask.is_empty() {
+            return 0.0;
+        }
+        let conv = self.converged_mask.iter().filter(|&&c| c).count();
+        conv as f32 / self.converged_mask.len() as f32
     }
 
     /// Renders one complete progressive sample pass across all pixels in parallel using Rayon
@@ -62,6 +93,19 @@ impl RenderBuffer {
         scene: &PathTracerScene,
         camera: &PathtracerCamera,
         max_bounces: u32,
+        cancel_token: Option<&AtomicBool>,
+    ) -> bool {
+        self.render_sample_pass_adaptive(scene, camera, max_bounces, 0.0, cancel_token)
+    }
+
+    /// Renders one progressive sample pass, skipping pixels whose luminance standard error
+    /// has converged below `adaptive_threshold` (when `adaptive_threshold > 0.0` and `samples >= 8`).
+    pub fn render_sample_pass_adaptive(
+        &mut self,
+        scene: &PathTracerScene,
+        camera: &PathtracerCamera,
+        max_bounces: u32,
+        adaptive_threshold: f32,
         cancel_token: Option<&AtomicBool>,
     ) -> bool {
         if let Some(token) = cancel_token {
@@ -80,50 +124,69 @@ impl RenderBuffer {
             .par_chunks_exact_mut(w_usize)
             .zip(self.albedo_aov.par_chunks_exact_mut(w_usize))
             .zip(self.normal_aov.par_chunks_exact_mut(w_usize))
+            .zip(self.accumulated_lum_sq.par_chunks_exact_mut(w_usize))
+            .zip(self.pixel_sample_counts.par_chunks_exact_mut(w_usize))
+            .zip(self.converged_mask.par_chunks_exact_mut(w_usize))
             .enumerate()
-            .for_each(|(y_idx, ((row, alb_row), norm_row))| {
-                // Invert Y so 0 is at bottom (standard ray tracer coordinate space)
-                let y = (height - 1 - y_idx as u32) as f32;
+            .for_each(
+                |(y_idx, (((((row, alb_row), norm_row), lum_sq_row), cnt_row), conv_row))| {
+                    let y = (height - 1 - y_idx as u32) as f32;
+                    let mut seed =
+                        ((y_idx as u64) << 32) | ((sample_idx as u64) << 16) | (0x9E3779B97F4A7C15);
 
-                // Deterministic seed per pixel and sample
-                let mut seed =
-                    ((y_idx as u64) << 32) | ((sample_idx as u64) << 16) | (0x9E3779B97F4A7C15);
+                    let mut rng = || {
+                        seed = seed
+                            .wrapping_mul(6364136223846793005)
+                            .wrapping_add(1442695040888963407);
+                        ((seed >> 32) as u32 as f32) / (u32::MAX as f32)
+                    };
 
-                let mut rng = || {
-                    seed = seed
-                        .wrapping_mul(6364136223846793005)
-                        .wrapping_add(1442695040888963407);
-                    ((seed >> 32) as u32 as f32) / (u32::MAX as f32)
-                };
+                    for x_idx in 0..w_usize {
+                        if conv_row[x_idx] {
+                            continue;
+                        }
+                        let x = x_idx as f32;
+                        let u = (x + rng()) / (width as f32);
+                        let v = (y + rng()) / (height as f32);
 
-                for x_idx in 0..w_usize {
-                    let x = x_idx as f32;
+                        let ray = camera.get_ray(u, v, &mut rng);
+                        let sample = trace_path_with_aovs(scene, &ray, max_bounces, &mut rng);
 
-                    // Stratified sub-pixel jitter for anti-aliasing
-                    let u = (x + rng()) / (width as f32);
-                    let v = (y + rng()) / (height as f32);
+                        let color = sample.radiance;
+                        let valid_color =
+                            if color.x.is_finite() && color.y.is_finite() && color.z.is_finite() {
+                                color.max(Vec3::ZERO)
+                            } else {
+                                Vec3::ZERO
+                            };
 
-                    let ray = camera.get_ray(u, v, &mut rng);
-                    let sample = trace_path_with_aovs(scene, &ray, max_bounces, &mut rng);
+                        row[x_idx] += valid_color;
+                        if sample.albedo.is_finite() {
+                            alb_row[x_idx] += sample.albedo.max(Vec3::ZERO);
+                        }
+                        if sample.normal.is_finite() {
+                            norm_row[x_idx] += sample.normal;
+                        }
+                        let lum =
+                            0.2126 * valid_color.x + 0.7152 * valid_color.y + 0.0722 * valid_color.z;
+                        lum_sq_row[x_idx] += lum * lum;
+                        cnt_row[x_idx] += 1;
 
-                    // Nan/Inf guard
-                    let color = sample.radiance;
-                    let valid_color =
-                        if color.x.is_finite() && color.y.is_finite() && color.z.is_finite() {
-                            color.max(Vec3::ZERO)
-                        } else {
-                            Vec3::ZERO
-                        };
-
-                    row[x_idx] += valid_color;
-                    if sample.albedo.is_finite() {
-                        alb_row[x_idx] += sample.albedo.max(Vec3::ZERO);
+                        let n = cnt_row[x_idx];
+                        if adaptive_threshold > 0.0 && n >= 8 {
+                            let inv_n = 1.0 / n as f32;
+                            let mean_vec = row[x_idx] * inv_n;
+                            let mean_lum =
+                                0.2126 * mean_vec.x + 0.7152 * mean_vec.y + 0.0722 * mean_vec.z;
+                            let var = (lum_sq_row[x_idx] * inv_n - mean_lum * mean_lum).max(0.0);
+                            let std_err = (var * inv_n).sqrt() / (mean_lum + 0.05);
+                            if std_err < adaptive_threshold {
+                                conv_row[x_idx] = true;
+                            }
+                        }
                     }
-                    if sample.normal.is_finite() {
-                        norm_row[x_idx] += sample.normal;
-                    }
-                }
-            });
+                },
+            );
 
         self.samples_rendered += 1;
         true
@@ -204,6 +267,29 @@ impl RenderBuffer {
         &self,
         settings: &crate::post_process::PostProcessSettings,
     ) -> Vec<u8> {
+        let size = (self.width * self.height) as usize;
+        if self.pixel_sample_counts.len() == size
+            && self.pixel_sample_counts.iter().any(|&c| c > 0)
+        {
+            let mut norm_rad = Vec::with_capacity(size);
+            let mut norm_alb = Vec::with_capacity(size);
+            let mut norm_nrm = Vec::with_capacity(size);
+            for i in 0..size {
+                let inv = 1.0 / self.pixel_sample_counts[i].max(1) as f32;
+                norm_rad.push(self.accumulated_radiance[i] * inv);
+                norm_alb.push(self.albedo_aov[i] * inv);
+                norm_nrm.push((self.normal_aov[i] * inv).normalize_or_zero());
+            }
+            return crate::post_process::apply_post_processing_with_aovs(
+                &norm_rad,
+                &norm_alb,
+                &norm_nrm,
+                self.width,
+                self.height,
+                1,
+                settings,
+            );
+        }
         crate::post_process::apply_post_processing_with_aovs(
             &self.accumulated_radiance,
             &self.albedo_aov,
@@ -213,6 +299,49 @@ impl RenderBuffer {
             self.samples_rendered,
             settings,
         )
+    }
+
+    /// Converts the selected AOV / diagnostic pass (`Beauty`, `Albedo`, or `Normal`) into RGBA8 bytes.
+    pub fn to_rgba8_pass(
+        &self,
+        pass: RenderPassView,
+        settings: &crate::post_process::PostProcessSettings,
+    ) -> Vec<u8> {
+        match pass {
+            RenderPassView::Beauty => self.to_rgba8_post_processed(settings),
+            RenderPassView::Albedo => self
+                .albedo_aov
+                .iter()
+                .enumerate()
+                .flat_map(|(i, &a)| {
+                    let inv = 1.0 / self.pixel_sample_counts.get(i).copied().unwrap_or(self.samples_rendered).max(1) as f32;
+                    let c = (a * inv).clamp(Vec3::ZERO, Vec3::ONE);
+                    let g = 1.0 / 2.2;
+                    [
+                        (c.x.powf(g) * 255.0) as u8,
+                        (c.y.powf(g) * 255.0) as u8,
+                        (c.z.powf(g) * 255.0) as u8,
+                        255,
+                    ]
+                })
+                .collect(),
+            RenderPassView::Normal => self
+                .normal_aov
+                .iter()
+                .enumerate()
+                .flat_map(|(i, &n)| {
+                    let inv = 1.0 / self.pixel_sample_counts.get(i).copied().unwrap_or(self.samples_rendered).max(1) as f32;
+                    let c = ((n * inv).normalize_or_zero() * 0.5 + Vec3::splat(0.5))
+                        .clamp(Vec3::ZERO, Vec3::ONE);
+                    [
+                        (c.x * 255.0) as u8,
+                        (c.y * 255.0) as u8,
+                        (c.z * 255.0) as u8,
+                        255,
+                    ]
+                })
+                .collect(),
+        }
     }
 
     /// Saves the current render buffer with post-processing to a PNG file on disk
@@ -230,5 +359,36 @@ impl RenderBuffer {
             image::ExtendedColorType::Rgba8,
         )
         .map_err(|e| format!("Failed to save render to {}: {}", path, e))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::material::Material;
+    use crate::post_process::PostProcessSettings;
+
+    #[test]
+    fn test_adaptive_sampling_and_aov_pass_views() {
+        let scene = PathTracerScene::new(Vec::new(), vec![Material::lambertian(Vec3::ONE)]);
+        let cam = PathtracerCamera::new(
+            Vec3::new(0.0, 2.0, 6.0),
+            Vec3::ZERO,
+            Vec3::Y,
+            45.0_f32.to_radians(),
+            1.0,
+        );
+        let mut buf = RenderBuffer::new(8, 8);
+        for _ in 0..10 {
+            assert!(buf.render_sample_pass_adaptive(&scene, &cam, 2, 0.05, None));
+        }
+        assert!(
+            buf.converged_ratio() > 0.5,
+            "Uniform sky pixels should converge under adaptive sampling"
+        );
+        let post = PostProcessSettings::default();
+        assert_eq!(buf.to_rgba8_pass(RenderPassView::Beauty, &post).len(), 8 * 8 * 4);
+        assert_eq!(buf.to_rgba8_pass(RenderPassView::Albedo, &post).len(), 8 * 8 * 4);
+        assert_eq!(buf.to_rgba8_pass(RenderPassView::Normal, &post).len(), 8 * 8 * 4);
     }
 }
