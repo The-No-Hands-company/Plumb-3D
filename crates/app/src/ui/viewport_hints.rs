@@ -3,25 +3,39 @@ use crate::types::*;
 
 /// Returns the compact single-line status bar hint for standalone Modeler.
 pub fn modeler_status_hint(state: &AppState) -> &'static str {
-    if state.show_csg_panel {
-        "CSG: Drag Brush Handles in 3D | Click Handle to Select | Ctrl+Z: Undo"
-    } else if state.sdf_studio.is_open {
-        "SDF: Drag Blob Handles in 3D | Click Handle to Select | Ctrl+Z: Undo"
-    } else if state.voxel_studio.is_open {
-        "VOXELS: LMB: Place/Paint | Shift+LMB: Erase | Sym X / 3x3 in Panel | Ctrl+Z: Undo"
+    modeler_status_hint_from_flags(
+        state.show_csg_panel,
+        state.sdf_studio.is_open,
+        state.voxel_studio.is_open,
+        state.interaction_mode,
+    )
+}
+
+pub fn modeler_status_hint_from_flags(
+    csg_open: bool,
+    sdf_open: bool,
+    voxel_open: bool,
+    mode: InteractionMode,
+) -> &'static str {
+    if csg_open {
+        "CSG: Drag Center to Move | Drag Cyan Corner to Resize | Ctrl+Z: Undo"
+    } else if sdf_open {
+        "SDF: Drag Center to Move | Drag Cyan Corner to Resize | Ctrl+Z: Undo"
+    } else if voxel_open {
+        "VOXELS: Drag to Place/Paint/Fill | Shift: Erase | Sym X / 3x3 | Ctrl+Z: Undo"
     } else {
-        match state.interaction_mode {
+        match mode {
             InteractionMode::Edit => {
-                "1/2/3: Vert/Edge/Face | E: Extrude | I: Inset | Ctrl+B: Bevel | Ctrl+R: Loop Cut | Shift+E: Push-Pull | Tab: Done"
+                "1/2/3: Vert/Edge/Face | E: Extrude | I: Inset | Ctrl+B: Bevel | O: Soft | Tab: Done"
             }
             InteractionMode::CurveEdit => {
-                "CURVE: P: Pen Tool | Click: Select Knot | Tube->Mesh / Lathe 360 / Skin Cage | Tab: Done"
+                "CURVE: P: Pen | Click: Knot/Handle | Fillet/Chamfer/Lathe/Skin Cage | Tab: Done"
             }
             InteractionMode::Sketch => {
-                "SKETCH: Click Workplane to Draw | Depth + Extrude (Left Strip) | Tab: Done"
+                "SKETCH: Click Workplane to Draw | H/V/Coinc/Solve | Depth + Extrude | Tab: Done"
             }
             _ => {
-                "MMB: Orbit | Shift+MMB: Pan | W: Move | E: Rotate | R: Scale | Tab: Edit Shape | F3: Search"
+                "MMB: Orbit | W/E/R: Move/Rot/Scale | Alt+G/R/S: Reset | Tab: Edit Shape | F3: Search"
             }
         }
     }
@@ -161,4 +175,20 @@ pub fn draw_viewport_hints(state: &mut AppState) {
                     });
                 });
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_modeler_status_hints_cover_all_studios_and_modes() {
+        assert!(modeler_status_hint_from_flags(true, false, false, InteractionMode::Object).contains("CSG:"));
+        assert!(modeler_status_hint_from_flags(false, true, false, InteractionMode::Object).contains("SDF:"));
+        assert!(modeler_status_hint_from_flags(false, false, true, InteractionMode::Object).contains("VOXELS:"));
+        assert!(modeler_status_hint_from_flags(false, false, false, InteractionMode::Edit).contains("Bevel"));
+        assert!(modeler_status_hint_from_flags(false, false, false, InteractionMode::CurveEdit).contains("CURVE:"));
+        assert!(modeler_status_hint_from_flags(false, false, false, InteractionMode::Sketch).contains("SKETCH:"));
+        assert!(modeler_status_hint_from_flags(false, false, false, InteractionMode::Object).contains("Alt+G/R/S"));
+    }
 }
