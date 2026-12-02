@@ -397,9 +397,9 @@ pub fn render_sketch_curve_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w:
     }
 }
 
-/// Shifts a mesh node along Y so its world-space bounding box bottom rests on `Y = 0`.
+/// Shifts a mesh node along Y so its world-space bounding box bottom rests on `Y = 0` (undoable).
 pub fn drop_selected_to_ground(state: &mut AppState, sel_id: graph_engine::NodeId) {
-    let min_y = {
+    let (min_y, old_transform) = {
         let Some(node) = state.scene.nodes.get(sel_id) else {
             return;
         };
@@ -407,18 +407,24 @@ pub fn drop_selected_to_ground(state: &mut AppState, sel_id: graph_engine::NodeI
             return;
         };
         let mat = node.local_transform.to_matrix();
-        base_mesh
+        let min_y = base_mesh
             .vertices
             .values()
             .map(|v| mat.transform_point3(v.position).y)
-            .fold(f32::INFINITY, f32::min)
+            .fold(f32::INFINITY, f32::min);
+        (min_y, node.local_transform)
     };
     if min_y.is_finite() {
-        if let Some(node) = state.scene.nodes.get_mut(sel_id) {
-            node.local_transform.translation.y -= min_y;
-            state.scene.mark_dirty(sel_id);
+        let mut new_transform = old_transform;
+        new_transform.translation.y -= min_y;
+        let cmd = Box::new(crate::commands::TransformCommand {
+            node_id: sel_id,
+            old_transform,
+            new_transform,
+        });
+        if state.history.execute(cmd, &mut state.scene).is_ok() {
             state.sync_gpu_meshes();
-            state.set_status_message("Dropped object onto ground plane (Y = 0).");
+            state.set_status_message("Dropped object onto ground plane (Y = 0). (Ctrl+Z to Undo)");
         }
     }
 }

@@ -5,8 +5,8 @@ use graph_engine::NodeData;
 
 use crate::commands::{
     BridgeEdgeLoopsCommand, DissolveEdgeCommand, DissolveFacesCommand, FlipNormalsCommand,
-    MergeVerticesCommand, PlanarSplitFaceCommand, PlanarSplitShape, SeparateFacesCommand,
-    ShellSolidCommand,
+    MergeVerticesCommand, PlanarSplitFaceCommand, PlanarSplitShape, PokeFaceCommand,
+    SeparateFacesCommand, ShellSolidCommand,
 };
 use crate::state::AppState;
 use crate::types::{InteractionMode, SubElementLevel};
@@ -293,6 +293,18 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
     if icon_strip_button(
         ui,
         btn_w,
+        IconType::Extrude,
+        "Poke Face",
+        false,
+        "Poke Selected Face\nSplit selected face into a fan of triangles with a raised center vertex.",
+    )
+    .clicked()
+    {
+        run_poke_face(state);
+    }
+    if icon_strip_button(
+        ui,
+        btn_w,
         IconType::Inset,
         "Rect Split",
         false,
@@ -567,5 +579,26 @@ fn run_planar_split(state: &mut AppState, shape: PlanarSplitShape) {
         state.sub_element_level = SubElementLevel::Face;
         state.sync_gpu_meshes();
         state.set_status_message("Split face! Drag with Push-Pull (Shift+E) or Extrude (E).");
+    }
+}
+
+fn run_poke_face(state: &mut AppState) {
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+    let Some(&face_key) = state.selected_faces.iter().next() else {
+        state.set_status_message("Select a face to Poke.");
+        return;
+    };
+    let cmd = Box::new(PokeFaceCommand {
+        node_id: sel_id,
+        face_key,
+        offset: 0.25,
+        old_mesh: None,
+    });
+    if state.history.execute(cmd, &mut state.scene).is_ok() {
+        state.selected_faces.clear();
+        state.sync_gpu_meshes();
+        state.set_status_message("Poked selected face! (Ctrl+Z to Undo)");
     }
 }
