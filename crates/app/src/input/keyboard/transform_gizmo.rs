@@ -3,9 +3,48 @@ use geo_kernel::{EdgeKey, VertexKey};
 use render_viewport::GizmoMode;
 use winit::keyboard::KeyCode;
 
-use crate::commands::SlideEdgesCommand;
+use crate::commands::{SlideEdgesCommand, TransformCommand};
 use crate::state::AppState;
 use crate::types::InteractionMode;
+
+enum TransformResetKind {
+    Translation,
+    Rotation,
+    Scale,
+}
+
+fn reset_selected_transform(state: &mut AppState, kind: TransformResetKind) {
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+    let Some(old_transform) = state.scene.nodes.get(sel_id).map(|n| n.local_transform) else {
+        return;
+    };
+    let mut new_transform = old_transform;
+    let label = match kind {
+        TransformResetKind::Translation => {
+            new_transform.translation = Vec3::ZERO;
+            "Reset Position (Ctrl+Z to Undo)"
+        }
+        TransformResetKind::Rotation => {
+            new_transform.rotation = Quat::IDENTITY;
+            "Reset Rotation (Ctrl+Z to Undo)"
+        }
+        TransformResetKind::Scale => {
+            new_transform.scale = Vec3::ONE;
+            "Reset Scale (Ctrl+Z to Undo)"
+        }
+    };
+    let cmd = Box::new(TransformCommand {
+        node_id: sel_id,
+        old_transform,
+        new_transform,
+    });
+    if state.history.execute(cmd, &mut state.scene).is_ok() {
+        state.sync_gpu_meshes();
+        state.set_status_message(label);
+    }
+}
 
 pub fn handle_transform_gizmo_key(state: &mut AppState, key_code: KeyCode) -> bool {
     match key_code {
@@ -31,27 +70,38 @@ pub fn handle_transform_gizmo_key(state: &mut AppState, key_code: KeyCode) -> bo
             true
         }
         KeyCode::KeyR => {
-            if state.alt_pressed && state.interaction_mode == InteractionMode::Pose {
-                if let Some(sel_id) = state.selected_node {
-                    if let Some(node) = state.scene.nodes.get_mut(sel_id) {
-                        node.local_transform.rotation = Quat::IDENTITY;
-                        state.scene.mark_dirty(sel_id);
-                    }
-                }
+            if state.alt_pressed
+                && matches!(
+                    state.interaction_mode,
+                    InteractionMode::Object | InteractionMode::Pose
+                )
+            {
+                reset_selected_transform(state, TransformResetKind::Rotation);
             } else if !state.ctrl_pressed {
                 state.gizmo.mode = GizmoMode::Scale;
             }
             state.window.request_redraw();
             true
         }
+        KeyCode::KeyS
+            if state.alt_pressed
+                && matches!(
+                    state.interaction_mode,
+                    InteractionMode::Object | InteractionMode::Pose
+                ) =>
+        {
+            reset_selected_transform(state, TransformResetKind::Scale);
+            state.window.request_redraw();
+            true
+        }
         KeyCode::KeyG => {
-            if state.alt_pressed && state.interaction_mode == InteractionMode::Pose {
-                if let Some(sel_id) = state.selected_node {
-                    if let Some(node) = state.scene.nodes.get_mut(sel_id) {
-                        node.local_transform.translation = Vec3::ZERO;
-                        state.scene.mark_dirty(sel_id);
-                    }
-                }
+            if state.alt_pressed
+                && matches!(
+                    state.interaction_mode,
+                    InteractionMode::Object | InteractionMode::Pose
+                )
+            {
+                reset_selected_transform(state, TransformResetKind::Translation);
             } else if state.interaction_mode == InteractionMode::Edit {
                 if let Some(sel_id) = state.selected_node {
                     let target_edges: Vec<EdgeKey> = state.selected_edges.iter().copied().collect();
