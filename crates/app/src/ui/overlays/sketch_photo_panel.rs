@@ -110,10 +110,12 @@ pub fn render(state: &mut AppState) {
     let mut do_spawn_ref_box = false;
     let mut do_project_texture = false;
 
+    let vp = ctx.available_rect();
     egui::Window::new("Sketch Inflate (Teddy) & Photo-Match (fSpy)")
         .open(&mut open)
-        .default_pos(egui::pos2(138.0, 56.0))
+        .default_pos(super::studio_panel_default_pos(vp, state.show_left_toolbar))
         .default_width(350.0)
+        .constrain_to(vp)
         .resizable(true)
         .show(&ctx, |ui| {
             ui.horizontal(|ui| {

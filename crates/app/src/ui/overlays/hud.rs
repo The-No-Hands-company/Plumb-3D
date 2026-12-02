@@ -166,6 +166,7 @@ pub fn render(state: &mut AppState) {
             .id(egui::Id::new("viewport_hud_overlay_window"))
             .pivot(egui::Align2::LEFT_TOP)
             .default_pos(egui::pos2(hud_x, hud_y))
+            .constrain_to(vp)
             .collapsible(true)
             .resizable(false)
             .title_bar(true)
@@ -211,7 +212,7 @@ pub fn render(state: &mut AppState) {
                 if let Some((name, v, e, f, dims, _center)) = active_mesh_stats {
                     ui.label(
                         egui::RichText::new(format!("Active: {}", name))
-                            .color(egui::Color32::WHITE)
+                            .color(tokens.text_primary)
                             .strong(),
                     );
                     ui.horizontal(|ui| {
@@ -232,13 +233,13 @@ pub fn render(state: &mut AppState) {
                                     state.selected_edges.len(),
                                     state.selected_faces.len()
                                 ))
-                                .color(egui::Color32::YELLOW),
+                                .color(tokens.accent),
                             );
                         });
                     }
                 } else {
                     ui.label(
-                        egui::RichText::new("Total Scene Mesh Stats").color(egui::Color32::WHITE),
+                        egui::RichText::new("Total Scene Mesh Stats").color(tokens.text_primary),
                     );
                     ui.monospace(format!(
                         "Verts: {} | Edges: {} | Faces: {}",
@@ -249,7 +250,7 @@ pub fn render(state: &mut AppState) {
     }
 
     // 2. Render 3D Viewport Navigation Orbit Gizmo in top-right overlay area
-    let compass_x = vp.max.x - 88.0;
+    let compass_x = (vp.max.x - 88.0).max(vp.min.x + 8.0);
     let camera = &mut state.camera;
     let mut compass_changed = false;
     egui::Area::new(egui::Id::new("viewport_compass_area"))

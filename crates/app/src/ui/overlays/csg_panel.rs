@@ -21,10 +21,12 @@ pub fn render(state: &mut AppState) {
     let mut remove_idx: Option<usize> = None;
     let mut dup_idx: Option<usize> = None;
 
+    let vp = ctx.available_rect();
     egui::Window::new("Live CSG Brushes (Hammer / BSP)")
         .open(&mut open)
-        .default_pos(egui::pos2(138.0, 56.0))
+        .default_pos(super::studio_panel_default_pos(vp, state.show_left_toolbar))
         .default_width(310.0)
+        .constrain_to(vp)
         .resizable(true)
         .show(&ctx, |ui| {
             ui.label(

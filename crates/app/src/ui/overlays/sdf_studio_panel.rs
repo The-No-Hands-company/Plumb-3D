@@ -198,10 +198,12 @@ pub fn render(state: &mut AppState) {
     let mut dup_idx: Option<usize> = None;
     let mut next_selected: Option<u64> = None;
 
+    let vp = ctx.available_rect();
     egui::Window::new("Direct SDF Blobs (MagicaCSG / Womp)")
         .open(&mut open)
-        .default_pos(egui::pos2(138.0, 56.0))
+        .default_pos(super::studio_panel_default_pos(vp, state.show_left_toolbar))
         .default_width(315.0)
+        .constrain_to(vp)
         .resizable(true)
         .show(&ctx, |ui| {
             ui.label(

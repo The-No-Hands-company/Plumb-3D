@@ -35,6 +35,7 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
         .id(egui::Id::new("left_viewport_tool_strip_window"))
         .default_pos(egui::pos2(tool_x, tool_y))
         .default_width(106.0)
+        .constrain_to(state.egui_ctx.available_rect())
         .resizable(false)
         .collapsible(true)
         .title_bar(true)

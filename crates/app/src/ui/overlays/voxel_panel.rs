@@ -67,10 +67,12 @@ pub fn render(state: &mut AppState) {
     let mut needs_eval = false;
     let mut bake_requested = false;
 
+    let vp = ctx.available_rect();
     egui::Window::new("Voxel Block Studio (Greedy Mesh)")
         .open(&mut open)
-        .default_pos(egui::pos2(138.0, 56.0))
+        .default_pos(super::studio_panel_default_pos(vp, state.show_left_toolbar))
         .default_width(290.0)
+        .constrain_to(vp)
         .resizable(true)
         .show(&ctx, |ui| {
             ui.label(

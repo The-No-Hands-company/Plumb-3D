@@ -69,6 +69,16 @@ pub mod walkthrough_graveyard;
 
 use crate::state::AppState;
 
+/// Default top-left position for floating studio panels inside the current viewport rect,
+/// offsetting past the left Tool Strip when visible and clamping for narrow viewports.
+pub fn studio_panel_default_pos(vp: egui::Rect, show_left_toolbar: bool) -> egui::Pos2 {
+    let x_offset = if show_left_toolbar { 132.0 } else { 14.0 };
+    egui::pos2(
+        (vp.min.x + x_offset).min((vp.max.x - 240.0).max(vp.min.x + 8.0)),
+        vp.min.y + 12.0,
+    )
+}
+
 pub fn draw_overlays(state: &mut AppState) {
     crate::live_pathtracer::step_live_viewport_pathtracer(state);
     // The welcome hub is modal: viewport annotations would otherwise paint on top of it,
@@ -140,4 +150,26 @@ pub fn draw_overlays(state: &mut AppState) {
     mesh_features::render(state);
     hud::render(state);
     walkthrough::render(state);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_studio_panel_default_pos_respects_outliner_and_narrow_viewport() {
+        let vp_with_outliner = egui::Rect::from_min_max(egui::pos2(220.0, 64.0), egui::pos2(1280.0, 800.0));
+        assert_eq!(
+            studio_panel_default_pos(vp_with_outliner, true),
+            egui::pos2(352.0, 76.0)
+        );
+        assert_eq!(
+            studio_panel_default_pos(vp_with_outliner, false),
+            egui::pos2(234.0, 76.0)
+        );
+
+        let narrow_vp = egui::Rect::from_min_max(egui::pos2(200.0, 64.0), egui::pos2(320.0, 500.0));
+        let pos = studio_panel_default_pos(narrow_vp, true);
+        assert!(pos.x >= narrow_vp.min.x + 8.0 && pos.x < narrow_vp.max.x);
+    }
 }
