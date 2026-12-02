@@ -20,6 +20,7 @@ pub mod bsdf;
 pub mod bvh;
 pub mod camera;
 pub mod denoiser;
+pub mod env_map;
 pub mod gpu_pathtracer;
 pub mod hardware_rt;
 pub mod integrator;
@@ -36,6 +37,7 @@ pub use bevel_normal::compute_beveled_normal;
 pub use bvh::{BvhNode, RayHit, Triangle};
 pub use camera::PathtracerCamera;
 pub use denoiser::{denoise_radiance, denoise_radiance_guided, DenoiseSettings};
+pub use env_map::EnvImportanceTable;
 pub use gpu_pathtracer::{
     pack_scene_for_gpu, GpuBvhNode, GpuCameraUniform, GpuMaterial, GpuTriangle, GPU_PATHTRACER_WGSL,
 };

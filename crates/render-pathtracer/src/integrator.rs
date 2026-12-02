@@ -56,7 +56,15 @@ pub fn trace_path_with_aovs(
     for bounce in 0..max_bounces {
         let Some(mut hit) = scene.intersect(&ray, 1e-4, 1e5) else {
             let sky = scene.sky_radiance(ray.direction);
-            accumulated_radiance += clamp_indirect(throughput * sky, bounce);
+            let mis_w = if bounce == 0 || prev_was_delta {
+                1.0
+            } else if let Some(ref env_table) = scene.env_table {
+                let env_pdf = env_table.pdf(ray.direction);
+                power_heuristic(prev_bsdf_pdf, env_pdf)
+            } else {
+                1.0
+            };
+            accumulated_radiance += clamp_indirect(throughput * sky * mis_w, bounce);
             if !recorded_aov {
                 aov_albedo = sky.clamp(Vec3::ZERO, Vec3::ONE);
                 aov_normal = -ray.direction.normalize_or_zero();
@@ -222,6 +230,34 @@ pub fn trace_path_with_aovs(
                             * pt_light.color
                             * (pt_light.intensity * std::f32::consts::PI * att * cos_theta);
                         accumulated_radiance += clamp_indirect(contrib, bounce);
+                    }
+                }
+            }
+
+            // 2d. Environment / HDRI Importance Sampling (MIS)
+            if let Some(ref env_table) = scene.env_table {
+                let (env_dir, env_pdf) = env_table.sample(rng(), rng());
+                let cos_theta = eff_normal.dot(env_dir);
+                if cos_theta > 0.0 && env_pdf > 1e-6 {
+                    let shadow_ray = Ray::new(hit.position + hit.normal * 1e-4, env_dir);
+                    if scene.intersect(&shadow_ray, 1e-4, 1e5).is_none() {
+                        let (f_bsdf, bsdf_pdf) = eval_material_bsdf(
+                            material,
+                            wo,
+                            env_dir,
+                            eff_normal,
+                            hit.uv,
+                            hit.position,
+                        );
+                        if bsdf_pdf > 0.0 {
+                            let mis_w = power_heuristic(env_pdf, bsdf_pdf);
+                            let env_rad = scene.sky_radiance(env_dir);
+                            let contrib = throughput
+                                * f_bsdf
+                                * env_rad
+                                * (cos_theta * mis_w / env_pdf);
+                            accumulated_radiance += clamp_indirect(contrib, bounce);
+                        }
                     }
                 }
             }

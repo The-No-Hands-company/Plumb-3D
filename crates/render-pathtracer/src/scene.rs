@@ -36,6 +36,7 @@ pub struct PathTracerScene {
     pub background_ground: Option<Vec3>,
     pub environment_map: Option<TextureSource>,
     pub environment_intensity: f32,
+    pub env_table: Option<crate::env_map::EnvImportanceTable>,
     pub bevel_radius: f32,
 }
 
@@ -67,8 +68,16 @@ impl PathTracerScene {
             background_ground: None,
             environment_map: None,
             environment_intensity: 1.0,
+            env_table: None,
             bevel_radius: 0.0,
         }
+    }
+
+    /// Rebuilds the 2D importance sampling table for the active environment map / sky dome.
+    pub fn rebuild_env_importance(&mut self) {
+        self.env_table = Some(crate::env_map::EnvImportanceTable::build_from_fn(64, 32, |d| {
+            self.sky_radiance(d)
+        }));
     }
 
     /// Sets the micro-chamfer bevel radius for rounded edge normal perturbation.
@@ -80,6 +89,7 @@ impl PathTracerScene {
     /// Sets an equirectangular environment texture map (e.g. 360 photographic Milky Way panorama)
     pub fn with_environment_map(mut self, tex: TextureSource) -> Self {
         self.environment_map = Some(tex);
+        self.rebuild_env_importance();
         self
     }
 
@@ -92,6 +102,7 @@ impl PathTracerScene {
                 height: rgba.height(),
                 data: std::sync::Arc::new(rgba.into_raw()),
             });
+            self.rebuild_env_importance();
         }
         self
     }
