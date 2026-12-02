@@ -1,5 +1,5 @@
 use crate::camera::PathtracerCamera;
-use crate::integrator::trace_path;
+use crate::integrator::trace_path_with_aovs;
 use crate::scene::PathTracerScene;
 use core_math::Vec3;
 use rayon::prelude::*;
@@ -25,12 +25,14 @@ impl Default for RenderSettings {
     }
 }
 
-/// Accumulating progressive floating-point radiance buffer
+/// Accumulating progressive floating-point radiance buffer with first-hit feature AOVs
 #[derive(Debug, Clone)]
 pub struct RenderBuffer {
     pub width: u32,
     pub height: u32,
     pub accumulated_radiance: Vec<Vec3>,
+    pub albedo_aov: Vec<Vec3>,
+    pub normal_aov: Vec<Vec3>,
     pub samples_rendered: u32,
 }
 
@@ -41,12 +43,16 @@ impl RenderBuffer {
             width,
             height,
             accumulated_radiance: vec![Vec3::ZERO; size],
+            albedo_aov: vec![Vec3::ZERO; size],
+            normal_aov: vec![Vec3::ZERO; size],
             samples_rendered: 0,
         }
     }
 
     pub fn clear(&mut self) {
         self.accumulated_radiance.fill(Vec3::ZERO);
+        self.albedo_aov.fill(Vec3::ZERO);
+        self.normal_aov.fill(Vec3::ZERO);
         self.samples_rendered = 0;
     }
 
@@ -69,10 +75,13 @@ impl RenderBuffer {
         let sample_idx = self.samples_rendered;
 
         // Parallel scanline iteration via Rayon
+        let w_usize = width as usize;
         self.accumulated_radiance
-            .par_chunks_exact_mut(width as usize)
+            .par_chunks_exact_mut(w_usize)
+            .zip(self.albedo_aov.par_chunks_exact_mut(w_usize))
+            .zip(self.normal_aov.par_chunks_exact_mut(w_usize))
             .enumerate()
-            .for_each(|(y_idx, row)| {
+            .for_each(|(y_idx, ((row, alb_row), norm_row))| {
                 // Invert Y so 0 is at bottom (standard ray tracer coordinate space)
                 let y = (height - 1 - y_idx as u32) as f32;
 
@@ -87,7 +96,7 @@ impl RenderBuffer {
                     ((seed >> 32) as u32 as f32) / (u32::MAX as f32)
                 };
 
-                for (x_idx, pixel_radiance) in row.iter_mut().enumerate() {
+                for x_idx in 0..w_usize {
                     let x = x_idx as f32;
 
                     // Stratified sub-pixel jitter for anti-aliasing
@@ -95,9 +104,10 @@ impl RenderBuffer {
                     let v = (y + rng()) / (height as f32);
 
                     let ray = camera.get_ray(u, v, &mut rng);
-                    let color = trace_path(scene, &ray, max_bounces, &mut rng);
+                    let sample = trace_path_with_aovs(scene, &ray, max_bounces, &mut rng);
 
                     // Nan/Inf guard
+                    let color = sample.radiance;
                     let valid_color =
                         if color.x.is_finite() && color.y.is_finite() && color.z.is_finite() {
                             color.max(Vec3::ZERO)
@@ -105,7 +115,13 @@ impl RenderBuffer {
                             Vec3::ZERO
                         };
 
-                    *pixel_radiance += valid_color;
+                    row[x_idx] += valid_color;
+                    if sample.albedo.is_finite() {
+                        alb_row[x_idx] += sample.albedo.max(Vec3::ZERO);
+                    }
+                    if sample.normal.is_finite() {
+                        norm_row[x_idx] += sample.normal;
+                    }
                 }
             });
 
@@ -188,8 +204,10 @@ impl RenderBuffer {
         &self,
         settings: &crate::post_process::PostProcessSettings,
     ) -> Vec<u8> {
-        crate::post_process::apply_post_processing(
+        crate::post_process::apply_post_processing_with_aovs(
             &self.accumulated_radiance,
+            &self.albedo_aov,
+            &self.normal_aov,
             self.width,
             self.height,
             self.samples_rendered,

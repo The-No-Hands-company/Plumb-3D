@@ -48,6 +48,39 @@ pub fn apply_post_processing(
     samples: u32,
     settings: &PostProcessSettings,
 ) -> Vec<u8> {
+    apply_post_processing_impl(radiance, None, None, width, height, samples, settings)
+}
+
+/// Feature-guided post-production using first-hit Albedo and Normal AOVs for sharper denoising.
+pub fn apply_post_processing_with_aovs(
+    radiance: &[Vec3],
+    albedo_aov: &[Vec3],
+    normal_aov: &[Vec3],
+    width: u32,
+    height: u32,
+    samples: u32,
+    settings: &PostProcessSettings,
+) -> Vec<u8> {
+    apply_post_processing_impl(
+        radiance,
+        Some(albedo_aov),
+        Some(normal_aov),
+        width,
+        height,
+        samples,
+        settings,
+    )
+}
+
+fn apply_post_processing_impl(
+    radiance: &[Vec3],
+    albedo_aov: Option<&[Vec3]>,
+    normal_aov: Option<&[Vec3]>,
+    width: u32,
+    height: u32,
+    samples: u32,
+    settings: &PostProcessSettings,
+) -> Vec<u8> {
     let w = width as usize;
     let h = height as usize;
     let size = w * h;
@@ -62,14 +95,31 @@ pub fn apply_post_processing(
         .map(|&rad| rad * inv_samples * settings.exposure.max(0.01))
         .collect();
 
-    // 0. Wavelet Denoising (OIDN / Edge-Avoiding Â-Trous Bilateral filter)
+    // 0. Wavelet Denoising (Feature-guided Edge-Avoiding Â-Trous Bilateral filter)
     if settings.enabled && settings.denoise_enabled {
-        linear_colors = crate::denoiser::denoise_radiance(
-            &linear_colors,
-            width,
-            height,
-            &settings.denoise_settings,
-        );
+        linear_colors = match (albedo_aov, normal_aov) {
+            (Some(alb), Some(norm)) if alb.len() == size && norm.len() == size => {
+                let alb_avg: Vec<Vec3> = alb.iter().map(|&a| a * inv_samples).collect();
+                let norm_avg: Vec<Vec3> = norm
+                    .iter()
+                    .map(|&n| (n * inv_samples).normalize_or_zero())
+                    .collect();
+                crate::denoiser::denoise_radiance_guided(
+                    &linear_colors,
+                    &alb_avg,
+                    &norm_avg,
+                    width,
+                    height,
+                    &settings.denoise_settings,
+                )
+            }
+            _ => crate::denoiser::denoise_radiance(
+                &linear_colors,
+                width,
+                height,
+                &settings.denoise_settings,
+            ),
+        };
     }
 
     // 1. Bloom Extraction & Multi-pass Separable Gaussian Blur
