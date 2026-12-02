@@ -5,9 +5,10 @@ use geo_kernel::{
     inflate_2d_silhouette, intersect_lines_2d, solve_two_vanishing_point_camera, PhotoMatchResult,
     Primitives,
 };
-use graph_engine::{Material, NodeData, SceneNode};
+use graph_engine::{Material, NodeData};
 use std::path::PathBuf;
 
+use crate::commands::SpawnNamedMeshCommand;
 use crate::state::AppState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -28,6 +29,8 @@ pub struct SketchPhotoStudioState {
     // fSpy Vanishing-Point Solver + Reference Photo
     pub photo_path: Option<PathBuf>,
     pub photo_tex: Option<egui::TextureHandle>,
+    pub show_photo_in_viewport: bool,
+    pub photo_opacity: f32,
     pub image_size: [f32; 2],
     /// Normalized [0..1] endpoints for two X-axis and two Z-axis perspective guide lines.
     pub x_line_a: [[f32; 2]; 2],
@@ -61,6 +64,8 @@ impl Default for SketchPhotoStudioState {
             rings: 5,
             photo_path: None,
             photo_tex: None,
+            show_photo_in_viewport: true,
+            photo_opacity: 0.45,
             image_size: [1920.0, 1080.0],
             x_line_a: [[0.55, 0.72], [0.22, 0.56]],
             x_line_b: [[0.55, 0.32], [0.22, 0.44]],
@@ -82,6 +87,22 @@ pub fn render(state: &mut AppState) {
     }
 
     let ctx = state.egui_ctx.clone();
+    if state.sketch_photo.tab == SketchPhotoTab::PhotoMatch && state.sketch_photo.show_photo_in_viewport {
+        if let Some(ref tex) = state.sketch_photo.photo_tex {
+            let vp = ctx.available_rect();
+            let alpha = (state.sketch_photo.photo_opacity.clamp(0.05, 0.95) * 255.0) as u8;
+            ctx.layer_painter(egui::LayerId::new(
+                egui::Order::Background,
+                egui::Id::new("fspy_viewport_photo_backdrop"),
+            ))
+            .image(
+                tex.id(),
+                vp,
+                egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                egui::Color32::from_white_alpha(alpha),
+            );
+        }
+    }
     let mut open = state.sketch_photo.is_open;
     let mut do_inflate = false;
     let mut do_load_photo = false;
@@ -207,6 +228,15 @@ pub fn render(state: &mut AppState) {
                             state.sketch_photo.image_size[0], state.sketch_photo.image_size[1]
                         ));
                     });
+                    if state.sketch_photo.photo_tex.is_some() {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut state.sketch_photo.show_photo_in_viewport, "Viewport Overlay");
+                            ui.add(
+                                egui::Slider::new(&mut state.sketch_photo.photo_opacity, 0.05..=0.95)
+                                    .text("Alpha"),
+                            );
+                        });
+                    }
 
                     // Interactive VP Calibration Canvas with optional reference photo
                     let (rect, resp) = ui.allocate_exact_size(
@@ -271,15 +301,17 @@ pub fn render(state: &mut AppState) {
             state.sketch_photo.rings,
         );
         if !mesh.faces.is_empty() {
-            let id = state.scene.add_node(SceneNode::new_mesh(
-                "Teddy_Inflated",
-                Transform::from_translation(core_math::vec3(0.0, 1.0, 0.0)),
+            let cmd = Box::new(SpawnNamedMeshCommand {
+                name: "Teddy_Inflated".to_string(),
+                transform: Transform::from_translation(core_math::vec3(0.0, 1.0, 0.0)),
                 mesh,
-            ));
-            state.selected_node = Some(id);
-            state.sync_gpu_meshes();
-            state.sketch_photo.status =
-                Some("Inflated 2D silhouette into watertight 3D mesh!".to_string());
+                created_id: None,
+            });
+            if state.history.execute(cmd, &mut state.scene).is_ok() {
+                state.sync_gpu_meshes();
+                state.sketch_photo.status =
+                    Some("Inflated 2D silhouette into watertight 3D mesh (Ctrl+Z to Undo)!".to_string());
+            }
         }
     }
 
@@ -346,14 +378,16 @@ pub fn render(state: &mut AppState) {
     }
 
     if do_spawn_ref_box {
-        let id = state.scene.add_node(SceneNode::new_mesh(
-            "PhotoMatch_RefBox",
-            Transform::from_translation(core_math::vec3(0.0, 1.0, 0.0)),
-            Primitives::create_cube(2.0),
-        ));
-        state.selected_node = Some(id);
-        state.sync_gpu_meshes();
-        state.sketch_photo.status = Some("Spawned calibrated reference box at origin!".to_string());
+        let cmd = Box::new(SpawnNamedMeshCommand {
+            name: "PhotoMatch_RefBox".to_string(),
+            transform: Transform::from_translation(core_math::vec3(0.0, 1.0, 0.0)),
+            mesh: Primitives::create_cube(2.0),
+            created_id: None,
+        });
+        if state.history.execute(cmd, &mut state.scene).is_ok() {
+            state.sync_gpu_meshes();
+            state.sketch_photo.status = Some("Spawned calibrated reference box at origin!".to_string());
+        }
     }
 
     if do_project_texture {

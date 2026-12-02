@@ -4,8 +4,9 @@ use core_math::{vec3, Aabb, Quat, Transform, Vec3};
 use geo_kernel::{
     DualContouringConfig, DualContouringExtractor, SdfBooleanOp, SdfNode, SdfPrimitive,
 };
-use graph_engine::{NodeData, NodeId, SceneNode};
+use graph_engine::{NodeId, SceneNode};
 
+use crate::commands::ReplaceNodeMeshCommand;
 use crate::state::AppState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -322,19 +323,15 @@ pub fn render(state: &mut AppState) {
     if needs_eval {
         let mesh = state.sdf_studio.evaluate_mesh();
         let target_id = ensure_sdf_target(state);
-        if let Some(node) = state.scene.nodes.get_mut(target_id) {
-            if let NodeData::Mesh {
-                base_mesh,
-                cached_render_mesh,
-                ..
-            } = &mut node.data
-            {
-                *base_mesh = mesh;
-                *cached_render_mesh = None;
-            }
+        let cmd = Box::new(ReplaceNodeMeshCommand {
+            label: "SDF Blob Update",
+            node_id: target_id,
+            new_mesh: mesh,
+            old_mesh: None,
+        });
+        if state.history.execute(cmd, &mut state.scene).is_ok() {
+            state.sync_gpu_meshes();
         }
-        state.scene.mark_dirty(target_id);
-        state.sync_gpu_meshes();
     }
 
     if bake_requested {

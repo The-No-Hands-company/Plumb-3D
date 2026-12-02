@@ -2,9 +2,18 @@
 
 use core_math::Transform;
 use geo_kernel::VoxelGrid;
-use graph_engine::{NodeData, NodeId, SceneNode};
+use graph_engine::{NodeId, SceneNode};
 
+use crate::commands::ReplaceNodeMeshCommand;
 use crate::state::AppState;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum VoxelToolMode {
+    #[default]
+    Place,
+    Paint,
+    Erase,
+}
 
 #[derive(Debug, Clone)]
 pub struct VoxelStudioState {
@@ -16,7 +25,7 @@ pub struct VoxelStudioState {
     pub color: [u8; 4],
     pub target_node: Option<NodeId>,
     pub paint_in_viewport: bool,
-    pub erase_mode: bool,
+    pub tool_mode: VoxelToolMode,
 }
 
 impl Default for VoxelStudioState {
@@ -30,7 +39,7 @@ impl Default for VoxelStudioState {
             color: [185, 190, 200, 255],
             target_node: None,
             paint_in_viewport: true,
-            erase_mode: false,
+            tool_mode: VoxelToolMode::Place,
         }
     }
 }
@@ -61,13 +70,35 @@ pub fn render(state: &mut AppState) {
             ui.separator();
 
             ui.horizontal(|ui| {
-                ui.checkbox(&mut state.voxel_studio.paint_in_viewport, "Click 3D Viewport");
-                ui.selectable_label(!state.voxel_studio.erase_mode, "Place")
-                    .clicked()
-                    .then(|| state.voxel_studio.erase_mode = false);
-                ui.selectable_label(state.voxel_studio.erase_mode, "Erase")
-                    .clicked()
-                    .then(|| state.voxel_studio.erase_mode = true);
+                ui.checkbox(&mut state.voxel_studio.paint_in_viewport, "Click 3D");
+                ui.selectable_value(&mut state.voxel_studio.tool_mode, VoxelToolMode::Place, "Place");
+                ui.selectable_value(&mut state.voxel_studio.tool_mode, VoxelToolMode::Paint, "Paint");
+                ui.selectable_value(&mut state.voxel_studio.tool_mode, VoxelToolMode::Erase, "Erase");
+            });
+
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Color:");
+                ui.color_edit_button_srgba_unmultiplied(&mut state.voxel_studio.color);
+                for swatch in [
+                    [185, 190, 200, 255],
+                    [130, 95, 65, 255],
+                    [80, 145, 75, 255],
+                    [180, 75, 65, 255],
+                    [225, 180, 75, 255],
+                    [75, 135, 205, 255],
+                    [235, 235, 240, 255],
+                    [50, 54, 62, 255],
+                ] {
+                    let c32 = egui::Color32::from_rgba_unmultiplied(
+                        swatch[0], swatch[1], swatch[2], swatch[3],
+                    );
+                    if ui
+                        .add(egui::Button::new("  ").fill(c32))
+                        .clicked()
+                    {
+                        state.voxel_studio.color = swatch;
+                    }
+                }
             });
 
             ui.horizontal(|ui| {
@@ -152,24 +183,7 @@ pub fn render(state: &mut AppState) {
     state.voxel_studio.is_open = open;
 
     if needs_eval {
-        let mesh = state
-            .voxel_studio
-            .grid
-            .to_greedy_mesh(state.voxel_studio.voxel_size);
-        let target_id = ensure_voxel_target(state);
-        if let Some(node) = state.scene.nodes.get_mut(target_id) {
-            if let NodeData::Mesh {
-                base_mesh,
-                cached_render_mesh,
-                ..
-            } = &mut node.data
-            {
-                *base_mesh = mesh;
-                *cached_render_mesh = None;
-            }
-        }
-        state.scene.mark_dirty(target_id);
-        state.sync_gpu_meshes();
+        apply_voxel_mesh_update(state);
     }
 
     if bake_requested {
@@ -218,22 +232,33 @@ pub fn handle_voxel_viewport_click(state: &mut AppState, mx: f64, my: f64) -> bo
         }
     }
 
-    let erase = state.voxel_studio.erase_mode || state.shift_pressed;
+    let mode = if state.shift_pressed {
+        VoxelToolMode::Erase
+    } else {
+        state.voxel_studio.tool_mode
+    };
     let changed = if let Some((coord, normal)) = best_hit {
-        if erase {
-            state.voxel_studio.grid.erase_voxel(coord)
-        } else {
-            let place = [
-                coord[0] + normal[0],
-                coord[1] + normal[1],
-                coord[2] + normal[2],
-            ];
-            let col = state.voxel_studio.color;
-            state.voxel_studio.grid.set_voxel(place, col);
-            state.voxel_studio.cursor = place;
-            true
+        match mode {
+            VoxelToolMode::Erase => state.voxel_studio.grid.erase_voxel(coord),
+            VoxelToolMode::Paint => {
+                let col = state.voxel_studio.color;
+                state.voxel_studio.grid.set_voxel(coord, col);
+                state.voxel_studio.cursor = coord;
+                true
+            }
+            VoxelToolMode::Place => {
+                let place = [
+                    coord[0] + normal[0],
+                    coord[1] + normal[1],
+                    coord[2] + normal[2],
+                ];
+                let col = state.voxel_studio.color;
+                state.voxel_studio.grid.set_voxel(place, col);
+                state.voxel_studio.cursor = place;
+                true
+            }
         }
-    } else if !erase && ray.direction.y.abs() > 1e-5 {
+    } else if mode == VoxelToolMode::Place && ray.direction.y.abs() > 1e-5 {
         // Intersect ground plane Y = 0
         let t = -ray.origin.y / ray.direction.y;
         if t > 0.0 {
@@ -255,24 +280,27 @@ pub fn handle_voxel_viewport_click(state: &mut AppState, mx: f64, my: f64) -> bo
     };
 
     if changed {
-        let mesh = state.voxel_studio.grid.to_greedy_mesh(s);
-        let target_id = ensure_voxel_target(state);
-        if let Some(node) = state.scene.nodes.get_mut(target_id) {
-            if let NodeData::Mesh {
-                base_mesh,
-                cached_render_mesh,
-                ..
-            } = &mut node.data
-            {
-                *base_mesh = mesh;
-                *cached_render_mesh = None;
-            }
-        }
-        state.scene.mark_dirty(target_id);
-        state.sync_gpu_meshes();
+        apply_voxel_mesh_update(state);
         state.window.request_redraw();
     }
     true
+}
+
+fn apply_voxel_mesh_update(state: &mut AppState) {
+    let mesh = state
+        .voxel_studio
+        .grid
+        .to_greedy_mesh(state.voxel_studio.voxel_size);
+    let target_id = ensure_voxel_target(state);
+    let cmd = Box::new(ReplaceNodeMeshCommand {
+        label: "Voxel Greedy Mesh Edit",
+        node_id: target_id,
+        new_mesh: mesh,
+        old_mesh: None,
+    });
+    if state.history.execute(cmd, &mut state.scene).is_ok() {
+        state.sync_gpu_meshes();
+    }
 }
 
 fn ray_aabb_hit(

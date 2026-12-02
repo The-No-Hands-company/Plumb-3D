@@ -12,6 +12,9 @@ pub fn handle_mouse_left_down(state: &mut AppState) {
         if crate::ui::overlays::planar_draw::handle_planar_draw_click(state, mx, my) {
             return;
         }
+        if crate::ui::overlays::csg_panel::handle_csg_viewport_click(state, mx, my) {
+            return;
+        }
     }
     if state.push_pull_tool {
         if let Some((mx, my)) = state.last_mouse_pos {

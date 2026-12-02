@@ -275,3 +275,31 @@ fn draw_csg_viewport_wireframes(state: &mut AppState, ctx: &egui::Context) {
         }
     }
 }
+
+/// Selects a CSG brush if the user clicks near its center handle in the 3D viewport.
+pub fn handle_csg_viewport_click(state: &mut AppState, mx: f64, my: f64) -> bool {
+    if !state.show_csg_panel || state.csg_tree.brushes.is_empty() {
+        return false;
+    }
+    let rect = state.egui_ctx.available_rect();
+    let click = egui::pos2(mx as f32, my as f32);
+    let mut best: Option<(u64, f32)> = None;
+    for brush in state.csg_tree.brushes.iter().filter(|b| b.enabled) {
+        if let Some(sp) = state
+            .camera
+            .world_to_screen(brush.center, rect.width(), rect.height())
+        {
+            let d = egui::pos2(sp.x, sp.y).distance(click);
+            if d < 16.0 && best.map(|(_, bd)| d < bd).unwrap_or(true) {
+                best = Some((brush.id, d));
+            }
+        }
+    }
+    if let Some((id, _)) = best {
+        state.csg_selected_brush = Some(id);
+        state.set_status_message(format!("Selected CSG Brush #{}", id));
+        state.window.request_redraw();
+        return true;
+    }
+    false
+}
