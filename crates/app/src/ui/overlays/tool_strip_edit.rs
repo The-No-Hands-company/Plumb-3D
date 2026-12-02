@@ -5,8 +5,9 @@ use graph_engine::NodeData;
 
 use crate::commands::{
     BridgeEdgeLoopsCommand, DissolveEdgeCommand, DissolveFacesCommand, FlipNormalsCommand,
-    GridFillCommand, MergeVerticesCommand, PlanarSplitFaceCommand, PlanarSplitShape,
-    PokeFaceCommand, SeparateFacesCommand, ShellSolidCommand,
+    GridFillCommand, MarkSeamCommand, MergeVerticesCommand, PlanarSplitFaceCommand,
+    PlanarSplitShape, PokeFaceCommand, SeparateFacesCommand, ShellSolidCommand,
+    SmartUvProjectCommand, TriangulateCommand, UnwrapSeamsCommand,
 };
 use crate::state::AppState;
 use crate::types::{InteractionMode, SubElementLevel};
@@ -155,42 +156,13 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
             .color(egui::Color32::from_rgb(226, 179, 87)),
     );
 
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Extrude,
-        "Extrude",
-        state.extrude_modal_active,
-        "Extrude (E)\nPull selected face(s) outward or inward to add depth or arms (like a cross).",
-    )
-    .clicked()
-    {
+    if icon_strip_button(ui, btn_w, IconType::Extrude, "Extrude", state.extrude_modal_active, "Extrude (E)\nPull selected face(s) outward or inward to add depth or arms (like a cross).").clicked() {
         toggle_extrude(state);
     }
-
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Inset,
-        "Inset",
-        state.inset_modal_active,
-        "Inset (I)\nCreate a smaller inner frame inside a selected face.",
-    )
-    .clicked()
-    {
+    if icon_strip_button(ui, btn_w, IconType::Inset, "Inset", state.inset_modal_active, "Inset (I)\nCreate a smaller inner frame inside a selected face.").clicked() {
         toggle_inset(state);
     }
-
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Bevel,
-        "Bevel",
-        state.bevel_modal_active,
-        "Bevel (Ctrl+B)\nRound or chamfer sharp edges and corners (scroll wheel adds smoothness).",
-    )
-    .clicked()
-    {
+    if icon_strip_button(ui, btn_w, IconType::Bevel, "Bevel", state.bevel_modal_active, "Bevel (Ctrl+B)\nRound or chamfer sharp edges and corners (scroll wheel adds smoothness).").clicked() {
         toggle_bevel(state);
     }
 
@@ -287,44 +259,58 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
     if icon_strip_button(ui, btn_w, IconType::Grid, "Grid Fill", false, "Grid Fill Hole\nFill an open boundary loop with a clean quad grid.").clicked() {
         run_grid_fill(state);
     }
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Inset,
-        "Rect Split",
-        false,
-        "SketchUp Planar Rect Split\nSplit selected face with an inner rectangle ready for Push-Pull.",
-    )
-    .clicked()
-    {
+    if ui.add_sized([btn_w, 20.0], egui::Button::new("Triangulate")).on_hover_text("Convert selected (or all) faces into triangles (Ctrl+Z to Undo)").clicked() {
+        run_triangulate(state);
+    }
+    if icon_strip_button(ui, btn_w, IconType::Inset, "Rect Split", false, "SketchUp Planar Rect Split\nSplit selected face with an inner rectangle ready for Push-Pull.").clicked() {
         run_planar_split(state, PlanarSplitShape::Rectangle);
     }
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::SelectBox,
-        "Circ Split",
-        false,
-        "SketchUp Planar Circle Split\nSplit selected face with an inner circle ready for Push-Pull.",
-    )
-    .clicked()
-    {
+    if icon_strip_button(ui, btn_w, IconType::SelectBox, "Circ Split", false, "SketchUp Planar Circle Split\nSplit selected face with an inner circle ready for Push-Pull.").clicked() {
         run_planar_split(state, PlanarSplitShape::Circle);
     }
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Knife,
-        "Draw Split",
-        state.planar_draw_active,
-        "Freehand Face Loop Split\nClick 3+ points directly on any face in the viewport, then click Close & Split.",
-    )
-    .clicked()
-    {
+    if icon_strip_button(ui, btn_w, IconType::Knife, "Draw Split", state.planar_draw_active, "Freehand Face Loop Split\nClick 3+ points directly on any face in the viewport, then click Close & Split.").clicked() {
         state.planar_draw_active = !state.planar_draw_active;
         state.planar_draw_face = None;
         state.planar_draw_points.clear();
     }
+
+    ui.separator();
+    ui.label(egui::RichText::new("UV").size(10.0).strong().color(egui::Color32::from_rgb(150, 165, 185)));
+    ui.horizontal(|ui| {
+        if ui.small_button("Seam").on_hover_text("Mark selected edges as UV Seams (Ctrl+Z)").clicked() {
+            if let Some(sel_id) = state.selected_node {
+                let edges: Vec<_> = state.selected_edges.iter().copied().collect();
+                if !edges.is_empty() {
+                    let cmd = Box::new(MarkSeamCommand { node_id: sel_id, edges, is_seam: true, old_seam_states: Vec::new() });
+                    if state.history.execute(cmd, &mut state.scene).is_ok() {
+                        state.sync_gpu_meshes();
+                        state.set_status_message("Marked UV seam(s)! (Ctrl+Z to Undo)");
+                    }
+                }
+            }
+        }
+        if ui.small_button("Unwrap").on_hover_text("Unwrap UVs along marked seams (Ctrl+Z)").clicked() {
+            if let Some(sel_id) = state.selected_node {
+                let cmd = Box::new(UnwrapSeamsCommand { node_id: sel_id, margin: 0.02, old_mesh: None });
+                if state.history.execute(cmd, &mut state.scene).is_ok() {
+                    state.sync_gpu_meshes();
+                    state.set_status_message("Unwrapped UVs! (Ctrl+Z to Undo)");
+                }
+            }
+        }
+    });
+    ui.horizontal(|ui| {
+        if ui.small_button("Smart").on_hover_text("Smart UV Project by angle (Ctrl+Z)").clicked() {
+            if let Some(sel_id) = state.selected_node {
+                let cmd = Box::new(SmartUvProjectCommand { node_id: sel_id, angle_threshold_deg: 66.0, margin: 0.02, old_mesh: None });
+                if state.history.execute(cmd, &mut state.scene).is_ok() {
+                    state.sync_gpu_meshes();
+                    state.set_status_message("Smart UV Projected! (Ctrl+Z to Undo)");
+                }
+            }
+        }
+        ui.toggle_value(&mut state.show_uv_editor, "UVs").on_hover_text("Open / Close 2D UV Editor window");
+    });
 }
 
 fn toggle_extrude(state: &mut AppState) {
@@ -605,5 +591,25 @@ fn run_grid_fill(state: &mut AppState) {
     if state.history.execute(cmd, &mut state.scene).is_ok() {
         state.sync_gpu_meshes();
         state.set_status_message("Filled open boundary with quad grid! (Ctrl+Z to Undo)");
+    }
+}
+
+fn run_triangulate(state: &mut AppState) {
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+    let faces: Vec<_> = state.selected_faces.iter().copied().collect();
+    let cmd = Box::new(TriangulateCommand {
+        node_id: sel_id,
+        faces,
+        quad_method: state.triangulate_quad_method,
+        ngon_method: state.triangulate_ngon_method,
+        min_vertices: state.triangulate_min_vertices,
+        old_mesh: None,
+    });
+    if state.history.execute(cmd, &mut state.scene).is_ok() {
+        state.selected_faces.clear();
+        state.sync_gpu_meshes();
+        state.set_status_message("Triangulated faces! (Ctrl+Z to Undo)");
     }
 }

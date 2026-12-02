@@ -93,6 +93,22 @@ pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
         }
     }
 
+    if ui
+        .add_sized([btn_w, 20.0], egui::Button::new("Radial 6x"))
+        .on_hover_text("Add a 6-copy 360° Radial Array modifier around Y (Ctrl+Z to Undo)")
+        .clicked()
+    {
+        let cmd = Box::new(crate::commands::AddModifierCommand::new(
+            sel_id,
+            "Add Radial Array 6x",
+            Box::new(geo_kernel::ArrayModifier::new_radial(6, 360.0)),
+        ));
+        if state.history.execute(cmd, &mut state.scene).is_ok() {
+            state.sync_gpu_meshes();
+            state.set_status_message("Added 6x Radial Array modifier! (Ctrl+Z to Undo)");
+        }
+    }
+
     let can_bool = state.previous_selected_node.is_some()
         && state.previous_selected_node != Some(sel_id);
     ui.menu_button("Boolean", |ui| {
