@@ -271,6 +271,7 @@ impl ViewportRenderer {
     }
 
     /// Render the viewport scene
+    #[allow(clippy::too_many_arguments)]
     pub fn render_scene(
         &self,
         target_view: &wgpu::TextureView,
@@ -280,21 +281,40 @@ impl ViewportRenderer {
         lights: &[GpuLight],
         show_grid: bool,
         shading_mode: ViewportShadingMode,
+        lighting_mode: crate::types::ViewportLightingMode,
         exposure: f32,
         tonemapping: TonemappingMode,
         cavity_intensity: f32,
     ) {
         // Compute directional light view-projection matrix for shadows
-        let sun_dir = lights
-            .iter()
-            .find(|l| l.position[3] == 0.0 && l.spot_params[2] > 0.0)
-            .map(|l| {
-                core_math::Vec3::new(l.direction[0], l.direction[1], l.direction[2])
-                    .normalize_or_zero()
-            })
-            .filter(|d| d.length_squared() > 0.1)
-            .map(|d| if d.y > 0.0 { d } else { -d })
-            .unwrap_or_else(|| core_math::Vec3::new(0.577, 0.707, 0.408).normalize());
+        let using_scene_lights = lighting_mode == crate::types::ViewportLightingMode::SceneOnly
+            || (lighting_mode == crate::types::ViewportLightingMode::Auto && !lights.is_empty());
+        let sun_dir = if using_scene_lights {
+            lights
+                .iter()
+                .find(|l| l.position[3] == 0.0 && l.spot_params[2] > 0.0)
+                .map(|l| {
+                    core_math::Vec3::new(l.direction[0], l.direction[1], l.direction[2])
+                        .normalize_or_zero()
+                })
+                .filter(|d| d.length_squared() > 0.1)
+                .map(|d| if d.y > 0.0 { d } else { -d })
+                .unwrap_or_else(|| core_math::Vec3::new(0.577, 0.707, 0.408).normalize())
+        } else {
+            let view_dir = (camera.eye_position() - camera.target).normalize_or_zero();
+            let up_ref = if view_dir.y.abs() > 0.99 {
+                core_math::Vec3::Z
+            } else {
+                core_math::Vec3::Y
+            };
+            let cam_right = up_ref.cross(view_dir).normalize_or_zero();
+            let cam_up = view_dir.cross(cam_right);
+            if lighting_mode == crate::types::ViewportLightingMode::Headlight {
+                (view_dir * 0.85 + cam_right * 0.25 + cam_up * 0.45).normalize_or_zero()
+            } else {
+                (view_dir * 0.65 + cam_right * 0.55 + cam_up * 0.52).normalize_or_zero()
+            }
+        };
 
         let center = camera.target;
         let light_pos = center + sun_dir * 30.0;
@@ -321,10 +341,11 @@ impl ViewportRenderer {
         self.queue
             .write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&camera_data));
 
-        // Update lights uniform
+        // Update lights uniform (light_count[1] encodes ViewportLightingMode)
         let mut lights_data = LightsUniform::default();
         let num_lights = lights.len().min(MAX_SCENE_LIGHTS);
         lights_data.light_count[0] = num_lights as u32;
+        lights_data.light_count[1] = lighting_mode.as_shader_id();
         for (i, &l) in lights.iter().take(MAX_SCENE_LIGHTS).enumerate() {
             lights_data.lights[i] = l;
         }

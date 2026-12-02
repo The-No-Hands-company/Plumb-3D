@@ -421,6 +421,7 @@ pub fn render_frame(state: &mut AppState) {
         &scene_gpu_lights,
         state.show_grid,
         state.viewport_shading,
+        state.viewport_lighting,
         state.exposure,
         state.tonemapping,
         cavity,

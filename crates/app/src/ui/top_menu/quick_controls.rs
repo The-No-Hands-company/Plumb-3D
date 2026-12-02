@@ -318,6 +318,42 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                     ui.selectable_value(&mut state.viewport_shading, ViewportShadingMode::Rendered, "Rendered (Live RT)");
                                 });
 
+                            // 5b. Two-Tier Viewport Lighting Selector (Modeling Rig vs. Scene Lights)
+                            egui::ComboBox::from_id_salt("quick_lighting_combo")
+                                .selected_text(match state.viewport_lighting {
+                                    render_viewport::ViewportLightingMode::Auto => "Auto Light",
+                                    render_viewport::ViewportLightingMode::Headlight => "1-Light",
+                                    render_viewport::ViewportLightingMode::TwoLightRig => "2-Light Rig",
+                                    render_viewport::ViewportLightingMode::SceneOnly => "Scene Lights",
+                                })
+                                .width(78.0)
+                                .show_ui(ui, |ui| {
+                                    ui.selectable_value(
+                                        &mut state.viewport_lighting,
+                                        render_viewport::ViewportLightingMode::Auto,
+                                        "Auto (Modeling -> Scene)",
+                                    )
+                                    .on_hover_text("Uses the 2-light camera modeling rig until a scene light is placed.");
+                                    ui.selectable_value(
+                                        &mut state.viewport_lighting,
+                                        render_viewport::ViewportLightingMode::Headlight,
+                                        "1-Light Camera Headlight",
+                                    )
+                                    .on_hover_text("Single directional light locked to the camera (Maya / Wings 3D style).");
+                                    ui.selectable_value(
+                                        &mut state.viewport_lighting,
+                                        render_viewport::ViewportLightingMode::TwoLightRig,
+                                        "2-Light Modeling Rig",
+                                    )
+                                    .on_hover_text("Key + opposite fill locked to camera so backfaces stay readable.");
+                                    ui.selectable_value(
+                                        &mut state.viewport_lighting,
+                                        render_viewport::ViewportLightingMode::SceneOnly,
+                                        "Scene Lights Only",
+                                    )
+                                    .on_hover_text("Evaluate only placed scene lights without modeling headlight fallback.");
+                                });
+
                             // 6. Camera Mode Selector
                             egui::ComboBox::from_id_salt("quick_camera_combo")
                                 .selected_text(if let Some(cam_id) = state.active_camera_node {

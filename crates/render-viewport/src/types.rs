@@ -33,6 +33,26 @@ impl ViewportShadingMode {
     }
 }
 
+/// Two-tier DCC viewport lighting mode (Modeling Headlights vs. Scene Lights).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ViewportLightingMode {
+    /// Default 2-light camera-locked modeling rig until real scene lights exist (3ds Max / Houdini style).
+    #[default]
+    Auto = 0,
+    /// Single directional headlight locked to the active camera (Maya / Wings 3D style).
+    Headlight = 1,
+    /// Two opposite key/fill directional lights locked to the camera so backfaces stay readable.
+    TwoLightRig = 2,
+    /// Only evaluate placed scene lights (no modeling headlight fallback).
+    SceneOnly = 3,
+}
+
+impl ViewportLightingMode {
+    pub fn as_shader_id(self) -> u32 {
+        self as u32
+    }
+}
+
 /// Viewport Tonemapping Operator (Filmic ACES / Reinhard / None)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TonemappingMode {
@@ -137,4 +157,18 @@ pub struct GpuMesh {
     pub wireframe_index_buffer: wgpu::Buffer,
     pub wireframe_index_count: u32,
     pub submeshes: Vec<geo_kernel::SubMeshRange>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_viewport_lighting_mode_shader_ids_and_default() {
+        assert_eq!(ViewportLightingMode::default(), ViewportLightingMode::Auto);
+        assert_eq!(ViewportLightingMode::Auto.as_shader_id(), 0);
+        assert_eq!(ViewportLightingMode::Headlight.as_shader_id(), 1);
+        assert_eq!(ViewportLightingMode::TwoLightRig.as_shader_id(), 2);
+        assert_eq!(ViewportLightingMode::SceneOnly.as_shader_id(), 3);
+    }
 }

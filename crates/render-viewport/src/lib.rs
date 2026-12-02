@@ -38,5 +38,5 @@ pub use spatial_xr::{SpatialController, SpatialModelingSession, SpatialToolMode,
 pub use ssr_dof::{DofKernel, DofSettings, SsrRaymarcher, SsrSettings};
 pub use types::{
     GpuLight, GpuMesh, LightsUniform, MeshDrawCall, SubMeshMaterial, TonemappingMode,
-    ViewportShadingMode, MAX_SCENE_LIGHTS,
+    ViewportLightingMode, ViewportShadingMode, MAX_SCENE_LIGHTS,
 };

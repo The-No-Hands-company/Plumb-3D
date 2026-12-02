@@ -38,9 +38,9 @@ impl Default for ViewportCamera {
     fn default() -> Self {
         Self {
             target: Vec3::ZERO,
-            distance: 5.0,
+            distance: 8.5,
             yaw: -std::f32::consts::FRAC_PI_4,
-            pitch: 0.5,
+            pitch: 0.45,
             fov_y: 45.0_f32.to_radians(),
             z_near: 0.1,
             z_far: 1000.0,

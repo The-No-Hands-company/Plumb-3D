@@ -173,6 +173,13 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let tonemap_mode = u32(camera.viewport_params.z + 0.5);
     let cavity = camera.viewport_params.w;
 
+    // Two-tier lighting mode: 0=Auto, 1=1-Light Headlight, 2=2-Light Modeling Rig, 3=Scene Only
+    let lighting_mode = scene_lights.light_count.y;
+    let use_scene_lights = (lighting_mode == 3u) || (lighting_mode == 0u && scene_lights.light_count.x > 0u);
+    let up_ref = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(0.0, 0.0, 1.0), abs(view_dir.y) > 0.99);
+    let cam_right = normalize(cross(up_ref, view_dir));
+    let cam_up = cross(view_dir, cam_right);
+
     // Procedural Surface Textures & Sampled Albedo
     let tex_sample = textureSample(albedo_tex, albedo_samp, in.uv);
     var albedo = in.color.rgb * tex_sample.rgb;
@@ -230,7 +237,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
         var lo = vec3<f32>(0.0);
 
-        if (scene_lights.light_count.x > 0u) {
+        if (use_scene_lights) {
             // Dynamic scene lights
             let num_lights = min(scene_lights.light_count.x, 8u);
             for (var i = 0u; i < num_lights; i = i + 1u) {
@@ -284,11 +291,27 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
                     lo += (k_d * albedo / 3.14159265 + spec) * radiance * n_dot_l;
                 }
             }
-        } else {
-            // Default 2-point key/fill fallback when scene has no lights
-            let l1 = normalize(vec3<f32>(0.577, 0.707, 0.408));
+        } else if (lighting_mode == 1u) {
+            // 1-Light Camera Headlight (Maya / Wings 3D modeling style)
+            let l1 = normalize(view_dir * 0.85 + cam_right * 0.25 + cam_up * 0.45);
             let shadow1 = calculate_shadow(in.world_pos, normal, l1);
-            let l1_col = vec3<f32>(1.0, 0.98, 0.95) * (2.2 * shadow1);
+            let l1_col = vec3<f32>(1.0, 0.99, 0.96) * (2.2 * shadow1);
+            let h1 = normalize(v + l1);
+            let n_dot_l1 = max(dot(normal, l1), 0.0);
+            if (n_dot_l1 > 0.0) {
+                let ndf1 = distribution_ggx(normal, h1, roughness);
+                let g1 = geometry_smith(normal, v, l1, roughness);
+                let f1 = fresnel_schlick(max(dot(h1, v), 0.0), f0);
+                let k_s1 = f1;
+                let k_d1 = (vec3<f32>(1.0) - k_s1) * (1.0 - metallic);
+                let spec1 = (ndf1 * g1 * f1) / (4.0 * n_dot_v * n_dot_l1 + 1e-4);
+                lo += (k_d1 * albedo / 3.14159265 + spec1) * l1_col * n_dot_l1;
+            }
+        } else {
+            // Default 2-Light Camera-Locked Key/Fill Rig (3ds Max / modeling readability)
+            let l1 = normalize(view_dir * 0.65 + cam_right * 0.55 + cam_up * 0.52);
+            let shadow1 = calculate_shadow(in.world_pos, normal, l1);
+            let l1_col = vec3<f32>(1.0, 0.98, 0.95) * (2.3 * shadow1);
             let h1 = normalize(v + l1);
             let n_dot_l1 = max(dot(normal, l1), 0.0);
             if (n_dot_l1 > 0.0) {
@@ -301,8 +324,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
                 lo += (k_d1 * albedo / 3.14159265 + spec1) * l1_col * n_dot_l1;
             }
 
-            let l2 = normalize(vec3<f32>(-0.6, -0.3, 0.5));
-            let l2_col = vec3<f32>(0.4, 0.55, 0.75) * 1.0;
+            let l2 = normalize(-view_dir * 0.25 - cam_right * 0.72 - cam_up * 0.42);
+            let l2_col = vec3<f32>(0.55, 0.70, 0.92) * 1.15;
             let h2 = normalize(v + l2);
             let n_dot_l2 = max(dot(normal, l2), 0.0);
             if (n_dot_l2 > 0.0) {
@@ -321,12 +344,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         return vec4<f32>(apply_tonemapping(final_pbr, normal, exposure, tonemap_mode, cavity), in.color.a);
     }
 
-    // Camera view-space basis for procedural MatCaps
-    let cam_forward = -view_dir;
-    let world_up = vec3<f32>(0.0, 1.0, 0.0);
-    let cam_right = normalize(cross(world_up, view_dir));
-    let cam_up = cross(view_dir, cam_right);
-
+    // Camera view-space basis for procedural MatCaps (cam_right / cam_up computed above)
     let nx = dot(normal, cam_right);
     let ny = dot(normal, cam_up);
     let nz = dot(normal, view_dir);
@@ -435,8 +453,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         return vec4<f32>(curv_col * diff, in.color.a);
     }
 
-    // Default Shading Mode 0: Three-point Studio Lighting (or active dynamic scene lights)
-    if (scene_lights.light_count.x > 0u) {
+    // Default Shading Mode 0: Two-Tier Modeling Lighting or Active Scene Lights
+    if (use_scene_lights) {
         var accum_diffuse = vec3<f32>(0.0);
         var accum_spec = vec3<f32>(0.0);
         let num_lights = min(scene_lights.light_count.x, 8u);
@@ -486,22 +504,27 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         return vec4<f32>(apply_tonemapping(final_color, normal, exposure, tonemap_mode, cavity), in.color.a);
     }
 
-    let key_dir = normalize(vec3<f32>(0.577, 0.707, 0.408));
+    let key_dir = select(
+        normalize(view_dir * 0.65 + cam_right * 0.55 + cam_up * 0.52),
+        normalize(view_dir * 0.85 + cam_right * 0.25 + cam_up * 0.45),
+        lighting_mode == 1u,
+    );
     let shadow_key = calculate_shadow(in.world_pos, normal, key_dir);
-    let fill_dir = normalize(vec3<f32>(-0.6, -0.3, 0.5));
-    let rim_dir = normalize(vec3<f32>(-0.2, 0.6, -0.8));
+    let fill_dir = normalize(-view_dir * 0.25 - cam_right * 0.72 - cam_up * 0.42);
+    let rim_dir = normalize(-view_dir * 0.60 + cam_up * 0.70 - cam_right * 0.35);
 
-    // Key light (warm white)
+    // Key light (warm white, camera-locked)
     let key_diff = max(dot(normal, key_dir), 0.0);
-    let key_light = vec3<f32>(1.0, 0.97, 0.92) * (key_diff * 0.75 * shadow_key);
+    let key_light = vec3<f32>(1.0, 0.97, 0.93) * (key_diff * 0.80 * shadow_key);
 
-    // Fill light (cool sky bounce)
+    // Opposite fill light (active in 2-light modeling rig so backfaces & undersides stay readable)
+    let fill_weight = select(0.42, 0.08, lighting_mode == 1u);
     let fill_diff = max(dot(normal, fill_dir), 0.0);
-    let fill_light = vec3<f32>(0.35, 0.45, 0.65) * fill_diff * 0.35;
+    let fill_light = vec3<f32>(0.45, 0.58, 0.78) * (fill_diff * fill_weight);
 
-    // Rim / Back light
+    // Subtle Rim / Back light
     let rim_diff = max(dot(normal, rim_dir), 0.0);
-    let rim_light = vec3<f32>(0.5, 0.55, 0.65) * rim_diff * 0.25;
+    let rim_light = vec3<f32>(0.5, 0.56, 0.68) * (rim_diff * 0.22);
 
     // Hemispherical Ambient ground/sky bounce
     let hemi_blend = normal.y * 0.5 + 0.5;
