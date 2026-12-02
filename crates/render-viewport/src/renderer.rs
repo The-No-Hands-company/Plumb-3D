@@ -11,6 +11,7 @@ pub struct ViewportRenderer {
     mesh_pipeline: wgpu::RenderPipeline,
     wireframe_pipeline: wgpu::RenderPipeline,
     pub(crate) gizmo_pipeline: wgpu::RenderPipeline,
+    pub(crate) gizmo_solid_pipeline: wgpu::RenderPipeline,
     shadow_pipeline: wgpu::RenderPipeline,
     grid_pipeline: wgpu::RenderPipeline,
     pub(crate) camera_bind_group_layout: wgpu::BindGroupLayout,
@@ -89,6 +90,14 @@ impl ViewportRenderer {
         );
 
         let gizmo_pipeline = pipeline::create_gizmo_pipeline(
+            &device,
+            surface_format,
+            &camera_layout,
+            &model_bind_group_layout,
+            &vertex_layout,
+        );
+
+        let gizmo_solid_pipeline = pipeline::create_solid_gizmo_pipeline(
             &device,
             surface_format,
             &camera_layout,
@@ -218,6 +227,7 @@ impl ViewportRenderer {
             mesh_pipeline,
             wireframe_pipeline,
             gizmo_pipeline,
+            gizmo_solid_pipeline,
             shadow_pipeline,
             grid_pipeline,
             camera_bind_group_layout: camera_layout,

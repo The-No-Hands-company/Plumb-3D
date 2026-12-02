@@ -87,7 +87,7 @@ impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.state.is_none() {
             let title = match self.profile {
-                AppProfile::Modeler => "Plumb Modeler v1.63.0 — Beginner & Hard-Surface Modeling",
+                AppProfile::Modeler => "Plumb Modeler v1.64.0 — Beginner & Hard-Surface Modeling",
                 AppProfile::Sculptor => "Plumb Sculptor v2.37.0 — Digital Clay & Dynamic Topology",
                 AppProfile::CompleteSuite => "Plumb 3D — Architectural & CAD DCC Suite",
             };

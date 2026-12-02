@@ -1,4 +1,4 @@
-use crate::shaders::{GRID_SHADER, MESH_SHADER, WIREFRAME_SHADER};
+use crate::shaders::{GRID_SHADER, MESH_SHADER, SOLID_GIZMO_SHADER, WIREFRAME_SHADER};
 use crate::types::{CameraUniform, LightsUniform};
 use geo_kernel::GpuVertex;
 use wgpu::util::DeviceExt;
@@ -444,6 +444,66 @@ pub fn create_gizmo_pipeline(
             format: wgpu::TextureFormat::Depth32Float,
             depth_write_enabled: false,
             depth_compare: wgpu::CompareFunction::Always,
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview: None,
+        cache: None,
+    })
+}
+
+/// Builds the solid 3D shaded transform gizmo pipeline (depth-sorted within gizmo pass).
+pub fn create_solid_gizmo_pipeline(
+    device: &wgpu::Device,
+    surface_format: wgpu::TextureFormat,
+    camera_layout: &wgpu::BindGroupLayout,
+    model_layout: &wgpu::BindGroupLayout,
+    vertex_layout: &wgpu::VertexBufferLayout,
+) -> wgpu::RenderPipeline {
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("Solid Gizmo Pipeline Layout"),
+        bind_group_layouts: &[camera_layout, model_layout],
+        push_constant_ranges: &[],
+    });
+
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("Solid Gizmo Shader Module"),
+        source: wgpu::ShaderSource::Wgsl(SOLID_GIZMO_SHADER.into()),
+    });
+
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("Solid Gizmo Render Pipeline"),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: "vs_main",
+            buffers: std::slice::from_ref(vertex_layout),
+            compilation_options: Default::default(),
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: "fs_main",
+            targets: &[Some(wgpu::ColorTargetState {
+                format: surface_format,
+                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+            compilation_options: Default::default(),
+        }),
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            strip_index_format: None,
+            front_face: wgpu::FrontFace::Ccw,
+            cull_mode: None,
+            unclipped_depth: false,
+            polygon_mode: wgpu::PolygonMode::Fill,
+            conservative: false,
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: wgpu::TextureFormat::Depth32Float,
+            depth_write_enabled: true,
+            depth_compare: wgpu::CompareFunction::LessEqual,
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         }),
