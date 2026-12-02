@@ -19,6 +19,7 @@ pub fn render(state: &mut AppState) {
     let mut needs_eval = false;
     let mut bake_requested = false;
     let mut remove_idx: Option<usize> = None;
+    let mut dup_idx: Option<usize> = None;
 
     egui::Window::new("Live CSG Brushes (Hammer / BSP)")
         .open(&mut open)
@@ -126,6 +127,9 @@ pub fn render(state: &mut AppState) {
                                     brush.op = CsgOp::Intersect;
                                     needs_eval = true;
                                 }
+                                if ui.small_button("Dup").clicked() {
+                                    dup_idx = Some(idx);
+                                }
                                 if ui.small_button("Del").clicked() {
                                     remove_idx = Some(idx);
                                 }
@@ -178,6 +182,20 @@ pub fn render(state: &mut AppState) {
         });
 
     state.show_csg_panel = open;
+
+    if let Some(idx) = dup_idx {
+        if let Some(src) = state.csg_tree.brushes.get(idx).cloned() {
+            let new_id = state.csg_tree.next_id;
+            state.csg_tree.next_id += 1;
+            let mut copy = src;
+            copy.id = new_id;
+            copy.name = format!("{}_Copy", copy.name);
+            copy.center.x += 0.35;
+            state.csg_tree.brushes.push(copy);
+            state.csg_selected_brush = Some(new_id);
+            needs_eval = true;
+        }
+    }
 
     if let Some(idx) = remove_idx {
         if idx < state.csg_tree.brushes.len() {

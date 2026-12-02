@@ -26,6 +26,8 @@ pub struct VoxelStudioState {
     pub target_node: Option<NodeId>,
     pub paint_in_viewport: bool,
     pub tool_mode: VoxelToolMode,
+    pub brush_radius: i32,
+    pub mirror_x: bool,
 }
 
 impl Default for VoxelStudioState {
@@ -40,6 +42,8 @@ impl Default for VoxelStudioState {
             target_node: None,
             paint_in_viewport: true,
             tool_mode: VoxelToolMode::Place,
+            brush_radius: 0,
+            mirror_x: false,
         }
     }
 }
@@ -74,6 +78,12 @@ pub fn render(state: &mut AppState) {
                 ui.selectable_value(&mut state.voxel_studio.tool_mode, VoxelToolMode::Place, "Place");
                 ui.selectable_value(&mut state.voxel_studio.tool_mode, VoxelToolMode::Paint, "Paint");
                 ui.selectable_value(&mut state.voxel_studio.tool_mode, VoxelToolMode::Erase, "Erase");
+            });
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut state.voxel_studio.mirror_x, "Sym X");
+                ui.label("Brush:");
+                ui.selectable_value(&mut state.voxel_studio.brush_radius, 0, "1x1");
+                ui.selectable_value(&mut state.voxel_studio.brush_radius, 1, "3x3");
             });
 
             ui.horizontal_wrapped(|ui| {
@@ -238,26 +248,15 @@ pub fn handle_voxel_viewport_click(state: &mut AppState, mx: f64, my: f64) -> bo
         state.voxel_studio.tool_mode
     };
     let changed = if let Some((coord, normal)) = best_hit {
-        match mode {
-            VoxelToolMode::Erase => state.voxel_studio.grid.erase_voxel(coord),
-            VoxelToolMode::Paint => {
-                let col = state.voxel_studio.color;
-                state.voxel_studio.grid.set_voxel(coord, col);
-                state.voxel_studio.cursor = coord;
-                true
-            }
-            VoxelToolMode::Place => {
-                let place = [
-                    coord[0] + normal[0],
-                    coord[1] + normal[1],
-                    coord[2] + normal[2],
-                ];
-                let col = state.voxel_studio.color;
-                state.voxel_studio.grid.set_voxel(place, col);
-                state.voxel_studio.cursor = place;
-                true
-            }
-        }
+        let target = match mode {
+            VoxelToolMode::Place => [
+                coord[0] + normal[0],
+                coord[1] + normal[1],
+                coord[2] + normal[2],
+            ],
+            VoxelToolMode::Paint | VoxelToolMode::Erase => coord,
+        };
+        apply_voxel_brush(&mut state.voxel_studio, target, mode)
     } else if mode == VoxelToolMode::Place && ray.direction.y.abs() > 1e-5 {
         // Intersect ground plane Y = 0
         let t = -ray.origin.y / ray.direction.y;
@@ -268,10 +267,7 @@ pub fn handle_voxel_viewport_click(state: &mut AppState, mx: f64, my: f64) -> bo
                 0,
                 (hit.z / s).floor() as i32,
             ];
-            let col = state.voxel_studio.color;
-            state.voxel_studio.grid.set_voxel(place, col);
-            state.voxel_studio.cursor = place;
-            true
+            apply_voxel_brush(&mut state.voxel_studio, place, mode)
         } else {
             false
         }
@@ -284,6 +280,46 @@ pub fn handle_voxel_viewport_click(state: &mut AppState, mx: f64, my: f64) -> bo
         state.window.request_redraw();
     }
     true
+}
+
+fn apply_voxel_brush(
+    studio: &mut VoxelStudioState,
+    center: [i32; 3],
+    mode: VoxelToolMode,
+) -> bool {
+    let r = studio.brush_radius.clamp(0, 2);
+    let col = studio.color;
+    let mut changed = false;
+    for dx in -r..=r {
+        for dy in -r..=r {
+            for dz in -r..=r {
+                let p = [center[0] + dx, center[1] + dy, center[2] + dz];
+                changed |= apply_voxel_op(studio, p, col, mode);
+                if studio.mirror_x && p[0] != 0 {
+                    changed |= apply_voxel_op(studio, [-p[0], p[1], p[2]], col, mode);
+                }
+            }
+        }
+    }
+    if mode != VoxelToolMode::Erase {
+        studio.cursor = center;
+    }
+    changed
+}
+
+fn apply_voxel_op(
+    studio: &mut VoxelStudioState,
+    coord: [i32; 3],
+    col: [u8; 4],
+    mode: VoxelToolMode,
+) -> bool {
+    match mode {
+        VoxelToolMode::Erase => studio.grid.erase_voxel(coord),
+        VoxelToolMode::Paint | VoxelToolMode::Place => {
+            studio.grid.set_voxel(coord, col);
+            true
+        }
+    }
 }
 
 fn apply_voxel_mesh_update(state: &mut AppState) {
