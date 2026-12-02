@@ -124,7 +124,9 @@ impl AppState {
 
                         let is_drag_deform = matches!(
                             self.sculpt_settings.brush,
-                            geo_kernel::SculptBrush::Grab | geo_kernel::SculptBrush::SnakeHook
+                            geo_kernel::SculptBrush::Grab
+                                | geo_kernel::SculptBrush::SnakeHook
+                                | geo_kernel::SculptBrush::ElasticMove
                         );
                         let max_sub_dabs = if self.dyntopo.enabled { 3 } else { 8 };
                         let step_spacing = (self.sculpt_settings.radius * 0.28).max(0.02);

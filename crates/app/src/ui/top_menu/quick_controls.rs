@@ -121,6 +121,8 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                         geo_kernel::SculptBrush::Pinch => "Pinch",
                                         geo_kernel::SculptBrush::Crease => "Crease",
                                         geo_kernel::SculptBrush::SnakeHook => "Snake",
+                                        geo_kernel::SculptBrush::Blob => "Blob",
+                                        geo_kernel::SculptBrush::ElasticMove => "Elastic",
                                         geo_kernel::SculptBrush::Cloth => "Cloth",
                                         geo_kernel::SculptBrush::Mask => "Mask",
                                         geo_kernel::SculptBrush::TrimDynamic => "Trim Dyn",
@@ -142,6 +144,8 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Pinch, "Pinch");
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Crease, "Crease");
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::SnakeHook, "Snake [K]");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Blob, "Blob");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::ElasticMove, "Elastic Move");
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Cloth, "Cloth");
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Mask, "Mask [M]");
                                     });

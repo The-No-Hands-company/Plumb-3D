@@ -102,6 +102,18 @@ pub fn render(state: &mut AppState) {
                                 "Snake (K): Dynamic organic extrusion",
                             ),
                             (
+                                SculptBrush::Blob,
+                                "Blob",
+                                "",
+                                "Blob: Spherical subsurface dome bulge",
+                            ),
+                            (
+                                SculptBrush::ElasticMove,
+                                "Elastic",
+                                "",
+                                "Elastic Move: Volume-preserving Kelvinlets drag",
+                            ),
+                            (
                                 SculptBrush::Cloth,
                                 "Cloth",
                                 "",

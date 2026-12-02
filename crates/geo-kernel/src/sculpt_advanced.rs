@@ -17,6 +17,7 @@ impl Mesh {
         hit_point: Vec3,
         hit_normal: Vec3,
         settings: &SculptSettings,
+        motion_delta: Option<Vec3>,
     ) -> usize {
         let r = settings.radius.max(1e-4);
         let str_mag = settings.strength;
@@ -103,10 +104,41 @@ impl Mesh {
                     }
                 }
             }
+            SculptBrush::Blob => {
+                let sphere_center = hit_point - hit_normal * (r * 0.35);
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let out_dir = (v.position - sphere_center).normalize_or_zero();
+                        let dir = if out_dir.length_squared() > 1e-4 {
+                            out_dir
+                        } else {
+                            hit_normal
+                        };
+                        v.position += dir * (str_mag * sign * 0.14 * weight);
+                    }
+                }
+            }
+            SculptBrush::ElasticMove => {
+                let drag = motion_delta.unwrap_or(Vec3::ZERO) * sign;
+                let drag_len = drag.length();
+                let drag_dir = if drag_len > 1e-5 {
+                    drag / drag_len
+                } else {
+                    Vec3::ZERO
+                };
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let radial = v.position - hit_point;
+                        let perp = radial - drag_dir * radial.dot(drag_dir);
+                        let vol_comp = -perp * (drag_len * 0.22 * weight * (1.0 - weight));
+                        v.position += drag * weight + vol_comp;
+                    }
+                }
+            }
             _ => {}
         }
 
-        self.update_normals();
+        self.update_normals_region(hit_point, r * 1.5);
         count
     }
 }
@@ -137,6 +169,7 @@ mod tests {
             Vec3::new(0.0, 1.0, 0.0),
             Vec3::new(0.0, 1.0, 0.0),
             &mk_settings(SculptBrush::TrimDynamic),
+            None,
         );
         assert!(n > 0);
     }
@@ -148,6 +181,7 @@ mod tests {
             Vec3::ZERO,
             Vec3::new(0.0, 1.0, 0.0),
             &mk_settings(SculptBrush::TrimFlat),
+            None,
         );
         assert!(n > 0);
     }
@@ -159,6 +193,7 @@ mod tests {
             Vec3::ZERO,
             Vec3::new(0.0, 1.0, 0.0),
             &mk_settings(SculptBrush::GradientMask),
+            None,
         );
         assert!(n > 0);
         for v in cube.vertices.values() {
@@ -174,6 +209,7 @@ mod tests {
             Vec3::ZERO,
             Vec3::new(0.0, 1.0, 0.0),
             &mk_settings(SculptBrush::FloodFillMask),
+            None,
         );
         assert!(n > 0);
         for v in cube.vertices.values() {
@@ -191,7 +227,28 @@ mod tests {
             Vec3::ZERO,
             Vec3::new(0.0, 1.0, 0.0),
             &s,
+            None,
         );
         assert!(n > 0);
+    }
+
+    #[test]
+    fn test_blob_and_elastic_move_brushes() {
+        let mut cube = Primitives::create_cube(2.0);
+        let n_blob = cube.apply_sculpt_brush(
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::Y,
+            &mk_settings(SculptBrush::Blob),
+            None,
+        );
+        assert!(n_blob > 0);
+
+        let n_elastic = cube.apply_sculpt_brush(
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::Y,
+            &mk_settings(SculptBrush::ElasticMove),
+            Some(Vec3::new(0.2, 0.3, 0.0)),
+        );
+        assert!(n_elastic > 0);
     }
 }

@@ -40,6 +40,10 @@ pub enum SculptBrush {
     GradientMask,
     /// Uniform mask flood-fill across all vertices within the brush radius
     FloodFillMask,
+    /// Organic spherical dome bulge projecting radially from a subsurface center
+    Blob,
+    /// Volume-preserving elastic grab/move brush (Kelvinlets-inspired)
+    ElasticMove,
 }
 
 /// Falloff curves for sculpt brushes
@@ -239,8 +243,10 @@ impl Mesh {
             SculptBrush::TrimDynamic
             | SculptBrush::TrimFlat
             | SculptBrush::GradientMask
-            | SculptBrush::FloodFillMask => {
-                return self.apply_advanced_brush_step(hit_point, hit_normal, settings);
+            | SculptBrush::FloodFillMask
+            | SculptBrush::Blob
+            | SculptBrush::ElasticMove => {
+                return self.apply_advanced_brush_step(hit_point, hit_normal, settings, motion_delta);
             }
             _ => {}
         }
@@ -489,7 +495,9 @@ impl Mesh {
             SculptBrush::TrimDynamic
             | SculptBrush::TrimFlat
             | SculptBrush::GradientMask
-            | SculptBrush::FloodFillMask => unreachable!(),
+            | SculptBrush::FloodFillMask
+            | SculptBrush::Blob
+            | SculptBrush::ElasticMove => unreachable!(),
         }
 
         self.update_normals_region(hit_point, r * 1.5);
@@ -598,31 +606,19 @@ mod tests {
     fn test_expanded_sculpt_brushes() {
         use crate::primitives::Primitives;
         let mut cube = Primitives::create_cube(2.0);
-
         let brushes = [
-            SculptBrush::ClayBuildup,
-            SculptBrush::Scrape,
-            SculptBrush::Polish,
-            SculptBrush::Cloth,
+            SculptBrush::ClayBuildup, SculptBrush::Scrape,
+            SculptBrush::Polish, SculptBrush::Cloth,
         ];
-
         for brush in brushes {
             let settings = SculptSettings {
-                brush,
-                radius: 1.5,
-                strength: 0.5,
-                falloff: BrushFalloff::Smooth,
-                alpha: BrushAlphaTexture::None,
-                invert: false,
-                automask_backface: true,
-                automask_cavity: false,
+                brush, radius: 1.5, strength: 0.5, falloff: BrushFalloff::Smooth,
+                alpha: BrushAlphaTexture::None, invert: false,
+                automask_backface: true, automask_cavity: false,
             };
-
             let affected = cube.apply_sculpt_brush(
-                core_math::vec3(0.0, 1.0, 0.0),
-                core_math::vec3(0.0, 1.0, 0.0),
-                &settings,
-                Some(core_math::vec3(0.1, 0.0, 0.0)),
+                core_math::vec3(0.0, 1.0, 0.0), core_math::vec3(0.0, 1.0, 0.0),
+                &settings, Some(core_math::vec3(0.1, 0.0, 0.0)),
             );
             assert!(affected > 0);
         }
