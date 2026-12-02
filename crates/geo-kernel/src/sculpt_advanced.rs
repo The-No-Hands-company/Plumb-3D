@@ -186,6 +186,32 @@ impl Mesh {
                     }
                 }
             }
+            SculptBrush::Twist => {
+                let axis = hit_normal.normalize_or_zero();
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let angle = str_mag * 0.65 * sign * weight;
+                        let (sin_a, cos_a) = angle.sin_cos();
+                        let rel = v.position - hit_point;
+                        let rotated = rel * cos_a
+                            + axis.cross(rel) * sin_a
+                            + axis * (axis.dot(rel) * (1.0 - cos_a));
+                        v.position = hit_point + rotated;
+                    }
+                }
+            }
+            SculptBrush::Nudge => {
+                let raw = motion_delta.unwrap_or(Vec3::ZERO) * sign;
+                let tangent_drag = raw - hit_normal * raw.dot(hit_normal);
+                if tangent_drag.length_squared() > 1e-8 {
+                    let scale = str_mag.clamp(0.1, 1.5);
+                    for &(vk, _, weight) in &affected {
+                        if let Some(v) = self.vertices.get_mut(vk) {
+                            v.position += tangent_drag * (weight * scale);
+                        }
+                    }
+                }
+            }
             _ => {}
         }
 
@@ -321,5 +347,25 @@ mod tests {
             None,
         );
         assert!(n_relax > 0);
+    }
+
+    #[test]
+    fn test_twist_and_nudge_brushes() {
+        let mut sphere = Primitives::create_uv_sphere(1.0, 12, 12);
+        let n_twist = sphere.apply_sculpt_brush(
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::Y,
+            &mk_settings(SculptBrush::Twist),
+            None,
+        );
+        assert!(n_twist > 0);
+
+        let n_nudge = sphere.apply_sculpt_brush(
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::Y,
+            &mk_settings(SculptBrush::Nudge),
+            Some(Vec3::new(0.12, 0.05, 0.0)),
+        );
+        assert!(n_nudge > 0);
     }
 }

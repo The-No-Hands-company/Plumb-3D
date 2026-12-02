@@ -126,6 +126,18 @@ pub fn render(state: &mut AppState) {
                                 "Slide Relax: Tangential topology relaxation without volume loss",
                             ),
                             (
+                                SculptBrush::Twist,
+                                "Twist",
+                                "",
+                                "Twist: Spiral/swirl rotation around the surface normal",
+                            ),
+                            (
+                                SculptBrush::Nudge,
+                                "Nudge",
+                                "",
+                                "Nudge: Tangentially slides vertices along the surface",
+                            ),
+                            (
                                 SculptBrush::Cloth,
                                 "Cloth",
                                 "",

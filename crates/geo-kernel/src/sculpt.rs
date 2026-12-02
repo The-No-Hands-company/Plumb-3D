@@ -48,6 +48,10 @@ pub enum SculptBrush {
     ClayStrips,
     /// Tangential topology relaxation sliding vertices along the surface without volume loss
     SlideRelax,
+    /// Rotates vertices around the brush surface normal (spiral/swirl deformation)
+    Twist,
+    /// Tangentially nudges/slides vertices along the local surface plane
+    Nudge,
 }
 
 /// Falloff curves for sculpt brushes
@@ -251,7 +255,9 @@ impl Mesh {
             | SculptBrush::Blob
             | SculptBrush::ElasticMove
             | SculptBrush::ClayStrips
-            | SculptBrush::SlideRelax => {
+            | SculptBrush::SlideRelax
+            | SculptBrush::Twist
+            | SculptBrush::Nudge => {
                 return self.apply_advanced_brush_step(hit_point, hit_normal, settings, motion_delta);
             }
             _ => {}
@@ -505,7 +511,9 @@ impl Mesh {
             | SculptBrush::Blob
             | SculptBrush::ElasticMove
             | SculptBrush::ClayStrips
-            | SculptBrush::SlideRelax => unreachable!(),
+            | SculptBrush::SlideRelax
+            | SculptBrush::Twist
+            | SculptBrush::Nudge => unreachable!(),
         }
 
         self.update_normals_region(hit_point, r * 1.5);
