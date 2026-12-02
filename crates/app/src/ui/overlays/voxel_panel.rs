@@ -12,6 +12,7 @@ pub enum VoxelToolMode {
     #[default]
     Place,
     Paint,
+    Fill,
     Erase,
 }
 
@@ -84,6 +85,7 @@ pub fn render(state: &mut AppState) {
                 ui.checkbox(&mut state.voxel_studio.paint_in_viewport, "Click 3D");
                 ui.selectable_value(&mut state.voxel_studio.tool_mode, VoxelToolMode::Place, "Place");
                 ui.selectable_value(&mut state.voxel_studio.tool_mode, VoxelToolMode::Paint, "Paint");
+                ui.selectable_value(&mut state.voxel_studio.tool_mode, VoxelToolMode::Fill, "Fill");
                 ui.selectable_value(&mut state.voxel_studio.tool_mode, VoxelToolMode::Erase, "Erase");
             });
             ui.horizontal(|ui| {
@@ -264,7 +266,7 @@ fn raycast_voxel_target(
                 coord[1] + normal[1],
                 coord[2] + normal[2],
             ],
-            VoxelToolMode::Paint | VoxelToolMode::Erase => coord,
+            VoxelToolMode::Paint | VoxelToolMode::Fill | VoxelToolMode::Erase => coord,
         })
     } else if mode == VoxelToolMode::Place && ray.direction.y.abs() > 1e-5 {
         let t = -ray.origin.y / ray.direction.y;
@@ -295,6 +297,7 @@ fn draw_voxel_hover_ghost(state: &AppState, ctx: &egui::Context) {
     let col = match mode {
         VoxelToolMode::Place => egui::Color32::from_rgb(90, 235, 130),
         VoxelToolMode::Paint => egui::Color32::from_rgb(80, 225, 255),
+        VoxelToolMode::Fill => egui::Color32::from_rgb(255, 215, 70),
         VoxelToolMode::Erase => egui::Color32::from_rgb(245, 95, 95),
     };
     let rect = ctx.available_rect();
@@ -455,6 +458,9 @@ fn apply_voxel_brush(
     center: [i32; 3],
     mode: VoxelToolMode,
 ) -> bool {
+    if mode == VoxelToolMode::Fill {
+        return flood_fill_voxels(studio, center);
+    }
     let r = studio.brush_radius.clamp(0, 2);
     let col = studio.color;
     let mut changed = false;
@@ -475,6 +481,50 @@ fn apply_voxel_brush(
     changed
 }
 
+fn flood_fill_voxels(studio: &mut VoxelStudioState, start: [i32; 3]) -> bool {
+    let Some(&target_col) = studio.grid.voxels.get(&start) else {
+        return false;
+    };
+    let new_col = studio.color;
+    if target_col == new_col {
+        return false;
+    }
+    let mut queue = std::collections::VecDeque::new();
+    let mut visited = std::collections::HashSet::new();
+    queue.push_back(start);
+    visited.insert(start);
+    let mut count = 0usize;
+    while let Some(c) = queue.pop_front() {
+        if count >= 4096 {
+            break;
+        }
+        studio.grid.set_voxel(c, new_col);
+        if studio.mirror_x && c[0] != 0 {
+            let m = [-c[0], c[1], c[2]];
+            if studio.grid.voxels.contains_key(&m) {
+                studio.grid.set_voxel(m, new_col);
+            }
+        }
+        count += 1;
+        for d in [
+            [1, 0, 0],
+            [-1, 0, 0],
+            [0, 1, 0],
+            [0, -1, 0],
+            [0, 0, 1],
+            [0, 0, -1],
+        ] {
+            let n = [c[0] + d[0], c[1] + d[1], c[2] + d[2]];
+            if !visited.contains(&n) && studio.grid.voxels.get(&n) == Some(&target_col) {
+                visited.insert(n);
+                queue.push_back(n);
+            }
+        }
+    }
+    studio.cursor = start;
+    count > 0
+}
+
 fn apply_voxel_op(
     studio: &mut VoxelStudioState,
     coord: [i32; 3],
@@ -483,7 +533,7 @@ fn apply_voxel_op(
 ) -> bool {
     match mode {
         VoxelToolMode::Erase => studio.grid.erase_voxel(coord),
-        VoxelToolMode::Paint | VoxelToolMode::Place => {
+        VoxelToolMode::Paint | VoxelToolMode::Place | VoxelToolMode::Fill => {
             studio.grid.set_voxel(coord, col);
             true
         }
