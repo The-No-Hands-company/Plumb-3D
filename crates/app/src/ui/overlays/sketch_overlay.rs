@@ -138,38 +138,7 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
 
                 // Solve Button
                 if ui.button("⚡ Solve").clicked() {
-                    if let Some(node) = state.scene.nodes.get_mut(node_id) {
-                        if let NodeData::Sketch {
-                            sketch,
-                            cached_render_mesh,
-                        } = &mut node.data
-                        {
-                            let res = solve_sketch(sketch, SolverConfig::default());
-                            *cached_render_mesh = None;
-                            state.scene.mark_dirty(node_id);
-                            match res {
-                                SolverStatus::Solved {
-                                    iterations,
-                                    max_residual,
-                                } => {
-                                    state.set_status_message(format!(
-                                        "✓ Sketch Solved in {} iter (residual {:.4} mm)",
-                                        iterations, max_residual
-                                    ));
-                                }
-                                SolverStatus::DidNotConverge { max_residual, .. } => {
-                                    state.set_status_message(format!(
-                                        "⚠ Inconsistent: residual {:.3} mm",
-                                        max_residual
-                                    ));
-                                }
-                                SolverStatus::Unconstrained => {
-                                    state.set_status_message("Sketch is unconstrained");
-                                }
-                            }
-                        }
-                    }
-                    state.window.request_redraw();
+                    solve_active_sketch(state, node_id);
                 }
 
                 ui.separator();
@@ -218,9 +187,45 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
         });
 }
 
-fn add_constraint_to_active(state: &mut AppState, node_id: NodeId, c_type: ConstraintType) {
+pub fn add_constraint_to_active(state: &mut AppState, node_id: NodeId, c_type: ConstraintType) {
     let cmd = Box::new(AddSketchConstraintCommand::new(node_id, c_type));
     let _ = state.history.execute(cmd, &mut state.scene);
+    state.window.request_redraw();
+}
+
+/// Runs the geometric constraint solver on `node_id` and updates the status message.
+pub fn solve_active_sketch(state: &mut AppState, node_id: NodeId) {
+    if let Some(node) = state.scene.nodes.get_mut(node_id) {
+        if let NodeData::Sketch {
+            sketch,
+            cached_render_mesh,
+        } = &mut node.data
+        {
+            let res = solve_sketch(sketch, SolverConfig::default());
+            *cached_render_mesh = None;
+            state.scene.mark_dirty(node_id);
+            match res {
+                SolverStatus::Solved {
+                    iterations,
+                    max_residual,
+                } => {
+                    state.set_status_message(format!(
+                        "Sketch Solved in {} iter (residual {:.4} mm)",
+                        iterations, max_residual
+                    ));
+                }
+                SolverStatus::DidNotConverge { max_residual, .. } => {
+                    state.set_status_message(format!(
+                        "Inconsistent sketch: residual {:.3} mm",
+                        max_residual
+                    ));
+                }
+                SolverStatus::Unconstrained => {
+                    state.set_status_message("Sketch is unconstrained");
+                }
+            }
+        }
+    }
     state.window.request_redraw();
 }
 

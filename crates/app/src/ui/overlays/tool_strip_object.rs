@@ -239,6 +239,50 @@ pub fn render_sketch_curve_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w:
                 state.sketch_tool = tool;
             }
         }
+        ui.horizontal(|ui| {
+            let sketch_id = crate::ui::overlays::sketch_overlay::find_active_sketch_node(state);
+            if ui.small_button("H").on_hover_text("Add Horizontal constraint").clicked() {
+                if let Some(id) = sketch_id {
+                    crate::ui::overlays::sketch_overlay::add_constraint_to_active(
+                        state,
+                        id,
+                        geo_kernel::ConstraintType::Horizontal {
+                            pt_a: geo_kernel::SketchPointId(0),
+                            pt_b: geo_kernel::SketchPointId(1),
+                        },
+                    );
+                }
+            }
+            if ui.small_button("V").on_hover_text("Add Vertical constraint").clicked() {
+                if let Some(id) = sketch_id {
+                    crate::ui::overlays::sketch_overlay::add_constraint_to_active(
+                        state,
+                        id,
+                        geo_kernel::ConstraintType::Vertical {
+                            pt_a: geo_kernel::SketchPointId(0),
+                            pt_b: geo_kernel::SketchPointId(1),
+                        },
+                    );
+                }
+            }
+            if ui.small_button("Coinc").on_hover_text("Add Coincident constraint").clicked() {
+                if let Some(id) = sketch_id {
+                    crate::ui::overlays::sketch_overlay::add_constraint_to_active(
+                        state,
+                        id,
+                        geo_kernel::ConstraintType::Coincident {
+                            pt_a: geo_kernel::SketchPointId(0),
+                            pt_b: geo_kernel::SketchPointId(1),
+                        },
+                    );
+                }
+            }
+            if ui.small_button("Solve").on_hover_text("Solve 2D Sketch constraints").clicked() {
+                if let Some(id) = sketch_id {
+                    crate::ui::overlays::sketch_overlay::solve_active_sketch(state, id);
+                }
+            }
+        });
         if ui
             .add_sized([btn_w, 20.0], egui::Button::new("+ Sketch"))
             .on_hover_text("Create a new 2D Parametric Sketch on the active workplane")
@@ -383,6 +427,62 @@ pub fn render_sketch_curve_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w:
                 state.set_status_message("Select a Curve first.");
             }
         }
+        ui.horizontal(|ui| {
+            if ui.small_button("Fillet").on_hover_text("Fillet curve corners (r=0.2m)").clicked() {
+                if let Some(sel_id) = state.selected_node {
+                    let cmd = Box::new(crate::commands::FilletCurveCommand::all(sel_id, 0.2));
+                    if state.history.execute(cmd, &mut state.scene).is_ok() {
+                        state.sync_gpu_meshes();
+                        state.set_status_message("Filleted curve corners! (Ctrl+Z to Undo)");
+                    }
+                }
+            }
+            if ui.small_button("Chamfer").on_hover_text("Chamfer curve corners (d=0.2m)").clicked() {
+                if let Some(sel_id) = state.selected_node {
+                    let knots: Vec<usize> = state.selected_curve_knot.into_iter().collect();
+                    let cmd = Box::new(crate::commands::ChamferCurveCommand::new(sel_id, 0.2, knots));
+                    if state.history.execute(cmd, &mut state.scene).is_ok() {
+                        state.sync_gpu_meshes();
+                        state.set_status_message("Chamfered curve corners! (Ctrl+Z to Undo)");
+                    }
+                }
+            }
+        });
+        ui.horizontal(|ui| {
+            if ui.small_button("Trim").on_hover_text("Trim first selected curve against second selected curve").clicked() {
+                let curves: Vec<_> = state.selected_nodes.iter().copied().filter(|&id| {
+                    state.scene.nodes.get(id).is_some_and(|n| matches!(n.data, NodeData::Curve { .. }))
+                }).collect();
+                if curves.len() >= 2 {
+                    let cmd = Box::new(crate::commands::TrimCurveCommand::new(curves[0], curves[1], false, 0.05));
+                    if state.history.execute(cmd, &mut state.scene).is_ok() {
+                        state.sync_gpu_meshes();
+                        state.set_status_message("Trimmed curve! (Ctrl+Z to Undo)");
+                    }
+                } else {
+                    state.set_status_message("Select 2 curves (Shift+Click) to Trim.");
+                }
+            }
+            if ui.small_button("G1 Arc").on_hover_text("Connect two curves (or knots) with a G1 tangent arc").clicked() {
+                let curves: Vec<_> = state.selected_nodes.iter().copied().filter(|&id| {
+                    state.scene.nodes.get(id).is_some_and(|n| matches!(n.data, NodeData::Curve { .. }))
+                }).collect();
+                let cmd = if curves.len() >= 2 {
+                    Some(Box::new(crate::commands::ConnectTangentArcCommand::new(curves[0], usize::MAX, curves[1], 0)))
+                } else if let Some(sel_id) = state.selected_node {
+                    let ka = state.selected_curve_knot.unwrap_or(0);
+                    Some(Box::new(crate::commands::ConnectTangentArcCommand::new(sel_id, ka, sel_id, ka.saturating_add(1))))
+                } else {
+                    None
+                };
+                if let Some(c) = cmd {
+                    if state.history.execute(c, &mut state.scene).is_ok() {
+                        state.sync_gpu_meshes();
+                        state.set_status_message("Connected G1 Tangent Arc! (Ctrl+Z to Undo)");
+                    }
+                }
+            }
+        });
         if ui
             .add_sized([btn_w, 20.0], egui::Button::new("Skin Cage"))
             .on_hover_text("Skin Intersecting Scene Curves\nDetect closed 3/4-sided spline loops and build smooth Coons patches.")
