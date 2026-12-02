@@ -1,16 +1,19 @@
-use crate::bvh::{BvhNode, Triangle};
+use crate::bvh::BvhNode;
 use crate::material::Material;
 use crate::scene::PathTracerScene;
 use core_math::{Vec2, Vec3};
 
-/// GPU-aligned 32-byte Bounding Volume Hierarchy (BVH) node for compute shader traversal
+/// GPU-aligned 32-byte Bounding Volume Hierarchy (BVH) node for compute shader traversal.
+/// Leaf nodes have bit 31 (`0x80000000`) set in `right_child_or_prim` (lower bits = triangle count),
+/// and `left_child` stores the start offset into `triangles`.
+/// Inner nodes store child node indices in `left_child` and `right_child_or_prim`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuBvhNode {
     pub aabb_min: [f32; 3],
     pub left_child: u32,
     pub aabb_max: [f32; 3],
-    pub right_child_or_prim: u32, // MSB 0x80000000 set for leaf node triangle offset
+    pub right_child_or_prim: u32,
 }
 
 /// GPU-aligned triangle structure for hardware-accelerated intersection
@@ -53,7 +56,8 @@ pub struct GpuCameraUniform {
     pub sample_seed: u32,
 }
 
-/// High-performance WebGPU Compute Shader for 60 FPS real-time progressive path tracing
+/// WebGPU Compute Shader for multi-bounce Monte Carlo progressive path tracing with BVH traversal,
+/// Cook-Torrance GGX PBR, NEE shadow rays, and indirect firefly clamping.
 pub const GPU_PATHTRACER_WGSL: &str = r#"
 struct CameraUniform {
     origin: vec3<f32>,
@@ -93,11 +97,32 @@ struct Material {
     ior: f32,
 };
 
+struct HitInfo {
+    t: f32,
+    mat_id: u32,
+    normal: vec3<f32>,
+};
+
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
 @group(0) @binding(1) var<storage, read> bvh_nodes: array<BvhNode>;
 @group(0) @binding(2) var<storage, read> triangles: array<Triangle>;
 @group(0) @binding(3) var<storage, read> materials: array<Material>;
 @group(0) @binding(4) var accumulation_tex: texture_storage_2d<rgba32float, read_write>;
+
+fn pcg_next(state: ptr<function, u32>) -> f32 {
+    let s = *state * 747796405u + 2891336453u;
+    *state = s;
+    let word = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+    return f32((word >> 22u) ^ word) / 4294967296.0;
+}
+
+fn intersect_aabb(orig: vec3<f32>, inv_dir: vec3<f32>, bmin: vec3<f32>, bmax: vec3<f32>, t_max: f32) -> bool {
+    let t0 = (bmin - orig) * inv_dir;
+    let t1 = (bmax - orig) * inv_dir;
+    let tmin = max(max(min(t0.x, t1.x), min(t0.y, t1.y)), max(min(t0.z, t1.z), 0.0001));
+    let tmax = min(min(max(t0.x, t1.x), max(t0.y, t1.y)), min(max(t0.z, t1.z), t_max));
+    return tmax >= tmin;
+}
 
 fn intersect_triangle(orig: vec3<f32>, dir: vec3<f32>, tri: Triangle) -> f32 {
     let edge1 = tri.v1 - tri.v0;
@@ -116,38 +141,134 @@ fn intersect_triangle(orig: vec3<f32>, dir: vec3<f32>, tri: Triangle) -> f32 {
     return select(-1.0, t, t > 0.001);
 }
 
+fn trace_bvh(orig: vec3<f32>, dir: vec3<f32>, max_t: f32) -> HitInfo {
+    var hit = HitInfo(max_t, 0u, vec3<f32>(0.0, 1.0, 0.0));
+    let inv_dir = 1.0 / select(dir, vec3<f32>(1e-6), abs(dir) < vec3<f32>(1e-6));
+    var stack: array<u32, 32>;
+    var sp = 0u;
+    if (arrayLength(&bvh_nodes) == 0u) {
+        return hit;
+    }
+    stack[0] = 0u;
+    sp = 1u;
+
+    while (sp > 0u) {
+        sp -= 1u;
+        let node = bvh_nodes[stack[sp]];
+        if (!intersect_aabb(orig, inv_dir, node.aabb_min, node.aabb_max, hit.t)) {
+            continue;
+        }
+        if ((node.right_child_or_prim & 0x80000000u) != 0u) {
+            let count = node.right_child_or_prim & 0x7FFFFFFFu;
+            let start = node.left_child;
+            for (var i = 0u; i < count; i += 1u) {
+                let tri = triangles[start + i];
+                let t = intersect_triangle(orig, dir, tri);
+                if (t > 0.0 && t < hit.t) {
+                    hit.t = t;
+                    hit.mat_id = tri.material_id;
+                    hit.normal = normalize(tri.normal);
+                }
+            }
+        } else if (sp + 2u < 32u) {
+            stack[sp] = node.left_child;
+            stack[sp + 1u] = node.right_child_or_prim;
+            sp += 2u;
+        }
+    }
+    return hit;
+}
+
+fn sample_hemisphere_cosine(n: vec3<f32>, u1: f32, u2: f32) -> vec3<f32> {
+    let phi = 6.2831853 * u1;
+    let r = sqrt(u2);
+    let local = vec3<f32>(r * cos(phi), r * sin(phi), sqrt(max(0.0, 1.0 - u2)));
+    let up = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(n.y) > 0.99);
+    let t = normalize(cross(up, n));
+    let b = cross(n, t);
+    return normalize(t * local.x + b * local.y + n * local.z);
+}
+
+fn eval_ggx_direct(n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, albedo: vec3<f32>, metallic: f32, rough: f32) -> vec3<f32> {
+    let n_dot_l = max(dot(n, l), 0.0);
+    let n_dot_v = max(dot(n, v), 1e-4);
+    let h = normalize(v + l);
+    let n_dot_h = max(dot(n, h), 0.0);
+    let v_dot_h = max(dot(v, h), 0.0);
+    let a = rough * rough;
+    let a2 = a * a;
+    let denom = n_dot_h * n_dot_h * (a2 - 1.0) + 1.0;
+    let ndf = a2 / max(3.14159265 * denom * denom, 1e-6);
+    let r1 = rough + 1.0;
+    let k = (r1 * r1) / 8.0;
+    let g = (n_dot_v / (n_dot_v * (1.0 - k) + k)) * (n_dot_l / (n_dot_l * (1.0 - k) + k));
+    let f0 = mix(vec3<f32>(0.04), albedo, metallic);
+    let f = f0 + (vec3<f32>(1.0) - f0) * pow(clamp(1.0 - v_dot_h, 0.0, 1.0), 5.0);
+    let k_d = (vec3<f32>(1.0) - f) * (1.0 - metallic);
+    let spec = (ndf * g * f) / max(4.0 * n_dot_v * n_dot_l, 1e-4);
+    return (k_d * albedo / 3.14159265 + spec) * n_dot_l;
+}
+
 @compute @workgroup_size(8, 8, 1)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let dims = textureDimensions(accumulation_tex);
     if (id.x >= dims.x || id.y >= dims.y) { return; }
 
-    let uv = (vec2<f32>(id.xy) + 0.5) / vec2<f32>(dims);
+    var rng = id.x * 1973u + id.y * 9277u + camera.frame_idx * 26699u + camera.sample_seed * 17389u + 1u;
+    let jx = pcg_next(&rng) - 0.5;
+    let jy = pcg_next(&rng) - 0.5;
+    let uv = (vec2<f32>(id.xy) + vec2<f32>(0.5 + jx, 0.5 + jy)) / vec2<f32>(dims);
     let ndc = (uv * 2.0 - 1.0) * vec2<f32>(camera.aspect, -1.0);
     let half_fov = tan(camera.fov_rad * 0.5);
 
-    let ray_orig = camera.origin;
-    let ray_dir = normalize(camera.forward + camera.right * (ndc.x * half_fov) + camera.up * (ndc.y * half_fov));
+    var ray_orig = camera.origin;
+    var ray_dir = normalize(camera.forward + camera.right * (ndc.x * half_fov) + camera.up * (ndc.y * half_fov));
+    var throughput = vec3<f32>(1.0);
+    var radiance = vec3<f32>(0.0);
+    let sun_dir = normalize(vec3<f32>(0.55, 0.80, 0.35));
 
-    // Linear BVH Stack Traversal
-    var closest_t = 1e30;
-    var hit_mat = 0u;
-    var hit_norm = vec3<f32>(0.0, 1.0, 0.0);
-
-    for (var i = 0u; i < arrayLength(&triangles); i = i + 1u) {
-        let t = intersect_triangle(ray_orig, ray_dir, triangles[i]);
-        if (t > 0.0 && t < closest_t) {
-            closest_t = t;
-            hit_mat = triangles[i].material_id;
-            hit_norm = triangles[i].normal;
+    for (var bounce = 0u; bounce < 4u; bounce += 1u) {
+        let hit = trace_bvh(ray_orig, ray_dir, 1e20);
+        if (hit.t >= 1e19) {
+            let y = clamp(ray_dir.y, -1.0, 1.0);
+            let sky = select(
+                mix(vec3<f32>(0.45, 0.52, 0.62), vec3<f32>(0.10, 0.11, 0.13), clamp(-y, 0.0, 1.0)),
+                mix(vec3<f32>(0.55, 0.64, 0.78), vec3<f32>(0.22, 0.38, 0.72), pow(y, 0.6)),
+                y >= 0.0,
+            );
+            let contrib = throughput * sky;
+            radiance += select(contrib, min(contrib, vec3<f32>(10.0)), bounce > 0u);
+            break;
         }
-    }
 
-    var radiance = vec3<f32>(0.05, 0.06, 0.08); // Sky ambient
-    if (closest_t < 1e20) {
-        let mat = materials[hit_mat];
-        let light_dir = normalize(vec3<f32>(0.5, 0.8, 0.4));
-        let ndotl = max(0.0, dot(hit_norm, light_dir));
-        radiance = mat.albedo * (ndotl + 0.15) + vec3<f32>(mat.emissive);
+        let mat = materials[min(hit.mat_id, arrayLength(&materials) - 1u)];
+        let hit_pos = ray_orig + ray_dir * hit.t;
+        let n = select(-hit.normal, hit.normal, dot(hit.normal, -ray_dir) > 0.0);
+        let v = -ray_dir;
+
+        if (mat.emissive > 0.0) {
+            let em = throughput * mat.albedo * mat.emissive;
+            radiance += select(em, min(em, vec3<f32>(10.0)), bounce > 0u);
+            break;
+        }
+
+        // Direct Sun NEE with shadow ray + GGX BSDF
+        if (dot(n, sun_dir) > 0.0) {
+            let sh = trace_bvh(hit_pos + n * 0.002, sun_dir, 1e19);
+            if (sh.t >= 1e19) {
+                let bsdf = eval_ggx_direct(n, v, sun_dir, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0));
+                let direct = throughput * bsdf * vec3<f32>(2.4, 2.3, 2.1);
+                radiance += select(direct, min(direct, vec3<f32>(10.0)), bounce > 0u);
+            }
+        }
+
+        // Indirect scatter
+        let diff_dir = sample_hemisphere_cosine(n, pcg_next(&rng), pcg_next(&rng));
+        let refl_dir = normalize(mix(reflect(ray_dir, n), diff_dir, clamp(mat.roughness * mat.roughness, 0.02, 1.0)));
+        let use_spec = pcg_next(&rng) < (0.15 + 0.85 * mat.metallic);
+        ray_dir = select(diff_dir, refl_dir, use_spec);
+        ray_orig = hit_pos + n * 0.002;
+        throughput *= mat.albedo;
     }
 
     let prev = textureLoad(accumulation_tex, vec2<i32>(id.xy));
@@ -157,7 +278,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 "#;
 
-/// Serializes and packs a CPU scene into GPU-aligned buffers for compute shader execution
+/// Serializes and packs a CPU scene and flattened BVH tree into GPU-aligned buffers.
 pub fn pack_scene_for_gpu(
     scene: &PathTracerScene,
 ) -> (Vec<GpuBvhNode>, Vec<GpuTriangle>, Vec<GpuMaterial>) {
@@ -250,47 +371,60 @@ pub fn pack_scene_for_gpu(
         });
     }
 
-    // Collect triangles from BVH tree
-    let mut bvh_tris = Vec::new();
-    collect_bvh_triangles(&scene.bvh, &mut bvh_tris);
-
-    for tri in bvh_tris {
-        let n = (tri.n0 + tri.n1 + tri.n2) / 3.0;
-        gpu_triangles.push(GpuTriangle {
-            v0: [tri.v0.x, tri.v0.y, tri.v0.z],
-            pad0: 0.0,
-            v1: [tri.v1.x, tri.v1.y, tri.v1.z],
-            pad1: 0.0,
-            v2: [tri.v2.x, tri.v2.y, tri.v2.z],
-            material_id: tri.material_id as u32,
-            normal: [n.x, n.y, n.z],
-            pad2: 0.0,
-        });
-    }
-
-    let gpu_nodes = vec![GpuBvhNode {
-        aabb_min: [-10.0, -10.0, -10.0],
-        left_child: 0,
-        aabb_max: [10.0, 10.0, 10.0],
-        right_child_or_prim: 0x80000000 | (gpu_triangles.len() as u32),
-    }];
-
+    let mut gpu_nodes = Vec::new();
+    flatten_bvh_node(&scene.bvh, &mut gpu_nodes, &mut gpu_triangles);
     (gpu_nodes, gpu_triangles, gpu_materials)
 }
 
-fn collect_bvh_triangles(node: &BvhNode, out: &mut Vec<Triangle>) {
+fn flatten_bvh_node(
+    node: &BvhNode,
+    out_nodes: &mut Vec<GpuBvhNode>,
+    out_tris: &mut Vec<GpuTriangle>,
+) -> u32 {
+    let idx = out_nodes.len() as u32;
     match node {
-        BvhNode::Leaf { triangles, .. } => out.extend_from_slice(triangles),
-        BvhNode::Inner { left, right, .. } => {
-            collect_bvh_triangles(left, out);
-            collect_bvh_triangles(right, out);
+        BvhNode::Leaf { aabb, triangles } => {
+            let start = out_tris.len() as u32;
+            for tri in triangles {
+                let n = (tri.n0 + tri.n1 + tri.n2).normalize_or_zero();
+                out_tris.push(GpuTriangle {
+                    v0: [tri.v0.x, tri.v0.y, tri.v0.z],
+                    pad0: 0.0,
+                    v1: [tri.v1.x, tri.v1.y, tri.v1.z],
+                    pad1: 0.0,
+                    v2: [tri.v2.x, tri.v2.y, tri.v2.z],
+                    material_id: tri.material_id as u32,
+                    normal: [n.x, n.y, n.z],
+                    pad2: 0.0,
+                });
+            }
+            out_nodes.push(GpuBvhNode {
+                aabb_min: [aabb.min.x, aabb.min.y, aabb.min.z],
+                left_child: start,
+                aabb_max: [aabb.max.x, aabb.max.y, aabb.max.z],
+                right_child_or_prim: 0x8000_0000 | (triangles.len() as u32),
+            });
+        }
+        BvhNode::Inner { aabb, left, right } => {
+            out_nodes.push(GpuBvhNode {
+                aabb_min: [aabb.min.x, aabb.min.y, aabb.min.z],
+                left_child: 0,
+                aabb_max: [aabb.max.x, aabb.max.y, aabb.max.z],
+                right_child_or_prim: 0,
+            });
+            let left_idx = flatten_bvh_node(left, out_nodes, out_tris);
+            let right_idx = flatten_bvh_node(right, out_nodes, out_tris);
+            out_nodes[idx as usize].left_child = left_idx;
+            out_nodes[idx as usize].right_child_or_prim = right_idx;
         }
     }
+    idx
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bvh::Triangle;
 
     #[test]
     fn test_gpu_bvh_node_packing() {
@@ -324,6 +458,34 @@ mod tests {
     fn test_gpu_pathtracer_wgsl_embedded() {
         assert!(GPU_PATHTRACER_WGSL.contains("@compute"));
         assert!(GPU_PATHTRACER_WGSL.contains("intersect_triangle"));
+        assert!(GPU_PATHTRACER_WGSL.contains("trace_bvh"));
+        assert!(GPU_PATHTRACER_WGSL.contains("eval_ggx_direct"));
         assert!(GPU_PATHTRACER_WGSL.contains("accumulation_tex"));
+    }
+
+    #[test]
+    fn test_pack_scene_flattens_bvh_nodes_and_triangles() {
+        let tris = (0..12)
+            .map(|i| {
+                let x = i as f32 * 2.0;
+                Triangle::new(
+                    Vec3::new(x, 0.0, 0.0),
+                    Vec3::new(x + 1.0, 0.0, 0.0),
+                    Vec3::new(x, 1.0, 0.0),
+                    Vec3::Z,
+                    Vec3::Z,
+                    Vec3::Z,
+                    Vec2::ZERO,
+                    Vec2::ZERO,
+                    Vec2::ZERO,
+                    0,
+                )
+            })
+            .collect();
+        let scene = PathTracerScene::new(tris, vec![Material::lambertian(Vec3::ONE)]);
+        let (nodes, gpu_tris, gpu_mats) = pack_scene_for_gpu(&scene);
+        assert!(nodes.len() > 1, "Expected multi-node flattened BVH");
+        assert_eq!(gpu_tris.len(), 12);
+        assert_eq!(gpu_mats.len(), 1);
     }
 }
