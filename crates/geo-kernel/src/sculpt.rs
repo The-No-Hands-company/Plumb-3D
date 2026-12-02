@@ -52,6 +52,10 @@ pub enum SculptBrush {
     Twist,
     /// Tangentially nudges/slides vertices along the local surface plane
     Nudge,
+    /// Builds a uniform bounded-height clay layer without over-accumulating on overlap
+    Layer,
+    /// Directional smear/smudge brush flattening slightly while dragging tangentially
+    Thumb,
 }
 
 /// Falloff curves for sculpt brushes
@@ -257,7 +261,9 @@ impl Mesh {
             | SculptBrush::ClayStrips
             | SculptBrush::SlideRelax
             | SculptBrush::Twist
-            | SculptBrush::Nudge => {
+            | SculptBrush::Nudge
+            | SculptBrush::Layer
+            | SculptBrush::Thumb => {
                 return self.apply_advanced_brush_step(hit_point, hit_normal, settings, motion_delta);
             }
             _ => {}
@@ -513,7 +519,9 @@ impl Mesh {
             | SculptBrush::ClayStrips
             | SculptBrush::SlideRelax
             | SculptBrush::Twist
-            | SculptBrush::Nudge => unreachable!(),
+            | SculptBrush::Nudge
+            | SculptBrush::Layer
+            | SculptBrush::Thumb => unreachable!(),
         }
 
         self.update_normals_region(hit_point, r * 1.5);
@@ -575,20 +583,10 @@ mod tests {
 
     #[test]
     fn test_brush_alpha_textures() {
-        let none = BrushAlphaTexture::None;
-        assert_eq!(none.evaluate(0.5, 0.5), 1.0);
-
-        let tile = BrushAlphaTexture::Tile;
-        let v_tile = tile.evaluate(0.2, 0.3);
-        assert!((0.1..=1.0).contains(&v_tile));
-
-        let scales = BrushAlphaTexture::Scales;
-        let v_scales = scales.evaluate(0.1, 0.2);
-        assert!((0.05..=1.0).contains(&v_scales));
-
-        let noise = BrushAlphaTexture::Noise;
-        let v_noise = noise.evaluate(0.4, 0.7);
-        assert!((0.25..=1.0).contains(&v_noise));
+        assert_eq!(BrushAlphaTexture::None.evaluate(0.5, 0.5), 1.0);
+        assert!((0.1..=1.0).contains(&BrushAlphaTexture::Tile.evaluate(0.2, 0.3)));
+        assert!((0.05..=1.0).contains(&BrushAlphaTexture::Scales.evaluate(0.1, 0.2)));
+        assert!((0.25..=1.0).contains(&BrushAlphaTexture::Noise.evaluate(0.4, 0.7)));
     }
 
     #[test]

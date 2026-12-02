@@ -128,6 +128,7 @@ impl AppState {
                                 | geo_kernel::SculptBrush::SnakeHook
                                 | geo_kernel::SculptBrush::ElasticMove
                                 | geo_kernel::SculptBrush::Nudge
+                                | geo_kernel::SculptBrush::Thumb
                         );
                         let max_sub_dabs = if self.dyntopo.enabled { 3 } else { 8 };
                         let step_spacing = (self.sculpt_settings.radius * 0.28).max(0.02);

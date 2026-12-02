@@ -138,6 +138,18 @@ pub fn render(state: &mut AppState) {
                                 "Nudge: Tangentially slides vertices along the surface",
                             ),
                             (
+                                SculptBrush::Layer,
+                                "Layer",
+                                "",
+                                "Layer: Uniform bounded-height clay layer",
+                            ),
+                            (
+                                SculptBrush::Thumb,
+                                "Thumb",
+                                "",
+                                "Thumb: Directional smear and smudge",
+                            ),
+                            (
                                 SculptBrush::Cloth,
                                 "Cloth",
                                 "",

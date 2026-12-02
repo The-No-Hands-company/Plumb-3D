@@ -212,6 +212,29 @@ impl Mesh {
                     }
                 }
             }
+            SculptBrush::Layer => {
+                let target_height = r * 0.12 * sign;
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let cur_h = (v.position - hit_point).dot(hit_normal);
+                        let gap = (target_height - cur_h) * sign;
+                        if gap > 0.0 {
+                            let step = (str_mag * 0.15 * weight).min(gap);
+                            v.position += hit_normal * (step * sign);
+                        }
+                    }
+                }
+            }
+            SculptBrush::Thumb => {
+                let raw = motion_delta.unwrap_or(Vec3::ZERO);
+                let tangent_drag = raw - hit_normal * raw.dot(hit_normal);
+                let press_in = -hit_normal * (str_mag * 0.025 * sign);
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        v.position += (tangent_drag * str_mag.clamp(0.15, 1.4) + press_in) * weight;
+                    }
+                }
+            }
             _ => {}
         }
 
@@ -367,5 +390,25 @@ mod tests {
             Some(Vec3::new(0.12, 0.05, 0.0)),
         );
         assert!(n_nudge > 0);
+    }
+
+    #[test]
+    fn test_layer_and_thumb_brushes() {
+        let mut sphere = Primitives::create_uv_sphere(1.0, 12, 12);
+        let n_layer = sphere.apply_sculpt_brush(
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::Y,
+            &mk_settings(SculptBrush::Layer),
+            None,
+        );
+        assert!(n_layer > 0);
+
+        let n_thumb = sphere.apply_sculpt_brush(
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::Y,
+            &mk_settings(SculptBrush::Thumb),
+            Some(Vec3::new(0.15, 0.02, 0.0)),
+        );
+        assert!(n_thumb > 0);
     }
 }
