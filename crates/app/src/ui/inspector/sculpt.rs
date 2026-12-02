@@ -231,6 +231,16 @@ pub fn draw_sculpt_tools(
             .text("Strength")
             .logarithmic(true),
     );
+    ui.add(
+        egui::Slider::new(&mut sculpt_settings.auto_smooth, 0.0..=1.0)
+            .text("Auto-Smooth"),
+    )
+    .on_hover_text("Post-stroke Laplacian smoothing blend factor");
+    ui.add(
+        egui::Slider::new(&mut sculpt_settings.stroke_spacing, 0.05..=1.0)
+            .text("Spacing"),
+    )
+    .on_hover_text("Dab spacing along drag strokes as a fraction of radius");
     ui.checkbox(&mut sculpt_settings.invert, "Invert Stroke (Ctrl)");
 
     // Precision Automasking Controls

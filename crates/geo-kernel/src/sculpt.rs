@@ -191,6 +191,10 @@ pub struct SculptSettings {
     pub automask_backface: bool,
     /// When true, damps deformation in high-concavity crevices
     pub automask_cavity: bool,
+    /// Post-stroke Laplacian smoothing blend factor (0.0 = off, 1.0 = max)
+    pub auto_smooth: f32,
+    /// Dab spacing along drag strokes as a fraction of brush radius (0.05..=1.0)
+    pub stroke_spacing: f32,
 }
 
 impl Default for SculptSettings {
@@ -204,6 +208,8 @@ impl Default for SculptSettings {
             invert: false,
             automask_backface: false,
             automask_cavity: false,
+            auto_smooth: 0.0,
+            stroke_spacing: 0.28,
         }
     }
 }
@@ -280,24 +286,34 @@ impl Mesh {
         motion_delta: Option<Vec3>,
     ) -> usize {
         // Delegate advanced brush variants to sculpt_advanced.rs
-        match settings.brush {
+        let is_advanced = matches!(
+            settings.brush,
             SculptBrush::TrimDynamic
-            | SculptBrush::TrimFlat
-            | SculptBrush::GradientMask
-            | SculptBrush::FloodFillMask
-            | SculptBrush::Blob
-            | SculptBrush::ElasticMove
-            | SculptBrush::ClayStrips
-            | SculptBrush::SlideRelax
-            | SculptBrush::Twist
-            | SculptBrush::Nudge
-            | SculptBrush::Layer
-            | SculptBrush::Thumb
-            | SculptBrush::Fill
-            | SculptBrush::MultiPlaneScrape => {
-                return self.apply_advanced_brush_step(hit_point, hit_normal, settings, motion_delta);
+                | SculptBrush::TrimFlat
+                | SculptBrush::GradientMask
+                | SculptBrush::FloodFillMask
+                | SculptBrush::Blob
+                | SculptBrush::ElasticMove
+                | SculptBrush::ClayStrips
+                | SculptBrush::SlideRelax
+                | SculptBrush::Twist
+                | SculptBrush::Nudge
+                | SculptBrush::Layer
+                | SculptBrush::Thumb
+                | SculptBrush::Fill
+                | SculptBrush::MultiPlaneScrape
+        );
+        if is_advanced {
+            let count = self.apply_advanced_brush_step(hit_point, hit_normal, settings, motion_delta);
+            if count > 0 && settings.auto_smooth > 1e-4 && !matches!(
+                settings.brush,
+                SculptBrush::SlideRelax | SculptBrush::GradientMask | SculptBrush::FloodFillMask
+            ) {
+                let smooth_affected = self.gather_sculpt_affected(hit_point, hit_normal, settings);
+                self.smooth_affected_region(&smooth_affected, (settings.auto_smooth * settings.strength).clamp(0.0, 1.0));
+                self.update_normals_region(hit_point, settings.radius.max(1e-4) * 1.5);
             }
-            _ => {}
+            return count;
         }
 
         let r = settings.radius.max(1e-4);
@@ -330,37 +346,7 @@ impl Mesh {
                 }
             }
             SculptBrush::Smooth => {
-                // Laplacian smoothing using 1-ring half-edge neighbor averaging
-                let mut target_positions: Vec<(VertexKey, Vec3)> = Vec::with_capacity(count);
-
-                for &(vk, _, weight) in &affected {
-                    let v = &self.vertices[vk];
-                    let mut neighbor_sum = Vec3::ZERO;
-                    let mut neighbor_count = 0;
-
-                    for &he_key in &v.half_edges {
-                        if let Some(he) = self.half_edges.get(he_key) {
-                            let neighbor_vk = he.target;
-                            if let Some(n_vert) = self.vertices.get(neighbor_vk) {
-                                neighbor_sum += n_vert.position;
-                                neighbor_count += 1;
-                            }
-                        }
-                    }
-
-                    if neighbor_count > 0 {
-                        let avg_pos = neighbor_sum / neighbor_count as f32;
-                        let alpha = (str_mag * weight).clamp(0.0, 1.0);
-                        let smoothed = v.position * (1.0 - alpha) + avg_pos * alpha;
-                        target_positions.push((vk, smoothed));
-                    }
-                }
-
-                for (vk, smoothed) in target_positions {
-                    if let Some(v) = self.vertices.get_mut(vk) {
-                        v.position = smoothed;
-                    }
-                }
+                self.smooth_affected_region(&affected, str_mag);
             }
             SculptBrush::Flatten => {
                 // Project vertices towards the tangent plane passing through hit_point with hit_normal
@@ -531,6 +517,9 @@ impl Mesh {
             | SculptBrush::MultiPlaneScrape => unreachable!(),
         }
 
+        if settings.auto_smooth > 1e-4 && !matches!(settings.brush, SculptBrush::Smooth | SculptBrush::Mask) {
+            self.smooth_affected_region(&affected, (settings.auto_smooth * str_mag).clamp(0.0, 1.0));
+        }
         self.update_normals_region(hit_point, r * 1.5);
         count
     }
@@ -618,5 +607,15 @@ mod tests {
         }
         assert_eq!(BrushFalloff::Constant.evaluate(0.99), 1.0);
         assert!((BrushFalloff::Root.evaluate(0.25) - 0.5).abs() < 1e-5);
+    }
+
+    #[test]
+    fn test_auto_smooth_and_stroke_spacing_defaults() {
+        let mut s = SculptSettings::default();
+        assert_eq!(s.auto_smooth, 0.0);
+        assert!((s.stroke_spacing - 0.28).abs() < 1e-5);
+        s.auto_smooth = 0.5;
+        let mut sphere = crate::primitives::Primitives::create_uv_sphere(1.0, 10, 10);
+        assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s, None) > 0);
     }
 }

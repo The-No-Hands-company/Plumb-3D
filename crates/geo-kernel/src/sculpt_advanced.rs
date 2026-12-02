@@ -315,6 +315,31 @@ impl Mesh {
             1.0
         }
     }
+
+    pub(crate) fn smooth_affected_region(&mut self, affected: &[(VertexKey, f32, f32)], strength: f32) {
+        let mut target_positions: Vec<(VertexKey, Vec3)> = Vec::with_capacity(affected.len());
+        for &(vk, _, weight) in affected {
+            let v = &self.vertices[vk];
+            let mut neighbor_sum = Vec3::ZERO;
+            let mut neighbor_count = 0usize;
+            for &he_key in &v.half_edges {
+                if let Some(n_vert) = self.half_edges.get(he_key).and_then(|he| self.vertices.get(he.target)) {
+                    neighbor_sum += n_vert.position;
+                    neighbor_count += 1;
+                }
+            }
+            if neighbor_count > 0 {
+                let avg_pos = neighbor_sum / neighbor_count as f32;
+                let alpha = (strength * weight).clamp(0.0, 1.0);
+                target_positions.push((vk, v.position * (1.0 - alpha) + avg_pos * alpha));
+            }
+        }
+        for (vk, smoothed) in target_positions {
+            if let Some(v) = self.vertices.get_mut(vk) {
+                v.position = smoothed;
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -333,6 +358,7 @@ mod tests {
             invert: false,
             automask_backface: false,
             automask_cavity: false,
+            ..Default::default()
         }
     }
 

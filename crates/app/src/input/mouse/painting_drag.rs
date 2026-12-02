@@ -131,7 +131,8 @@ impl AppState {
                                 | geo_kernel::SculptBrush::Thumb
                         );
                         let max_sub_dabs = if self.dyntopo.enabled { 3 } else { 8 };
-                        let step_spacing = (self.sculpt_settings.radius * 0.28).max(0.02);
+                        let spacing_frac = self.sculpt_settings.stroke_spacing.clamp(0.05, 1.0);
+                        let step_spacing = (self.sculpt_settings.radius * spacing_frac).max(0.02);
                         let dab_points: Vec<Vec3> = match prev_dab {
                             Some(p0) if !is_drag_deform => {
                                 let d = (effective_world_pt - p0).length();
