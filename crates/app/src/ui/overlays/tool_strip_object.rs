@@ -308,6 +308,55 @@ pub fn render_sketch_curve_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w:
             }
         }
         if ui
+            .add_sized([btn_w, 20.0], egui::Button::new("Tube -> Mesh"))
+            .on_hover_text("Convert active 3D Curve into a beveled Tube Mesh")
+            .clicked()
+        {
+            if let Some(sel_id) = state.selected_node {
+                let cmd = Box::new(crate::commands::ConvertCurveToMeshCommand {
+                    node_id: sel_id,
+                    old_spline: None,
+                    old_bevel_radius: 0.05,
+                    old_bevel_resolution: 8,
+                    old_profile_shape: geo_kernel::ProfileShape::Circle,
+                });
+                match state.history.execute(cmd, &mut state.scene) {
+                    Ok(()) => {
+                        state.sync_gpu_meshes();
+                        state.interaction_mode = InteractionMode::Object;
+                        state.set_status_message("Converted Curve to Tube Mesh!");
+                    }
+                    Err(e) => state.set_status_message(e),
+                }
+            } else {
+                state.set_status_message("Select a Curve first.");
+            }
+        }
+        if ui
+            .add_sized([btn_w, 20.0], egui::Button::new("Lathe 360"))
+            .on_hover_text("Revolve active 3D Curve 360 degrees around Y into a solid Mesh")
+            .clicked()
+        {
+            if let Some(sel_id) = state.selected_node {
+                let cmd = Box::new(crate::commands::LatheCurveCommand {
+                    curve_node_id: sel_id,
+                    segments: 24,
+                    angle_degrees: 360.0,
+                    created_node_id: None,
+                });
+                match state.history.execute(cmd, &mut state.scene) {
+                    Ok(()) => {
+                        state.sync_gpu_meshes();
+                        state.interaction_mode = InteractionMode::Object;
+                        state.set_status_message("Revolved Curve 360 deg into 3D Mesh!");
+                    }
+                    Err(e) => state.set_status_message(e),
+                }
+            } else {
+                state.set_status_message("Select a Curve first.");
+            }
+        }
+        if ui
             .add_sized([btn_w, 20.0], egui::Button::new("Skin Cage"))
             .on_hover_text("Skin Intersecting Scene Curves\nDetect closed 3/4-sided spline loops and build smooth Coons patches.")
             .clicked()
