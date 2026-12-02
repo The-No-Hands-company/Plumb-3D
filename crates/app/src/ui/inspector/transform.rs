@@ -11,30 +11,49 @@ pub fn draw_transform_panel(ui: &mut egui::Ui, state: &mut AppState, sel_id: Nod
             let mut pos = node.local_transform.translation;
             let mut changed = false;
 
-            ui.label("Position:");
-            ui.horizontal(|ui| {
-                changed |= ui
-                    .add(egui::DragValue::new(&mut pos.x).speed(0.05).prefix("X: "))
+            ui.label(egui::RichText::new("Position").small().strong());
+            ui.columns(3, |cols| {
+                changed |= cols[0]
+                    .add_sized(
+                        [cols[0].available_width(), 20.0],
+                        egui::DragValue::new(&mut pos.x).speed(0.05).prefix("X: "),
+                    )
                     .changed();
-                changed |= ui
-                    .add(egui::DragValue::new(&mut pos.y).speed(0.05).prefix("Y: "))
+                changed |= cols[1]
+                    .add_sized(
+                        [cols[1].available_width(), 20.0],
+                        egui::DragValue::new(&mut pos.y).speed(0.05).prefix("Y: "),
+                    )
                     .changed();
-                changed |= ui
-                    .add(egui::DragValue::new(&mut pos.z).speed(0.05).prefix("Z: "))
+                changed |= cols[2]
+                    .add_sized(
+                        [cols[2].available_width(), 20.0],
+                        egui::DragValue::new(&mut pos.z).speed(0.05).prefix("Z: "),
+                    )
                     .changed();
             });
 
             let mut scale = node.local_transform.scale;
-            ui.label("Scale:");
-            ui.horizontal(|ui| {
-                changed |= ui
-                    .add(egui::DragValue::new(&mut scale.x).speed(0.05).prefix("X: "))
+            ui.add_space(2.0);
+            ui.label(egui::RichText::new("Scale").small().strong());
+            ui.columns(3, |cols| {
+                changed |= cols[0]
+                    .add_sized(
+                        [cols[0].available_width(), 20.0],
+                        egui::DragValue::new(&mut scale.x).speed(0.05).prefix("X: "),
+                    )
                     .changed();
-                changed |= ui
-                    .add(egui::DragValue::new(&mut scale.y).speed(0.05).prefix("Y: "))
+                changed |= cols[1]
+                    .add_sized(
+                        [cols[1].available_width(), 20.0],
+                        egui::DragValue::new(&mut scale.y).speed(0.05).prefix("Y: "),
+                    )
                     .changed();
-                changed |= ui
-                    .add(egui::DragValue::new(&mut scale.z).speed(0.05).prefix("Z: "))
+                changed |= cols[2]
+                    .add_sized(
+                        [cols[2].available_width(), 20.0],
+                        egui::DragValue::new(&mut scale.z).speed(0.05).prefix("Z: "),
+                    )
                     .changed();
             });
 
@@ -45,7 +64,7 @@ pub fn draw_transform_panel(ui: &mut egui::Ui, state: &mut AppState, sel_id: Nod
         });
 
         ui.separator();
-        ui.heading("Transform Tool (W / E / R)");
+        ui.label(egui::RichText::new("Transform Tool (W / E / R)").strong());
         ui.horizontal(|ui| {
             if ui
                 .selectable_label(state.gizmo.mode == GizmoMode::Translate, "Translate (W)")

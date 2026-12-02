@@ -84,6 +84,7 @@ pub fn draw_inspector(state: &mut AppState, actions: &mut UiActions) {
     egui::SidePanel::right("inspector_panel")
         .resizable(true)
         .default_width(280.0)
+        .min_width(240.0)
         .show(&egui_ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.heading("Inspector");
@@ -148,10 +149,11 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
     ui.separator();
 
     let tab = state.inspector_tab;
+    let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| match sel_id {
-            None if tabs::info(tab).needs_selection => draw_empty_selection_hint(ui),
+            None if tabs::info(tab).needs_selection => draw_empty_selection_hint(ui, &tokens),
             _ => draw_tab_panel(
                 tab,
                 ui,
@@ -165,6 +167,7 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
 }
 
 fn draw_selection_header(state: &mut AppState, ui: &mut egui::Ui, sel_id: Option<NodeId>) {
+    let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
     let Some(node) = sel_id.and_then(|id| state.scene.nodes.get_mut(id)) else {
         return;
     };
@@ -177,50 +180,69 @@ fn draw_selection_header(state: &mut AppState, ui: &mut egui::Ui, sel_id: Option
         NodeData::Sketch { .. } => "CAD Sketch",
         NodeData::Transform => "Group",
     };
-    ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(&node.name).strong().size(14.0));
-        ui.label(
-            egui::RichText::new(type_badge)
-                .small()
-                .color(egui::Color32::from_rgb(140, 150, 175)),
-        );
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.checkbox(&mut node.visible, "Visible");
+    tokens
+        .card_frame(egui::Margin::symmetric(8.0, 5.0))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(
+                    egui::RichText::new(&node.name)
+                        .strong()
+                        .size(13.5)
+                        .color(tokens.text_primary),
+                );
+                ui.label(
+                    egui::RichText::new(format!("[{}]", type_badge))
+                        .small()
+                        .color(tokens.text_muted),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.checkbox(&mut node.visible, "Visible");
+                });
+            });
         });
-    });
-    ui.separator();
+    ui.add_space(4.0);
 }
 
-fn draw_empty_selection_hint(ui: &mut egui::Ui) {
-    ui.vertical_centered(|ui| {
-        ui.add_space(24.0);
-        ui.label(egui::RichText::new("Nothing selected").strong().size(14.0));
+fn draw_empty_selection_hint(
+    ui: &mut egui::Ui,
+    tokens: &crate::ui::theme::ThemeTokens,
+) {
+    ui.add_space(16.0);
+    tokens.card_frame(egui::Margin::same(12.0)).show(ui, |ui| {
+        ui.vertical_centered(|ui| {
+            ui.label(
+                egui::RichText::new("Nothing Selected")
+                    .strong()
+                    .size(14.0)
+                    .color(tokens.text_primary),
+            );
+            ui.add_space(4.0);
+            ui.label(
+                egui::RichText::new(
+                    "Click an object in the viewport or Scene Outliner to inspect its properties.",
+                )
+                .small()
+                .color(tokens.text_muted),
+            );
+        });
+        ui.add_space(8.0);
+        ui.separator();
         ui.add_space(6.0);
         ui.label(
-            "Click an object in the viewport or the Scene Outliner to see its properties here.",
-        );
-        ui.add_space(10.0);
-        ui.label(egui::RichText::new("Tips").small().strong());
-        ui.label(
-            egui::RichText::new("Add > Mesh to create a cube, sphere or cylinder")
+            egui::RichText::new("Quick Tips")
                 .small()
-                .weak(),
+                .strong()
+                .color(tokens.accent),
         );
-        ui.label(
-            egui::RichText::new("Tab switches between Object and Edit mode")
-                .small()
-                .weak(),
-        );
-        ui.label(
-            egui::RichText::new("F3 or Ctrl+K searches every command")
-                .small()
-                .weak(),
-        );
-        ui.label(
-            egui::RichText::new("CAD Design > Standard Parts works without a selection")
-                .small()
-                .weak(),
-        );
+        ui.add_space(2.0);
+        for tip in [
+            "Add > Mesh creates a Cube, Sphere, or Cylinder",
+            "Tab switches between Object and Edit Mode",
+            "F3 or Ctrl+K opens the Command Palette",
+            "CAD Design > Standard Parts works with no selection",
+        ] {
+            ui.label(egui::RichText::new(format!("• {}", tip)).small().color(tokens.text_muted));
+        }
     });
 }
 
@@ -308,7 +330,10 @@ fn draw_tab_panel(
             | InspectorTab::Materials
             | InspectorTab::Tools,
             None,
-        ) => draw_empty_selection_hint(ui),
+        ) => {
+            let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
+            draw_empty_selection_hint(ui, &tokens);
+        }
         (InspectorTab::Assembly, s) => draw_assembly_panel(ui, state, actions, s),
         (InspectorTab::Drafting, s) => draw_drafting_panel(ui, state, actions, s),
         (InspectorTab::SheetMetal, s) => draw_sheet_metal_panel(ui, state, actions, s),

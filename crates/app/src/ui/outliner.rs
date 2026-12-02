@@ -12,6 +12,7 @@ pub fn draw_outliner(state: &mut AppState, actions: &mut UiActions) {
     egui::SidePanel::left("outliner_panel")
         .resizable(true)
         .default_width(220.0)
+        .min_width(190.0)
         .show(&egui_ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.heading("Scene Outliner");
@@ -72,15 +73,16 @@ pub fn draw_outliner_inner(state: &mut AppState, actions: &mut UiActions, ui: &m
         {
             actions.spawn_mesh = Some(("Cube", geo_kernel::Primitives::create_cube(2.0)));
         }
+        let has_sel = state.selected_node.is_some();
         if ui
-            .button("Dup")
+            .add_enabled(has_sel, egui::Button::new("Dup"))
             .on_hover_text("Duplicate selected object (Shift+D)")
             .clicked()
         {
             actions.trigger_duplicate_node = true;
         }
         if ui
-            .button("Del")
+            .add_enabled(has_sel, egui::Button::new("Del"))
             .on_hover_text("Delete selected object (X / Del)")
             .clicked()
         {
@@ -142,18 +144,30 @@ pub fn draw_outliner_inner(state: &mut AppState, actions: &mut UiActions, ui: &m
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            for root_id in root_nodes {
-                draw_outliner_tree_node(
-                    ui,
-                    &state.scene,
-                    root_id,
-                    0,
-                    state.selected_node,
-                    &state.selected_nodes,
-                    &mut node_to_select,
-                    &mut toggle_vis,
-                    &state.outliner_filter,
-                );
+            if root_nodes.is_empty() {
+                ui.add_space(12.0);
+                ui.vertical_centered(|ui| {
+                    ui.label(egui::RichText::new("Scene is empty").weak());
+                    ui.label(
+                        egui::RichText::new("Click + Cube above or Add > Mesh to start.")
+                            .small()
+                            .weak(),
+                    );
+                });
+            } else {
+                for root_id in root_nodes {
+                    draw_outliner_tree_node(
+                        ui,
+                        &state.scene,
+                        root_id,
+                        0,
+                        state.selected_node,
+                        &state.selected_nodes,
+                        &mut node_to_select,
+                        &mut toggle_vis,
+                        &state.outliner_filter,
+                    );
+                }
             }
         });
 
