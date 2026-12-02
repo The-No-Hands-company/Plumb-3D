@@ -82,6 +82,17 @@ pub fn render_quick_add_menu(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
             spawn = Some(("Torus", Primitives::create_torus(1.5, 0.4, 24, 16)));
             ui.close_menu();
         }
+        ui.separator();
+        if ui.button("3D Curve (Pen)").on_hover_text("Enter Curve Edit mode with the Bezier Pen active.").clicked() {
+            state.interaction_mode = InteractionMode::CurveEdit;
+            state.curve_pen_active = true;
+            state.curve_pen_points.clear();
+            ui.close_menu();
+        }
+        if ui.button("2D Sketch").on_hover_text("Enter 2D Sketch mode to draw and extrude profiles.").clicked() {
+            state.interaction_mode = InteractionMode::Sketch;
+            ui.close_menu();
+        }
     })
     .response
     .on_hover_text("Add a new 3D shape (Cube, Plane, Cylinder, Sphere...)");

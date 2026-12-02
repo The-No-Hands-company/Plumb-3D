@@ -24,6 +24,10 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
     let mut toggle_push_pull = false;
     let mut toggle_kitbash = false;
     let in_edit = state.interaction_mode == InteractionMode::Edit;
+    let in_sub_mode = matches!(
+        state.interaction_mode,
+        InteractionMode::Edit | InteractionMode::CurveEdit | InteractionMode::Sketch
+    );
 
     let ctx = state.egui_ctx.clone();
     egui::Window::new("Tools")
@@ -45,7 +49,7 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
                 let btn_w = ui.available_width();
 
                 // 1. Mode Switch & Quick Add (Beginner-First Entry Point)
-                if in_edit {
+                if in_sub_mode {
                     if ui
                         .add_sized(
                             [btn_w, 22.0],
