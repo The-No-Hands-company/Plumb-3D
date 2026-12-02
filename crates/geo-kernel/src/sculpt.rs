@@ -44,6 +44,10 @@ pub enum SculptBrush {
     Blob,
     /// Volume-preserving elastic grab/move brush (Kelvinlets-inspired)
     ElasticMove,
+    /// Directional square-tipped clay strips brush for crisp anatomical forms
+    ClayStrips,
+    /// Tangential topology relaxation sliding vertices along the surface without volume loss
+    SlideRelax,
 }
 
 /// Falloff curves for sculpt brushes
@@ -245,7 +249,9 @@ impl Mesh {
             | SculptBrush::GradientMask
             | SculptBrush::FloodFillMask
             | SculptBrush::Blob
-            | SculptBrush::ElasticMove => {
+            | SculptBrush::ElasticMove
+            | SculptBrush::ClayStrips
+            | SculptBrush::SlideRelax => {
                 return self.apply_advanced_brush_step(hit_point, hit_normal, settings, motion_delta);
             }
             _ => {}
@@ -497,7 +503,9 @@ impl Mesh {
             | SculptBrush::GradientMask
             | SculptBrush::FloodFillMask
             | SculptBrush::Blob
-            | SculptBrush::ElasticMove => unreachable!(),
+            | SculptBrush::ElasticMove
+            | SculptBrush::ClayStrips
+            | SculptBrush::SlideRelax => unreachable!(),
         }
 
         self.update_normals_region(hit_point, r * 1.5);
@@ -577,27 +585,13 @@ mod tests {
 
     #[test]
     fn test_lazy_mouse_stabilizer() {
-        let mut lazy = LazyMouse {
-            enabled: true,
-            radius: 0.5,
-            elasticity: 0.5,
-            current_pos: None,
-        };
-
-        // First point initializes anchor
+        let mut lazy = LazyMouse { enabled: true, radius: 0.5, elasticity: 0.5, current_pos: None };
         let p0 = Vec3::ZERO;
         let (pos0, dir0) = lazy.update(p0);
-        assert_eq!(pos0, p0);
-        assert_eq!(dir0, Vec3::ZERO);
-
-        // Movement within radius produces no dragging
+        assert_eq!((pos0, dir0), (p0, Vec3::ZERO));
         let (pos_inside, dir_inside) = lazy.update(core_math::vec3(0.2, 0.0, 0.0));
-        assert_eq!(pos_inside, p0);
-        assert_eq!(dir_inside, Vec3::ZERO);
-
-        // Movement beyond radius drags anchor along normalized heading
-        let target = core_math::vec3(1.5, 0.0, 0.0);
-        let (pos_drag, dir_drag) = lazy.update(target);
+        assert_eq!((pos_inside, dir_inside), (p0, Vec3::ZERO));
+        let (pos_drag, dir_drag) = lazy.update(core_math::vec3(1.5, 0.0, 0.0));
         assert!(pos_drag.x > 0.0);
         assert!((dir_drag.x - 1.0).abs() < 1e-5);
     }

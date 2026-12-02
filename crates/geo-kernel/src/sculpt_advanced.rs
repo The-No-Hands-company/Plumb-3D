@@ -135,6 +135,57 @@ impl Mesh {
                     }
                 }
             }
+            SculptBrush::ClayStrips => {
+                let raw_t = motion_delta.unwrap_or(Vec3::ZERO);
+                let proj_t = raw_t - hit_normal * raw_t.dot(hit_normal);
+                let tangent_u = if proj_t.length_squared() > 1e-6 {
+                    proj_t.normalize()
+                } else {
+                    let fallback = if hit_normal.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
+                    fallback.cross(hit_normal).normalize_or_zero()
+                };
+                let tangent_v = hit_normal.cross(tangent_u).normalize_or_zero();
+                let target_offset = r * 0.16 * sign;
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let local = v.position - hit_point;
+                        let box_d = (local.dot(tangent_u) / r).abs().max((local.dot(tangent_v) / r).abs());
+                        let strip_mask = (1.0 - ((box_d - 0.55) / 0.45).clamp(0.0, 1.0)).powi(2);
+                        let eff_w = (weight * 0.4 + strip_mask * 0.6).clamp(0.0, 1.0) * strip_mask;
+                        let gap = (target_offset - local.dot(hit_normal)) * sign;
+                        if gap > 0.0 && eff_w > 1e-4 {
+                            let step = (str_mag * 0.16 * eff_w).min(gap);
+                            v.position += hit_normal * (step * sign);
+                        }
+                    }
+                }
+            }
+            SculptBrush::SlideRelax => {
+                let mut relaxed: Vec<(VertexKey, Vec3)> = Vec::with_capacity(count);
+                for &(vk, _, weight) in &affected {
+                    let v = &self.vertices[vk];
+                    let mut sum = Vec3::ZERO;
+                    let mut n_count = 0usize;
+                    for &he_key in &v.half_edges {
+                        if let Some(n_vert) = self.half_edges.get(he_key).and_then(|he| self.vertices.get(he.target)) {
+                            sum += n_vert.position;
+                            n_count += 1;
+                        }
+                    }
+                    if n_count > 0 {
+                        let delta = (sum / n_count as f32) - v.position;
+                        let n = v.normal.normalize_or_zero();
+                        let tangent_delta = delta - n * delta.dot(n);
+                        let alpha = (str_mag * 0.45 * weight).clamp(0.0, 0.85);
+                        relaxed.push((vk, v.position + tangent_delta * alpha));
+                    }
+                }
+                for (vk, pos) in relaxed {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        v.position = pos;
+                    }
+                }
+            }
             _ => {}
         }
 
@@ -250,5 +301,25 @@ mod tests {
             Some(Vec3::new(0.2, 0.3, 0.0)),
         );
         assert!(n_elastic > 0);
+    }
+
+    #[test]
+    fn test_clay_strips_and_slide_relax_brushes() {
+        let mut sphere = Primitives::create_uv_sphere(1.0, 12, 12);
+        let n_strips = sphere.apply_sculpt_brush(
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::Y,
+            &mk_settings(SculptBrush::ClayStrips),
+            Some(Vec3::new(0.15, 0.0, 0.0)),
+        );
+        assert!(n_strips > 0);
+
+        let n_relax = sphere.apply_sculpt_brush(
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::Y,
+            &mk_settings(SculptBrush::SlideRelax),
+            None,
+        );
+        assert!(n_relax > 0);
     }
 }

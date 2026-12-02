@@ -114,6 +114,18 @@ pub fn render(state: &mut AppState) {
                                 "Elastic Move: Volume-preserving Kelvinlets drag",
                             ),
                             (
+                                SculptBrush::ClayStrips,
+                                "Strips",
+                                "",
+                                "Clay Strips: Directional square-tipped clay buildup",
+                            ),
+                            (
+                                SculptBrush::SlideRelax,
+                                "Relax",
+                                "",
+                                "Slide Relax: Tangential topology relaxation without volume loss",
+                            ),
+                            (
                                 SculptBrush::Cloth,
                                 "Cloth",
                                 "",
