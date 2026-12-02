@@ -139,6 +139,13 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
             state.sub_element_level = SubElementLevel::Face;
         }
     });
+    ui.horizontal(|ui| {
+        ui.toggle_value(&mut state.proportional_editing, "Soft (O)")
+            .on_hover_text("Proportional Editing (O)\nMove nearby vertices with smooth falloff.");
+        if state.proportional_editing {
+            ui.add(egui::DragValue::new(&mut state.proportional_radius).speed(0.05).range(0.1..=10.0).prefix("R "));
+        }
+    });
 
     ui.separator();
     ui.label(
@@ -241,40 +248,13 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
     {
         run_bridge_edges(state);
     }
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Merge,
-        "Merge (M)",
-        false,
-        "Merge Vertices at Center (M)\nWeld selected vertices into a single point.",
-    )
-    .clicked()
-    {
+    if icon_strip_button(ui, btn_w, IconType::Merge, "Merge (M)", false, "Merge Vertices at Center (M)\nWeld selected vertices into a single point.").clicked() {
         run_merge_verts(state);
     }
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Dissolve,
-        "Dissolve",
-        false,
-        "Dissolve Selected Faces/Edges (X)\nCleanly remove faces or edges without leaving a hole.",
-    )
-    .clicked()
-    {
+    if icon_strip_button(ui, btn_w, IconType::Dissolve, "Dissolve", false, "Dissolve Selected Faces/Edges (X)\nCleanly remove faces or edges without leaving a hole.").clicked() {
         run_dissolve(state);
     }
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Flip,
-        "Flip Norm",
-        false,
-        "Flip Normals (Alt+N)\nReverse face orientation if lighting looks inside-out.",
-    )
-    .clicked()
-    {
+    if icon_strip_button(ui, btn_w, IconType::Flip, "Flip Norm", false, "Flip Normals (Alt+N)\nReverse face orientation if lighting looks inside-out.").clicked() {
         run_flip_normals(state);
     }
     if icon_strip_button(

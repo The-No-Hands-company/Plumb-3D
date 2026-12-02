@@ -1,5 +1,5 @@
-use core_math::Vec3;
-use geo_kernel::Modifier;
+use core_math::{Transform, Vec3};
+use geo_kernel::{Mesh, Modifier, PivotMode};
 use graph_engine::{Command, NodeData, NodeId, SceneGraph, SceneNode};
 
 /// Command to duplicate a scene node with an optional transform offset and full undo/redo.
@@ -195,6 +195,83 @@ impl Command for AddModifierCommand {
     }
 }
 
+/// Undoable command to relocate a mesh node's local origin/pivot while preserving world position.
+#[derive(Debug)]
+pub struct SetOriginCommand {
+    pub node_id: NodeId,
+    pub mode: PivotMode,
+    pub old_mesh: Option<Mesh>,
+    pub old_transform: Option<Transform>,
+}
+
+impl SetOriginCommand {
+    pub fn new(node_id: NodeId, mode: PivotMode) -> Self {
+        Self {
+            node_id,
+            mode,
+            old_mesh: None,
+            old_transform: None,
+        }
+    }
+}
+
+impl Command for SetOriginCommand {
+    fn name(&self) -> &str {
+        "Set Object Origin"
+    }
+
+    fn execute(&mut self, scene: &mut SceneGraph) -> Result<(), String> {
+        let node = scene
+            .nodes
+            .get_mut(self.node_id)
+            .ok_or_else(|| "Node not found".to_string())?;
+        if self.old_transform.is_none() {
+            self.old_transform = Some(node.local_transform);
+        }
+        let NodeData::Mesh {
+            base_mesh,
+            cached_render_mesh,
+            ..
+        } = &mut node.data
+        else {
+            return Err("Node is not a mesh".into());
+        };
+        if self.old_mesh.is_none() {
+            self.old_mesh = Some(base_mesh.clone());
+        }
+        let report = base_mesh.set_pivot(self.mode);
+        let world_shift = node.local_transform.rotation * (node.local_transform.scale * report.pivot);
+        node.local_transform.translation += world_shift;
+        *cached_render_mesh = None;
+        scene.mark_dirty(self.node_id);
+        Ok(())
+    }
+
+    fn undo(&mut self, scene: &mut SceneGraph) -> Result<(), String> {
+        let node = scene
+            .nodes
+            .get_mut(self.node_id)
+            .ok_or_else(|| "Node not found".to_string())?;
+        if let Some(t) = self.old_transform {
+            node.local_transform = t;
+        }
+        if let (
+            Some(prev),
+            NodeData::Mesh {
+                base_mesh,
+                cached_render_mesh,
+                ..
+            },
+        ) = (&self.old_mesh, &mut node.data)
+        {
+            *base_mesh = prev.clone();
+            *cached_render_mesh = None;
+        }
+        scene.mark_dirty(self.node_id);
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -246,5 +323,18 @@ mod tests {
         if let NodeData::Mesh { modifier_stack, .. } = &scene.nodes[id].data {
             assert_eq!(modifier_stack.modifiers().len(), 1);
         }
+    }
+
+    #[test]
+    fn test_set_origin_command_execute_undo() {
+        let mut scene = SceneGraph::new();
+        let mut mesh = Primitives::create_cube(2.0);
+        mesh.translate_mesh(Vec3::new(0.0, 1.0, 0.0));
+        let id = scene.add_node(SceneNode::new_mesh("Cube", Transform::IDENTITY, mesh));
+        let mut cmd = SetOriginCommand::new(id, PivotMode::BBoxCenter);
+        cmd.execute(&mut scene).unwrap();
+        assert!((scene.nodes[id].local_transform.translation.y - 1.0).abs() < 1e-4);
+        cmd.undo(&mut scene).unwrap();
+        assert!(scene.nodes[id].local_transform.translation.y.abs() < 1e-4);
     }
 }

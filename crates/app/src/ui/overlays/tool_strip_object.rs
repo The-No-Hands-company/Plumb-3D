@@ -52,6 +52,26 @@ pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
         drop_selected_to_ground(state, sel_id);
     }
 
+    ui.menu_button("Set Origin", |ui| {
+        for (label, mode) in [
+            ("BBox Center", geo_kernel::PivotMode::BBoxCenter),
+            ("BBox Bottom", geo_kernel::PivotMode::BBoxBottom),
+            ("BBox Top", geo_kernel::PivotMode::BBoxTop),
+            ("Centroid", geo_kernel::PivotMode::VertexCentroid),
+        ] {
+            if ui.button(label).clicked() {
+                let cmd = Box::new(crate::commands::SetOriginCommand::new(sel_id, mode));
+                if state.history.execute(cmd, &mut state.scene).is_ok() {
+                    state.sync_gpu_meshes();
+                    state.set_status_message(format!("Origin set to {} (Ctrl+Z to Undo)", label));
+                }
+                ui.close_menu();
+            }
+        }
+    })
+    .response
+    .on_hover_text("Relocate object pivot/origin while keeping geometry stationary in world space.");
+
     if icon_strip_button(
         ui,
         btn_w,
