@@ -5,8 +5,8 @@ use graph_engine::NodeData;
 
 use crate::commands::{
     BridgeEdgeLoopsCommand, DissolveEdgeCommand, DissolveFacesCommand, FlipNormalsCommand,
-    MergeVerticesCommand, PlanarSplitFaceCommand, PlanarSplitShape, PokeFaceCommand,
-    SeparateFacesCommand, ShellSolidCommand,
+    GridFillCommand, MergeVerticesCommand, PlanarSplitFaceCommand, PlanarSplitShape,
+    PokeFaceCommand, SeparateFacesCommand, ShellSolidCommand,
 };
 use crate::state::AppState;
 use crate::types::{InteractionMode, SubElementLevel};
@@ -290,17 +290,11 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
     {
         run_shell(state);
     }
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Extrude,
-        "Poke Face",
-        false,
-        "Poke Selected Face\nSplit selected face into a fan of triangles with a raised center vertex.",
-    )
-    .clicked()
-    {
+    if icon_strip_button(ui, btn_w, IconType::Extrude, "Poke Face", false, "Poke Selected Face\nSplit selected face into a fan of triangles with a raised center vertex.").clicked() {
         run_poke_face(state);
+    }
+    if icon_strip_button(ui, btn_w, IconType::Grid, "Grid Fill", false, "Grid Fill Hole\nFill an open boundary loop with a clean quad grid.").clicked() {
+        run_grid_fill(state);
     }
     if icon_strip_button(
         ui,
@@ -600,5 +594,25 @@ fn run_poke_face(state: &mut AppState) {
         state.selected_faces.clear();
         state.sync_gpu_meshes();
         state.set_status_message("Poked selected face! (Ctrl+Z to Undo)");
+    }
+}
+
+fn run_grid_fill(state: &mut AppState) {
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+    let Some(NodeData::Mesh { base_mesh, .. }) = state.scene.nodes.get(sel_id).map(|n| &n.data) else {
+        return;
+    };
+    let loops = base_mesh.boundary_loops();
+    let Some(boundary) = loops.into_iter().next() else {
+        state.set_status_message("No open boundary hole found to Grid Fill.");
+        return;
+    };
+    let span_count = (boundary.len() / 4).max(1);
+    let cmd = Box::new(GridFillCommand { node_id: sel_id, boundary, span_count, old_mesh: None });
+    if state.history.execute(cmd, &mut state.scene).is_ok() {
+        state.sync_gpu_meshes();
+        state.set_status_message("Filled open boundary with quad grid! (Ctrl+Z to Undo)");
     }
 }

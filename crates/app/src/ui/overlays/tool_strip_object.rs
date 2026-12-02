@@ -114,6 +114,30 @@ pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
     .response
     .on_hover_text("Boolean Combine / Cut\nSelect object A, Shift+Click (or select) object B, then pick Union / Subtract / Intersect.");
 
+    let has_mods = state
+        .scene
+        .nodes
+        .get(sel_id)
+        .map(|n| matches!(&n.data, NodeData::Mesh { modifier_stack, .. } if !modifier_stack.modifiers().is_empty()))
+        .unwrap_or(false);
+    if has_mods
+        && ui
+            .add_sized([btn_w, 20.0], egui::Button::new("Apply Mods"))
+            .on_hover_text("Bake live Mirror / Boolean modifiers into editable geometry (Ctrl+Z to Undo)")
+            .clicked()
+    {
+        if let Some(NodeData::Mesh { base_mesh, .. }) = state.scene.nodes.get(sel_id).map(|n| &n.data) {
+            let cmd = Box::new(crate::commands::CollapseStackCommand {
+                node_id: sel_id,
+                old_base_mesh: base_mesh.clone(),
+            });
+            if state.history.execute(cmd, &mut state.scene).is_ok() {
+                state.sync_gpu_meshes();
+                state.set_status_message("Applied all modifiers to base mesh! (Ctrl+Z to Undo)");
+            }
+        }
+    }
+
     if icon_strip_button(
         ui,
         btn_w,
