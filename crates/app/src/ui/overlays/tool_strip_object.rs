@@ -62,13 +62,14 @@ pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
     )
     .clicked()
     {
-        if let Some(node) = state.scene.nodes.get_mut(sel_id) {
-            if let NodeData::Mesh { modifier_stack, .. } = &mut node.data {
-                modifier_stack.add_modifier(Box::new(MirrorModifier::new(MirrorAxis::X)));
-                state.scene.mark_dirty(sel_id);
-                state.sync_gpu_meshes();
-                state.set_status_message("Added Mirror X modifier!");
-            }
+        let cmd = Box::new(crate::commands::AddModifierCommand::new(
+            sel_id,
+            "Add Mirror X",
+            Box::new(MirrorModifier::new(MirrorAxis::X)),
+        ));
+        if state.history.execute(cmd, &mut state.scene).is_ok() {
+            state.sync_gpu_meshes();
+            state.set_status_message("Added Mirror X modifier! (Ctrl+Z to Undo)");
         }
     }
 
@@ -478,12 +479,13 @@ fn apply_boolean_between_selected(state: &mut AppState, op: BooleanOp) {
         v.position = rel_mat.transform_point3(v.position);
     }
 
-    if let Some(node) = state.scene.nodes.get_mut(target_id) {
-        if let NodeData::Mesh { modifier_stack, .. } = &mut node.data {
-            modifier_stack.add_modifier(Box::new(BooleanModifier::new(local_cutter, op)));
-            state.scene.mark_dirty(target_id);
-            state.sync_gpu_meshes();
-            state.set_status_message("Applied Boolean modifier!");
-        }
+    let cmd = Box::new(crate::commands::AddModifierCommand::new(
+        target_id,
+        "Add Boolean Modifier",
+        Box::new(BooleanModifier::new(local_cutter, op)),
+    ));
+    if state.history.execute(cmd, &mut state.scene).is_ok() {
+        state.sync_gpu_meshes();
+        state.set_status_message("Applied Boolean modifier! (Ctrl+Z to Undo)");
     }
 }

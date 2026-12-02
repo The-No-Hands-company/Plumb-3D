@@ -1,5 +1,6 @@
 use core_math::Vec3;
-use graph_engine::{Command, NodeId, SceneGraph, SceneNode};
+use geo_kernel::Modifier;
+use graph_engine::{Command, NodeData, NodeId, SceneGraph, SceneNode};
 
 /// Command to duplicate a scene node with an optional transform offset and full undo/redo.
 #[derive(Debug)]
@@ -118,6 +119,82 @@ impl Command for DeleteNodeCommand {
     }
 }
 
+/// Undoable command to append a modifier onto a mesh node's `ModifierStack`.
+#[derive(Debug)]
+pub struct AddModifierCommand {
+    pub node_id: NodeId,
+    pub label: &'static str,
+    pub modifier: Option<Box<dyn Modifier>>,
+    pub added_index: Option<usize>,
+}
+
+impl AddModifierCommand {
+    pub fn new(node_id: NodeId, label: &'static str, modifier: Box<dyn Modifier>) -> Self {
+        Self {
+            node_id,
+            label,
+            modifier: Some(modifier),
+            added_index: None,
+        }
+    }
+}
+
+impl Command for AddModifierCommand {
+    fn name(&self) -> &str {
+        self.label
+    }
+
+    fn execute(&mut self, scene: &mut SceneGraph) -> Result<(), String> {
+        let modifier = self
+            .modifier
+            .take()
+            .ok_or_else(|| "Modifier already applied".to_string())?;
+        let node = scene
+            .nodes
+            .get_mut(self.node_id)
+            .ok_or_else(|| "Node not found".to_string())?;
+        let NodeData::Mesh {
+            modifier_stack,
+            cached_render_mesh,
+            ..
+        } = &mut node.data
+        else {
+            self.modifier = Some(modifier);
+            return Err("Node is not a mesh".into());
+        };
+        modifier_stack.add_modifier(modifier);
+        self.added_index = Some(modifier_stack.modifiers().len() - 1);
+        *cached_render_mesh = None;
+        scene.mark_dirty(self.node_id);
+        Ok(())
+    }
+
+    fn undo(&mut self, scene: &mut SceneGraph) -> Result<(), String> {
+        let idx = self
+            .added_index
+            .take()
+            .ok_or_else(|| "No added modifier index".to_string())?;
+        let node = scene
+            .nodes
+            .get_mut(self.node_id)
+            .ok_or_else(|| "Node not found".to_string())?;
+        let NodeData::Mesh {
+            modifier_stack,
+            cached_render_mesh,
+            ..
+        } = &mut node.data
+        else {
+            return Err("Node is not a mesh".into());
+        };
+        if idx < modifier_stack.modifiers().len() {
+            self.modifier = Some(modifier_stack.remove_modifier(idx));
+            *cached_render_mesh = None;
+            scene.mark_dirty(self.node_id);
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -142,5 +219,32 @@ mod tests {
 
         cmd.execute(&mut scene).unwrap();
         assert!(scene.nodes.is_empty());
+    }
+
+    #[test]
+    fn test_add_modifier_command_execute_undo_redo() {
+        let mut scene = SceneGraph::new();
+        let id = scene.add_node(SceneNode::new_mesh(
+            "Cube",
+            Transform::IDENTITY,
+            Primitives::create_cube(2.0),
+        ));
+        let mut cmd = AddModifierCommand::new(
+            id,
+            "Add Mirror X",
+            Box::new(geo_kernel::MirrorModifier::new(geo_kernel::MirrorAxis::X)),
+        );
+        cmd.execute(&mut scene).unwrap();
+        if let NodeData::Mesh { modifier_stack, .. } = &scene.nodes[id].data {
+            assert_eq!(modifier_stack.modifiers().len(), 1);
+        }
+        cmd.undo(&mut scene).unwrap();
+        if let NodeData::Mesh { modifier_stack, .. } = &scene.nodes[id].data {
+            assert_eq!(modifier_stack.modifiers().len(), 0);
+        }
+        cmd.execute(&mut scene).unwrap();
+        if let NodeData::Mesh { modifier_stack, .. } = &scene.nodes[id].data {
+            assert_eq!(modifier_stack.modifiers().len(), 1);
+        }
     }
 }

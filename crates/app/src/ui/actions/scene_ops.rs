@@ -67,24 +67,19 @@ pub fn handle_scene_ops(state: &mut AppState, actions: &mut UiActions) {
             if target_id != cutter_id {
                 let cutter_name = state.scene.nodes.get(cutter_id).map(|n| n.name.clone());
                 if let Some(c_name) = cutter_name {
-                    if let Some(target_node) = state.scene.nodes.get_mut(target_id) {
-                        if let NodeData::Mesh {
-                            modifier_stack,
-                            cached_render_mesh,
-                            ..
-                        } = &mut target_node.data
-                        {
-                            let bool_mod = geo_kernel::BooleanModifier::with_target(
-                                geo_kernel::Mesh::new(),
-                                geo_kernel::BooleanOp::Difference,
-                                c_name,
-                            );
-                            modifier_stack.add_modifier(Box::new(bool_mod));
-                            *cached_render_mesh = None;
-                            state.scene.mark_dirty(target_id);
-                        }
+                    let bool_mod = geo_kernel::BooleanModifier::with_target(
+                        geo_kernel::Mesh::new(),
+                        geo_kernel::BooleanOp::Difference,
+                        c_name,
+                    );
+                    let cmd = Box::new(crate::commands::AddModifierCommand::new(
+                        target_id,
+                        "Live Boolean Carve",
+                        Box::new(bool_mod),
+                    ));
+                    if state.history.execute(cmd, &mut state.scene).is_ok() {
+                        state.scene.sync_booleans();
                     }
-                    state.scene.sync_booleans();
                 }
             }
         }
