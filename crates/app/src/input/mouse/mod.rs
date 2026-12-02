@@ -84,6 +84,13 @@ pub fn handle_cursor_moved(state: &mut AppState, position: PhysicalPosition<f64>
             state.last_mouse_pos = Some((position.x, position.y));
             return;
         }
+        if crate::ui::overlays::voxel_panel::handle_voxel_viewport_drag(state, position.x, position.y) {
+            state.last_mouse_pos = Some((position.x, position.y));
+            return;
+        }
+        if state.voxel_studio.is_open && state.voxel_studio.paint_in_viewport {
+            state.window.request_redraw();
+        }
         let move_dist = (dx * dx + dy * dy).sqrt();
 
         if state.box_select_start.is_some() {

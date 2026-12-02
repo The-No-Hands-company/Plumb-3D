@@ -192,6 +192,9 @@ pub fn handle_mouse_left_up(state: &mut AppState) {
     if crate::ui::overlays::sdf_studio_panel::handle_sdf_viewport_release(state) {
         return;
     }
+    if crate::ui::overlays::voxel_panel::handle_voxel_viewport_release(state) {
+        return;
+    }
     if state.interaction_mode == InteractionMode::Sculpt && state.is_sculpting {
         state.is_sculpting = false;
         state.sculpt_lazy_mouse.reset();

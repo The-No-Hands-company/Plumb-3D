@@ -28,6 +28,9 @@ pub struct VoxelStudioState {
     pub tool_mode: VoxelToolMode,
     pub brush_radius: i32,
     pub mirror_x: bool,
+    pub is_dragging: bool,
+    pub last_drag_coord: Option<[i32; 3]>,
+    pub drag_start_mesh: Option<geo_kernel::Mesh>,
 }
 
 impl Default for VoxelStudioState {
@@ -44,6 +47,9 @@ impl Default for VoxelStudioState {
             tool_mode: VoxelToolMode::Place,
             brush_radius: 0,
             mirror_x: false,
+            is_dragging: false,
+            last_drag_coord: None,
+            drag_start_mesh: None,
         }
     }
 }
@@ -55,6 +61,7 @@ pub fn render(state: &mut AppState) {
     }
 
     let ctx = state.egui_ctx.clone();
+    draw_voxel_hover_ghost(state, &ctx);
     let mut open = state.voxel_studio.is_open;
     let mut needs_eval = false;
     let mut bake_requested = false;
@@ -220,15 +227,23 @@ fn ensure_voxel_target(state: &mut AppState) -> NodeId {
     id
 }
 
-/// Handles LMB click in the 3D viewport when Voxel `paint_in_viewport` is active.
-pub fn handle_voxel_viewport_click(state: &mut AppState, mx: f64, my: f64) -> bool {
-    if !state.voxel_studio.is_open || !state.voxel_studio.paint_in_viewport {
-        return false;
+fn active_voxel_mode(state: &AppState) -> VoxelToolMode {
+    if state.shift_pressed {
+        VoxelToolMode::Erase
+    } else {
+        state.voxel_studio.tool_mode
     }
+}
+
+fn raycast_voxel_target(
+    state: &AppState,
+    mx: f64,
+    my: f64,
+    mode: VoxelToolMode,
+) -> Option<[i32; 3]> {
     let ray = state.get_screen_ray(mx, my);
     let s = state.voxel_studio.voxel_size.max(0.05);
 
-    // Raycast against existing voxel AABBs first
     let mut best_t = f32::INFINITY;
     let mut best_hit: Option<([i32; 3], [i32; 3])> = None;
     for &[vx, vy, vz] in state.voxel_studio.grid.voxels.keys() {
@@ -242,44 +257,197 @@ pub fn handle_voxel_viewport_click(state: &mut AppState, mx: f64, my: f64) -> bo
         }
     }
 
-    let mode = if state.shift_pressed {
-        VoxelToolMode::Erase
-    } else {
-        state.voxel_studio.tool_mode
-    };
-    let changed = if let Some((coord, normal)) = best_hit {
-        let target = match mode {
+    if let Some((coord, normal)) = best_hit {
+        Some(match mode {
             VoxelToolMode::Place => [
                 coord[0] + normal[0],
                 coord[1] + normal[1],
                 coord[2] + normal[2],
             ],
             VoxelToolMode::Paint | VoxelToolMode::Erase => coord,
-        };
-        apply_voxel_brush(&mut state.voxel_studio, target, mode)
+        })
     } else if mode == VoxelToolMode::Place && ray.direction.y.abs() > 1e-5 {
-        // Intersect ground plane Y = 0
         let t = -ray.origin.y / ray.direction.y;
         if t > 0.0 {
             let hit = ray.origin + ray.direction * t;
-            let place = [
-                (hit.x / s).floor() as i32,
-                0,
-                (hit.z / s).floor() as i32,
-            ];
-            apply_voxel_brush(&mut state.voxel_studio, place, mode)
+            Some([(hit.x / s).floor() as i32, 0, (hit.z / s).floor() as i32])
         } else {
-            false
+            None
         }
     } else {
-        false
+        None
+    }
+}
+
+fn draw_voxel_hover_ghost(state: &AppState, ctx: &egui::Context) {
+    if !state.voxel_studio.paint_in_viewport || state.voxel_studio.is_dragging {
+        return;
+    }
+    let Some((mx, my)) = state.last_mouse_pos else {
+        return;
+    };
+    let mode = active_voxel_mode(state);
+    let Some(target) = raycast_voxel_target(state, mx, my, mode) else {
+        return;
+    };
+    let s = state.voxel_studio.voxel_size.max(0.05);
+    let r = state.voxel_studio.brush_radius.clamp(0, 2);
+    let col = match mode {
+        VoxelToolMode::Place => egui::Color32::from_rgb(90, 235, 130),
+        VoxelToolMode::Paint => egui::Color32::from_rgb(80, 225, 255),
+        VoxelToolMode::Erase => egui::Color32::from_rgb(245, 95, 95),
+    };
+    let rect = ctx.available_rect();
+    let painter = ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Background,
+        egui::Id::new("voxel_hover_ghost"),
+    ));
+    draw_ghost_box(state, &painter, rect, target, r, s, col);
+    if state.voxel_studio.mirror_x && target[0] != 0 {
+        draw_ghost_box(state, &painter, rect, [-target[0], target[1], target[2]], r, s, col);
+    }
+}
+
+fn draw_ghost_box(
+    state: &AppState,
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    center: [i32; 3],
+    r: i32,
+    s: f32,
+    col: egui::Color32,
+) {
+    let bmin = core_math::vec3(
+        (center[0] - r) as f32 * s,
+        (center[1] - r) as f32 * s,
+        (center[2] - r) as f32 * s,
+    );
+    let bmax = core_math::vec3(
+        (center[0] + r + 1) as f32 * s,
+        (center[1] + r + 1) as f32 * s,
+        (center[2] + r + 1) as f32 * s,
+    );
+    let corners = [
+        core_math::vec3(bmin.x, bmin.y, bmin.z),
+        core_math::vec3(bmax.x, bmin.y, bmin.z),
+        core_math::vec3(bmax.x, bmax.y, bmin.z),
+        core_math::vec3(bmin.x, bmax.y, bmin.z),
+        core_math::vec3(bmin.x, bmin.y, bmax.z),
+        core_math::vec3(bmax.x, bmin.y, bmax.z),
+        core_math::vec3(bmax.x, bmax.y, bmax.z),
+        core_math::vec3(bmin.x, bmax.y, bmax.z),
+    ];
+    let proj: Vec<Option<egui::Pos2>> = corners
+        .iter()
+        .map(|&p| {
+            state
+                .camera
+                .world_to_screen(p, rect.width(), rect.height())
+                .map(|sp| egui::pos2(sp.x, sp.y))
+        })
+        .collect();
+    let stroke = egui::Stroke::new(1.8_f32, col);
+    for (a, b) in [
+        (0, 1), (1, 2), (2, 3), (3, 0),
+        (4, 5), (5, 6), (6, 7), (7, 4),
+        (0, 4), (1, 5), (2, 6), (3, 7),
+    ] {
+        if let (Some(pa), Some(pb)) = (proj[a], proj[b]) {
+            painter.line_segment([pa, pb], stroke);
+        }
+    }
+}
+
+/// Handles LMB click in the 3D viewport when Voxel `paint_in_viewport` is active.
+pub fn handle_voxel_viewport_click(state: &mut AppState, mx: f64, my: f64) -> bool {
+    if !state.voxel_studio.is_open || !state.voxel_studio.paint_in_viewport {
+        return false;
+    }
+    let mode = active_voxel_mode(state);
+    let Some(target) = raycast_voxel_target(state, mx, my, mode) else {
+        return false;
     };
 
-    if changed {
-        apply_voxel_mesh_update(state);
+    let target_id = ensure_voxel_target(state);
+    if state.voxel_studio.drag_start_mesh.is_none() {
+        if let Some(graph_engine::NodeData::Mesh { base_mesh, .. }) =
+            state.scene.nodes.get(target_id).map(|n| &n.data)
+        {
+            state.voxel_studio.drag_start_mesh = Some(base_mesh.clone());
+        }
+    }
+    state.voxel_studio.is_dragging = true;
+    state.voxel_studio.last_drag_coord = Some(target);
+    if apply_voxel_brush(&mut state.voxel_studio, target, mode) {
+        update_voxel_preview_mesh(state, target_id);
         state.window.request_redraw();
     }
     true
+}
+
+/// Continues drag-painting or drag-erasing voxels across the 3D viewport.
+pub fn handle_voxel_viewport_drag(state: &mut AppState, mx: f64, my: f64) -> bool {
+    if !state.voxel_studio.is_dragging {
+        return false;
+    }
+    let mode = active_voxel_mode(state);
+    if let Some(target) = raycast_voxel_target(state, mx, my, mode) {
+        if state.voxel_studio.last_drag_coord != Some(target) {
+            state.voxel_studio.last_drag_coord = Some(target);
+            if apply_voxel_brush(&mut state.voxel_studio, target, mode) {
+                let target_id = ensure_voxel_target(state);
+                update_voxel_preview_mesh(state, target_id);
+                state.window.request_redraw();
+            }
+        }
+    }
+    true
+}
+
+/// Finalizes a voxel drag stroke as a single undoable `ReplaceNodeMeshCommand`.
+pub fn handle_voxel_viewport_release(state: &mut AppState) -> bool {
+    if !state.voxel_studio.is_dragging {
+        return false;
+    }
+    state.voxel_studio.is_dragging = false;
+    state.voxel_studio.last_drag_coord = None;
+    let old_mesh = state.voxel_studio.drag_start_mesh.take();
+    let mesh = state
+        .voxel_studio
+        .grid
+        .to_greedy_mesh(state.voxel_studio.voxel_size);
+    let target_id = ensure_voxel_target(state);
+    let cmd = Box::new(ReplaceNodeMeshCommand {
+        label: "Voxel Greedy Mesh Stroke",
+        node_id: target_id,
+        new_mesh: mesh,
+        old_mesh,
+    });
+    if state.history.execute(cmd, &mut state.scene).is_ok() {
+        state.sync_gpu_meshes();
+    }
+    state.window.request_redraw();
+    true
+}
+
+fn update_voxel_preview_mesh(state: &mut AppState, target_id: NodeId) {
+    let mesh = state
+        .voxel_studio
+        .grid
+        .to_greedy_mesh(state.voxel_studio.voxel_size);
+    if let Some(node) = state.scene.nodes.get_mut(target_id) {
+        if let graph_engine::NodeData::Mesh {
+            base_mesh,
+            cached_render_mesh,
+            ..
+        } = &mut node.data
+        {
+            *base_mesh = mesh;
+            *cached_render_mesh = None;
+            state.scene.mark_dirty(target_id);
+        }
+    }
+    state.sync_gpu_meshes();
 }
 
 fn apply_voxel_brush(
