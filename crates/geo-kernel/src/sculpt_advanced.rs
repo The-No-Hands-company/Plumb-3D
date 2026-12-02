@@ -22,34 +22,7 @@ impl Mesh {
         let r = settings.radius.max(1e-4);
         let str_mag = settings.strength;
         let sign = if settings.invert { -1.0_f32 } else { 1.0 };
-
-        // Gather affected vertices (same spatial query as the main brush)
-        let mut affected: Vec<(VertexKey, f32, f32)> = Vec::new();
-        for (vk, v) in &self.vertices {
-            let dist = (v.position - hit_point).length();
-            if dist > r {
-                continue;
-            }
-            if settings.automask_backface && v.normal.dot(hit_normal) < 0.15 {
-                continue;
-            }
-            let norm_dist = dist / r;
-            let local_p = v.position - hit_point;
-            let normal_proj = hit_normal * local_p.dot(hit_normal);
-            let tangent_p = local_p - normal_proj;
-            let u = tangent_p.x / r;
-            let v_coord = tangent_p.z / r;
-            let alpha_val = settings.alpha.evaluate(u, v_coord);
-            let raw_weight = settings.falloff.evaluate(norm_dist) * alpha_val;
-            let unmasked = match settings.brush {
-                SculptBrush::GradientMask | SculptBrush::FloodFillMask => 1.0,
-                _ => (1.0 - v.sculpt_mask).clamp(0.0, 1.0),
-            };
-            let weight = raw_weight * unmasked;
-            if weight > 1e-5 {
-                affected.push((vk, dist, weight));
-            }
-        }
+        let affected = self.gather_sculpt_affected(hit_point, hit_normal, settings);
 
         if affected.is_empty() {
             return 0;
@@ -275,6 +248,68 @@ impl Mesh {
         self.update_normals_region(hit_point, r * 1.5);
         count
     }
+
+    /// Shared spatial vertex gather with backface/cavity automasking, alpha, falloff, and mask weights.
+    pub(crate) fn gather_sculpt_affected(
+        &self,
+        hit_point: Vec3,
+        hit_normal: Vec3,
+        settings: &SculptSettings,
+    ) -> Vec<(VertexKey, f32, f32)> {
+        let r = settings.radius.max(1e-4);
+        let r_sq = r * r;
+        let ignore_mask = matches!(
+            settings.brush,
+            SculptBrush::Mask | SculptBrush::GradientMask | SculptBrush::FloodFillMask
+        );
+        let mut affected = Vec::new();
+        for (vk, v) in &self.vertices {
+            let dist_sq = (v.position - hit_point).length_squared();
+            if dist_sq > r_sq {
+                continue;
+            }
+            if settings.automask_backface && v.normal.dot(hit_normal) < 0.15 {
+                continue;
+            }
+            let dist = dist_sq.sqrt();
+            let local_p = v.position - hit_point;
+            let tangent_p = local_p - hit_normal * local_p.dot(hit_normal);
+            let alpha_val = settings.alpha.evaluate(tangent_p.x / r, tangent_p.z / r);
+            let raw_weight = settings.falloff.evaluate(dist / r) * alpha_val;
+            let unmasked = if ignore_mask { 1.0 } else { (1.0 - v.sculpt_mask).clamp(0.0, 1.0) };
+            let cavity_factor = if settings.automask_cavity {
+                self.cavity_automask_factor(v, r)
+            } else {
+                1.0
+            };
+            let weight = raw_weight * unmasked * cavity_factor;
+            if weight > 1e-5 {
+                affected.push((vk, dist, weight));
+            }
+        }
+        affected
+    }
+
+    fn cavity_automask_factor(&self, v: &crate::mesh::Vertex, radius: f32) -> f32 {
+        let mut sum = Vec3::ZERO;
+        let mut n_count = 0usize;
+        for &he_key in &v.half_edges {
+            if let Some(n_vert) = self.half_edges.get(he_key).and_then(|he| self.vertices.get(he.target)) {
+                sum += n_vert.position;
+                n_count += 1;
+            }
+        }
+        if n_count == 0 {
+            return 1.0;
+        }
+        let avg_pos = sum / n_count as f32;
+        let curvature = (v.position - avg_pos).dot(v.normal);
+        if curvature < 0.0 {
+            (1.0 + (curvature / radius) * 10.0).clamp(0.08, 1.0)
+        } else {
+            1.0
+        }
+    }
 }
 
 #[cfg(test)]
@@ -483,5 +518,29 @@ mod tests {
             Some(Vec3::new(0.1, 0.0, 0.0)),
         );
         assert!(n_multi > 0);
+    }
+
+    #[test]
+    fn test_cavity_automask_attenuates_concavities() {
+        let mut mesh = Primitives::create_uv_sphere(1.0, 12, 12);
+        // Push the top pole inward to create a local concavity
+        let top_vk = mesh.vertices.iter()
+            .max_by(|a, b| a.1.position.y.total_cmp(&b.1.position.y))
+            .map(|(k, _)| k)
+            .unwrap();
+        if let Some(v) = mesh.vertices.get_mut(top_vk) {
+            v.position.y -= 0.35;
+        }
+        mesh.update_normals();
+        let mut s_plain = mk_settings(SculptBrush::Draw);
+        s_plain.radius = 0.6;
+        let mut s_cav = s_plain.clone();
+        s_cav.automask_cavity = true;
+
+        let plain_w = mesh.gather_sculpt_affected(Vec3::new(0.0, 0.65, 0.0), Vec3::Y, &s_plain)
+            .into_iter().find(|(k, _, _)| *k == top_vk).map(|(_, _, w)| w).unwrap_or(0.0);
+        let cav_w = mesh.gather_sculpt_affected(Vec3::new(0.0, 0.65, 0.0), Vec3::Y, &s_cav)
+            .into_iter().find(|(k, _, _)| *k == top_vk).map(|(_, _, w)| w).unwrap_or(0.0);
+        assert!(cav_w < plain_w, "cavity automask should attenuate concave vertex weight");
     }
 }

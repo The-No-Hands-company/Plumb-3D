@@ -285,35 +285,9 @@ impl Mesh {
         }
 
         let r = settings.radius.max(1e-4);
-        let r_sq = r * r;
         let sign = if settings.invert { -1.0 } else { 1.0 };
         let str_mag = settings.strength;
-
-        let mut affected: Vec<(VertexKey, f32, f32)> = Vec::new();
-        for (vk, v) in &self.vertices {
-            let dist_sq = (v.position - hit_point).length_squared();
-            if dist_sq > r_sq {
-                continue;
-            }
-            if settings.automask_backface && v.normal.dot(hit_normal) < 0.15 {
-                continue;
-            }
-            let dist = dist_sq.sqrt();
-            let norm_dist = dist / r;
-            let local_p = v.position - hit_point;
-            let tangent_p = local_p - hit_normal * local_p.dot(hit_normal);
-            let u = tangent_p.x / r;
-            let v_coord = tangent_p.z / r;
-            let alpha_val = settings.alpha.evaluate(u, v_coord);
-            let raw_weight = settings.falloff.evaluate(norm_dist) * alpha_val;
-            let unmasked = (1.0 - v.sculpt_mask).clamp(0.0, 1.0);
-            let weight = if settings.brush == SculptBrush::Mask {
-                raw_weight
-            } else {
-                raw_weight * unmasked
-            };
-            if weight > 1e-5 { affected.push((vk, dist, weight)); }
-        }
+        let affected = self.gather_sculpt_affected(hit_point, hit_normal, settings);
 
         if affected.is_empty() {
             return 0;

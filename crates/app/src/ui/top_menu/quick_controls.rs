@@ -179,6 +179,10 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                 let inv_lbl = if state.sculpt_settings.invert { "[-] Invert" } else { "[+] Add" };
                                 ui.toggle_value(&mut state.sculpt_settings.invert, inv_lbl)
                                     .on_hover_text("Invert Stroke (Hold Ctrl)");
+                                ui.toggle_value(&mut state.sculpt_settings.automask_backface, "BF")
+                                    .on_hover_text("Backface Automasking");
+                                ui.toggle_value(&mut state.sculpt_settings.automask_cavity, "CAV")
+                                    .on_hover_text("Cavity Automasking (protect concave crevices)");
 
                                 ui.separator();
 
