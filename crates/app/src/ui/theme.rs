@@ -134,6 +134,41 @@ impl ThemeTokens {
             },
         }
     }
+
+    /// Header/ribbon bar frame backed by the active theme's faint surface and border tokens.
+    pub fn header_frame(&self) -> egui::Frame {
+        egui::Frame::none()
+            .fill(self.bg_faint)
+            .stroke(Stroke::new(1.0_f32, self.border_stroke))
+            .inner_margin(Margin::symmetric(10.0, 4.0))
+    }
+
+    /// Standard floating viewport overlay/window frame using the active theme's window tokens.
+    pub fn floating_frame(&self, ctx: &Context, margin: Margin) -> egui::Frame {
+        egui::Frame::popup(ctx.style().as_ref())
+            .fill(self.bg_window)
+            .stroke(Stroke::new(1.0_f32, self.border_stroke))
+            .rounding(Rounding::same(self.rounding.max(6.0)))
+            .inner_margin(margin)
+    }
+
+    /// Accented floating overlay/modal frame (Command Palette, Welcome Hub, Hints, Sketcher).
+    pub fn accent_frame(&self, ctx: &Context, margin: Margin, stroke_width: f32) -> egui::Frame {
+        egui::Frame::window(ctx.style().as_ref())
+            .fill(self.bg_window)
+            .stroke(Stroke::new(stroke_width, self.accent))
+            .rounding(Rounding::same(self.rounding.max(6.0)))
+            .inner_margin(margin)
+    }
+
+    /// Subtle inner card frame for grouped controls inside dialogs and hubs.
+    pub fn card_frame(&self, margin: Margin) -> egui::Frame {
+        egui::Frame::none()
+            .fill(self.bg_faint)
+            .stroke(Stroke::new(1.0_f32, self.border_stroke))
+            .rounding(Rounding::same(self.rounding.max(4.0)))
+            .inner_margin(margin)
+    }
 }
 
 /// Applies a theme preset across the entire egui runtime context.
@@ -201,4 +236,34 @@ pub fn apply_theme(ctx: &Context, preset: ThemePreset) {
 /// Backward compatibility helper for initial startup.
 pub fn apply_dcc_theme(ctx: &Context) {
     apply_theme(ctx, ThemePreset::PlumbSlate);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_theme_presets_have_consistent_contrast_and_frames() {
+        let ctx = Context::default();
+        for preset in ThemePreset::ALL {
+            let tokens = ThemeTokens::from_preset(preset);
+            if tokens.is_dark {
+                assert!(
+                    tokens.text_primary.r() > tokens.bg_panel.r(),
+                    "{:?} dark theme should have light text",
+                    preset
+                );
+            } else {
+                assert!(
+                    tokens.text_primary.r() < tokens.bg_panel.r(),
+                    "{:?} light theme should have dark text",
+                    preset
+                );
+            }
+            let _ = tokens.header_frame();
+            let _ = tokens.floating_frame(&ctx, Margin::same(8.0));
+            let _ = tokens.accent_frame(&ctx, Margin::same(10.0), 1.5);
+            let _ = tokens.card_frame(Margin::same(10.0));
+        }
+    }
 }

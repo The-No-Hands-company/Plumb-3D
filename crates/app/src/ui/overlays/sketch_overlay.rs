@@ -55,28 +55,20 @@ pub fn find_active_sketch_node(state: &AppState) -> Option<NodeId> {
 /// Renders the floating CAD Sketcher toolbar at the top of the viewport.
 fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
     let ctx = state.egui_ctx.clone();
+    let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
 
     egui::Window::new("cad_sketcher_toolbar")
         .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 48.0))
         .title_bar(false)
         .resizable(false)
         .collapsible(false)
-        .frame(
-            egui::Frame::window(&ctx.style())
-                .fill(egui::Color32::from_rgba_premultiplied(18, 22, 30, 230))
-                .stroke(egui::Stroke::new(
-                    1.0_f32,
-                    egui::Color32::from_rgb(226, 179, 87),
-                ))
-                .rounding(egui::Rounding::same(8.0))
-                .inner_margin(egui::Margin::symmetric(12.0, 6.0)),
-        )
+        .frame(tokens.accent_frame(&ctx, egui::Margin::symmetric(12.0, 6.0), 1.0_f32))
         .show(&ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.label(
                     egui::RichText::new("CAD SKETCHER")
                         .strong()
-                        .color(egui::Color32::from_rgb(226, 179, 87)),
+                        .color(tokens.accent),
                 );
                 ui.separator();
 

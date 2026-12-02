@@ -94,19 +94,14 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
     ))
     .rect_filled(ctx.screen_rect(), 0.0, egui::Color32::from_black_alpha(150));
 
+    let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
     egui::Window::new("Welcome to Plumb 3D")
         .order(egui::Order::Foreground)
         .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
         .fixed_size(egui::vec2(640.0, 500.0))
         .collapsible(false)
         .resizable(false)
-        .frame(
-            egui::Frame::window(&ctx.style())
-                .fill(egui::Color32::from_rgb(18, 20, 26))
-                .stroke(egui::Stroke::new(1.5_f32, egui::Color32::from_rgb(226, 179, 87)))
-                .rounding(egui::Rounding::same(8.0))
-                .inner_margin(egui::Margin::same(16.0)),
-        )
+        .frame(tokens.accent_frame(&ctx, egui::Margin::same(16.0), 1.5_f32))
         .show(&ctx, |ui| {
             // Hero Splash Artwork Banner (Rendered with Plumb 3D Monte Carlo Path Tracer)
             if let Some(ref splash_tex) = state.welcome_hub.splash_texture {
@@ -146,7 +141,7 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
 
             // Header Banner
             let (hub_title, hub_sub) = match state.app_profile {
-                AppProfile::Modeler => ("PLUMB MODELER", "3D Modeling & CAD  |  v1.62.0"),
+                AppProfile::Modeler => ("PLUMB MODELER", "3D Modeling & CAD  |  v1.62.1"),
                 AppProfile::Sculptor => ("PLUMB SCULPTOR", "Digital Clay & Sculpting  |  v2.37.0"),
                 AppProfile::CompleteSuite => ("PLUMB 3D", "3D modeling & CAD"),
             };
@@ -170,16 +165,14 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
             // Unsaved Session Crash Recovery Banner
             if state.autosave.check_recovery_available().is_some() {
                 ui.add_space(4.0);
-                egui::Frame::none()
-                    .fill(egui::Color32::from_rgb(42, 34, 18))
-                    .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(226, 179, 87)))
-                    .rounding(egui::Rounding::same(6.0))
-                    .inner_margin(egui::Margin::symmetric(10.0, 6.0))
+                tokens
+                    .card_frame(egui::Margin::symmetric(10.0, 6.0))
+                    .stroke(egui::Stroke::new(1.0_f32, tokens.accent))
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
-                            ui.label(egui::RichText::new("Unsaved Session Recovery Available").strong().color(egui::Color32::from_rgb(255, 215, 0)));
+                            ui.label(egui::RichText::new("Unsaved Session Recovery Available").strong().color(tokens.accent));
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if ui.button(egui::RichText::new("Restore Session").strong().color(egui::Color32::from_rgb(226, 179, 87))).clicked() {
+                                if ui.button(egui::RichText::new("Restore Session").strong().color(tokens.accent)).clicked() {
                                     let mut autosave = std::mem::take(&mut state.autosave);
                                     let _ = autosave.restore_session(state);
                                     state.autosave = autosave;
@@ -197,8 +190,8 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
 
             ui.columns(2, |columns| {
                 // Left Column: New Project Starter Templates (Compact Dropdown)
-                columns[0].label(egui::RichText::new("New Project").strong().size(14.0).color(egui::Color32::WHITE));
-                columns[0].label(egui::RichText::new("Select a template or guided walkthrough:").size(11.0).color(egui::Color32::from_rgb(150, 165, 185)));
+                columns[0].label(egui::RichText::new("New Project").strong().size(14.0).color(tokens.text_primary));
+                columns[0].label(egui::RichText::new("Select a template or guided walkthrough:").size(11.0).color(tokens.text_muted));
                 columns[0].add_space(4.0);
 
                 let templates = [
@@ -222,7 +215,7 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
 
                 egui::ComboBox::from_id_salt("welcome_template_dropdown")
                     .width(columns[0].available_width() - 8.0)
-                    .selected_text(egui::RichText::new(selected_title).strong().color(egui::Color32::from_rgb(226, 179, 87)))
+                    .selected_text(egui::RichText::new(selected_title).strong().color(tokens.accent))
                     .show_ui(&mut columns[0], |ui| {
                         for &(tmpl, title, _) in &templates {
                             ui.selectable_value(&mut state.welcome_hub.selected_template, tmpl, title);
@@ -237,21 +230,17 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
                     .copied()
                     .unwrap_or(templates[0]);
 
-                let preview_frame = egui::Frame::none()
-                    .fill(egui::Color32::from_rgb(26, 30, 38))
-                    .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(50, 60, 75)))
-                    .rounding(egui::Rounding::same(6.0))
-                    .inner_margin(egui::Margin::same(10.0));
+                let preview_frame = tokens.card_frame(egui::Margin::same(10.0));
 
                 preview_frame.show(&mut columns[0], |ui| {
-                    ui.label(egui::RichText::new(current_title).strong().size(13.0).color(egui::Color32::from_rgb(235, 240, 250)));
+                    ui.label(egui::RichText::new(current_title).strong().size(13.0).color(tokens.text_primary));
                     ui.add_space(2.0);
-                    ui.label(egui::RichText::new(current_desc).size(11.0).color(egui::Color32::from_rgb(150, 165, 185)));
+                    ui.label(egui::RichText::new(current_desc).size(11.0).color(tokens.text_muted));
                     ui.add_space(8.0);
                     let start_btn = egui::Button::new(
                         egui::RichText::new("Start Project")
                             .strong()
-                            .color(egui::Color32::from_rgb(226, 179, 87)),
+                            .color(tokens.accent),
                     );
                     if ui.add_sized([ui.available_width(), 26.0], start_btn).clicked() {
                         selected_template = Some(state.welcome_hub.selected_template);
@@ -266,14 +255,10 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
                 }
 
                 // Right Column: Getting Started & Settings
-                columns[1].label(egui::RichText::new("Getting Started").strong().size(14.0).color(egui::Color32::WHITE));
+                columns[1].label(egui::RichText::new("Getting Started").strong().size(14.0).color(tokens.text_primary));
                 columns[1].add_space(4.0);
 
-                let doc_frame = egui::Frame::none()
-                    .fill(egui::Color32::from_rgb(26, 30, 38))
-                    .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(45, 52, 66)))
-                    .rounding(egui::Rounding::same(6.0))
-                    .inner_margin(egui::Margin::same(10.0));
+                let doc_frame = tokens.card_frame(egui::Margin::same(10.0));
 
                 doc_frame.show(&mut columns[1], |ui| {
                     let btn_w = ui.available_width();

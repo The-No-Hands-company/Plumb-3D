@@ -30,6 +30,7 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
     );
 
     let ctx = state.egui_ctx.clone();
+    let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
     egui::Window::new("Tools")
         .id(egui::Id::new("left_viewport_tool_strip_window"))
         .default_pos(egui::pos2(tool_x, tool_y))
@@ -37,13 +38,7 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
         .resizable(false)
         .collapsible(true)
         .title_bar(true)
-        .frame(
-            egui::Frame::popup(ctx.style().as_ref())
-                .fill(egui::Color32::from_rgba_premultiplied(22, 24, 29, 235))
-                .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_white_alpha(30)))
-                .rounding(egui::Rounding::same(8.0))
-                .inner_margin(egui::Margin::symmetric(5.0, 6.0)),
-        )
+        .frame(tokens.floating_frame(&ctx, egui::Margin::symmetric(5.0, 6.0)))
         .show(&ctx, |ui| {
             ui.vertical_centered(|ui| {
                 let btn_w = ui.available_width();
@@ -56,7 +51,7 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
                             egui::Button::new(
                                 egui::RichText::new("Done (Tab)")
                                     .strong()
-                                    .color(egui::Color32::from_rgb(226, 179, 87)),
+                                    .color(tokens.accent),
                             ),
                         )
                         .on_hover_text("Return to Object Mode (Tab) to move, rotate, or scale whole objects.")

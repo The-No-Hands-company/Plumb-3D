@@ -18,15 +18,12 @@ pub fn draw_context_menu(state: &mut AppState, actions: &mut UiActions) {
     let mut close_menu = false;
 
     let egui_ctx = state.egui_ctx.clone();
+    let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
     egui::Area::new(egui::Id::new("viewport_rmb_context_menu"))
         .fixed_pos(egui::pos2(pos.0, pos.1))
         .order(egui::Order::Foreground)
         .show(&egui_ctx, |ui| {
-            let frame = egui::Frame::popup(ui.style())
-                .fill(egui::Color32::from_rgba_premultiplied(22, 25, 32, 245))
-                .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(60, 68, 85)))
-                .rounding(egui::Rounding::same(8.0))
-                .inner_margin(egui::Margin::symmetric(10.0, 8.0));
+            let frame = tokens.floating_frame(&egui_ctx, egui::Margin::symmetric(10.0, 8.0));
 
             let response = frame.show(ui, |ui| {
                 ui.set_min_width(220.0);

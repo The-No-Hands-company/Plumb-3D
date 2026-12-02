@@ -71,22 +71,14 @@ pub fn draw_command_palette(state: &mut AppState, actions: &mut UiActions) {
         close = true;
     }
 
+    let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
     egui::Window::new("Plumb Command Palette")
         .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 80.0))
         .fixed_size(egui::vec2(580.0, 420.0))
         .collapsible(false)
         .resizable(false)
         .title_bar(false)
-        .frame(
-            egui::Frame::window(&ctx.style())
-                .fill(egui::Color32::from_rgb(20, 23, 29))
-                .stroke(egui::Stroke::new(
-                    1.5_f32,
-                    egui::Color32::from_rgb(226, 179, 87),
-                ))
-                .rounding(egui::Rounding::same(8.0))
-                .inner_margin(egui::Margin::same(12.0)),
-        )
+        .frame(tokens.accent_frame(&ctx, egui::Margin::same(12.0), 1.5_f32))
         .show(&ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("Find:").strong().size(14.0));

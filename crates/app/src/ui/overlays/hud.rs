@@ -161,6 +161,7 @@ pub fn render(state: &mut AppState) {
         let hud_x = vp.min.x + left_offset;
         let hud_y = vp.min.y + 12.0;
 
+        let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
         egui::Window::new("Scene Statistics")
             .id(egui::Id::new("viewport_hud_overlay_window"))
             .pivot(egui::Align2::LEFT_TOP)
@@ -168,23 +169,14 @@ pub fn render(state: &mut AppState) {
             .collapsible(true)
             .resizable(false)
             .title_bar(true)
-            .frame(
-                egui::Frame::popup(state.egui_ctx.style().as_ref())
-                    .fill(egui::Color32::from_rgba_premultiplied(22, 24, 29, 230))
-                    .stroke(egui::Stroke::new(
-                        1.0_f32,
-                        egui::Color32::from_white_alpha(30),
-                    ))
-                    .rounding(egui::Rounding::same(8.0))
-                    .inner_margin(egui::Margin::symmetric(10.0, 7.0)),
-            )
+            .frame(tokens.floating_frame(&state.egui_ctx, egui::Margin::symmetric(10.0, 7.0)))
             .show(&state.egui_ctx, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new("Mode:").small().weak());
                     ui.label(
                         egui::RichText::new(format!("{:?}", state.interaction_mode))
                             .small()
-                            .color(egui::Color32::LIGHT_GRAY),
+                            .color(tokens.text_primary),
                     );
                 });
                 ui.separator();

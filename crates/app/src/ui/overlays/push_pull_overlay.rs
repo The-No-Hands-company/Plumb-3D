@@ -70,14 +70,15 @@ pub fn render(state: &mut AppState) {
     };
 
     let ctx = state.egui_ctx.clone();
+    let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
     egui::Area::new(egui::Id::new("push_pull_hud_area"))
         .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 50.0))
         .order(egui::Order::Foreground)
         .show(&ctx, |ui| {
             egui::Frame::window(ui.style())
-                .fill(egui::Color32::from_rgba_premultiplied(22, 26, 32, 240))
+                .fill(tokens.bg_window)
                 .stroke(egui::Stroke::new(1.5_f32, banner_col))
-                .rounding(egui::Rounding::same(8.0))
+                .rounding(egui::Rounding::same(tokens.rounding.max(6.0)))
                 .inner_margin(egui::Margin::symmetric(14.0, 8.0))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {

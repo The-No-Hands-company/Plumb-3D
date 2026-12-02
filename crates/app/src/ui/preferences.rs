@@ -183,18 +183,13 @@ pub fn draw_preferences_dialog(state: &mut AppState) {
     let ctx = state.egui_ctx.clone();
     let mut close = false;
 
+    let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
     egui::Window::new("Plumb 3D -- Preferences & Customization")
         .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
         .fixed_size(egui::vec2(640.0, 500.0))
         .collapsible(false)
         .resizable(false)
-        .frame(
-            egui::Frame::window(&ctx.style())
-                .fill(egui::Color32::from_rgb(20, 22, 28))
-                .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(50, 58, 72)))
-                .rounding(egui::Rounding::same(8.0))
-                .inner_margin(egui::Margin::same(14.0)),
-        )
+        .frame(tokens.floating_frame(&ctx, egui::Margin::same(14.0)))
         .show(&ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.selectable_value(&mut state.preferences.active_tab, 0, "Interface & Density");

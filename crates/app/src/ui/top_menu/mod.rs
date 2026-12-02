@@ -68,16 +68,9 @@ pub fn draw_top_menu(state: &mut AppState, actions: &mut UiActions) {
     });
 
     // 2. Viewport Ribbon / Mode Header Bar (Plasticity / Blender 4.x Style)
+    let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
     egui::TopBottomPanel::top("viewport_ribbon_header")
-        .frame(
-            egui::Frame::none()
-                .fill(egui::Color32::from_rgb(26, 28, 33))
-                .stroke(egui::Stroke::new(
-                    1.0_f32,
-                    egui::Color32::from_rgb(38, 41, 48),
-                ))
-                .inner_margin(egui::Margin::symmetric(10.0, 4.0)),
-        )
+        .frame(tokens.header_frame())
         .show(&ctx, |ui| {
             draw_quick_controls(state, ui);
         });
