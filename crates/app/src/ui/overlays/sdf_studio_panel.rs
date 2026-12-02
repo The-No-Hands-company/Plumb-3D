@@ -80,6 +80,7 @@ pub struct SdfStudioState {
     pub target_node: Option<NodeId>,
     pub selected_id: Option<u64>,
     pub dragging_id: Option<u64>,
+    pub resizing: bool,
 }
 
 impl Default for SdfStudioState {
@@ -92,6 +93,7 @@ impl Default for SdfStudioState {
             target_node: None,
             selected_id: None,
             dragging_id: None,
+            resizing: false,
         }
     }
 }
@@ -465,16 +467,49 @@ fn draw_sdf_viewport_overlays(state: &AppState, ctx: &egui::Context) {
                 },
             );
         }
+        if is_sel {
+            if let Some(rp) = proj[6] {
+                painter.rect_filled(
+                    egui::Rect::from_center_size(rp, egui::vec2(8.0, 8.0)),
+                    1.5,
+                    egui::Color32::from_rgb(80, 235, 255),
+                );
+            }
+        }
     }
 }
 
-/// Selects and begins dragging an SDF blob if the user clicks its 3D viewport center handle.
+fn sdf_item_half_extents(item: &SdfStudioItem) -> Vec3 {
+    match item.shape {
+        SdfStudioShape::Box => item.extents,
+        SdfStudioShape::Torus => vec3(item.radius + 0.35, 0.35, item.radius + 0.35),
+        _ => Vec3::splat(item.radius),
+    }
+}
+
+/// Selects and begins dragging or resizing an SDF blob from the 3D viewport.
 pub fn handle_sdf_viewport_click(state: &mut AppState, mx: f64, my: f64) -> bool {
     if !state.sdf_studio.is_open || state.sdf_studio.items.is_empty() {
         return false;
     }
     let rect = state.egui_ctx.available_rect();
     let click = egui::pos2(mx as f32, my as f32);
+
+    if let Some(sel_id) = state.sdf_studio.selected_id {
+        if let Some(item) = state.sdf_studio.items.iter().find(|i| i.id == sel_id && i.enabled) {
+            let corner = item.center + sdf_item_half_extents(item);
+            if let Some(sp) = state.camera.world_to_screen(corner, rect.width(), rect.height()) {
+                if egui::pos2(sp.x, sp.y).distance(click) < 14.0 {
+                    state.sdf_studio.dragging_id = Some(sel_id);
+                    state.sdf_studio.resizing = true;
+                    state.set_status_message(format!("Resizing SDF Blob #{} (release to remesh)", sel_id));
+                    state.window.request_redraw();
+                    return true;
+                }
+            }
+        }
+    }
+
     let mut best: Option<(u64, f32)> = None;
     for item in state.sdf_studio.items.iter().filter(|i| i.enabled) {
         if let Some(sp) = state
@@ -490,6 +525,7 @@ pub fn handle_sdf_viewport_click(state: &mut AppState, mx: f64, my: f64) -> bool
     if let Some((id, _)) = best {
         state.sdf_studio.selected_id = Some(id);
         state.sdf_studio.dragging_id = Some(id);
+        state.sdf_studio.resizing = false;
         state.set_status_message(format!("Dragging SDF Blob #{} (release to remesh)", id));
         state.window.request_redraw();
         return true;
@@ -497,27 +533,39 @@ pub fn handle_sdf_viewport_click(state: &mut AppState, mx: f64, my: f64) -> bool
     false
 }
 
-/// Moves the actively dragged SDF blob in the camera plane during a 3D viewport drag.
+/// Moves or resizes the actively dragged SDF blob in the 3D viewport.
 pub fn handle_sdf_viewport_drag(state: &mut AppState, dx: f32, dy: f32) -> bool {
     let Some(drag_id) = state.sdf_studio.dragging_id else {
         return false;
     };
-    let scale = (state.camera.distance * 0.002).max(0.001);
-    let delta = state.camera.right() * (dx * scale) + state.camera.up() * (-dy * scale);
-    if let Some(item) = state.sdf_studio.items.iter_mut().find(|i| i.id == drag_id) {
-        item.center += delta;
-        state.window.request_redraw();
-        return true;
+    if state.sdf_studio.resizing {
+        let factor = (1.0 + (dx - dy) * 0.005).clamp(0.5, 1.5);
+        if let Some(item) = state.sdf_studio.items.iter_mut().find(|i| i.id == drag_id) {
+            item.radius = (item.radius * factor).max(0.05);
+            item.extents = (item.extents * factor).max(Vec3::splat(0.05));
+            state.window.request_redraw();
+            return true;
+        }
+    } else {
+        let scale = (state.camera.distance * 0.002).max(0.001);
+        let delta = state.camera.right() * (dx * scale) + state.camera.up() * (-dy * scale);
+        if let Some(item) = state.sdf_studio.items.iter_mut().find(|i| i.id == drag_id) {
+            item.center += delta;
+            state.window.request_redraw();
+            return true;
+        }
     }
     state.sdf_studio.dragging_id = None;
+    state.sdf_studio.resizing = false;
     false
 }
 
-/// Finalizes a 3D viewport SDF blob drag and updates the Dual-Contouring mesh.
+/// Finalizes a 3D viewport SDF blob drag/resize and updates the Dual-Contouring mesh.
 pub fn handle_sdf_viewport_release(state: &mut AppState) -> bool {
     let Some(drag_id) = state.sdf_studio.dragging_id.take() else {
         return false;
     };
+    state.sdf_studio.resizing = false;
     let mesh = state.sdf_studio.evaluate_mesh();
     let target_id = ensure_sdf_target(state);
     let cmd = Box::new(ReplaceNodeMeshCommand {

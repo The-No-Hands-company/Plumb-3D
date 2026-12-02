@@ -304,16 +304,49 @@ fn draw_csg_viewport_wireframes(state: &mut AppState, ctx: &egui::Context) {
         if let Some(cp) = state.camera.world_to_screen(c, rect.width(), rect.height()) {
             painter.circle_filled(egui::pos2(cp.x, cp.y), if is_sel { 4.5 } else { 3.0 }, base_col);
         }
+        if is_sel {
+            if let Some(rp) = proj[6] {
+                painter.rect_filled(
+                    egui::Rect::from_center_size(rp, egui::vec2(8.0, 8.0)),
+                    1.5,
+                    egui::Color32::from_rgb(80, 235, 255),
+                );
+            }
+        }
     }
 }
 
-/// Selects a CSG brush if the user clicks near its center handle in the 3D viewport.
+fn brush_half_extents(brush: &geo_kernel::CsgBrush) -> core_math::Vec3 {
+    match brush.shape {
+        CsgBrushShape::Box { half_extents } | CsgBrushShape::Wedge { half_extents } => half_extents,
+        CsgBrushShape::Cylinder { radius, height, .. } => vec3(radius, height * 0.5, radius),
+        CsgBrushShape::Sphere { radius } => core_math::Vec3::splat(radius),
+    }
+}
+
+/// Selects a CSG brush or its resize handle if clicked in the 3D viewport.
 pub fn handle_csg_viewport_click(state: &mut AppState, mx: f64, my: f64) -> bool {
     if !state.show_csg_panel || state.csg_tree.brushes.is_empty() {
         return false;
     }
     let rect = state.egui_ctx.available_rect();
     let click = egui::pos2(mx as f32, my as f32);
+
+    if let Some(sel_id) = state.csg_selected_brush {
+        if let Some(brush) = state.csg_tree.brushes.iter().find(|b| b.id == sel_id && b.enabled) {
+            let corner = brush.center + brush_half_extents(brush);
+            if let Some(sp) = state.camera.world_to_screen(corner, rect.width(), rect.height()) {
+                if egui::pos2(sp.x, sp.y).distance(click) < 14.0 {
+                    state.csg_dragging_brush = Some(sel_id);
+                    state.csg_resizing_brush = true;
+                    state.set_status_message(format!("Resizing CSG Brush #{} (release to update)", sel_id));
+                    state.window.request_redraw();
+                    return true;
+                }
+            }
+        }
+    }
+
     let mut best: Option<(u64, f32)> = None;
     for brush in state.csg_tree.brushes.iter().filter(|b| b.enabled) {
         if let Some(sp) = state
@@ -329,6 +362,7 @@ pub fn handle_csg_viewport_click(state: &mut AppState, mx: f64, my: f64) -> bool
     if let Some((id, _)) = best {
         state.csg_selected_brush = Some(id);
         state.csg_dragging_brush = Some(id);
+        state.csg_resizing_brush = false;
         state.set_status_message(format!("Dragging CSG Brush #{} (release to update solid)", id));
         state.window.request_redraw();
         return true;
@@ -336,27 +370,49 @@ pub fn handle_csg_viewport_click(state: &mut AppState, mx: f64, my: f64) -> bool
     false
 }
 
-/// Moves the actively dragged CSG brush in the camera plane during a viewport drag.
+/// Moves or resizes the actively dragged CSG brush in the 3D viewport.
 pub fn handle_csg_viewport_drag(state: &mut AppState, dx: f32, dy: f32) -> bool {
     let Some(drag_id) = state.csg_dragging_brush else {
         return false;
     };
-    let scale = (state.camera.distance * 0.002).max(0.001);
-    let delta = state.camera.right() * (dx * scale) + state.camera.up() * (-dy * scale);
-    if let Some(brush) = state.csg_tree.brushes.iter_mut().find(|b| b.id == drag_id) {
-        brush.center += delta;
-        state.window.request_redraw();
-        return true;
+    if state.csg_resizing_brush {
+        let factor = (1.0 + (dx - dy) * 0.005).clamp(0.5, 1.5);
+        if let Some(brush) = state.csg_tree.brushes.iter_mut().find(|b| b.id == drag_id) {
+            match &mut brush.shape {
+                CsgBrushShape::Box { half_extents } | CsgBrushShape::Wedge { half_extents } => {
+                    *half_extents = (*half_extents * factor).max(core_math::Vec3::splat(0.05));
+                }
+                CsgBrushShape::Cylinder { radius, height, .. } => {
+                    *radius = (*radius * factor).max(0.05);
+                    *height = (*height * factor).max(0.05);
+                }
+                CsgBrushShape::Sphere { radius } => {
+                    *radius = (*radius * factor).max(0.05);
+                }
+            }
+            state.window.request_redraw();
+            return true;
+        }
+    } else {
+        let scale = (state.camera.distance * 0.002).max(0.001);
+        let delta = state.camera.right() * (dx * scale) + state.camera.up() * (-dy * scale);
+        if let Some(brush) = state.csg_tree.brushes.iter_mut().find(|b| b.id == drag_id) {
+            brush.center += delta;
+            state.window.request_redraw();
+            return true;
+        }
     }
     state.csg_dragging_brush = None;
+    state.csg_resizing_brush = false;
     false
 }
 
-/// Finalizes a 3D viewport CSG brush drag and re-evaluates the live CSG solid.
+/// Finalizes a 3D viewport CSG brush drag/resize and re-evaluates the live CSG solid.
 pub fn handle_csg_viewport_release(state: &mut AppState) -> bool {
     let Some(drag_id) = state.csg_dragging_brush.take() else {
         return false;
     };
+    state.csg_resizing_brush = false;
     let target_id = ensure_csg_target_node(state);
     let cmd = Box::new(EvaluateCsgTreeCommand::from_tree(target_id, &state.csg_tree));
     if state.history.execute(cmd, &mut state.scene).is_ok() {
