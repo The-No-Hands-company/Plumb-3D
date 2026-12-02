@@ -91,6 +91,19 @@ pub fn render(state: &mut AppState) {
                     );
                     needs_eval = true;
                 }
+                if ui.button("+ Cyl").clicked() {
+                    state.csg_tree.add_brush(
+                        format!("Cyl_{}", state.csg_tree.next_id),
+                        CsgOp::Union,
+                        CsgBrushShape::Cylinder {
+                            radius: 0.7,
+                            height: 2.0,
+                            segments: 14,
+                        },
+                        vec3(0.0, 1.0, 0.0),
+                    );
+                    needs_eval = true;
+                }
             });
 
             ui.separator();

@@ -1,6 +1,32 @@
 use crate::state::AppState;
 use crate::types::*;
 
+/// Returns the compact single-line status bar hint for standalone Modeler.
+pub fn modeler_status_hint(state: &AppState) -> &'static str {
+    if state.show_csg_panel {
+        "CSG: Drag Brush Handles in 3D | Click Handle to Select | Ctrl+Z: Undo"
+    } else if state.sdf_studio.is_open {
+        "SDF: Drag Blob Handles in 3D | Click Handle to Select | Ctrl+Z: Undo"
+    } else if state.voxel_studio.is_open {
+        "VOXELS: LMB: Place/Paint | Shift+LMB: Erase | Sym X / 3x3 in Panel | Ctrl+Z: Undo"
+    } else {
+        match state.interaction_mode {
+            InteractionMode::Edit => {
+                "1/2/3: Vert/Edge/Face | E: Extrude | I: Inset | Ctrl+B: Bevel | Ctrl+R: Loop Cut | Shift+E: Push-Pull | Tab: Done"
+            }
+            InteractionMode::CurveEdit => {
+                "CURVE: P: Pen Tool | Click: Select Knot | Tube->Mesh / Lathe 360 / Skin Cage | Tab: Done"
+            }
+            InteractionMode::Sketch => {
+                "SKETCH: Click Workplane to Draw | Depth + Extrude (Left Strip) | Tab: Done"
+            }
+            _ => {
+                "MMB: Orbit | Shift+MMB: Pan | W: Move | E: Rotate | R: Scale | Tab: Edit Shape | F3: Search"
+            }
+        }
+    }
+}
+
 /// Draws the dynamic, context-sensitive Viewport Action Hints badge (HUD overlay).
 pub fn draw_viewport_hints(state: &mut AppState) {
     let any_modal = state.inset_modal_active
