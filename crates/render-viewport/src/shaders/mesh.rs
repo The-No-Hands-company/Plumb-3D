@@ -94,6 +94,82 @@ fn fresnel_schlick(cos_theta: f32, f0: vec3<f32>) -> vec3<f32> {
     return f0 + (vec3<f32>(1.0) - f0) * pow(clamp(1.0 - cos_theta, 0.0, 1.0), 5.0);
 }
 
+fn fresnel_schlick_roughness(cos_theta: f32, f0: vec3<f32>, roughness: f32) -> vec3<f32> {
+    return f0 + (max(vec3<f32>(1.0 - roughness), f0) - f0) * pow(clamp(1.0 - cos_theta, 0.0, 1.0), 5.0);
+}
+
+fn sample_studio_env(dir: vec3<f32>, roughness: f32) -> vec3<f32> {
+    let y = clamp(dir.y, -1.0, 1.0);
+    let floor_col = vec3<f32>(0.10, 0.11, 0.13);
+    let horizon_col = vec3<f32>(0.26, 0.29, 0.35);
+    let zenith_col = vec3<f32>(0.46, 0.54, 0.66);
+
+    let sky = mix(horizon_col, zenith_col, pow(max(y, 0.0), 0.65));
+    var env = select(mix(horizon_col, floor_col, pow(max(-y, 0.0), 0.55)), sky, y >= 0.0);
+
+    // Dual studio softboxes (sharp at low roughness, broad diffuse lobe at high roughness)
+    let box_pow = mix(28.0, 2.0, roughness * roughness);
+    let box_gain = mix(1.45, 0.35, roughness);
+    let box1_dir = normalize(vec3<f32>(0.55, 0.72, 0.42));
+    let box2_dir = normalize(vec3<f32>(-0.68, 0.45, -0.58));
+    let box1 = pow(max(dot(dir, box1_dir), 0.0), box_pow) * vec3<f32>(1.0, 0.96, 0.90) * box_gain;
+    let box2 = pow(max(dot(dir, box2_dir), 0.0), box_pow * 0.75) * vec3<f32>(0.60, 0.76, 1.0) * (box_gain * 0.72);
+    env += box1 + box2;
+    return env;
+}
+
+fn env_brdf_approx(f0: vec3<f32>, roughness: f32, n_dot_v: f32) -> vec3<f32> {
+    let c0 = vec4<f32>(-1.0, -0.0275, -0.572, 0.022);
+    let c1 = vec4<f32>(1.0, 0.0425, 1.04, -0.04);
+    let r = roughness * c0 + c1;
+    let a004 = min(r.x * r.x, exp2(-9.28 * n_dot_v)) * r.x + r.y;
+    let ab = vec2<f32>(-1.04, 1.04) * a004 + r.zw;
+    return f0 * ab.x + vec3<f32>(ab.y);
+}
+
+fn eval_pbr_ibl(
+    normal: vec3<f32>,
+    v: vec3<f32>,
+    n_dot_v: f32,
+    albedo: vec3<f32>,
+    metallic: f32,
+    roughness: f32,
+    f0: vec3<f32>,
+) -> vec3<f32> {
+    let f_ibl = fresnel_schlick_roughness(n_dot_v, f0, roughness);
+    let k_d = (vec3<f32>(1.0) - f_ibl) * (1.0 - metallic);
+    let irradiance = sample_studio_env(normal, 1.0);
+    let diffuse = irradiance * albedo * 0.52;
+    let refl = reflect(-v, normal);
+    let prefiltered = sample_studio_env(refl, roughness);
+    let spec_brdf = env_brdf_approx(f0, roughness, n_dot_v);
+    return k_d * diffuse + prefiltered * spec_brdf;
+}
+
+fn eval_pbr_direct(
+    normal: vec3<f32>,
+    v: vec3<f32>,
+    n_dot_v: f32,
+    l_dir: vec3<f32>,
+    radiance: vec3<f32>,
+    albedo: vec3<f32>,
+    metallic: f32,
+    roughness: f32,
+    f0: vec3<f32>,
+) -> vec3<f32> {
+    let n_dot_l = max(dot(normal, l_dir), 0.0);
+    if (n_dot_l <= 0.0 || length(radiance) <= 1e-4) {
+        return vec3<f32>(0.0);
+    }
+    let h = normalize(v + l_dir);
+    let ndf = distribution_ggx(normal, h, roughness);
+    let g = geometry_smith(normal, v, l_dir, roughness);
+    let f = fresnel_schlick(max(dot(h, v), 0.0), f0);
+    let k_d = (vec3<f32>(1.0) - f) * (1.0 - metallic);
+    let spec = (ndf * g * f) / (4.0 * n_dot_v * n_dot_l + 1e-4);
+    return (k_d * albedo / 3.14159265 + spec) * radiance * n_dot_l;
+}
+
 fn calculate_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light_dir: vec3<f32>) -> f32 {
     let light_space_pos = camera.light_view_proj * vec4<f32>(world_pos, 1.0);
     let proj_coords = light_space_pos.xyz / light_space_pos.w;
@@ -273,73 +349,27 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
                 }
 
                 let radiance = l_col * (l_intensity * attenuation * shadow_factor);
-                let h = normalize(v + l_dir);
-                let n_dot_l = max(dot(normal, l_dir), 0.0);
-
-                if (n_dot_l > 0.0 && length(radiance) > 1e-4) {
-                    let ndf = distribution_ggx(normal, h, roughness);
-                    let g = geometry_smith(normal, v, l_dir, roughness);
-                    let f = fresnel_schlick(max(dot(h, v), 0.0), f0);
-
-                    let k_s = f;
-                    let k_d = (vec3<f32>(1.0) - k_s) * (1.0 - metallic);
-
-                    let num = ndf * g * f;
-                    let denom = 4.0 * n_dot_v * n_dot_l + 1e-4;
-                    let spec = num / denom;
-
-                    lo += (k_d * albedo / 3.14159265 + spec) * radiance * n_dot_l;
-                }
+                lo += eval_pbr_direct(normal, v, n_dot_v, l_dir, radiance, albedo, metallic, roughness, f0);
             }
         } else if (lighting_mode == 1u) {
             // 1-Light Camera Headlight (Maya / Wings 3D modeling style)
             let l1 = normalize(view_dir * 0.85 + cam_right * 0.25 + cam_up * 0.45);
             let shadow1 = calculate_shadow(in.world_pos, normal, l1);
             let l1_col = vec3<f32>(1.0, 0.99, 0.96) * (2.2 * shadow1);
-            let h1 = normalize(v + l1);
-            let n_dot_l1 = max(dot(normal, l1), 0.0);
-            if (n_dot_l1 > 0.0) {
-                let ndf1 = distribution_ggx(normal, h1, roughness);
-                let g1 = geometry_smith(normal, v, l1, roughness);
-                let f1 = fresnel_schlick(max(dot(h1, v), 0.0), f0);
-                let k_s1 = f1;
-                let k_d1 = (vec3<f32>(1.0) - k_s1) * (1.0 - metallic);
-                let spec1 = (ndf1 * g1 * f1) / (4.0 * n_dot_v * n_dot_l1 + 1e-4);
-                lo += (k_d1 * albedo / 3.14159265 + spec1) * l1_col * n_dot_l1;
-            }
+            lo += eval_pbr_direct(normal, v, n_dot_v, l1, l1_col, albedo, metallic, roughness, f0);
         } else {
             // Default 2-Light Camera-Locked Key/Fill Rig (3ds Max / modeling readability)
             let l1 = normalize(view_dir * 0.65 + cam_right * 0.55 + cam_up * 0.52);
             let shadow1 = calculate_shadow(in.world_pos, normal, l1);
             let l1_col = vec3<f32>(1.0, 0.98, 0.95) * (2.3 * shadow1);
-            let h1 = normalize(v + l1);
-            let n_dot_l1 = max(dot(normal, l1), 0.0);
-            if (n_dot_l1 > 0.0) {
-                let ndf1 = distribution_ggx(normal, h1, roughness);
-                let g1 = geometry_smith(normal, v, l1, roughness);
-                let f1 = fresnel_schlick(max(dot(h1, v), 0.0), f0);
-                let k_s1 = f1;
-                let k_d1 = (vec3<f32>(1.0) - k_s1) * (1.0 - metallic);
-                let spec1 = (ndf1 * g1 * f1) / (4.0 * n_dot_v * n_dot_l1 + 1e-4);
-                lo += (k_d1 * albedo / 3.14159265 + spec1) * l1_col * n_dot_l1;
-            }
+            lo += eval_pbr_direct(normal, v, n_dot_v, l1, l1_col, albedo, metallic, roughness, f0);
 
             let l2 = normalize(-view_dir * 0.25 - cam_right * 0.72 - cam_up * 0.42);
             let l2_col = vec3<f32>(0.55, 0.70, 0.92) * 1.15;
-            let h2 = normalize(v + l2);
-            let n_dot_l2 = max(dot(normal, l2), 0.0);
-            if (n_dot_l2 > 0.0) {
-                let ndf2 = distribution_ggx(normal, h2, roughness);
-                let g2 = geometry_smith(normal, v, l2, roughness);
-                let f2 = fresnel_schlick(max(dot(h2, v), 0.0), f0);
-                let k_s2 = f2;
-                let k_d2 = (vec3<f32>(1.0) - k_s2) * (1.0 - metallic);
-                let spec2 = (ndf2 * g2 * f2) / (4.0 * n_dot_v * n_dot_l2 + 1e-4);
-                lo += (k_d2 * albedo / 3.14159265 + spec2) * l2_col * n_dot_l2;
-            }
+            lo += eval_pbr_direct(normal, v, n_dot_v, l2, l2_col, albedo, metallic, roughness, f0);
         }
 
-        let ambient = vec3<f32>(0.04) * albedo;
+        let ambient = eval_pbr_ibl(normal, v, n_dot_v, albedo, metallic, roughness, f0);
         let final_pbr = ambient + lo + albedo * emissive;
         return vec4<f32>(apply_tonemapping(final_pbr, normal, exposure, tonemap_mode, cavity), in.color.a);
     }
@@ -526,19 +556,38 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let rim_diff = max(dot(normal, rim_dir), 0.0);
     let rim_light = vec3<f32>(0.5, 0.56, 0.68) * (rim_diff * 0.22);
 
-    // Hemispherical Ambient ground/sky bounce
-    let hemi_blend = normal.y * 0.5 + 0.5;
-    let ambient = mix(vec3<f32>(0.15, 0.16, 0.18), vec3<f32>(0.28, 0.30, 0.34), hemi_blend);
+    // Hemispherical Studio IBL Ambient + subtle roughness-aware environment reflection
+    let studio_rough = clamp(object.material.y, 0.12, 0.85);
+    let studio_metal = clamp(object.material.x, 0.0, 1.0);
+    let studio_irrad = sample_studio_env(normal, 1.0) * 0.45;
+    let studio_refl = sample_studio_env(reflect(-view_dir, normal), studio_rough);
+    let n_dot_v_s = max(dot(normal, view_dir), 1e-4);
+    let f_studio = fresnel_schlick_roughness(n_dot_v_s, mix(vec3<f32>(0.04), albedo, studio_metal), studio_rough);
 
-    // Blinn-Phong Specular
+    // GGX Specular highlight on key light for crisp bevel/chamfer readability
     let half_dir = normalize(key_dir + view_dir);
-    let spec = pow(max(dot(normal, half_dir), 0.0), 32.0) * (0.25 * shadow_key);
+    let ndf_s = distribution_ggx(normal, half_dir, studio_rough);
+    let spec_s = ndf_s * (0.14 * shadow_key) * max(dot(normal, key_dir), 0.0);
 
     // Subtle Fresnel edge rim
-    let fresnel = pow(1.0 - max(dot(normal, view_dir), 0.0), 4.0) * 0.15;
+    let fresnel = pow(1.0 - n_dot_v_s, 4.0) * 0.14;
 
-    let lighting = ambient + key_light + fill_light + rim_light + vec3<f32>(fresnel);
-    let final_color = albedo * lighting + vec3<f32>(spec);
+    let lighting = studio_irrad + key_light + fill_light + rim_light + vec3<f32>(fresnel);
+    let final_color = albedo * (1.0 - studio_metal * 0.65) * lighting + studio_refl * f_studio * 0.65 + vec3<f32>(spec_s);
     return vec4<f32>(apply_tonemapping(final_color, normal, exposure, tonemap_mode, cavity), in.color.a);
 }
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_mesh_shader_has_studio_ibl_and_pbr_helpers() {
+        assert!(MESH_SHADER.contains("fn sample_studio_env("));
+        assert!(MESH_SHADER.contains("fn eval_pbr_ibl("));
+        assert!(MESH_SHADER.contains("fn eval_pbr_direct("));
+        assert!(MESH_SHADER.contains("fn vs_main("));
+        assert!(MESH_SHADER.contains("fn fs_main("));
+    }
+}
