@@ -4,10 +4,11 @@ use geo_kernel::{Primitives, ShellSettings};
 use graph_engine::NodeData;
 
 use crate::commands::{
-    BridgeEdgeLoopsCommand, DissolveEdgeCommand, DissolveFacesCommand, FlipNormalsCommand,
-    GridFillCommand, MarkSeamCommand, MergeVerticesCommand, PlanarSplitFaceCommand,
-    PlanarSplitShape, PokeFaceCommand, SeparateFacesCommand, ShellSolidCommand,
-    SmartUvProjectCommand, TriangulateCommand, UnwrapSeamsCommand,
+    BridgeEdgeLoopsCommand, CleanDegenerateCommand, DissolveEdgeCommand, DissolveFacesCommand,
+    FlipNormalsCommand, GridFillCommand, MarkSeamCommand, MergeVerticesCommand,
+    PlanarSplitFaceCommand, PlanarSplitShape, PokeFaceCommand, RecalculateNormalsCommand,
+    SeparateFacesCommand, ShellSolidCommand, SlideEdgesCommand, SmartUvProjectCommand,
+    TriangulateCommand, UnwrapSeamsCommand,
 };
 use crate::state::AppState;
 use crate::types::{InteractionMode, SubElementLevel};
@@ -143,10 +144,12 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
     ui.horizontal(|ui| {
         ui.toggle_value(&mut state.proportional_editing, "Soft (O)")
             .on_hover_text("Proportional Editing (O)\nMove nearby vertices with smooth falloff.");
-        if state.proportional_editing {
-            ui.add(egui::DragValue::new(&mut state.proportional_radius).speed(0.05).range(0.1..=10.0).prefix("R "));
-        }
+        ui.toggle_value(&mut state.x_mirror_editing, "Sym X")
+            .on_hover_text("Live X-Mirror Symmetry Editing\nDragging vertices, edges, or faces mirrors across X = 0.");
     });
+    if state.proportional_editing {
+        ui.add(egui::DragValue::new(&mut state.proportional_radius).speed(0.05).range(0.1..=10.0).prefix("Soft R "));
+    }
 
     ui.separator();
     ui.label(
@@ -262,6 +265,39 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
     if ui.add_sized([btn_w, 20.0], egui::Button::new("Triangulate")).on_hover_text("Convert selected (or all) faces into triangles (Ctrl+Z to Undo)").clicked() {
         run_triangulate(state);
     }
+    ui.horizontal(|ui| {
+        if ui.small_button("Slide").on_hover_text("Slide selected edges/vertices along adjacent edges (G, G)").clicked() {
+            if let Some(sel_id) = state.selected_node {
+                let edges: Vec<_> = state.selected_edges.iter().copied().collect();
+                let vertices: Vec<_> = state.selected_vertices.iter().copied().collect();
+                if !edges.is_empty() || !vertices.is_empty() {
+                    let cmd = Box::new(SlideEdgesCommand { node_id: sel_id, edges, vertices, factor: 0.25, old_mesh: None });
+                    if state.history.execute(cmd, &mut state.scene).is_ok() {
+                        state.sync_gpu_meshes();
+                        state.set_status_message("Slid selected elements! (Ctrl+Z to Undo)");
+                    }
+                }
+            }
+        }
+        if ui.small_button("Clean").on_hover_text("Remove degenerate zero-area faces and tiny edges").clicked() {
+            if let Some(sel_id) = state.selected_node {
+                let cmd = Box::new(CleanDegenerateCommand { node_id: sel_id, min_area: 1e-5, min_edge_len: 1e-4, old_mesh: None });
+                if state.history.execute(cmd, &mut state.scene).is_ok() {
+                    state.sync_gpu_meshes();
+                    state.set_status_message("Cleaned degenerate geometry! (Ctrl+Z to Undo)");
+                }
+            }
+        }
+        if ui.small_button("Recalc").on_hover_text("Recalculate normals consistently outside (Shift+N)").clicked() {
+            if let Some(sel_id) = state.selected_node {
+                let cmd = Box::new(RecalculateNormalsCommand { node_id: sel_id, inside: false, old_mesh: None });
+                if state.history.execute(cmd, &mut state.scene).is_ok() {
+                    state.sync_gpu_meshes();
+                    state.set_status_message("Recalculated normals outside! (Ctrl+Z to Undo)");
+                }
+            }
+        }
+    });
     if icon_strip_button(ui, btn_w, IconType::Inset, "Rect Split", false, "SketchUp Planar Rect Split\nSplit selected face with an inner rectangle ready for Push-Pull.").clicked() {
         run_planar_split(state, PlanarSplitShape::Rectangle);
     }
@@ -391,23 +427,15 @@ fn toggle_bevel(state: &mut AppState) {
 }
 
 fn run_bridge_edges(state: &mut AppState) {
-    let Some(sel_id) = state.selected_node else {
-        return;
-    };
+    let Some(sel_id) = state.selected_node else { return; };
     let edges: Vec<_> = state.selected_edges.iter().copied().collect();
     if edges.len() < 2 {
         state.set_status_message("Select at least 2 edges/loops to Bridge.");
         return;
     }
     let cmd = Box::new(BridgeEdgeLoopsCommand {
-        node_id: sel_id,
-        selected_edges: edges,
-        loop_a: None,
-        loop_b: None,
-        twist: 0,
-        cuts: 1,
-        created_faces: Vec::new(),
-        old_mesh: None,
+        node_id: sel_id, selected_edges: edges, loop_a: None, loop_b: None,
+        twist: 0, cuts: 1, created_faces: Vec::new(), old_mesh: None,
     });
     if state.history.execute(cmd, &mut state.scene).is_ok() {
         state.sync_gpu_meshes();
@@ -468,14 +496,8 @@ fn run_dissolve(state: &mut AppState) {
 }
 
 fn run_flip_normals(state: &mut AppState) {
-    let Some(sel_id) = state.selected_node else {
-        return;
-    };
-    let cmd = Box::new(FlipNormalsCommand {
-        node_id: sel_id,
-        faces: state.selected_faces.iter().copied().collect(),
-        old_mesh: None,
-    });
+    let Some(sel_id) = state.selected_node else { return; };
+    let cmd = Box::new(FlipNormalsCommand { node_id: sel_id, faces: state.selected_faces.iter().copied().collect(), old_mesh: None });
     if state.history.execute(cmd, &mut state.scene).is_ok() {
         state.sync_gpu_meshes();
         state.set_status_message("Flipped face normals!");
@@ -483,19 +505,12 @@ fn run_flip_normals(state: &mut AppState) {
 }
 
 fn run_separate_faces(state: &mut AppState) {
-    let Some(sel_id) = state.selected_node else {
-        return;
-    };
+    let Some(sel_id) = state.selected_node else { return; };
     if state.selected_faces.is_empty() {
         state.set_status_message("Select face(s) first to Separate.");
         return;
     }
-    let cmd = Box::new(SeparateFacesCommand {
-        source_id: sel_id,
-        faces_to_extract: state.selected_faces.iter().copied().collect(),
-        created_node_id: None,
-        old_source_mesh: None,
-    });
+    let cmd = Box::new(SeparateFacesCommand { source_id: sel_id, faces_to_extract: state.selected_faces.iter().copied().collect(), created_node_id: None, old_source_mesh: None });
     if state.history.execute(cmd, &mut state.scene).is_ok() {
         state.selected_faces.clear();
         state.sync_gpu_meshes();
