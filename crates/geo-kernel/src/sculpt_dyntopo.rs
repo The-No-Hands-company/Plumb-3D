@@ -67,6 +67,16 @@ impl Mesh {
         radius: f32,
         settings: &DyntopoSettings,
     ) -> Result<DyntopoStats, MeshError> {
+        self.apply_dyntopo_inner(center, radius, settings, true)
+    }
+
+    fn apply_dyntopo_inner(
+        &mut self,
+        center: Vec3,
+        radius: f32,
+        settings: &DyntopoSettings,
+        refresh_normals: bool,
+    ) -> Result<DyntopoStats, MeshError> {
         if !settings.enabled {
             return Ok(DyntopoStats::default());
         }
@@ -201,7 +211,9 @@ impl Mesh {
             }
         }
 
-        self.update_normals();
+        if refresh_normals {
+            self.update_normals_region(center, radius * 1.5);
+        }
         Ok(stats)
     }
 
@@ -214,7 +226,8 @@ impl Mesh {
         dyntopo: &DyntopoSettings,
         motion_delta: Option<Vec3>,
     ) -> Result<DyntopoStats, MeshError> {
-        let mut stats = self.apply_dyntopo(hit_point, sculpt_settings.radius, dyntopo)?;
+        let mut stats =
+            self.apply_dyntopo_inner(hit_point, sculpt_settings.radius, dyntopo, false)?;
         stats.vertices_sculpted =
             self.apply_sculpt_brush(hit_point, hit_normal, sculpt_settings, motion_delta);
         Ok(stats)

@@ -1,5 +1,4 @@
 use crate::mesh::{Mesh, VertexKey};
-use crate::spatial_hash::SpatialHash;
 use core_math::Vec3;
 
 /// Available sculpt brush types (Blender / Maya / ZBrush style)
@@ -247,19 +246,20 @@ impl Mesh {
         }
 
         let r = settings.radius.max(1e-4);
+        let r_sq = r * r;
         let sign = if settings.invert { -1.0 } else { 1.0 };
         let str_mag = settings.strength;
 
-        let sh = SpatialHash::build(self, r * 0.5);
-        let candidates = sh.query_radius(hit_point, r);
         let mut affected: Vec<(VertexKey, f32, f32)> = Vec::new();
-        for vk in candidates {
-            let Some(v) = self.vertices.get(vk) else { continue };
-            let dist = (v.position - hit_point).length();
-            if dist > r { continue; }
+        for (vk, v) in &self.vertices {
+            let dist_sq = (v.position - hit_point).length_squared();
+            if dist_sq > r_sq {
+                continue;
+            }
             if settings.automask_backface && v.normal.dot(hit_normal) < 0.15 {
                 continue;
             }
+            let dist = dist_sq.sqrt();
             let norm_dist = dist / r;
             let local_p = v.position - hit_point;
             let tangent_p = local_p - hit_normal * local_p.dot(hit_normal);

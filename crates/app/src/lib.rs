@@ -88,7 +88,7 @@ impl ApplicationHandler for App {
         if self.state.is_none() {
             let title = match self.profile {
                 AppProfile::Modeler => "Plumb Modeler v1.70.0 — Beginner & Hard-Surface Modeling",
-                AppProfile::Sculptor => "Plumb Sculptor v2.38.0 — Digital Clay & Dynamic Topology",
+                AppProfile::Sculptor => "Plumb Sculptor v2.39.0 — Digital Clay & Dynamic Topology",
                 AppProfile::CompleteSuite => "Plumb 3D — Architectural & CAD DCC Suite",
             };
             let window_attributes = Window::default_attributes()

@@ -126,11 +126,12 @@ impl AppState {
                             self.sculpt_settings.brush,
                             geo_kernel::SculptBrush::Grab | geo_kernel::SculptBrush::SnakeHook
                         );
+                        let max_sub_dabs = if self.dyntopo.enabled { 3 } else { 8 };
                         let step_spacing = (self.sculpt_settings.radius * 0.28).max(0.02);
                         let dab_points: Vec<Vec3> = match prev_dab {
                             Some(p0) if !is_drag_deform => {
                                 let d = (effective_world_pt - p0).length();
-                                let steps = ((d / step_spacing).ceil() as usize).clamp(1, 8);
+                                let steps = ((d / step_spacing).ceil() as usize).clamp(1, max_sub_dabs);
                                 (1..=steps)
                                     .map(|i| p0.lerp(effective_world_pt, i as f32 / steps as f32))
                                     .collect()
@@ -147,8 +148,9 @@ impl AppState {
                         let stamp_dab = |mesh: &mut geo_kernel::Mesh,
                                          pt: Vec3,
                                          norm: Vec3,
-                                         motion: Option<Vec3>| {
-                            if self.dyntopo.enabled {
+                                         motion: Option<Vec3>,
+                                         refine_dyntopo: bool| {
+                            if self.dyntopo.enabled && refine_dyntopo {
                                 let _ = mesh.apply_dyntopo_sculpt(
                                     pt,
                                     norm,
@@ -161,13 +163,16 @@ impl AppState {
                             }
                         };
 
-                        for world_dab in dab_points {
+                        let last_dab_idx = dab_points.len().saturating_sub(1);
+                        for (dab_idx, world_dab) in dab_points.into_iter().enumerate() {
+                            let refine_dyntopo = dab_idx == last_dab_idx;
                             let local_hit_point = inv_mat.transform_point3(world_dab);
                             stamp_dab(
                                 base_mesh,
                                 local_hit_point,
                                 local_hit_normal,
                                 local_motion_delta,
+                                refine_dyntopo,
                             );
 
                             if self.sculpt_symmetry_x {
@@ -176,6 +181,7 @@ impl AppState {
                                     Vec3::new(-local_hit_point.x, local_hit_point.y, local_hit_point.z),
                                     Vec3::new(-local_hit_normal.x, local_hit_normal.y, local_hit_normal.z),
                                     local_motion_delta.map(|m| Vec3::new(-m.x, m.y, m.z)),
+                                    refine_dyntopo,
                                 );
                             }
                             if self.sculpt_symmetry_y {
@@ -184,6 +190,7 @@ impl AppState {
                                     Vec3::new(local_hit_point.x, -local_hit_point.y, local_hit_point.z),
                                     Vec3::new(local_hit_normal.x, -local_hit_normal.y, local_hit_normal.z),
                                     local_motion_delta.map(|m| Vec3::new(m.x, -m.y, m.z)),
+                                    refine_dyntopo,
                                 );
                             }
                             if self.sculpt_symmetry_z {
@@ -192,6 +199,7 @@ impl AppState {
                                     Vec3::new(local_hit_point.x, local_hit_point.y, -local_hit_point.z),
                                     Vec3::new(local_hit_normal.x, local_hit_normal.y, -local_hit_normal.z),
                                     local_motion_delta.map(|m| Vec3::new(m.x, m.y, -m.z)),
+                                    refine_dyntopo,
                                 );
                             }
                             if self.radial_symmetry.enabled && self.radial_symmetry.count > 1 {
@@ -199,7 +207,13 @@ impl AppState {
                                     .radial_symmetry
                                     .transform_hit(local_hit_point, local_hit_normal);
                                 for (rad_point, rad_norm) in radial_hits.into_iter().skip(1) {
-                                    stamp_dab(base_mesh, rad_point, rad_norm, local_motion_delta);
+                                    stamp_dab(
+                                        base_mesh,
+                                        rad_point,
+                                        rad_norm,
+                                        local_motion_delta,
+                                        refine_dyntopo,
+                                    );
                                 }
                             }
                         }
