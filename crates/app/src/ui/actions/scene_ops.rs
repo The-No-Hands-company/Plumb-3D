@@ -225,15 +225,18 @@ pub fn handle_scene_ops(state: &mut AppState, actions: &mut UiActions) {
                 }
             }
         } else if let Some(sel_id) = state.selected_node {
-            state.scene.nodes.remove(sel_id);
-            state.scene.root_nodes.retain(|&r| r != sel_id);
-            state.gpu_mesh_cache.remove(&sel_id);
-            state.object_colors.remove(&sel_id);
-            state.object_materials.remove(&sel_id);
-            state.selected_node = None;
-            state.selected_vertices.clear();
-            state.selected_edges.clear();
-            state.selected_faces.clear();
+            let cmd = Box::new(crate::commands::DeleteNodeCommand::new(sel_id));
+            if state.history.execute(cmd, &mut state.scene).is_ok() {
+                state.gpu_mesh_cache.remove(&sel_id);
+                state.object_colors.remove(&sel_id);
+                state.object_materials.remove(&sel_id);
+                state.selected_node = None;
+                state.previous_selected_node = None;
+                state.selected_vertices.clear();
+                state.selected_edges.clear();
+                state.selected_faces.clear();
+                state.set_status_message("Deleted object. (Ctrl+Z to Undo)");
+            }
         }
     }
 

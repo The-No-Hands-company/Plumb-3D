@@ -196,15 +196,17 @@ pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
         IconType::Trash,
         "Delete",
         false,
-        "Delete Selected Object",
+        "Delete Selected Object (X / Del)",
     )
     .clicked()
     {
-        state.scene.remove_node(sel_id);
-        state.selected_node = None;
-        state.previous_selected_node = None;
-        state.sync_gpu_meshes();
-        state.set_status_message("Deleted object.");
+        let cmd = Box::new(crate::commands::DeleteNodeCommand::new(sel_id));
+        if state.history.execute(cmd, &mut state.scene).is_ok() {
+            state.selected_node = None;
+            state.previous_selected_node = None;
+            state.sync_gpu_meshes();
+            state.set_status_message("Deleted object. (Ctrl+Z to Undo)");
+        }
     }
 }
 

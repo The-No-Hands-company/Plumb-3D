@@ -66,3 +66,81 @@ impl Command for DuplicateNodeCommand {
         Ok(())
     }
 }
+
+/// Undoable command to remove a scene node and restore it (plus child links) on undo.
+#[derive(Debug)]
+pub struct DeleteNodeCommand {
+    pub node_id: NodeId,
+    pub removed_node: Option<SceneNode>,
+    pub children: Vec<NodeId>,
+}
+
+impl DeleteNodeCommand {
+    pub fn new(node_id: NodeId) -> Self {
+        Self {
+            node_id,
+            removed_node: None,
+            children: Vec::new(),
+        }
+    }
+}
+
+impl Command for DeleteNodeCommand {
+    fn name(&self) -> &str {
+        "Delete Object"
+    }
+
+    fn execute(&mut self, scene: &mut SceneGraph) -> Result<(), String> {
+        let removed = scene
+            .remove_node(self.node_id)
+            .ok_or_else(|| "Node not found in scene".to_string())?;
+        self.children = removed.children.clone();
+        self.removed_node = Some(removed);
+        scene.update_transforms();
+        Ok(())
+    }
+
+    fn undo(&mut self, scene: &mut SceneGraph) -> Result<(), String> {
+        let mut node = self
+            .removed_node
+            .take()
+            .ok_or_else(|| "No removed node to restore".to_string())?;
+        node.children.clear();
+        let new_id = scene.add_node(node);
+        for &child_id in &self.children {
+            if scene.nodes.contains_key(child_id) {
+                scene.set_parent(child_id, Some(new_id));
+            }
+        }
+        self.node_id = new_id;
+        scene.update_transforms();
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core_math::Transform;
+    use geo_kernel::Primitives;
+
+    #[test]
+    fn test_delete_node_command_execute_undo_redo() {
+        let mut scene = SceneGraph::new();
+        let id = scene.add_node(SceneNode::new_mesh(
+            "Cube",
+            Transform::IDENTITY,
+            Primitives::create_cube(2.0),
+        ));
+        let mut cmd = DeleteNodeCommand::new(id);
+        cmd.execute(&mut scene).unwrap();
+        assert!(scene.nodes.is_empty());
+
+        cmd.undo(&mut scene).unwrap();
+        assert_eq!(scene.nodes.len(), 1);
+        assert!(scene.nodes.contains_key(cmd.node_id));
+
+        cmd.execute(&mut scene).unwrap();
+        assert!(scene.nodes.is_empty());
+    }
+}

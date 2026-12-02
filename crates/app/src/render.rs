@@ -833,6 +833,8 @@ impl AppState {
                 }
             }
         }
+        self.gpu_mesh_cache
+            .retain(|id, _| self.scene.nodes.contains_key(*id));
     }
 
     pub fn render(&mut self) {
