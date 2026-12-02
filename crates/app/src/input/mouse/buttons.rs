@@ -15,6 +15,9 @@ pub fn handle_mouse_left_down(state: &mut AppState) {
         if crate::ui::overlays::csg_panel::handle_csg_viewport_click(state, mx, my) {
             return;
         }
+        if crate::ui::overlays::sdf_studio_panel::handle_sdf_viewport_click(state, mx, my) {
+            return;
+        }
     }
     if state.push_pull_tool {
         if let Some((mx, my)) = state.last_mouse_pos {
@@ -184,6 +187,9 @@ pub fn handle_mouse_left_down(state: &mut AppState) {
 
 pub fn handle_mouse_left_up(state: &mut AppState) {
     if crate::ui::overlays::csg_panel::handle_csg_viewport_release(state) {
+        return;
+    }
+    if crate::ui::overlays::sdf_studio_panel::handle_sdf_viewport_release(state) {
         return;
     }
     if state.interaction_mode == InteractionMode::Sculpt && state.is_sculpting {

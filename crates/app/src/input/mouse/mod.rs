@@ -80,6 +80,10 @@ pub fn handle_cursor_moved(state: &mut AppState, position: PhysicalPosition<f64>
             state.last_mouse_pos = Some((position.x, position.y));
             return;
         }
+        if crate::ui::overlays::sdf_studio_panel::handle_sdf_viewport_drag(state, dx, dy) {
+            state.last_mouse_pos = Some((position.x, position.y));
+            return;
+        }
         let move_dist = (dx * dx + dy * dy).sqrt();
 
         if state.box_select_start.is_some() {

@@ -236,13 +236,23 @@ pub fn render_sketch_curve_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w:
                 state.set_status_message("Created new 2D Sketch");
             }
         }
+        ui.add_sized(
+            [btn_w, 18.0],
+            egui::DragValue::new(&mut state.sketch_extrude_depth)
+                .speed(0.2)
+                .range(0.05..=500.0)
+                .prefix("Depth "),
+        );
         if ui
-            .add_sized([btn_w, 20.0], egui::Button::new("Extrude 1m"))
-            .on_hover_text("Extrude active 2D Sketch closed profile into a 3D solid (1.0m)")
+            .add_sized([btn_w, 20.0], egui::Button::new("Extrude"))
+            .on_hover_text("Extrude active 2D Sketch closed profile into a 3D solid")
             .clicked()
         {
             if let Some(sketch_id) = crate::ui::overlays::sketch_overlay::find_active_sketch_node(state) {
-                let cmd = Box::new(crate::commands::ExtrudeSketchCommand::new(sketch_id, 1.0));
+                let cmd = Box::new(crate::commands::ExtrudeSketchCommand::new(
+                    sketch_id,
+                    state.sketch_extrude_depth,
+                ));
                 match state.history.execute(cmd, &mut state.scene) {
                     Ok(()) => {
                         state.sync_gpu_meshes();
