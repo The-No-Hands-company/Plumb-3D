@@ -9,7 +9,8 @@ pub fn draw_viewport_hints(state: &mut AppState) {
         || state.knife_active
         || state.loop_cut_active
         || state.edge_crease_modal_active
-        || state.vertex_crease_modal_active;
+        || state.vertex_crease_modal_active
+        || state.planar_draw_active;
     // In standalone Modeler, idle hints live inside the bottom status bar to avoid stacked bars.
     if state.app_profile == AppProfile::Modeler && !any_modal {
         return;
@@ -59,6 +60,12 @@ pub fn draw_viewport_hints(state: &mut AppState) {
             "VERTEX CREASE",
             "Drag: Adjust Semi-Sharp Corner Weight (OpenSubdiv)",
             "Enter / LMB: Confirm  |  Esc / RMB: Cancel",
+        )
+    } else if state.planar_draw_active {
+        (
+            "DRAW SPLIT",
+            "LMB: Place 3+ Loop Points on Face  |  Undo Pt: Step Back",
+            "Close & Split: Auto-Split Face for Push-Pull (Shift+E)  |  Ctrl+Z: Undo",
         )
     } else if state.interaction_mode == InteractionMode::Sculpt {
         (

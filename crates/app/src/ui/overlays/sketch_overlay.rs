@@ -195,9 +195,17 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
                         node_id,
                         state.sketch_extrude_depth,
                     ));
-                    let _ = state.history.execute(cmd, &mut state.scene);
-                    state.sketch_active = false;
-                    state.set_status_message("Extruded Sketch to 2-Manifold BMesh Solid");
+                    match state.history.execute(cmd, &mut state.scene) {
+                        Ok(()) => {
+                            state.sketch_active = false;
+                            state.interaction_mode = crate::types::InteractionMode::Object;
+                            state.sync_gpu_meshes();
+                            state.set_status_message(
+                                "Extruded Sketch to 2-Manifold BMesh Solid! (Ctrl+Z to Undo)",
+                            );
+                        }
+                        Err(e) => state.set_status_message(e),
+                    }
                     state.window.request_redraw();
                 }
 
