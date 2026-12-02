@@ -16,6 +16,7 @@ pub mod overlays;
 pub mod preferences;
 pub mod print_inspector;
 pub mod render_dialog;
+pub mod status_bar;
 pub mod theme;
 pub mod timeline;
 pub mod top_menu;

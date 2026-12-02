@@ -161,12 +161,14 @@ pub fn draw_viewport_hints(state: &mut AppState) {
                                 .size(11.0)
                                 .color(tokens.text_primary),
                         );
-                        ui.separator();
-                        ui.label(
-                            egui::RichText::new(sub_hint)
-                                .size(10.5)
-                                .color(egui::Color32::from_rgb(160, 180, 210)),
-                        );
+                        if vp.width() >= 760.0 {
+                            ui.separator();
+                            ui.label(
+                                egui::RichText::new(sub_hint)
+                                    .size(10.5)
+                                    .color(tokens.text_muted),
+                            );
+                        }
                     });
                 });
         });
