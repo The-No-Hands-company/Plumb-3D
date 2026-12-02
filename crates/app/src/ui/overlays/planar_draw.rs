@@ -1,8 +1,8 @@
 //! Interactive Freehand Face-Loop Draw -> SketchUp Planar Auto-Split Overlay.
 
-use geo_kernel::operators::planar_split::split_face_with_planar_loop;
 use graph_engine::NodeData;
 
+use crate::commands::PlanarSplitLoopCommand;
 use crate::state::AppState;
 use crate::types::SubElementLevel;
 
@@ -36,7 +36,7 @@ pub fn handle_planar_draw_click(state: &mut AppState, mx: f64, my: f64) -> bool 
     false
 }
 
-/// Commits the drawn 3D face loop into `split_face_with_planar_loop`.
+/// Commits the drawn 3D face loop into an undoable `PlanarSplitLoopCommand`.
 pub fn commit_planar_draw(state: &mut AppState) {
     let (Some(sel_id), Some(fk)) = (state.selected_node, state.planar_draw_face) else {
         return;
@@ -46,27 +46,24 @@ pub fn commit_planar_draw(state: &mut AppState) {
         return;
     }
     let pts = std::mem::take(&mut state.planar_draw_points);
-    if let Some(node) = state.scene.nodes.get_mut(sel_id) {
-        if let NodeData::Mesh {
-            base_mesh,
-            cached_render_mesh,
-            ..
-        } = &mut node.data
-        {
-            match split_face_with_planar_loop(base_mesh, fk, &pts) {
-                Ok((inner_fk, _ring)) => {
-                    *cached_render_mesh = None;
-                    state.selected_faces.clear();
-                    state.selected_faces.insert(inner_fk);
-                    state.sub_element_level = SubElementLevel::Face;
-                    state.scene.mark_dirty(sel_id);
-                    state.sync_gpu_meshes();
-                    state.set_status_message("Split face with drawn loop! Drag with Push-Pull (Shift+E).");
-                }
-                Err(e) => {
-                    state.set_status_message(format!("Face split failed: {:?}", e));
-                }
-            }
+    let cmd = Box::new(PlanarSplitLoopCommand {
+        node_id: sel_id,
+        face: fk,
+        loop_points: pts,
+        created_inner_face: None,
+        old_mesh: None,
+    });
+    match state.history.execute(cmd, &mut state.scene) {
+        Ok(()) => {
+            state.selected_faces.clear();
+            state.sub_element_level = SubElementLevel::Face;
+            state.sync_gpu_meshes();
+            state.set_status_message(
+                "Split face with drawn loop! Drag with Push-Pull (Shift+E). (Ctrl+Z to Undo)",
+            );
+        }
+        Err(e) => {
+            state.set_status_message(format!("Face split failed: {}", e));
         }
     }
     state.planar_draw_active = false;
@@ -125,6 +122,18 @@ pub fn render(state: &mut AppState) {
                         "Draw Face Loop: {} pt(s)",
                         state.planar_draw_points.len()
                     ));
+                    if ui
+                        .add_enabled(
+                            !state.planar_draw_points.is_empty(),
+                            egui::Button::new("Undo Pt"),
+                        )
+                        .clicked()
+                    {
+                        state.planar_draw_points.pop();
+                        if state.planar_draw_points.is_empty() {
+                            state.planar_draw_face = None;
+                        }
+                    }
                     if ui
                         .add_enabled(
                             state.planar_draw_points.len() >= 3,
