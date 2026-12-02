@@ -9,6 +9,7 @@ use crate::state::AppState;
 pub fn render(state: &mut AppState) {
     let ctx = state.egui_ctx.clone();
     let vp = ctx.available_rect();
+    let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
     let center_x = vp.center().x;
     let bottom_y = vp.max.y - 52.0;
 
@@ -16,16 +17,15 @@ pub fn render(state: &mut AppState) {
         .pivot(egui::Align2::CENTER_BOTTOM)
         .fixed_pos(egui::pos2(center_x, bottom_y))
         .show(&ctx, |ui| {
-            egui::Frame::none()
-                .fill(egui::Color32::from_rgba_premultiplied(18, 20, 26, 235))
-                .stroke(egui::Stroke::new(
-                    1.0_f32,
-                    egui::Color32::from_rgb(52, 58, 72),
-                ))
-                .rounding(egui::Rounding::same(8.0))
-                .inner_margin(egui::Margin::symmetric(10.0, 5.0))
+            tokens
+                .floating_frame(&ctx, egui::Margin::symmetric(10.0, 5.0))
                 .show(ui, |ui| {
-                    ui.horizontal(|ui| {
+                    egui::ScrollArea::horizontal()
+                        .id_salt("sculpt_dock_scroll")
+                        .max_width((vp.width() - 32.0).max(200.0))
+                        .auto_shrink([true, true])
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = egui::vec2(4.0, 0.0);
 
                         let brushes = [
@@ -127,15 +127,19 @@ pub fn render(state: &mut AppState) {
 
                             let (bg_color, text_color, stroke_color) = if is_active {
                                 (
-                                    egui::Color32::from_rgb(226, 179, 87),
-                                    egui::Color32::from_rgb(18, 20, 26),
-                                    egui::Color32::from_rgb(255, 215, 120),
+                                    tokens.accent,
+                                    if tokens.is_dark {
+                                        egui::Color32::from_rgb(18, 20, 26)
+                                    } else {
+                                        egui::Color32::WHITE
+                                    },
+                                    tokens.accent,
                                 )
                             } else {
                                 (
-                                    egui::Color32::from_rgb(28, 32, 42),
-                                    egui::Color32::from_rgb(205, 215, 230),
-                                    egui::Color32::from_rgb(45, 50, 65),
+                                    tokens.widget_inactive,
+                                    tokens.text_primary,
+                                    tokens.border_stroke,
                                 )
                             };
 
@@ -147,13 +151,14 @@ pub fn render(state: &mut AppState) {
                             )
                             .fill(bg_color)
                             .stroke(egui::Stroke::new(1.0_f32, stroke_color))
-                            .rounding(egui::Rounding::same(5.0));
+                            .rounding(egui::Rounding::same(tokens.rounding));
 
                             if ui.add(btn).on_hover_text(tip).clicked() {
                                 state.sculpt_settings.brush = b;
                             }
                         }
-                    });
+                            });
+                        });
                 });
         });
 }

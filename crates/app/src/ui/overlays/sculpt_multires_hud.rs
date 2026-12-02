@@ -158,8 +158,9 @@ pub fn multires_go_to_level(state: &mut AppState, target: usize) {
 }
 
 pub fn render(state: &mut AppState) {
-    let screen_w = state.surface_config.width as f32;
-    let hud_pos = egui::pos2(screen_w - 235.0, 46.0);
+    let vp = state.egui_ctx.available_rect();
+    let hud_pos = egui::pos2((vp.max.x - 227.0).max(vp.min.x + 8.0), vp.min.y + 96.0);
+    let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
 
     let cur_level = state.sculpt_multires_level.max(1);
     let max_level = state.sculpt_multires_levels.len().max(1);
@@ -173,14 +174,8 @@ pub fn render(state: &mut AppState) {
         .fixed_pos(hud_pos)
         .order(egui::Order::Foreground)
         .show(&state.egui_ctx, |ui| {
-            egui::Frame::none()
-                .fill(egui::Color32::from_rgba_premultiplied(18, 20, 26, 230))
-                .stroke(egui::Stroke::new(
-                    1.0_f32,
-                    egui::Color32::from_rgba_premultiplied(65, 70, 82, 200),
-                ))
-                .rounding(egui::Rounding::same(8.0))
-                .inner_margin(egui::Margin::symmetric(10.0, 8.0))
+            tokens
+                .floating_frame(&state.egui_ctx, egui::Margin::symmetric(10.0, 8.0))
                 .show(ui, |ui| {
                     ui.set_width(215.0);
                     ui.vertical(|ui| {

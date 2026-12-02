@@ -80,19 +80,15 @@ pub fn render(state: &mut AppState) {
     );
 
     // 2. Floating Compass & Calibration Controller
-    let hud_pos = egui::pos2(18.0, 52.0);
+    let vp = state.egui_ctx.available_rect();
+    let hud_pos = egui::pos2((vp.min.x + 92.0).min((vp.max.x - 235.0).max(vp.min.x + 8.0)), vp.min.y + 48.0);
+    let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
     egui::Area::new(egui::Id::new("sculpt_stencil_controller_hud"))
         .fixed_pos(hud_pos)
         .order(egui::Order::Foreground)
         .show(&state.egui_ctx, |ui| {
-            egui::Frame::none()
-                .fill(egui::Color32::from_rgba_premultiplied(18, 20, 26, 235))
-                .stroke(egui::Stroke::new(
-                    1.0_f32,
-                    egui::Color32::from_rgba_premultiplied(226, 115, 60, 200),
-                ))
-                .rounding(egui::Rounding::same(8.0))
-                .inner_margin(egui::Margin::symmetric(10.0, 8.0))
+            tokens
+                .accent_frame(&state.egui_ctx, egui::Margin::symmetric(10.0, 8.0), 1.0_f32)
                 .show(ui, |ui| {
                     ui.set_width(225.0);
                     ui.vertical(|ui| {

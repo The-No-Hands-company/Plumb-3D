@@ -13,7 +13,9 @@ pub fn render(state: &mut AppState) {
         return;
     }
 
-    let hud_pos = egui::pos2(10.0, 50.0);
+    let vp = state.egui_ctx.available_rect();
+    let hud_pos = egui::pos2((vp.min.x + 92.0).min((vp.max.x - 195.0).max(vp.min.x + 8.0)), vp.min.y + 48.0);
+    let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
     let mut close_hud = false;
     let mut mirror = state.stroke_mirror.clone();
 
@@ -21,14 +23,8 @@ pub fn render(state: &mut AppState) {
         .fixed_pos(hud_pos)
         .order(egui::Order::Tooltip)
         .show(&state.egui_ctx, |ui| {
-            egui::Frame::none()
-                .fill(egui::Color32::from_rgba_premultiplied(14, 18, 24, 248))
-                .stroke(egui::Stroke::new(
-                    1.5_f32,
-                    egui::Color32::from_rgba_premultiplied(80, 200, 255, 220),
-                ))
-                .rounding(egui::Rounding::same(9.0))
-                .inner_margin(egui::Margin::symmetric(10.0, 8.0))
+            tokens
+                .floating_frame(&state.egui_ctx, egui::Margin::symmetric(10.0, 8.0))
                 .show(ui, |ui| {
                     ui.set_width(185.0);
                     ui.vertical(|ui| {
