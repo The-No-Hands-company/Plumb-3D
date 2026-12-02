@@ -130,6 +130,8 @@ pub fn render(state: &mut AppState) {
                                 (BrushAlphaTexture::Pores, "Pores"),
                                 (BrushAlphaTexture::Noise, "Noise"),
                                 (BrushAlphaTexture::Scales, "Scales"),
+                                (BrushAlphaTexture::Bark, "Bark"),
+                                (BrushAlphaTexture::HexGrid, "HexGrid"),
                             ];
                             for (pat, name) in patterns {
                                 let is_active = state.sculpt_stencil_alpha == pat;

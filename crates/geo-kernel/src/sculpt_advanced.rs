@@ -262,6 +262,10 @@ impl Mesh {
             settings.brush,
             SculptBrush::Mask | SculptBrush::GradientMask | SculptBrush::FloodFillMask
         );
+        let n_unit = hit_normal.normalize_or_zero();
+        let fallback_axis = if n_unit.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
+        let tangent_u = fallback_axis.cross(n_unit).normalize_or_zero();
+        let tangent_v = n_unit.cross(tangent_u).normalize_or_zero();
         let mut affected = Vec::new();
         for (vk, v) in &self.vertices {
             let dist_sq = (v.position - hit_point).length_squared();
@@ -273,8 +277,9 @@ impl Mesh {
             }
             let dist = dist_sq.sqrt();
             let local_p = v.position - hit_point;
-            let tangent_p = local_p - hit_normal * local_p.dot(hit_normal);
-            let alpha_val = settings.alpha.evaluate(tangent_p.x / r, tangent_p.z / r);
+            let u = local_p.dot(tangent_u) / r;
+            let v_coord = local_p.dot(tangent_v) / r;
+            let alpha_val = settings.alpha.evaluate(u, v_coord);
             let raw_weight = settings.falloff.evaluate(dist / r) * alpha_val;
             let unmasked = if ignore_mask { 1.0 } else { (1.0 - v.sculpt_mask).clamp(0.0, 1.0) };
             let cavity_factor = if settings.automask_cavity {
@@ -542,5 +547,17 @@ mod tests {
         let cav_w = mesh.gather_sculpt_affected(Vec3::new(0.0, 0.65, 0.0), Vec3::Y, &s_cav)
             .into_iter().find(|(k, _, _)| *k == top_vk).map(|(_, _, w)| w).unwrap_or(0.0);
         assert!(cav_w < plain_w, "cavity automask should attenuate concave vertex weight");
+    }
+
+    #[test]
+    fn test_alpha_projection_orientation_invariant() {
+        let sphere = Primitives::create_uv_sphere(1.0, 12, 12);
+        let mut s = mk_settings(SculptBrush::Draw);
+        s.alpha = BrushAlphaTexture::HexGrid;
+        s.radius = 0.8;
+        let x_wall = sphere.gather_sculpt_affected(Vec3::X, Vec3::X, &s);
+        let y_top = sphere.gather_sculpt_affected(Vec3::Y, Vec3::Y, &s);
+        assert!(!x_wall.is_empty());
+        assert!(!y_top.is_empty());
     }
 }

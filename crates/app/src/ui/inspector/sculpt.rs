@@ -449,6 +449,7 @@ pub fn draw_sculpt_tools(
                 (BrushAlphaTexture::Scales, "Scales"), (BrushAlphaTexture::Noise, "Micro Noise"),
                 (BrushAlphaTexture::Leather, "Leather Grain"), (BrushAlphaTexture::ChippedStone, "Chipped Stone"),
                 (BrushAlphaTexture::Knurl, "Knurling"), (BrushAlphaTexture::Pores, "Skin Pores"),
+                (BrushAlphaTexture::Bark, "Bark Ridges"), (BrushAlphaTexture::HexGrid, "Hex Grid"),
             ] {
                 ui.selectable_value(&mut sculpt_settings.alpha, v, lbl);
             }

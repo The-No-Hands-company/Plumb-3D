@@ -93,6 +93,8 @@ pub enum BrushAlphaTexture {
     ChippedStone,
     Knurl,
     Pores,
+    Bark,
+    HexGrid,
 }
 
 impl BrushAlphaTexture {
@@ -134,6 +136,20 @@ impl BrushAlphaTexture {
                 let high_freq = ((u * 34.5 + v * 56.7).sin() * 12345.67).fract();
                 let mask = (1.0 - (u * u + v * v).sqrt()).clamp(0.0, 1.0);
                 (high_freq.abs().powf(2.0) * mask).clamp(0.0, 1.0)
+            }
+            Self::Bark => {
+                let ridge = ((u * 14.0 + (v * 3.0).sin() * 1.5).sin() * 0.5 + 0.5).powf(1.4);
+                let grain = (u * 40.0 + v * 6.0).cos() * 0.5 + 0.5;
+                (ridge * 0.75 + grain * 0.25).clamp(0.1, 1.0)
+            }
+            Self::HexGrid => {
+                let q = u * 6.0;
+                let r = v * 6.0;
+                let hex = ((q * 1.732_05 + r).sin().abs()
+                    + (q * 1.732_05 - r).sin().abs()
+                    + (2.0 * r).sin().abs())
+                    / 3.0;
+                hex.clamp(0.15, 1.0)
             }
         }
     }
@@ -578,6 +594,8 @@ mod tests {
         assert!((0.1..=1.0).contains(&BrushAlphaTexture::Tile.evaluate(0.2, 0.3)));
         assert!((0.05..=1.0).contains(&BrushAlphaTexture::Scales.evaluate(0.1, 0.2)));
         assert!((0.25..=1.0).contains(&BrushAlphaTexture::Noise.evaluate(0.4, 0.7)));
+        assert!((0.1..=1.0).contains(&BrushAlphaTexture::Bark.evaluate(0.3, 0.2)));
+        assert!((0.15..=1.0).contains(&BrushAlphaTexture::HexGrid.evaluate(0.3, 0.2)));
     }
 
     #[test]

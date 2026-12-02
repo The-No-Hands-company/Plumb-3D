@@ -216,6 +216,8 @@ fn render_alpha_tile(
         BrushAlphaTexture::ChippedStone => ("STNE", "Stone"),
         BrushAlphaTexture::Knurl => ("KNRL", "Knurl"),
         BrushAlphaTexture::Pores => ("PORE", "Pores"),
+        BrushAlphaTexture::Bark => ("BARK", "Bark"),
+        BrushAlphaTexture::HexGrid => ("HEXG", "HexGrid"),
     };
 
     tile_frame(tokens).show(ui, |ui| {
@@ -248,7 +250,9 @@ fn render_alpha_tile(
                     BrushAlphaTexture::Knurl => BrushAlphaTexture::Pores,
                     BrushAlphaTexture::Pores => BrushAlphaTexture::Noise,
                     BrushAlphaTexture::Noise => BrushAlphaTexture::Scales,
-                    BrushAlphaTexture::Scales => BrushAlphaTexture::None,
+                    BrushAlphaTexture::Scales => BrushAlphaTexture::Bark,
+                    BrushAlphaTexture::Bark => BrushAlphaTexture::HexGrid,
+                    BrushAlphaTexture::HexGrid => BrushAlphaTexture::None,
                     _ => BrushAlphaTexture::None,
                 };
             }
