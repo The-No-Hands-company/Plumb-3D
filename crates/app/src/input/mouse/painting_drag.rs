@@ -119,128 +119,87 @@ impl AppState {
                             return;
                         }
 
-                        let local_hit_point = inv_mat.transform_point3(effective_world_pt);
+                        let prev_dab = self.last_sculpt_dab_world;
+                        self.last_sculpt_dab_world = Some(effective_world_pt);
+
+                        let is_drag_deform = matches!(
+                            self.sculpt_settings.brush,
+                            geo_kernel::SculptBrush::Grab | geo_kernel::SculptBrush::SnakeHook
+                        );
+                        let step_spacing = (self.sculpt_settings.radius * 0.28).max(0.02);
+                        let dab_points: Vec<Vec3> = match prev_dab {
+                            Some(p0) if !is_drag_deform => {
+                                let d = (effective_world_pt - p0).length();
+                                let steps = ((d / step_spacing).ceil() as usize).clamp(1, 8);
+                                (1..=steps)
+                                    .map(|i| p0.lerp(effective_world_pt, i as f32 / steps as f32))
+                                    .collect()
+                            }
+                            _ => vec![effective_world_pt],
+                        };
+
                         let local_hit_normal = inv_mat.transform_vector3(hit.normal).normalize();
                         let local_motion_delta = motion_delta.map(|m| inv_mat.transform_vector3(m));
 
                         let mut active_settings = self.sculpt_settings;
                         active_settings.strength *= stencil_mult;
 
-                        if self.dyntopo.enabled {
-                            let _ = base_mesh.apply_dyntopo_sculpt(
-                                local_hit_point,
-                                local_hit_normal,
-                                &active_settings,
-                                &self.dyntopo,
-                                local_motion_delta,
-                            );
-                        } else {
-                            base_mesh.apply_sculpt_brush(
-                                local_hit_point,
-                                local_hit_normal,
-                                &active_settings,
-                                local_motion_delta,
-                            );
-                        }
+                        let stamp_dab = |mesh: &mut geo_kernel::Mesh,
+                                         pt: Vec3,
+                                         norm: Vec3,
+                                         motion: Option<Vec3>| {
+                            if self.dyntopo.enabled {
+                                let _ = mesh.apply_dyntopo_sculpt(
+                                    pt,
+                                    norm,
+                                    &active_settings,
+                                    &self.dyntopo,
+                                    motion,
+                                );
+                            } else {
+                                mesh.apply_sculpt_brush(pt, norm, &active_settings, motion);
+                            }
+                        };
 
-                        if self.sculpt_symmetry_x {
-                            let sym_hit =
-                                Vec3::new(-local_hit_point.x, local_hit_point.y, local_hit_point.z);
-                            let sym_norm = Vec3::new(
-                                -local_hit_normal.x,
-                                local_hit_normal.y,
-                                local_hit_normal.z,
+                        for world_dab in dab_points {
+                            let local_hit_point = inv_mat.transform_point3(world_dab);
+                            stamp_dab(
+                                base_mesh,
+                                local_hit_point,
+                                local_hit_normal,
+                                local_motion_delta,
                             );
-                            let sym_motion = local_motion_delta.map(|m| Vec3::new(-m.x, m.y, m.z));
-                            if self.dyntopo.enabled {
-                                let _ = base_mesh.apply_dyntopo_sculpt(
-                                    sym_hit,
-                                    sym_norm,
-                                    &self.sculpt_settings,
-                                    &self.dyntopo,
-                                    sym_motion,
-                                );
-                            } else {
-                                base_mesh.apply_sculpt_brush(
-                                    sym_hit,
-                                    sym_norm,
-                                    &self.sculpt_settings,
-                                    sym_motion,
+
+                            if self.sculpt_symmetry_x {
+                                stamp_dab(
+                                    base_mesh,
+                                    Vec3::new(-local_hit_point.x, local_hit_point.y, local_hit_point.z),
+                                    Vec3::new(-local_hit_normal.x, local_hit_normal.y, local_hit_normal.z),
+                                    local_motion_delta.map(|m| Vec3::new(-m.x, m.y, m.z)),
                                 );
                             }
-                        }
-                        if self.sculpt_symmetry_y {
-                            let sym_hit =
-                                Vec3::new(local_hit_point.x, -local_hit_point.y, local_hit_point.z);
-                            let sym_norm = Vec3::new(
-                                local_hit_normal.x,
-                                -local_hit_normal.y,
-                                local_hit_normal.z,
-                            );
-                            let sym_motion = local_motion_delta.map(|m| Vec3::new(m.x, -m.y, m.z));
-                            if self.dyntopo.enabled {
-                                let _ = base_mesh.apply_dyntopo_sculpt(
-                                    sym_hit,
-                                    sym_norm,
-                                    &self.sculpt_settings,
-                                    &self.dyntopo,
-                                    sym_motion,
-                                );
-                            } else {
-                                base_mesh.apply_sculpt_brush(
-                                    sym_hit,
-                                    sym_norm,
-                                    &self.sculpt_settings,
-                                    sym_motion,
+                            if self.sculpt_symmetry_y {
+                                stamp_dab(
+                                    base_mesh,
+                                    Vec3::new(local_hit_point.x, -local_hit_point.y, local_hit_point.z),
+                                    Vec3::new(local_hit_normal.x, -local_hit_normal.y, local_hit_normal.z),
+                                    local_motion_delta.map(|m| Vec3::new(m.x, -m.y, m.z)),
                                 );
                             }
-                        }
-                        if self.sculpt_symmetry_z {
-                            let sym_hit =
-                                Vec3::new(local_hit_point.x, local_hit_point.y, -local_hit_point.z);
-                            let sym_norm = Vec3::new(
-                                local_hit_normal.x,
-                                local_hit_normal.y,
-                                -local_hit_normal.z,
-                            );
-                            let sym_motion = local_motion_delta.map(|m| Vec3::new(m.x, m.y, -m.z));
-                            if self.dyntopo.enabled {
-                                let _ = base_mesh.apply_dyntopo_sculpt(
-                                    sym_hit,
-                                    sym_norm,
-                                    &self.sculpt_settings,
-                                    &self.dyntopo,
-                                    sym_motion,
-                                );
-                            } else {
-                                base_mesh.apply_sculpt_brush(
-                                    sym_hit,
-                                    sym_norm,
-                                    &self.sculpt_settings,
-                                    sym_motion,
+                            if self.sculpt_symmetry_z {
+                                stamp_dab(
+                                    base_mesh,
+                                    Vec3::new(local_hit_point.x, local_hit_point.y, -local_hit_point.z),
+                                    Vec3::new(local_hit_normal.x, local_hit_normal.y, -local_hit_normal.z),
+                                    local_motion_delta.map(|m| Vec3::new(m.x, m.y, -m.z)),
                                 );
                             }
-                        }
-                        if self.radial_symmetry.enabled && self.radial_symmetry.count > 1 {
-                            let radial_hits = self
-                                .radial_symmetry
-                                .transform_hit(local_hit_point, local_hit_normal);
-                            for (rad_point, rad_norm) in radial_hits.into_iter().skip(1) {
-                                if self.dyntopo.enabled {
-                                    let _ = base_mesh.apply_dyntopo_sculpt(
-                                        rad_point,
-                                        rad_norm,
-                                        &self.sculpt_settings,
-                                        &self.dyntopo,
-                                        local_motion_delta,
-                                    );
-                                } else {
-                                    base_mesh.apply_sculpt_brush(
-                                        rad_point,
-                                        rad_norm,
-                                        &self.sculpt_settings,
-                                        local_motion_delta,
-                                    );
+                            if self.radial_symmetry.enabled && self.radial_symmetry.count > 1 {
+                                let radial_hits = self
+                                    .radial_symmetry
+                                    .transform_hit(local_hit_point, local_hit_normal);
+                                for (rad_point, rad_norm) in radial_hits.into_iter().skip(1) {
+                                    stamp_dab(base_mesh, rad_point, rad_norm, local_motion_delta);
                                 }
                             }
                         }

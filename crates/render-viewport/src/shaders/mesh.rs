@@ -393,36 +393,41 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let nz = dot(normal, view_dir);
 
     // Shading Mode 1: MatCap Red Wax (ZBrush / Blender Sculpting standard)
+    let matcap_tint = clamp(albedo / vec3<f32>(0.72), vec3<f32>(0.15), vec3<f32>(1.35));
     if (mode == 1u) {
-        let base_red = vec3<f32>(0.76, 0.24, 0.20);
-        let dark_crevice = vec3<f32>(0.28, 0.07, 0.06);
-        let light_rim = vec3<f32>(0.95, 0.55, 0.45);
+        let base_red = vec3<f32>(0.78, 0.24, 0.19);
+        let dark_crevice = vec3<f32>(0.24, 0.06, 0.05);
+        let cool_bounce = vec3<f32>(0.22, 0.14, 0.18);
+        let light_rim = vec3<f32>(0.96, 0.56, 0.44);
 
         let hemi = ny * 0.5 + 0.5;
-        let diffuse = mix(dark_crevice, base_red, hemi);
+        let bounce = max(-nx * 0.45 - ny * 0.65, 0.0) * 0.22;
+        let diffuse = mix(dark_crevice, base_red, hemi) + cool_bounce * bounce;
 
-        // Warm directional highlight
-        let high_coord = max(nx * 0.35 + ny * 0.75 + nz * 0.5, 0.0);
-        let spec = pow(high_coord, 28.0) * vec3<f32>(1.0, 0.9, 0.8) * 0.65;
-        let rim = pow(1.0 - max(nz, 0.0), 3.0) * light_rim * 0.4;
+        // Warm directional highlight + subsurface wrap
+        let high_coord = max(nx * 0.35 + ny * 0.75 + nz * 0.52, 0.0);
+        let spec = pow(high_coord, 30.0) * vec3<f32>(1.0, 0.9, 0.8) * 0.62;
+        let rim = pow(1.0 - max(nz, 0.0), 3.0) * light_rim * 0.42;
 
-        let final_wax = diffuse + spec + rim;
+        let final_wax = (diffuse + spec + rim) * matcap_tint + sel_rim;
         return vec4<f32>(apply_tonemapping(final_wax, normal, exposure, tonemap_mode, cavity), in.color.a);
     }
 
     // Shading Mode 2: MatCap Clay (Neutral Studio Clay for clean geometry evaluation)
     if (mode == 2u) {
-        let clay_dark = vec3<f32>(0.38, 0.35, 0.32);
-        let clay_mid = vec3<f32>(0.68, 0.64, 0.60);
-        let clay_high = vec3<f32>(0.92, 0.88, 0.82);
+        let clay_dark = vec3<f32>(0.34, 0.32, 0.30);
+        let clay_mid = vec3<f32>(0.70, 0.66, 0.61);
+        let clay_high = vec3<f32>(0.94, 0.90, 0.84);
 
         let hemi = ny * 0.5 + 0.5;
-        let diffuse = mix(clay_dark, clay_mid, hemi);
-        let high_coord = max(nx * 0.4 + ny * 0.7 + nz * 0.6, 0.0);
-        let spec = pow(high_coord, 24.0) * clay_high * 0.45;
-        let rim = pow(1.0 - max(nz, 0.0), 3.5) * 0.2;
+        let bounce = max(-nx * 0.45 - ny * 0.65, 0.0) * 0.16;
+        let diffuse = mix(clay_dark, clay_mid, hemi) + vec3<f32>(0.28, 0.33, 0.40) * bounce;
+        let high_coord = max(nx * 0.4 + ny * 0.72 + nz * 0.58, 0.0);
+        let spec = pow(high_coord, 26.0) * clay_high * 0.42;
+        let rim = pow(1.0 - max(nz, 0.0), 3.4) * 0.22;
 
-        return vec4<f32>(apply_tonemapping(diffuse + spec + vec3<f32>(rim), normal, exposure, tonemap_mode, cavity), in.color.a);
+        let final_clay = (diffuse + spec + vec3<f32>(rim)) * matcap_tint + sel_rim;
+        return vec4<f32>(apply_tonemapping(final_clay, normal, exposure, tonemap_mode, cavity), in.color.a);
     }
 
     // Shading Mode 3: MatCap Chrome (Surface continuity and reflection inspection)

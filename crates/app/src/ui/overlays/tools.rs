@@ -4,6 +4,40 @@ use geo_kernel::Mesh;
 use crate::state::AppState;
 use crate::types::*;
 
+fn draw_3d_tangent_ring(
+    painter: &egui::Painter,
+    camera: &render_viewport::ViewportCamera,
+    center: Vec3,
+    normal: Vec3,
+    radius: f32,
+    width: f32,
+    height: f32,
+    stroke: egui::Stroke,
+) {
+    let n = if normal.length_squared() > 1e-4 {
+        normal.normalize()
+    } else {
+        (camera.eye_position() - center).normalize_or_zero()
+    };
+    let ref_up = if n.y.abs() > 0.96 { Vec3::Z } else { Vec3::Y };
+    let t = n.cross(ref_up).normalize_or_zero();
+    let b = n.cross(t).normalize_or_zero();
+    let lifted = center + n * (radius * 0.015).max(0.002);
+
+    const SEGS: usize = 32;
+    let mut pts = Vec::with_capacity(SEGS + 1);
+    for i in 0..=SEGS {
+        let th = (i as f32 / SEGS as f32) * std::f32::consts::TAU;
+        let p = lifted + (t * th.cos() + b * th.sin()) * radius;
+        if let Some(sp) = camera.world_to_screen(p, width, height) {
+            pts.push(egui::pos2(sp.x, sp.y));
+        }
+    }
+    if pts.len() >= 2 {
+        painter.add(egui::Shape::line(pts, stroke));
+    }
+}
+
 pub fn render(state: &mut AppState) {
     // 1. Render Weight / Vertex / Texture Paint / Sculpt Brush Circular Overlay
     if state.interaction_mode == InteractionMode::WeightPaint
@@ -11,7 +45,7 @@ pub fn render(state: &mut AppState) {
         || state.interaction_mode == InteractionMode::TexturePaint
         || state.interaction_mode == InteractionMode::Sculpt
     {
-        if let Some((hit_pos, _)) = state.last_sculpt_hit {
+        if let Some((hit_pos, hit_normal)) = state.last_sculpt_hit {
             let width = state.surface_config.width as f32;
             let height = state.surface_config.height as f32;
             let radius = match state.interaction_mode {
@@ -69,53 +103,113 @@ pub fn render(state: &mut AppState) {
             };
 
             if let Some(center_screen) = state.camera.world_to_screen(hit_pos, width, height) {
-                let forward = (state.camera.target - state.camera.eye_position()).normalize();
-                let right = forward.cross(Vec3::Y).normalize();
-                let rim_world = hit_pos + right * radius;
-                if let Some(rim_screen) = state.camera.world_to_screen(rim_world, width, height) {
-                    let radius_screen = (rim_screen - center_screen).length();
-                    let painter = state.egui_ctx.layer_painter(egui::LayerId::new(
-                        egui::Order::Foreground,
-                        egui::Id::new("brush_overlay"),
-                    ));
-                    painter.circle_stroke(
+                let painter = state.egui_ctx.layer_painter(egui::LayerId::new(
+                    egui::Order::Foreground,
+                    egui::Id::new("brush_overlay"),
+                ));
+
+                // Surface-conforming 3D outer brush ring + inner strength/falloff ring
+                draw_3d_tangent_ring(
+                    &painter,
+                    &state.camera,
+                    hit_pos,
+                    hit_normal,
+                    radius,
+                    width,
+                    height,
+                    egui::Stroke::new(1.75_f32, stroke_color),
+                );
+                if state.interaction_mode == InteractionMode::Sculpt {
+                    let inner_r = radius * state.sculpt_settings.strength.clamp(0.15, 0.90);
+                    let inner_col = stroke_color.gamma_multiply(0.55);
+                    draw_3d_tangent_ring(
+                        &painter,
+                        &state.camera,
+                        hit_pos,
+                        hit_normal,
+                        inner_r,
+                        width,
+                        height,
+                        egui::Stroke::new(1.0_f32, inner_col),
+                    );
+                    painter.circle_filled(
                         egui::pos2(center_screen.x, center_screen.y),
-                        radius_screen,
-                        egui::Stroke::new(1.5_f32, stroke_color),
+                        2.5,
+                        stroke_color,
                     );
 
-                    // LazyMouse Trailing Leash Cord & Stabilizer Anchor
-                    if state.interaction_mode == InteractionMode::Sculpt
-                        && state.sculpt_lazy_mouse.enabled
-                    {
-                        if let Some(anchor_pos) = state.sculpt_lazy_mouse.current_pos {
-                            if let Some(anchor_screen) =
-                                state.camera.world_to_screen(anchor_pos, width, height)
-                            {
-                                let anchor_p = egui::pos2(anchor_screen.x, anchor_screen.y);
-                                let cursor_p = egui::pos2(center_screen.x, center_screen.y);
+                    // Mirror symmetry ghost cursor rings
+                    let sym_col = stroke_color.gamma_multiply(0.45);
+                    let sym_stroke = egui::Stroke::new(1.1_f32, sym_col);
+                    if state.sculpt_symmetry_x {
+                        draw_3d_tangent_ring(
+                            &painter,
+                            &state.camera,
+                            Vec3::new(-hit_pos.x, hit_pos.y, hit_pos.z),
+                            Vec3::new(-hit_normal.x, hit_normal.y, hit_normal.z),
+                            radius,
+                            width,
+                            height,
+                            sym_stroke,
+                        );
+                    }
+                    if state.sculpt_symmetry_y {
+                        draw_3d_tangent_ring(
+                            &painter,
+                            &state.camera,
+                            Vec3::new(hit_pos.x, -hit_pos.y, hit_pos.z),
+                            Vec3::new(hit_normal.x, -hit_normal.y, hit_normal.z),
+                            radius,
+                            width,
+                            height,
+                            sym_stroke,
+                        );
+                    }
+                    if state.sculpt_symmetry_z {
+                        draw_3d_tangent_ring(
+                            &painter,
+                            &state.camera,
+                            Vec3::new(hit_pos.x, hit_pos.y, -hit_pos.z),
+                            Vec3::new(hit_normal.x, hit_normal.y, -hit_normal.z),
+                            radius,
+                            width,
+                            height,
+                            sym_stroke,
+                        );
+                    }
+                }
 
-                                // Elastic drag leash cord
-                                painter.line_segment(
-                                    [anchor_p, cursor_p],
-                                    egui::Stroke::new(
-                                        2.0_f32,
-                                        egui::Color32::from_rgb(255, 120, 50),
-                                    ),
-                                );
+                // LazyMouse Trailing Leash Cord & Stabilizer Anchor
+                if state.interaction_mode == InteractionMode::Sculpt
+                    && state.sculpt_lazy_mouse.enabled
+                {
+                    if let Some(anchor_pos) = state.sculpt_lazy_mouse.current_pos {
+                        if let Some(anchor_screen) =
+                            state.camera.world_to_screen(anchor_pos, width, height)
+                        {
+                            let anchor_p = egui::pos2(anchor_screen.x, anchor_screen.y);
+                            let cursor_p = egui::pos2(center_screen.x, center_screen.y);
 
-                                // Stabilizer tip anchor bead
-                                painter.circle_filled(
-                                    anchor_p,
-                                    4.0,
+                            // Elastic drag leash cord
+                            painter.line_segment(
+                                [anchor_p, cursor_p],
+                                egui::Stroke::new(
+                                    2.0_f32,
                                     egui::Color32::from_rgb(255, 120, 50),
-                                );
-                                painter.circle_stroke(
-                                    anchor_p,
-                                    8.0,
-                                    egui::Stroke::new(1.5_f32, egui::Color32::WHITE),
-                                );
-                            }
+                                ),
+                            );
+
+                            // Stabilizer tip anchor bead
+                            painter.circle_filled(
+                                anchor_p,
+                                4.0,
+                                egui::Color32::from_rgb(255, 120, 50),
+                            );
+                            painter.circle_stroke(
+                                anchor_p,
+                                8.0,
+                                egui::Stroke::new(1.5_f32, egui::Color32::WHITE),
+                            );
                         }
                     }
                 }
