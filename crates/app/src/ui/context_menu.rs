@@ -117,22 +117,8 @@ pub fn draw_context_menu(state: &mut AppState, actions: &mut UiActions) {
 
                             // Hierarchy & Organization
                             ui.label(egui::RichText::new("HIERARCHY & OPS").small().color(egui::Color32::GRAY));
-                            if ui.button("Duplicate Object (Shift+D)").clicked() {
-                                actions.trigger_duplicate_node = true;
-                                close_menu = true;
-                            }
                             if ui.button("Drop to Ground (Y = 0)").clicked() {
                                 crate::ui::overlays::tool_strip_object::drop_selected_to_ground(state, sel_id);
-                                close_menu = true;
-                            }
-                            if ui
-                                .button(egui::RichText::new("Delete Object").color(egui::Color32::from_rgb(235, 120, 120)))
-                                .clicked()
-                            {
-                                state.scene.remove_node(sel_id);
-                                state.selected_node = None;
-                                state.previous_selected_node = None;
-                                state.sync_gpu_meshes();
                                 close_menu = true;
                             }
                             let can_parent = state.previous_selected_node.is_some() && state.previous_selected_node != state.selected_node;
@@ -170,8 +156,8 @@ pub fn draw_context_menu(state: &mut AppState, actions: &mut UiActions) {
                                 close_menu = true;
                             }
                         } else {
-                            // Empty Viewport Space: Quick Add
-                            draw_quick_add_menu(actions, &mut close_menu, ui);
+                            // Empty Viewport Space: Quick Add & Studios
+                            draw_quick_add_menu(state, actions, &mut close_menu, ui);
                         }
                     }
 
@@ -377,6 +363,20 @@ pub fn draw_context_menu(state: &mut AppState, actions: &mut UiActions) {
                             actions.trigger_convert_curve = true;
                             close_menu = true;
                         }
+                        if ui.button("Skin Spline Cage (Coons)").clicked() {
+                            let cage = crate::commands::build_cage_from_scene_curves(&state.scene);
+                            let cmd = Box::new(crate::commands::SkinSplineCageCommand::from_cage(
+                                "SplineCage_Patch",
+                                &cage,
+                                8,
+                            ));
+                            if state.history.execute(cmd, &mut state.scene).is_ok() {
+                                state.sync_gpu_meshes();
+                                state.interaction_mode = InteractionMode::Object;
+                                state.set_status_message("Skinned 3D Spline Cage into Coons patches!");
+                            }
+                            close_menu = true;
+                        }
                         ui.separator();
                         ui.label(egui::RichText::new("CAD SPLINE TOOLS").small().color(egui::Color32::GRAY));
                         if ui.button("Trim Curve (Keep Outside)").clicked() {
@@ -399,7 +399,7 @@ pub fn draw_context_menu(state: &mut AppState, actions: &mut UiActions) {
                     }
 
                     _ => {
-                        draw_quick_add_menu(actions, &mut close_menu, ui);
+                        draw_quick_add_menu(state, actions, &mut close_menu, ui);
                     }
                 }
             });
@@ -423,7 +423,12 @@ pub fn draw_context_menu(state: &mut AppState, actions: &mut UiActions) {
     }
 }
 
-fn draw_quick_add_menu(actions: &mut UiActions, close_menu: &mut bool, ui: &mut egui::Ui) {
+fn draw_quick_add_menu(
+    state: &mut AppState,
+    actions: &mut UiActions,
+    close_menu: &mut bool,
+    ui: &mut egui::Ui,
+) {
     ui.label(
         egui::RichText::new("Quick Add to Scene")
             .strong()
@@ -508,6 +513,31 @@ fn draw_quick_add_menu(actions: &mut UiActions, close_menu: &mut bool, ui: &mut 
         actions.spawn_camera = true;
         *close_menu = true;
     }
+
+    ui.separator();
+    ui.label(
+        egui::RichText::new("MODELING STUDIOS")
+            .small()
+            .color(egui::Color32::GRAY),
+    );
+    ui.horizontal(|ui| {
+        if ui.button("CSG").clicked() {
+            state.show_csg_panel = !state.show_csg_panel;
+            *close_menu = true;
+        }
+        if ui.button("SDF").clicked() {
+            state.sdf_studio.is_open = !state.sdf_studio.is_open;
+            *close_menu = true;
+        }
+        if ui.button("Voxels").clicked() {
+            state.voxel_studio.is_open = !state.voxel_studio.is_open;
+            *close_menu = true;
+        }
+        if ui.button("Teddy").clicked() {
+            state.sketch_photo.is_open = !state.sketch_photo.is_open;
+            *close_menu = true;
+        }
+    });
 }
 
 #[cfg(test)]
