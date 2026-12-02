@@ -69,6 +69,7 @@ pub fn render(state: &mut AppState) {
 
     egui::Window::new("Voxel Block Studio (Greedy Mesh)")
         .open(&mut open)
+        .default_pos(egui::pos2(138.0, 56.0))
         .default_width(290.0)
         .resizable(true)
         .show(&ctx, |ui| {
@@ -596,4 +597,22 @@ fn ray_aabb_hit(
         }
     }
     Some((tmin, hit_normal))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_voxel_brush_symmetry_and_flood_fill() {
+        let mut st = VoxelStudioState::default();
+        st.mirror_x = true;
+        st.brush_radius = 0;
+        assert!(apply_voxel_brush(&mut st, [2, 0, 0], VoxelToolMode::Place));
+        assert!(st.grid.voxels.contains_key(&[2, 0, 0]));
+        assert!(st.grid.voxels.contains_key(&[-2, 0, 0]));
+        st.color = [255, 0, 0, 255];
+        assert!(flood_fill_voxels(&mut st, [2, 0, 0]));
+        assert_eq!(st.grid.voxels.get(&[2, 0, 0]), Some(&[255, 0, 0, 255]));
+    }
 }

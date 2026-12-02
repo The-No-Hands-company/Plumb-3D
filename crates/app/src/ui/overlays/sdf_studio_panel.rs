@@ -200,6 +200,7 @@ pub fn render(state: &mut AppState) {
 
     egui::Window::new("Direct SDF Blobs (MagicaCSG / Womp)")
         .open(&mut open)
+        .default_pos(egui::pos2(138.0, 56.0))
         .default_width(315.0)
         .resizable(true)
         .show(&ctx, |ui| {
@@ -580,4 +581,19 @@ pub fn handle_sdf_viewport_release(state: &mut AppState) -> bool {
     state.set_status_message(format!("Updated SDF Blob #{} (Ctrl+Z to Undo)", drag_id));
     state.window.request_redraw();
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_sdf_studio_blend_and_cut_evaluates_mesh() {
+        let mut st = SdfStudioState::default();
+        st.resolution = 14;
+        st.add_item(SdfStudioShape::Sphere, SdfStudioOp::SmoothUnion, vec3(0.0, 0.0, 0.0));
+        st.add_item(SdfStudioShape::Box, SdfStudioOp::SmoothSubtract, vec3(0.5, 0.0, 0.0));
+        let mesh = st.evaluate_mesh();
+        assert!(!mesh.faces.is_empty());
+    }
 }

@@ -23,6 +23,7 @@ pub fn render(state: &mut AppState) {
 
     egui::Window::new("Live CSG Brushes (Hammer / BSP)")
         .open(&mut open)
+        .default_pos(egui::pos2(138.0, 56.0))
         .default_width(310.0)
         .resizable(true)
         .show(&ctx, |ui| {

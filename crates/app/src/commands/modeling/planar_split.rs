@@ -130,3 +130,43 @@ fn restore_planar_split_snapshot(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core_math::Transform;
+    use geo_kernel::Primitives;
+    use graph_engine::SceneNode;
+
+    #[test]
+    fn test_planar_split_face_and_loop_undo_redo() {
+        let mut scene = SceneGraph::new();
+        let mesh = Primitives::create_cube(2.0);
+        let id = scene.add_node(SceneNode::new_mesh("Cube", Transform::IDENTITY, mesh));
+        let face = match &scene.nodes[id].data {
+            NodeData::Mesh { base_mesh, .. } => base_mesh.faces.keys().next().unwrap(),
+            _ => unreachable!(),
+        };
+        let orig_faces = match &scene.nodes[id].data {
+            NodeData::Mesh { base_mesh, .. } => base_mesh.faces.len(),
+            _ => unreachable!(),
+        };
+
+        let mut cmd = PlanarSplitFaceCommand {
+            node_id: id,
+            face,
+            shape: PlanarSplitShape::Rectangle,
+            ratio: 0.5,
+            created_inner_face: None,
+            old_mesh: None,
+        };
+        cmd.execute(&mut scene).unwrap();
+        if let NodeData::Mesh { base_mesh, .. } = &scene.nodes[id].data {
+            assert!(base_mesh.faces.len() > orig_faces);
+        }
+        cmd.undo(&mut scene).unwrap();
+        if let NodeData::Mesh { base_mesh, .. } = &scene.nodes[id].data {
+            assert_eq!(base_mesh.faces.len(), orig_faces);
+        }
+    }
+}

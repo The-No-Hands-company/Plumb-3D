@@ -112,6 +112,7 @@ pub fn render(state: &mut AppState) {
 
     egui::Window::new("Sketch Inflate (Teddy) & Photo-Match (fSpy)")
         .open(&mut open)
+        .default_pos(egui::pos2(138.0, 56.0))
         .default_width(350.0)
         .resizable(true)
         .show(&ctx, |ui| {
