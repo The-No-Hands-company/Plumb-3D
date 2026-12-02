@@ -47,8 +47,13 @@ fn grid_line(coord: vec2<f32>, scale: f32) -> f32 {
     return line_val * lod_fade;
 }
 
+struct GridFragOut {
+    @location(0) color: vec4<f32>,
+    @builtin(frag_depth) depth: f32,
+};
+
 @fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+fn fs_main(in: VertexOutput) -> GridFragOut {
     let ray_dir = in.far_world - in.near_world;
     if abs(ray_dir.y) < 1e-6 {
         discard;
@@ -114,7 +119,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     if color.a < 0.005 {
         discard;
     }
-    return color;
+    return GridFragOut(color, frag_depth);
 }
 "#;
 
@@ -130,5 +135,6 @@ mod tests {
         assert!(GRID_SHADER.contains("lod_fade"));
         assert!(GRID_SHADER.contains("cell_pixels"));
         assert!(GRID_SHADER.contains("eye_dist"));
+        assert!(GRID_SHADER.contains("@builtin(frag_depth)"));
     }
 }

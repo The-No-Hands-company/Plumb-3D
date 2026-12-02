@@ -536,9 +536,16 @@ impl ViewportRenderer {
 
                 // Wireframe Pass
                 if item.show_wireframe && mesh.wireframe_index_count > 0 {
+                    let wire_flags = item.material[3] as u32;
+                    let is_active_wire = (wire_flags & 32u32) != 0;
+                    let wire_col = if is_active_wire {
+                        [0.95, 0.62, 0.22, 0.58]
+                    } else {
+                        [0.10, 0.12, 0.16, 0.50]
+                    };
                     let wire_data = ModelUniform {
                         model: model_matrix.to_cols_array(),
-                        color: [0.15, 0.15, 0.15, 1.0], // Dark wireframe lines
+                        color: wire_col,
                         material: [0.0, 1.0, 0.0, 0.0],
                     };
                     let wire_buffer =

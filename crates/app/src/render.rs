@@ -247,29 +247,28 @@ pub fn render_frame(state: &mut AppState) {
                     let show_wf = if state.optimal_display && has_subdiv {
                         false
                     } else {
-                        state.show_wireframe || is_selected
+                        state.show_wireframe
+                            || (is_active && state.interaction_mode == InteractionMode::Edit)
                     };
                     let base_rgb = state
                         .object_colors
                         .get(&node_id)
                         .copied()
                         .unwrap_or([0.72, 0.73, 0.75]);
-                    let color = if is_active {
-                        if state.interaction_mode == InteractionMode::Edit {
-                            [0.92, 0.52, 0.32, 1.0]
-                        } else {
-                            [0.92, 0.72, 0.35, 1.0]
-                        }
-                    } else if is_selected {
-                        [0.85, 0.50, 0.22, 1.0]
-                    } else {
-                        [base_rgb[0], base_rgb[1], base_rgb[2], 1.0]
-                    };
-                    let base_mat = state
+                    let color = [base_rgb[0], base_rgb[1], base_rgb[2], 1.0];
+                    let mut base_mat = state
                         .object_materials
                         .get(&node_id)
                         .copied()
                         .unwrap_or([0.0, 0.5, 0.0, 0.0]);
+                    let sel_flag = if is_active {
+                        48.0
+                    } else if is_selected {
+                        16.0
+                    } else {
+                        0.0
+                    };
+                    base_mat[3] = (base_mat[3].round() as u32 & 15) as f32 + sel_flag;
 
                     if state.enable_meshlet_pipeline && state.meshlet_cache.contains_key(&node_id) {
                         meshlets_to_render.push((node_id, node.world_matrix, color, base_mat));

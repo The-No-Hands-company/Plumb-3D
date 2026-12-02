@@ -2408,7 +2408,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-modeler"
-version = "1.65.0"
+version = "1.66.0"
 dependencies = [
  "app",
  "env_logger",

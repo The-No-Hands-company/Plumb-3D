@@ -204,6 +204,17 @@ fn calculate_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light_dir: vec3<f32
     return shadow / 9.0;
 }
 
+fn compute_selection_rim(normal: vec3<f32>, view_dir: vec3<f32>, raw_mat_w: u32) -> vec3<f32> {
+    let is_selected = (raw_mat_w & 16u) != 0u;
+    if (!is_selected) {
+        return vec3<f32>(0.0);
+    }
+    let is_active = (raw_mat_w & 32u) != 0u;
+    let fres = smoothstep(0.45, 0.92, 1.0 - max(dot(normal, view_dir), 0.0));
+    let rim_col = select(vec3<f32>(0.95, 0.44, 0.12), vec3<f32>(1.0, 0.68, 0.16), is_active);
+    return rim_col * (fres * select(0.55, 0.85, is_active));
+}
+
 fn apply_tonemapping(color: vec3<f32>, normal: vec3<f32>, exposure: f32, tonemap_mode: u32, cavity: f32) -> vec3<f32> {
     var c = color;
     if (cavity > 0.01) {
@@ -259,7 +270,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Procedural Surface Textures & Sampled Albedo
     let tex_sample = textureSample(albedo_tex, albedo_samp, in.uv);
     var albedo = in.color.rgb * tex_sample.rgb;
-    let tex_pattern = u32(object.material.w + 0.5);
+    let raw_mat_w = u32(object.material.w + 0.5);
+    let tex_pattern = raw_mat_w & 15u;
+    let sel_rim = compute_selection_rim(normal, view_dir, raw_mat_w);
     if (tex_pattern == 1u) {
         let check_uv = floor(in.uv * 16.0);
         let check = (check_uv.x + check_uv.y) % 2.0;
@@ -370,7 +383,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         }
 
         let ambient = eval_pbr_ibl(normal, v, n_dot_v, albedo, metallic, roughness, f0);
-        let final_pbr = ambient + lo + albedo * emissive;
+        let final_pbr = ambient + lo + albedo * emissive + sel_rim;
         return vec4<f32>(apply_tonemapping(final_pbr, normal, exposure, tonemap_mode, cavity), in.color.a);
     }
 
@@ -573,7 +586,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let fresnel = pow(1.0 - n_dot_v_s, 4.0) * 0.14;
 
     let lighting = studio_irrad + key_light + fill_light + rim_light + vec3<f32>(fresnel);
-    let final_color = albedo * (1.0 - studio_metal * 0.65) * lighting + studio_refl * f_studio * 0.65 + vec3<f32>(spec_s);
+    let final_color = albedo * (1.0 - studio_metal * 0.65) * lighting + studio_refl * f_studio * 0.65 + vec3<f32>(spec_s) + sel_rim;
     return vec4<f32>(apply_tonemapping(final_color, normal, exposure, tonemap_mode, cavity), in.color.a);
 }
 "#;
@@ -587,6 +600,7 @@ mod tests {
         assert!(MESH_SHADER.contains("fn sample_studio_env("));
         assert!(MESH_SHADER.contains("fn eval_pbr_ibl("));
         assert!(MESH_SHADER.contains("fn eval_pbr_direct("));
+        assert!(MESH_SHADER.contains("fn compute_selection_rim("));
         assert!(MESH_SHADER.contains("fn vs_main("));
         assert!(MESH_SHADER.contains("fn fs_main("));
     }

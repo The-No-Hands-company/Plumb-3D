@@ -15,7 +15,7 @@ struct VertexOutput { @builtin(position) clip_position: vec4<f32>, @location(0) 
     var out: VertexOutput;
     let world_pos4 = object.model * vec4<f32>(in.position, 1.0);
     var clip = camera.view_proj * world_pos4;
-    clip.z -= 0.0001 * clip.w;
+    clip.z -= 0.00018 * clip.w;
     out.clip_position = clip;
     out.color = in.color * object.color;
     return out;
