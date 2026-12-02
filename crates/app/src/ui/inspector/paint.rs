@@ -24,26 +24,17 @@ pub fn draw_vertex_paint_tools(ui: &mut egui::Ui, state: &mut AppState, actions:
     egui::ComboBox::from_id_salt("vp_falloff_combo")
         .selected_text(format!("{:?}", state.vertex_paint_falloff))
         .show_ui(ui, |ui| {
-            ui.selectable_value(
-                &mut state.vertex_paint_falloff,
-                BrushFalloff::Smooth,
-                "Smooth",
-            );
-            ui.selectable_value(
-                &mut state.vertex_paint_falloff,
-                BrushFalloff::Spherical,
-                "Spherical",
-            );
-            ui.selectable_value(
-                &mut state.vertex_paint_falloff,
-                BrushFalloff::Linear,
-                "Linear",
-            );
-            ui.selectable_value(
-                &mut state.vertex_paint_falloff,
-                BrushFalloff::Sharp,
-                "Sharp",
-            );
+            for (v, lbl) in [
+                (BrushFalloff::Smooth, "Smooth"),
+                (BrushFalloff::Spherical, "Spherical"),
+                (BrushFalloff::Linear, "Linear"),
+                (BrushFalloff::Sharp, "Sharp"),
+                (BrushFalloff::Constant, "Constant"),
+                (BrushFalloff::Gaussian, "Gaussian"),
+                (BrushFalloff::Root, "Root"),
+            ] {
+                ui.selectable_value(&mut state.vertex_paint_falloff, v, lbl);
+            }
         });
 
     if ui.button("Fill Mesh with Color").clicked() {

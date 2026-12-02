@@ -30,14 +30,7 @@ impl Mesh {
                 if dist > r {
                     return None;
                 }
-                let t = dist / r;
-                let m = 1.0 - t;
-                let w = match falloff {
-                    BrushFalloff::Smooth => m * m * (3.0 - 2.0 * m),
-                    BrushFalloff::Linear => m,
-                    BrushFalloff::Sharp => m * m * m,
-                    BrushFalloff::Spherical => (1.0 - t * t).max(0.0).sqrt(),
-                };
+                let w = falloff.evaluate(dist / r);
                 let unmasked = (1.0 - v.sculpt_mask).clamp(0.0, 1.0);
                 Some((vk, w * unmasked))
             })

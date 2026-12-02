@@ -73,6 +73,12 @@ pub enum BrushFalloff {
     Linear,
     /// Sharp tip: (1 - t)^3
     Sharp,
+    /// Hard flat plateau: 1.0 inside brush radius
+    Constant,
+    /// Smooth bell-curve airbrush falloff: exp(-4.5 * t^2)
+    Gaussian,
+    /// Needle-sharp peak with wide soft skirt: 1 - sqrt(t)
+    Root,
 }
 
 /// Procedural and sampled alpha texture for sculpting brushes (ZBrush Alphas / Stencils)
@@ -148,6 +154,9 @@ impl BrushFalloff {
                 let mt = 1.0 - t;
                 mt * mt * mt
             }
+            BrushFalloff::Constant => if t < 1.0 { 1.0 } else { 0.0 },
+            BrushFalloff::Gaussian => (-4.5 * t * t).exp(),
+            BrushFalloff::Root => (1.0 - t.sqrt()).max(0.0),
         }
     }
 }
@@ -608,5 +617,14 @@ mod tests {
         let (pos_drag, dir_drag) = lazy.update(core_math::vec3(1.5, 0.0, 0.0));
         assert!(pos_drag.x > 0.0);
         assert!((dir_drag.x - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn test_brush_falloff_curves() {
+        for f in [BrushFalloff::Smooth, BrushFalloff::Spherical, BrushFalloff::Linear, BrushFalloff::Sharp, BrushFalloff::Constant, BrushFalloff::Gaussian, BrushFalloff::Root] {
+            assert!((f.evaluate(0.0) - 1.0).abs() < 1e-5 && (0.0..=1.0).contains(&f.evaluate(0.5)));
+        }
+        assert_eq!(BrushFalloff::Constant.evaluate(0.99), 1.0);
+        assert!((BrushFalloff::Root.evaluate(0.25) - 0.5).abs() < 1e-5);
     }
 }

@@ -10,13 +10,7 @@ use crate::mesh::{Mesh, VertexKey};
 use crate::sculpt::BrushFalloff;
 
 fn falloff(dist: f32, radius: f32, fb: BrushFalloff) -> f32 {
-    let t = 1.0 - (dist / radius).clamp(0.0, 1.0);
-    match fb {
-        BrushFalloff::Smooth => t * t * (3.0 - 2.0 * t),
-        BrushFalloff::Spherical => (1.0 - (1.0 - t) * (1.0 - t)).sqrt(),
-        BrushFalloff::Linear => t,
-        BrushFalloff::Sharp => t * t * t,
-    }
+    fb.evaluate((dist / radius).clamp(0.0, 1.0))
 }
 
 impl Mesh {

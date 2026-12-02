@@ -12,13 +12,7 @@ use crate::sculpt::BrushFalloff;
 // ─── Shared helpers ───────────────────────────────────────────────────────────
 
 fn apply_falloff(dist: f32, radius: f32, falloff: BrushFalloff) -> f32 {
-    let t = 1.0 - (dist / radius).clamp(0.0, 1.0);
-    match falloff {
-        BrushFalloff::Smooth => t * t * (3.0 - 2.0 * t),
-        BrushFalloff::Spherical => (1.0 - t * t).sqrt(),
-        BrushFalloff::Linear => t,
-        BrushFalloff::Sharp => t * t,
-    }
+    falloff.evaluate((dist / radius).clamp(0.0, 1.0))
 }
 
 fn candidates(mesh: &Mesh, hit_point: Vec3, radius: f32) -> Vec<(VertexKey, f32)> {

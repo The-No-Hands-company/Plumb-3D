@@ -44,13 +44,7 @@ impl Default for ClothSculptSettings {
 // ─── Cloth brush ──────────────────────────────────────────────────────────────
 
 fn falloff_weight(dist: f32, radius: f32, fb: BrushFalloff) -> f32 {
-    let t = 1.0 - (dist / radius).clamp(0.0, 1.0);
-    match fb {
-        BrushFalloff::Smooth => t * t * (3.0 - 2.0 * t),
-        BrushFalloff::Spherical => (1.0 - (1.0 - t) * (1.0 - t)).sqrt(),
-        BrushFalloff::Linear => t,
-        BrushFalloff::Sharp => t * t * t,
-    }
+    fb.evaluate((dist / radius).clamp(0.0, 1.0))
 }
 
 /// Collect the rest-length of every edge in the mesh (used as spring target).

@@ -431,55 +431,27 @@ pub fn draw_sculpt_tools(
     egui::ComboBox::from_label("Falloff")
         .selected_text(format!("{:?}", sculpt_settings.falloff))
         .show_ui(ui, |ui| {
-            ui.selectable_value(&mut sculpt_settings.falloff, BrushFalloff::Smooth, "Smooth");
-            ui.selectable_value(
-                &mut sculpt_settings.falloff,
-                BrushFalloff::Spherical,
-                "Spherical",
-            );
-            ui.selectable_value(&mut sculpt_settings.falloff, BrushFalloff::Linear, "Linear");
-            ui.selectable_value(&mut sculpt_settings.falloff, BrushFalloff::Sharp, "Sharp");
+            for (v, lbl) in [
+                (BrushFalloff::Smooth, "Smooth"), (BrushFalloff::Spherical, "Spherical"),
+                (BrushFalloff::Linear, "Linear"), (BrushFalloff::Sharp, "Sharp"),
+                (BrushFalloff::Constant, "Constant"), (BrushFalloff::Gaussian, "Gaussian"),
+                (BrushFalloff::Root, "Root"),
+            ] {
+                ui.selectable_value(&mut sculpt_settings.falloff, v, lbl);
+            }
         });
 
     egui::ComboBox::from_label("Alpha Texture")
         .selected_text(format!("{:?}", sculpt_settings.alpha))
         .show_ui(ui, |ui| {
-            ui.selectable_value(&mut sculpt_settings.alpha, BrushAlphaTexture::None, "None");
-            ui.selectable_value(
-                &mut sculpt_settings.alpha,
-                BrushAlphaTexture::Tile,
-                "Tile / Grid",
-            );
-            ui.selectable_value(
-                &mut sculpt_settings.alpha,
-                BrushAlphaTexture::Scales,
-                "Scales",
-            );
-            ui.selectable_value(
-                &mut sculpt_settings.alpha,
-                BrushAlphaTexture::Noise,
-                "Micro Noise",
-            );
-            ui.selectable_value(
-                &mut sculpt_settings.alpha,
-                BrushAlphaTexture::Leather,
-                "Leather Grain",
-            );
-            ui.selectable_value(
-                &mut sculpt_settings.alpha,
-                BrushAlphaTexture::ChippedStone,
-                "Chipped Stone",
-            );
-            ui.selectable_value(
-                &mut sculpt_settings.alpha,
-                BrushAlphaTexture::Knurl,
-                "Knurling",
-            );
-            ui.selectable_value(
-                &mut sculpt_settings.alpha,
-                BrushAlphaTexture::Pores,
-                "Skin Pores",
-            );
+            for (v, lbl) in [
+                (BrushAlphaTexture::None, "None"), (BrushAlphaTexture::Tile, "Tile / Grid"),
+                (BrushAlphaTexture::Scales, "Scales"), (BrushAlphaTexture::Noise, "Micro Noise"),
+                (BrushAlphaTexture::Leather, "Leather Grain"), (BrushAlphaTexture::ChippedStone, "Chipped Stone"),
+                (BrushAlphaTexture::Knurl, "Knurling"), (BrushAlphaTexture::Pores, "Skin Pores"),
+            ] {
+                ui.selectable_value(&mut sculpt_settings.alpha, v, lbl);
+            }
         });
 
     // Symmetry Controls (Cartesian Mirror & Radial Symmetry)
