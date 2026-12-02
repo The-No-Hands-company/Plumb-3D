@@ -150,6 +150,18 @@ pub fn render(state: &mut AppState) {
                                 "Thumb: Directional smear and smudge",
                             ),
                             (
+                                SculptBrush::Fill,
+                                "Fill",
+                                "",
+                                "Fill: Raises concave valleys up to the tangent plane",
+                            ),
+                            (
+                                SculptBrush::MultiPlaneScrape,
+                                "MultiScrape",
+                                "",
+                                "Multi-Plane Scrape: Dual-angle faceted bevels",
+                            ),
+                            (
                                 SculptBrush::Cloth,
                                 "Cloth",
                                 "",

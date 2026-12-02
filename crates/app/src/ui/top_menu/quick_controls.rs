@@ -129,6 +129,8 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                         geo_kernel::SculptBrush::Nudge => "Nudge",
                                         geo_kernel::SculptBrush::Layer => "Layer",
                                         geo_kernel::SculptBrush::Thumb => "Thumb",
+                                        geo_kernel::SculptBrush::Fill => "Fill",
+                                        geo_kernel::SculptBrush::MultiPlaneScrape => "MultiScrape",
                                         geo_kernel::SculptBrush::Cloth => "Cloth",
                                         geo_kernel::SculptBrush::Mask => "Mask",
                                         geo_kernel::SculptBrush::TrimDynamic => "Trim Dyn",
@@ -158,6 +160,8 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Nudge, "Nudge");
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Layer, "Layer");
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Thumb, "Thumb");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Fill, "Fill");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::MultiPlaneScrape, "Multi-Plane Scrape");
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Cloth, "Cloth");
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Mask, "Mask [M]");
                                     });

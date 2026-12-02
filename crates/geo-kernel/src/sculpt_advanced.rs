@@ -235,6 +235,40 @@ impl Mesh {
                     }
                 }
             }
+            SculptBrush::Fill => {
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let dist_to_plane = (v.position - hit_point).dot(hit_normal);
+                        if dist_to_plane * sign < 0.0 {
+                            let alpha = (str_mag * weight).clamp(0.0, 1.0);
+                            v.position -= hit_normal * (dist_to_plane * alpha);
+                        }
+                    }
+                }
+            }
+            SculptBrush::MultiPlaneScrape => {
+                let raw_t = motion_delta.unwrap_or(Vec3::ZERO);
+                let proj_t = raw_t - hit_normal * raw_t.dot(hit_normal);
+                let tangent_u = if proj_t.length_squared() > 1e-6 {
+                    proj_t.normalize()
+                } else {
+                    let fallback = if hit_normal.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
+                    fallback.cross(hit_normal).normalize_or_zero()
+                };
+                let side_axis = hit_normal.cross(tangent_u).normalize_or_zero();
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let local = v.position - hit_point;
+                        let side_sign = if local.dot(side_axis) >= 0.0 { 1.0 } else { -1.0 };
+                        let plane_n = (hit_normal + side_axis * (0.38 * side_sign)).normalize_or_zero();
+                        let dist_to_plane = local.dot(plane_n);
+                        if dist_to_plane * sign > 0.0 {
+                            let alpha = (str_mag * weight).clamp(0.0, 1.0);
+                            v.position -= plane_n * (dist_to_plane * alpha);
+                        }
+                    }
+                }
+            }
             _ => {}
         }
 
@@ -410,5 +444,44 @@ mod tests {
             Some(Vec3::new(0.15, 0.02, 0.0)),
         );
         assert!(n_thumb > 0);
+    }
+
+    #[test]
+    fn test_expanded_sculpt_brushes() {
+        let mut cube = Primitives::create_cube(2.0);
+        for brush in [
+            SculptBrush::ClayBuildup,
+            SculptBrush::Scrape,
+            SculptBrush::Polish,
+            SculptBrush::Cloth,
+        ] {
+            let n = cube.apply_sculpt_brush(
+                Vec3::new(0.0, 1.0, 0.0),
+                Vec3::Y,
+                &mk_settings(brush),
+                Some(Vec3::new(0.1, 0.0, 0.0)),
+            );
+            assert!(n > 0);
+        }
+    }
+
+    #[test]
+    fn test_fill_and_multiplane_scrape_brushes() {
+        let mut sphere = Primitives::create_uv_sphere(1.0, 12, 12);
+        let n_fill = sphere.apply_sculpt_brush(
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::Y,
+            &mk_settings(SculptBrush::Fill),
+            None,
+        );
+        assert!(n_fill > 0);
+
+        let n_multi = sphere.apply_sculpt_brush(
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::Y,
+            &mk_settings(SculptBrush::MultiPlaneScrape),
+            Some(Vec3::new(0.1, 0.0, 0.0)),
+        );
+        assert!(n_multi > 0);
     }
 }

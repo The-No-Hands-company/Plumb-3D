@@ -56,6 +56,10 @@ pub enum SculptBrush {
     Layer,
     /// Directional smear/smudge brush flattening slightly while dragging tangentially
     Thumb,
+    /// Raises concave valleys below the local tangent plane (complement to Scrape)
+    Fill,
+    /// Dual-plane angled scrape creating crisp stylized bevels and faceted planes
+    MultiPlaneScrape,
 }
 
 /// Falloff curves for sculpt brushes
@@ -263,7 +267,9 @@ impl Mesh {
             | SculptBrush::Twist
             | SculptBrush::Nudge
             | SculptBrush::Layer
-            | SculptBrush::Thumb => {
+            | SculptBrush::Thumb
+            | SculptBrush::Fill
+            | SculptBrush::MultiPlaneScrape => {
                 return self.apply_advanced_brush_step(hit_point, hit_normal, settings, motion_delta);
             }
             _ => {}
@@ -521,7 +527,9 @@ impl Mesh {
             | SculptBrush::Twist
             | SculptBrush::Nudge
             | SculptBrush::Layer
-            | SculptBrush::Thumb => unreachable!(),
+            | SculptBrush::Thumb
+            | SculptBrush::Fill
+            | SculptBrush::MultiPlaneScrape => unreachable!(),
         }
 
         self.update_normals_region(hit_point, r * 1.5);
@@ -600,27 +608,5 @@ mod tests {
         let (pos_drag, dir_drag) = lazy.update(core_math::vec3(1.5, 0.0, 0.0));
         assert!(pos_drag.x > 0.0);
         assert!((dir_drag.x - 1.0).abs() < 1e-5);
-    }
-
-    #[test]
-    fn test_expanded_sculpt_brushes() {
-        use crate::primitives::Primitives;
-        let mut cube = Primitives::create_cube(2.0);
-        let brushes = [
-            SculptBrush::ClayBuildup, SculptBrush::Scrape,
-            SculptBrush::Polish, SculptBrush::Cloth,
-        ];
-        for brush in brushes {
-            let settings = SculptSettings {
-                brush, radius: 1.5, strength: 0.5, falloff: BrushFalloff::Smooth,
-                alpha: BrushAlphaTexture::None, invert: false,
-                automask_backface: true, automask_cavity: false,
-            };
-            let affected = cube.apply_sculpt_brush(
-                core_math::vec3(0.0, 1.0, 0.0), core_math::vec3(0.0, 1.0, 0.0),
-                &settings, Some(core_math::vec3(0.1, 0.0, 0.0)),
-            );
-            assert!(affected > 0);
-        }
     }
 }
