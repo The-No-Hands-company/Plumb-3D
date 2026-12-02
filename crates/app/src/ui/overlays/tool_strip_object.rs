@@ -212,6 +212,49 @@ pub fn render_sketch_curve_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w:
                 state.sketch_tool = tool;
             }
         }
+        if ui
+            .add_sized([btn_w, 20.0], egui::Button::new("+ Sketch"))
+            .on_hover_text("Create a new 2D Parametric Sketch on the active workplane")
+            .clicked()
+        {
+            let count = state
+                .scene
+                .nodes
+                .values()
+                .filter(|n| matches!(n.data, NodeData::Sketch { .. }))
+                .count()
+                + 1;
+            let cmd = Box::new(crate::commands::CreateSketchNodeCommand {
+                name: format!("Sketch_{}", count),
+                workplane: state.workplane,
+                created_node_id: None,
+            });
+            if state.history.execute(cmd, &mut state.scene).is_ok() {
+                if let Some(id) = state.scene.nodes.keys().last() {
+                    state.selected_node = Some(id);
+                }
+                state.set_status_message("Created new 2D Sketch");
+            }
+        }
+        if ui
+            .add_sized([btn_w, 20.0], egui::Button::new("Extrude 1m"))
+            .on_hover_text("Extrude active 2D Sketch closed profile into a 3D solid (1.0m)")
+            .clicked()
+        {
+            if let Some(sketch_id) = crate::ui::overlays::sketch_overlay::find_active_sketch_node(state) {
+                let cmd = Box::new(crate::commands::ExtrudeSketchCommand::new(sketch_id, 1.0));
+                match state.history.execute(cmd, &mut state.scene) {
+                    Ok(()) => {
+                        state.sync_gpu_meshes();
+                        state.interaction_mode = InteractionMode::Object;
+                        state.set_status_message("Extruded 2D Sketch into 3D Mesh!");
+                    }
+                    Err(e) => state.set_status_message(e),
+                }
+            } else {
+                state.set_status_message("Select or draw a 2D Sketch first.");
+            }
+        }
         ui.separator();
     } else if state.interaction_mode == InteractionMode::CurveEdit {
         ui.label(

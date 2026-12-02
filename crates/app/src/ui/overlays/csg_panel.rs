@@ -297,9 +297,41 @@ pub fn handle_csg_viewport_click(state: &mut AppState, mx: f64, my: f64) -> bool
     }
     if let Some((id, _)) = best {
         state.csg_selected_brush = Some(id);
-        state.set_status_message(format!("Selected CSG Brush #{}", id));
+        state.csg_dragging_brush = Some(id);
+        state.set_status_message(format!("Dragging CSG Brush #{} (release to update solid)", id));
         state.window.request_redraw();
         return true;
     }
     false
+}
+
+/// Moves the actively dragged CSG brush in the camera plane during a viewport drag.
+pub fn handle_csg_viewport_drag(state: &mut AppState, dx: f32, dy: f32) -> bool {
+    let Some(drag_id) = state.csg_dragging_brush else {
+        return false;
+    };
+    let scale = (state.camera.distance * 0.002).max(0.001);
+    let delta = state.camera.right() * (dx * scale) + state.camera.up() * (-dy * scale);
+    if let Some(brush) = state.csg_tree.brushes.iter_mut().find(|b| b.id == drag_id) {
+        brush.center += delta;
+        state.window.request_redraw();
+        return true;
+    }
+    state.csg_dragging_brush = None;
+    false
+}
+
+/// Finalizes a 3D viewport CSG brush drag and re-evaluates the live CSG solid.
+pub fn handle_csg_viewport_release(state: &mut AppState) -> bool {
+    let Some(drag_id) = state.csg_dragging_brush.take() else {
+        return false;
+    };
+    let target_id = ensure_csg_target_node(state);
+    let cmd = Box::new(EvaluateCsgTreeCommand::from_tree(target_id, &state.csg_tree));
+    if state.history.execute(cmd, &mut state.scene).is_ok() {
+        state.sync_gpu_meshes();
+    }
+    state.set_status_message(format!("Updated CSG Brush #{} (Ctrl+Z to Undo)", drag_id));
+    state.window.request_redraw();
+    true
 }

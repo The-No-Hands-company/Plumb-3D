@@ -76,6 +76,10 @@ pub fn handle_cursor_moved(state: &mut AppState, position: PhysicalPosition<f64>
     if let Some((last_x, last_y)) = state.last_mouse_pos {
         let dx = (position.x - last_x) as f32;
         let dy = (position.y - last_y) as f32;
+        if crate::ui::overlays::csg_panel::handle_csg_viewport_drag(state, dx, dy) {
+            state.last_mouse_pos = Some((position.x, position.y));
+            return;
+        }
         let move_dist = (dx * dx + dy * dy).sqrt();
 
         if state.box_select_start.is_some() {

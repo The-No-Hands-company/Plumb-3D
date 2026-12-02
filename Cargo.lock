@@ -144,7 +144,7 @@ dependencies = [
 
 [[package]]
 name = "app"
-version = "2.35.0"
+version = "2.36.0"
 dependencies = [
  "core-math",
  "egui",
@@ -2390,6 +2390,39 @@ name = "plain"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
+
+[[package]]
+name = "plumb-hub"
+version = "1.0.0"
+dependencies = [
+ "egui",
+ "egui-wgpu",
+ "egui-winit",
+ "env_logger",
+ "geo-kernel",
+ "pollster",
+ "rfd",
+ "wgpu",
+ "winit",
+]
+
+[[package]]
+name = "plumb-modeler"
+version = "1.40.0"
+dependencies = [
+ "app",
+ "env_logger",
+ "winit",
+]
+
+[[package]]
+name = "plumb-sculptor"
+version = "2.37.0"
+dependencies = [
+ "app",
+ "env_logger",
+ "winit",
+]
 
 [[package]]
 name = "png"

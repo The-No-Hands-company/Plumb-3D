@@ -183,6 +183,9 @@ pub fn handle_mouse_left_down(state: &mut AppState) {
 }
 
 pub fn handle_mouse_left_up(state: &mut AppState) {
+    if crate::ui::overlays::csg_panel::handle_csg_viewport_release(state) {
+        return;
+    }
     if state.interaction_mode == InteractionMode::Sculpt && state.is_sculpting {
         state.is_sculpting = false;
         state.sculpt_lazy_mouse.reset();

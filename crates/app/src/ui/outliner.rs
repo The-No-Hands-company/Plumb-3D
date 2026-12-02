@@ -65,6 +65,27 @@ pub fn draw_outliner_inner(state: &mut AppState, actions: &mut UiActions, ui: &m
         if ui.button("+ Group / Folder").clicked() {
             actions.spawn_group = true;
         }
+        if ui
+            .button("+ Cube")
+            .on_hover_text("Add a new Cube mesh to the scene")
+            .clicked()
+        {
+            actions.spawn_mesh = Some(("Cube", geo_kernel::Primitives::create_cube(2.0)));
+        }
+        if ui
+            .button("Dup")
+            .on_hover_text("Duplicate selected object (Shift+D)")
+            .clicked()
+        {
+            actions.trigger_duplicate_node = true;
+        }
+        if ui
+            .button("Del")
+            .on_hover_text("Delete selected object (X / Del)")
+            .clicked()
+        {
+            actions.delete_selected = true;
+        }
     });
 
     ui.collapsing("Hierarchy & Parenting", |ui| {
