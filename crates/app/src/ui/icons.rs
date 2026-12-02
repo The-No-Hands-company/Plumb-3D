@@ -358,6 +358,16 @@ pub fn draw_icon(painter: &Painter, c: Pos2, icon: IconType, color: Color32) {
     }
 }
 
+fn button_fg_color(ui: &Ui, response: &Response, selected: bool) -> Color32 {
+    if selected {
+        ui.visuals().strong_text_color()
+    } else if response.hovered() {
+        ui.visuals().text_color()
+    } else {
+        ui.visuals().widgets.inactive.fg_stroke.color
+    }
+}
+
 /// Renders a dedicated square icon toggle button.
 pub fn icon_button(ui: &mut Ui, icon: IconType, selected: bool, tooltip: &str) -> Response {
     let size = vec2(22.0, 20.0);
@@ -366,17 +376,11 @@ pub fn icon_button(ui: &mut Ui, icon: IconType, selected: bool, tooltip: &str) -
         let visuals = ui.style().interact_selectable(&response, selected);
         ui.painter().rect(
             rect,
-            Rounding::same(4.0),
+            visuals.rounding,
             visuals.bg_fill,
             visuals.bg_stroke,
         );
-        let fg_color = if selected {
-            ui.visuals().strong_text_color()
-        } else if response.hovered() {
-            ui.visuals().text_color()
-        } else {
-            Color32::from_rgb(175, 185, 200)
-        };
+        let fg_color = button_fg_color(ui, &response, selected);
         draw_icon(ui.painter(), rect.center(), icon, fg_color);
     }
     response.on_hover_text(tooltip)
@@ -403,18 +407,12 @@ pub fn icon_text_button(
         let visuals = ui.style().interact_selectable(&response, selected);
         ui.painter().rect(
             rect,
-            Rounding::same(4.0),
+            visuals.rounding,
             visuals.bg_fill,
             visuals.bg_stroke,
         );
 
-        let fg_color = if selected {
-            ui.visuals().strong_text_color()
-        } else if response.hovered() {
-            ui.visuals().text_color()
-        } else {
-            Color32::from_rgb(175, 185, 200)
-        };
+        let fg_color = button_fg_color(ui, &response, selected);
 
         // Draw icon on the left
         let icon_c = pos2(rect.min.x + 10.0, rect.center().y);
@@ -453,20 +451,25 @@ pub fn icon_strip_button(
         let visuals = ui.style().interact_selectable(&response, selected);
         ui.painter().rect(
             rect,
-            Rounding::same(4.0),
+            visuals.rounding,
             visuals.bg_fill,
             visuals.bg_stroke,
         );
-        let fg_color = if selected {
-            ui.visuals().strong_text_color()
-        } else if response.hovered() {
-            ui.visuals().text_color()
-        } else {
-            Color32::from_rgb(190, 200, 215)
-        };
-        let icon_c = pos2(rect.min.x + 11.0, rect.center().y);
+        if selected {
+            let bar = Rect::from_min_max(
+                pos2(rect.min.x + 1.5, rect.min.y + 3.0),
+                pos2(rect.min.x + 4.0, rect.max.y - 3.0),
+            );
+            ui.painter().rect_filled(
+                bar,
+                Rounding::same(1.0),
+                ui.visuals().selection.stroke.color,
+            );
+        }
+        let fg_color = button_fg_color(ui, &response, selected);
+        let icon_c = pos2(rect.min.x + 12.0, rect.center().y);
         draw_icon(ui.painter(), icon_c, icon, fg_color);
-        let text_pos = pos2(rect.min.x + 21.0, rect.center().y - galley.size().y * 0.5);
+        let text_pos = pos2(rect.min.x + 22.0, rect.center().y - galley.size().y * 0.5);
         ui.painter().text(
             text_pos,
             egui::Align2::LEFT_TOP,

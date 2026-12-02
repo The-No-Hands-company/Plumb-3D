@@ -82,6 +82,12 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
                 }
 
                 ui.separator();
+                ui.label(
+                    egui::RichText::new("TRANSFORM")
+                        .size(9.5)
+                        .strong()
+                        .color(tokens.text_muted),
+                );
 
                 // 2. Core Transform & Selection Tools
                 let sel_label = match (state.is_box_selecting, state.selection_tool_mode) {
@@ -168,6 +174,12 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
                 }
 
                 ui.separator();
+                ui.label(
+                    egui::RichText::new("CAD / DIRECT")
+                        .size(9.5)
+                        .strong()
+                        .color(tokens.text_muted),
+                );
 
                 // 4. Direct & Pro / CAD Tools (tucked cleanly so beginners aren't overwhelmed)
                 if icon_strip_button(

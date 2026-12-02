@@ -7,6 +7,7 @@ use crate::ui::icons::{icon_button, icon_text_button, IconType};
 
 /// Dedicated Viewport Ribbon Header Bar (Blender 4.x / Plasticity / Unreal Engine layout)
 pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
+    let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
     ui.horizontal(|ui| {
         // Dedicated right-anchored panel and HUD toggles (never overlap tools)
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -55,7 +56,7 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                 egui::RichText::new("MODE:")
                                     .small()
                                     .strong()
-                                    .color(egui::Color32::from_rgb(140, 150, 170)),
+                                    .color(tokens.text_muted),
                             );
                             if ui
                                 .selectable_label(state.interaction_mode == InteractionMode::Object, "Object")
