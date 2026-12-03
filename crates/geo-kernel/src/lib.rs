@@ -375,10 +375,10 @@ pub use sheet_metal::{
     FlatPattern, SheetBend, SheetMetalBuilder, SheetMetalParams,
 };
 pub use sketch::{
-    extract_dimension_callouts, extrude_sketch, revolve_sketch, sketch_to_splines, solve_sketch,
-    ConstraintId, ConstraintType, DimensionCallout, DimensionType, Sketch, SketchArc, SketchCircle,
-    SketchConstraint, SketchEntity, SketchEntityId, SketchLine, SketchPoint, SketchPointId,
-    SolverConfig, SolverStatus, Workplane,
+    extract_dimension_callouts, extrude_sketch, loft_sketches, revolve_sketch, sketch_to_splines,
+    solve_sketch, sweep_sketch_along_points, ConstraintId, ConstraintType, DimensionCallout,
+    DimensionType, Sketch, SketchArc, SketchCircle, SketchConstraint, SketchEntity,
+    SketchEntityId, SketchLine, SketchPoint, SketchPointId, SolverConfig, SolverStatus, Workplane,
 };
 pub use slicer::{InfillPattern, SlicedLayer, SlicerSettings, ToolpathSegment};
 pub use spline::{BezierPoint, HandleType, ProfileShape, Spline};

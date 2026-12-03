@@ -220,6 +220,133 @@ impl Sketch {
         }
         (min, max)
     }
+
+    fn replicate_lines<F: Fn(Vec2) -> Vec2>(&mut self, map_pt: F) -> usize {
+        let lines: Vec<(Vec2, Vec2)> = self
+            .entities
+            .iter()
+            .filter_map(|e| match e {
+                SketchEntity::Line(l) if !l.is_construction => {
+                    let a = self.get_point(l.start)?.pos;
+                    let b = self.get_point(l.end)?.pos;
+                    Some((a, b))
+                }
+                _ => None,
+            })
+            .collect();
+        let count = lines.len();
+        for (a, b) in lines {
+            let pa = self.add_point(map_pt(a));
+            let pb = self.add_point(map_pt(b));
+            self.add_line(pa, pb);
+        }
+        count
+    }
+
+    /// Mirrors all non-construction sketch lines across the local X = 0 axis.
+    pub fn mirror_x(&mut self) -> usize {
+        self.replicate_lines(|p| vec2(-p.x, p.y))
+    }
+
+    /// Creates `copies` linear pattern instances stepped by `step`.
+    pub fn linear_pattern(&mut self, copies: usize, step: Vec2) -> usize {
+        let base_lines: Vec<(Vec2, Vec2)> = self
+            .entities
+            .iter()
+            .filter_map(|e| match e {
+                SketchEntity::Line(l) if !l.is_construction => {
+                    let a = self.get_point(l.start)?.pos;
+                    let b = self.get_point(l.end)?.pos;
+                    Some((a, b))
+                }
+                _ => None,
+            })
+            .collect();
+        let mut added = 0;
+        for i in 1..copies.max(1) {
+            let off = step * i as f32;
+            for &(a, b) in &base_lines {
+                let pa = self.add_point(a + off);
+                let pb = self.add_point(b + off);
+                self.add_line(pa, pb);
+                added += 1;
+            }
+        }
+        added
+    }
+
+    /// Creates `count` circular pattern instances rotated evenly around `center`.
+    pub fn circular_pattern(&mut self, count: usize, center: Vec2) -> usize {
+        let base_lines: Vec<(Vec2, Vec2)> = self
+            .entities
+            .iter()
+            .filter_map(|e| match e {
+                SketchEntity::Line(l) if !l.is_construction => {
+                    let a = self.get_point(l.start)?.pos;
+                    let b = self.get_point(l.end)?.pos;
+                    Some((a, b))
+                }
+                _ => None,
+            })
+            .collect();
+        let mut added = 0;
+        let total = count.max(2);
+        for i in 1..total {
+            let ang = (i as f32 / total as f32) * std::f32::consts::TAU;
+            let (s, c) = ang.sin_cos();
+            let rot = |p: Vec2| {
+                let r = p - center;
+                center + vec2(r.x * c - r.y * s, r.x * s + r.y * c)
+            };
+            for &(a, b) in &base_lines {
+                let pa = self.add_point(rot(a));
+                let pb = self.add_point(rot(b));
+                self.add_line(pa, pb);
+                added += 1;
+            }
+        }
+        added
+    }
+
+    /// Offsets existing line endpoints outward/inward around the sketch center.
+    pub fn offset_profile(&mut self, offset_dist: f32) -> usize {
+        let (mn, mx) = self.bounding_box();
+        let center = (mn + mx) * 0.5;
+        self.replicate_lines(|p| {
+            let d = (p - center).normalize_or_zero();
+            p + d * offset_dist
+        })
+    }
+
+    /// Bevels/fillets sharp line endpoints by trimming each segment by `radius`.
+    pub fn fillet_corners(&mut self, radius: f32) -> usize {
+        let r = radius.max(0.01);
+        let mut trimmed_pts = Vec::new();
+        for e in &self.entities {
+            if let SketchEntity::Line(l) = e {
+                if !l.is_construction {
+                    if let (Some(pa), Some(pb)) = (self.get_point(l.start), self.get_point(l.end)) {
+                        let dir = pb.pos - pa.pos;
+                        let len = dir.length();
+                        if len > r * 2.2 {
+                            let u = dir / len;
+                            trimmed_pts.push((l.start, pa.pos + u * r, l.end, pb.pos - u * r));
+                        }
+                    }
+                }
+            }
+        }
+        let count = trimmed_pts.len();
+        for (sa, p_a, sb, p_b) in trimmed_pts {
+            if let Some(pt) = self.points.iter_mut().find(|p| p.id == sa) {
+                pt.pos = p_a;
+            }
+            if let Some(pt) = self.points.iter_mut().find(|p| p.id == sb) {
+                pt.pos = p_b;
+            }
+        }
+        count
+    }
 }
 
 #[cfg(test)]
@@ -240,5 +367,10 @@ mod tests {
         let rect_lines = sketch.add_rectangle(vec2(0.0, 0.0), vec2(50.0, 30.0));
         assert_eq!(rect_lines.len(), 4);
         assert_eq!(sketch.points.len(), 6);
+        assert!(sketch.offset_profile(2.0) > 0);
+        assert!(sketch.fillet_corners(1.0) > 0);
+        assert!(sketch.mirror_x() > 0);
+        assert!(sketch.linear_pattern(2, vec2(60.0, 0.0)) > 0);
+        assert!(sketch.circular_pattern(3, Vec2::ZERO) > 0);
     }
 }

@@ -442,10 +442,46 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
     handle_direct_memory_imports(state, actions);
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+struct CadLinksSidecar {
+    scene_unit: String,
+    linked_sketches: Vec<(String, geo_kernel::Sketch, String, f32)>,
+}
+
+fn sidecar_path_for(path: &Path) -> std::path::PathBuf {
+    let mut p = path.to_path_buf().into_os_string();
+    p.push(".cad.json");
+    std::path::PathBuf::from(p)
+}
+
 fn save_current_project_to(state: &mut AppState, path: &Path) {
     if let Some((name, mesh)) = get_active_mesh(state) {
         let bytes = mesh.to_plmb(&name);
         if std::fs::write(path, bytes).is_ok() {
+            let mut linked_sketches = Vec::new();
+            for link in state.sketch_solid_links.values() {
+                if let Some(sk_node) = state.scene.nodes.get(link.sketch_id) {
+                    if let NodeData::Sketch { sketch, .. } = &sk_node.data {
+                        let op_tag = match link.op {
+                            crate::state::SketchFeatureOp::Revolve => "revolve",
+                            _ => "extrude",
+                        };
+                        linked_sketches.push((
+                            sk_node.name.clone(),
+                            sketch.clone(),
+                            op_tag.to_string(),
+                            link.depth,
+                        ));
+                    }
+                }
+            }
+            let sidecar = CadLinksSidecar {
+                scene_unit: state.unit_suffix().to_string(),
+                linked_sketches,
+            };
+            if let Ok(json) = serde_json::to_string_pretty(&sidecar) {
+                let _ = std::fs::write(sidecar_path_for(path), json);
+            }
             state.set_status_message(format!("Saved project to: {}", path.display()));
         }
     }
@@ -461,6 +497,7 @@ pub fn open_plmb_file(state: &mut AppState, path: &Path) -> bool {
     };
     state.scene.nodes.clear();
     state.gpu_mesh_cache.clear();
+    state.sketch_solid_links.clear();
     state.selected_vertices.clear();
     state.selected_edges.clear();
     state.selected_faces.clear();
@@ -480,6 +517,36 @@ pub fn open_plmb_file(state: &mut AppState, path: &Path) -> bool {
         imported_mesh,
     ));
     state.selected_node = Some(id);
+    if let Ok(json) = std::fs::read_to_string(sidecar_path_for(path)) {
+        if let Ok(sidecar) = serde_json::from_str::<CadLinksSidecar>(&json) {
+            state.scene_unit = match sidecar.scene_unit.as_str() {
+                "mm" => geo_kernel::UnitType::Mm,
+                "cm" => geo_kernel::UnitType::Cm,
+                "in" => geo_kernel::UnitType::In,
+                _ => geo_kernel::UnitType::M,
+            };
+            for (sk_name, sk, op_tag, depth) in sidecar.linked_sketches {
+                let sk_id = state.scene.add_node(SceneNode::new_sketch(
+                    sk_name,
+                    Transform::IDENTITY,
+                    sk,
+                ));
+                let op = if op_tag == "revolve" {
+                    crate::state::SketchFeatureOp::Revolve
+                } else {
+                    crate::state::SketchFeatureOp::Extrude
+                };
+                state.sketch_solid_links.insert(
+                    id,
+                    crate::state::SketchSolidLink {
+                        sketch_id: sk_id,
+                        depth,
+                        op,
+                    },
+                );
+            }
+        }
+    }
     state.project_file_path = Some(path.to_path_buf());
     state.welcome_hub.show_dialog = false;
     state.sync_gpu_meshes();

@@ -229,7 +229,8 @@ fn render_numeric_transform(state: &mut AppState) {
                 .stroke(egui::Stroke::new(1.2_f32, egui::Color32::from_rgb(226, 179, 87)))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.selectable_value(&mut nt.mode, render_viewport::GizmoMode::Translate, "Move");
+                        let move_lbl = format!("Move ({})", state.unit_suffix());
+                        ui.selectable_value(&mut nt.mode, render_viewport::GizmoMode::Translate, move_lbl);
                         ui.selectable_value(&mut nt.mode, render_viewport::GizmoMode::Rotate, "Rot°");
                         ui.selectable_value(&mut nt.mode, render_viewport::GizmoMode::Scale, "Scale");
                         ui.separator();
@@ -258,6 +259,7 @@ fn render_numeric_transform(state: &mut AppState) {
     if commit {
         if let (Ok(val), Some(sel_id)) = (nt.buffer.trim().parse::<f32>(), state.selected_node) {
             if val.is_finite() {
+                let unit_scale = state.unit_scale().max(1e-5);
                 if let Some(node) = state.scene.nodes.get_mut(sel_id) {
                     let mask = match nt.axis {
                         Some(0) => core_math::Vec3::X,
@@ -267,7 +269,8 @@ fn render_numeric_transform(state: &mut AppState) {
                     };
                     match nt.mode {
                         render_viewport::GizmoMode::Translate => {
-                            node.local_transform.translation += mask * val;
+                            let meters = val / unit_scale;
+                            node.local_transform.translation += mask * meters;
                         }
                         render_viewport::GizmoMode::Rotate => {
                             let rad = val.to_radians();

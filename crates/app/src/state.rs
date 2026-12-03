@@ -23,6 +23,8 @@ use winit::window::Window;
 pub enum SketchFeatureOp {
     Extrude,
     Revolve,
+    Sweep { path_node_id: NodeId },
+    Loft { other_sketch_id: NodeId },
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -566,6 +568,8 @@ pub struct AppState {
     pub modal_edit: Option<ModalEditState>,
     /// Active precision numeric transform input (`G/R/S` + axis + digits).
     pub numeric_transform: Option<NumericTransformState>,
+    /// Global CAD display & numeric input unit (`M`, `Cm`, `Mm`, `In`).
+    pub scene_unit: geo_kernel::UnitType,
     pub dof: DofSettings,
     pub live_pathtracer_buffer: Option<render_pathtracer::RenderBuffer>,
     pub live_pathtracer_scene: Option<render_pathtracer::PathTracerScene>,
@@ -1321,6 +1325,7 @@ impl AppState {
             sketch_solid_links: HashMap::new(),
             modal_edit: None,
             numeric_transform: None,
+            scene_unit: geo_kernel::UnitType::M,
             dof: DofSettings::default(),
             live_pathtracer_buffer: None,
             live_pathtracer_scene: None,
@@ -1527,6 +1532,24 @@ impl AppState {
         crate::ui::theme::apply_theme(&self.egui_ctx, theme);
     }
 
+    pub fn unit_scale(&self) -> f32 {
+        match self.scene_unit {
+            geo_kernel::UnitType::Mm => 1000.0,
+            geo_kernel::UnitType::Cm => 100.0,
+            geo_kernel::UnitType::In => 39.3701,
+            _ => 1.0,
+        }
+    }
+
+    pub fn unit_suffix(&self) -> &'static str {
+        match self.scene_unit {
+            geo_kernel::UnitType::Mm => "mm",
+            geo_kernel::UnitType::Cm => "cm",
+            geo_kernel::UnitType::In => "in",
+            _ => "m",
+        }
+    }
+
     /// Re-solves linked CAD sketches and regenerates downstream extruded solids.
     pub fn sync_sketch_solids(&mut self) {
         let links: Vec<(NodeId, SketchSolidLink)> = self
@@ -1550,6 +1573,29 @@ impl AppState {
                             32,
                         )
                         .ok(),
+                        SketchFeatureOp::Sweep { path_node_id } => {
+                            let path_pts: Option<Vec<core_math::Vec3>> =
+                                self.scene.nodes.get(path_node_id).and_then(|pn| {
+                                    if let graph_engine::NodeData::Curve { spline, .. } = &pn.data {
+                                        Some(spline.points.iter().map(|bp| bp.position).collect())
+                                    } else {
+                                        None
+                                    }
+                                });
+                            path_pts.and_then(|pts| geo_kernel::sweep_sketch_along_points(&solved, &pts).ok())
+                        }
+                        SketchFeatureOp::Loft { other_sketch_id } => {
+                            let other = self.scene.nodes.get(other_sketch_id).and_then(|on| {
+                                if let graph_engine::NodeData::Sketch { sketch: sk2, .. } = &on.data {
+                                    let mut s2 = sk2.clone();
+                                    let _ = geo_kernel::solve_sketch(&mut s2, geo_kernel::SolverConfig::default());
+                                    Some(s2)
+                                } else {
+                                    None
+                                }
+                            });
+                            other.and_then(|s2| geo_kernel::loft_sketches(&solved, &s2).ok())
+                        }
                     }
                 } else {
                     None

@@ -17,6 +17,8 @@ pub use entities::{
     Sketch, SketchArc, SketchCircle, SketchEntity, SketchEntityId, SketchLine, SketchPoint,
     SketchPointId,
 };
-pub use mesh_gen::{extrude_sketch, revolve_sketch, sketch_to_splines};
+pub use mesh_gen::{
+    extrude_sketch, loft_sketches, revolve_sketch, sketch_to_splines, sweep_sketch_along_points,
+};
 pub use solver::{solve_sketch, SolverConfig, SolverStatus};
 pub use workplane::Workplane;

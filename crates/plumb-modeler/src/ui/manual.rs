@@ -37,7 +37,8 @@ pub fn draw_modeler_manual(state: &mut AppState) {
                 ui.separator();
 
                 ui.heading("Parametric CAD, Assemblies & Alignment");
-                ui.label("• S / Sketch Mode: Draw 2D constrained profiles with live DOF status and Extrude or Revolve 360° associative solids.");
+                ui.label("• S / Sketch Mode: Draw 2D constrained profiles with live DOF, Offset/Fillet/Mirror/Patterns, and Extrude, Revolve 360°, Sweep, or Loft associative solids (saved with .plmb).");
+                ui.label("• Top Ribbon Unit Selector: Switch m / cm / mm / in for numeric transforms & snapping.");
                 ui.label("• Align & Face-Mate: Snap objects flush (Bottom->Top, Left->Right, Front->Back) or snap to nearest target vertex.");
                 ui.label("• CAD Design & Analyze Tabs: Assemblies & Mates (with BOM CSV Export), Drawings (SVG/DXF), Sheet Metal, Standard Parts, Design Tables (synced to 3D), FEA, CAM, Mold & CAD Audit.");
                 ui.separator();

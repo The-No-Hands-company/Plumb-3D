@@ -608,6 +608,21 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                         }
                                     });
 
+                                // Global Scene Unit Selector
+                                ui.menu_button(format!("Unit: {}", state.unit_suffix()), |ui| {
+                                    for (lbl, u) in [
+                                        ("Meters (m)", geo_kernel::UnitType::M),
+                                        ("Centimeters (cm)", geo_kernel::UnitType::Cm),
+                                        ("Millimeters (mm)", geo_kernel::UnitType::Mm),
+                                        ("Inches (in)", geo_kernel::UnitType::In),
+                                    ] {
+                                        if ui.selectable_label(state.scene_unit == u, lbl).clicked() {
+                                            state.scene_unit = u;
+                                            ui.close_menu();
+                                        }
+                                    }
+                                });
+
                                 // Live Surface Snapping
                                 let snap_surf_text = if state.live_surface_snap { "Surf [ON]" } else { "Surf" };
                                 if icon_text_button(

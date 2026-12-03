@@ -237,6 +237,136 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
                     state.window.request_redraw();
                 }
 
+                if ui.small_button("Sweep").on_hover_text("Sweep closed profile along the first 3D Spline/Curve node").clicked() {
+                    let path_info = state.scene.nodes.iter().find_map(|(id, n)| {
+                        if let NodeData::Curve { spline, .. } = &n.data {
+                            let pts: Vec<_> = spline.points.iter().map(|bp| bp.position).collect();
+                            Some((id, pts))
+                        } else {
+                            None
+                        }
+                    });
+                    if let Some((path_node_id, pts)) = path_info {
+                        let swept = state.scene.nodes.get(node_id).and_then(|n| {
+                            if let NodeData::Sketch { sketch, .. } = &n.data {
+                                geo_kernel::sweep_sketch_along_points(sketch, &pts)
+                                    .ok()
+                                    .map(|m| (format!("{}_Sweep", n.name), m))
+                            } else {
+                                None
+                            }
+                        });
+                        if let Some((sname, smesh)) = swept {
+                            let solid_id = state.scene.add_node(graph_engine::SceneNode::new_mesh(
+                                sname,
+                                core_math::Transform::IDENTITY,
+                                smesh,
+                            ));
+                            state.sketch_solid_links.insert(
+                                solid_id,
+                                crate::state::SketchSolidLink {
+                                    sketch_id: node_id,
+                                    depth: 1.0,
+                                    op: crate::state::SketchFeatureOp::Sweep { path_node_id },
+                                },
+                            );
+                            state.selected_node = Some(solid_id);
+                            state.sketch_active = false;
+                            state.interaction_mode = crate::types::InteractionMode::Object;
+                            state.sync_gpu_meshes();
+                            state.set_status_message("Swept Associative Solid along Spline!");
+                        }
+                    } else {
+                        state.set_status_message("Add a 3D Curve/Spline node first to sweep along.");
+                    }
+                    state.window.request_redraw();
+                }
+
+                if ui.small_button("Loft").on_hover_text("Loft closed profile to a second Sketch node").clicked() {
+                    let other_info = state.scene.nodes.iter().find_map(|(id, n)| {
+                        if id != node_id {
+                            if let NodeData::Sketch { sketch, .. } = &n.data {
+                                Some((id, sketch.clone()))
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        }
+                    });
+                    if let Some((other_sketch_id, sk2)) = other_info {
+                        let lofted = state.scene.nodes.get(node_id).and_then(|n| {
+                            if let NodeData::Sketch { sketch, .. } = &n.data {
+                                geo_kernel::loft_sketches(sketch, &sk2)
+                                    .ok()
+                                    .map(|m| (format!("{}_Loft", n.name), m))
+                            } else {
+                                None
+                            }
+                        });
+                        if let Some((lname, lmesh)) = lofted {
+                            let solid_id = state.scene.add_node(graph_engine::SceneNode::new_mesh(
+                                lname,
+                                core_math::Transform::IDENTITY,
+                                lmesh,
+                            ));
+                            state.sketch_solid_links.insert(
+                                solid_id,
+                                crate::state::SketchSolidLink {
+                                    sketch_id: node_id,
+                                    depth: 1.0,
+                                    op: crate::state::SketchFeatureOp::Loft { other_sketch_id },
+                                },
+                            );
+                            state.selected_node = Some(solid_id);
+                            state.sketch_active = false;
+                            state.interaction_mode = crate::types::InteractionMode::Object;
+                            state.sync_gpu_meshes();
+                            state.set_status_message("Lofted Associative Solid between Sketches!");
+                        }
+                    } else {
+                        state.set_status_message("Create a second Sketch node first to loft.");
+                    }
+                    state.window.request_redraw();
+                }
+
+                ui.separator();
+                let mut sketch_op: Option<u8> = None;
+                if ui.small_button("Offset").clicked() {
+                    sketch_op = Some(0);
+                }
+                if ui.small_button("Fillet").clicked() {
+                    sketch_op = Some(1);
+                }
+                if ui.small_button("Mirror X").clicked() {
+                    sketch_op = Some(2);
+                }
+                if ui.small_button("Lin Pat").clicked() {
+                    sketch_op = Some(3);
+                }
+                if ui.small_button("Circ Pat").clicked() {
+                    sketch_op = Some(4);
+                }
+                if let Some(op_idx) = sketch_op {
+                    if let Some(node) = state.scene.nodes.get_mut(node_id) {
+                        if let NodeData::Sketch { sketch, cached_render_mesh } = &mut node.data {
+                            let (mn, mx) = sketch.bounding_box();
+                            let span = (mx - mn).length().max(1.0);
+                            match op_idx {
+                                0 => { sketch.offset_profile(span * 0.08); }
+                                1 => { sketch.fillet_corners(span * 0.06); }
+                                2 => { sketch.mirror_x(); }
+                                3 => { sketch.linear_pattern(3, vec2(span * 0.6, 0.0)); }
+                                _ => { sketch.circular_pattern(4, Vec2::ZERO); }
+                            }
+                            *cached_render_mesh = None;
+                            state.scene.mark_dirty(node_id);
+                        }
+                    }
+                    state.sync_sketch_solids();
+                    state.window.request_redraw();
+                }
+
                 if ui.button("✕ Exit").clicked() {
                     state.sketch_active = false;
                     state.sketch_in_progress_point = None;

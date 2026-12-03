@@ -266,11 +266,151 @@ fn extract_closed_polygon_loops(sketch: &Sketch) -> Vec<Vec<Vec2>> {
     loops
 }
 
+fn resample_loop_2d(loop_pts: &[Vec2], target_count: usize) -> Vec<Vec2> {
+    if loop_pts.len() < 2 || target_count <= loop_pts.len() {
+        return loop_pts.to_vec();
+    }
+    let n = loop_pts.len();
+    let mut cum_len = Vec::with_capacity(n + 1);
+    cum_len.push(0.0_f32);
+    let mut total = 0.0_f32;
+    for i in 0..n {
+        total += (loop_pts[(i + 1) % n] - loop_pts[i]).length();
+        cum_len.push(total);
+    }
+    if total < 1e-6 {
+        return loop_pts.to_vec();
+    }
+    let mut out = Vec::with_capacity(target_count);
+    for k in 0..target_count {
+        let d = (k as f32 / target_count as f32) * total;
+        let mut seg = 0;
+        while seg + 1 < n && cum_len[seg + 1] < d {
+            seg += 1;
+        }
+        let s0 = cum_len[seg];
+        let s1 = cum_len[seg + 1];
+        let t = if (s1 - s0) > 1e-6 { (d - s0) / (s1 - s0) } else { 0.0 };
+        out.push(loop_pts[seg].lerp(loop_pts[(seg + 1) % n], t));
+    }
+    out
+}
+
+/// Sweeps closed 2D sketch profile(s) along a 3D polyline/spline path into a manifold solid.
+pub fn sweep_sketch_along_points(
+    sketch: &Sketch,
+    path: &[core_math::Vec3],
+) -> Result<Mesh, String> {
+    if path.len() < 2 {
+        return Err("Sweep path must contain at least 2 points".into());
+    }
+    let loops = extract_closed_polygon_loops(sketch);
+    if loops.is_empty() {
+        return Err("No closed polygon loops found in sketch to sweep".into());
+    }
+
+    let mut mesh = Mesh::new();
+    let mut tangents: Vec<core_math::Vec3> = Vec::with_capacity(path.len());
+    for i in 0..path.len() {
+        let t = if i == 0 {
+            path[1] - path[0]
+        } else if i + 1 == path.len() {
+            path[i] - path[i - 1]
+        } else {
+            path[i + 1] - path[i - 1]
+        };
+        tangents.push(t.normalize_or_zero());
+    }
+
+    for poly in loops {
+        let m = poly.len();
+        if m < 3 {
+            continue;
+        }
+        let mut rings = Vec::with_capacity(path.len());
+        let mut prev_t = tangents[0];
+        let mut u_axis = if prev_t.y.abs() < 0.9 {
+            prev_t.cross(core_math::Vec3::Y).normalize_or_zero()
+        } else {
+            prev_t.cross(core_math::Vec3::X).normalize_or_zero()
+        };
+        let mut v_axis = prev_t.cross(u_axis).normalize_or_zero();
+
+        for (step, &center) in path.iter().enumerate() {
+            let t = tangents[step];
+            if step > 0 {
+                let q = core_math::Quat::from_rotation_arc(prev_t, t);
+                u_axis = (q * u_axis).normalize_or_zero();
+                v_axis = t.cross(u_axis).normalize_or_zero();
+                prev_t = t;
+            }
+            let mut ring = Vec::with_capacity(m);
+            for &uv in &poly {
+                let p3 = center + u_axis * uv.x + v_axis * uv.y;
+                ring.push(mesh.add_vertex(p3));
+            }
+            rings.push(ring);
+        }
+
+        for r in 0..rings.len() - 1 {
+            for i in 0..m {
+                let next = (i + 1) % m;
+                let _ = mesh.add_face(&[
+                    rings[r][i],
+                    rings[r][next],
+                    rings[r + 1][next],
+                    rings[r + 1][i],
+                ]);
+            }
+        }
+        let mut cap0 = rings[0].clone();
+        cap0.reverse();
+        let _ = mesh.add_face(&cap0);
+        let _ = mesh.add_face(&rings[rings.len() - 1]);
+    }
+
+    let _ = mesh.recalculate_face_normals(false);
+    Ok(mesh)
+}
+
+/// Lofts a manifold solid between two closed 2D sketch profiles on their respective workplanes.
+pub fn loft_sketches(sketch_a: &Sketch, sketch_b: &Sketch) -> Result<Mesh, String> {
+    let loops_a = extract_closed_polygon_loops(sketch_a);
+    let loops_b = extract_closed_polygon_loops(sketch_b);
+    let (Some(la), Some(lb)) = (loops_a.first(), loops_b.first()) else {
+        return Err("Both sketches must contain closed polygon loops to loft".into());
+    };
+    let count = la.len().max(lb.len()).max(8);
+    let pa = resample_loop_2d(la, count);
+    let pb = resample_loop_2d(lb, count);
+
+    let mut mesh = Mesh::new();
+    let ring_a: Vec<_> = pa
+        .iter()
+        .map(|&uv| mesh.add_vertex(sketch_a.workplane.to_3d(uv)))
+        .collect();
+    let ring_b: Vec<_> = pb
+        .iter()
+        .map(|&uv| mesh.add_vertex(sketch_b.workplane.to_3d(uv)))
+        .collect();
+
+    for i in 0..count {
+        let next = (i + 1) % count;
+        let _ = mesh.add_face(&[ring_a[i], ring_a[next], ring_b[next], ring_b[i]]);
+    }
+    let mut cap_a = ring_a;
+    cap_a.reverse();
+    let _ = mesh.add_face(&cap_a);
+    let _ = mesh.add_face(&ring_b);
+    let _ = mesh.recalculate_face_normals(false);
+    Ok(mesh)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::sketch::workplane::Workplane;
-    use core_math::vec2;
+    use core_math::{vec2, vec3};
 
     #[test]
     fn test_extrude_sketch_rectangle() {
@@ -281,5 +421,27 @@ mod tests {
         assert_eq!(mesh.vertex_count(), 8);
         assert_eq!(mesh.face_count(), 6);
         assert_eq!(mesh.euler_characteristic(), 2);
+    }
+
+    #[test]
+    fn test_sweep_and_loft_sketches() {
+        let mut sa = Sketch::new("LoftA", Workplane::xy());
+        sa.add_rectangle(vec2(-1.0, -1.0), vec2(1.0, 1.0));
+        let mut sb = Sketch::new(
+            "LoftB",
+            Workplane::from_point_and_normal(vec3(0.0, 0.0, 4.0), vec3(0.0, 0.0, 1.0)),
+        );
+        sb.add_rectangle(vec2(-0.5, -0.5), vec2(0.5, 0.5));
+
+        let lofted = loft_sketches(&sa, &sb).expect("Loft succeeds");
+        assert!(lofted.face_count() >= 10);
+
+        let path = vec![
+            vec3(0.0, 0.0, 0.0),
+            vec3(0.0, 2.0, 0.0),
+            vec3(1.5, 4.0, 0.0),
+        ];
+        let swept = sweep_sketch_along_points(&sa, &path).expect("Sweep succeeds");
+        assert!(swept.face_count() >= 10);
     }
 }

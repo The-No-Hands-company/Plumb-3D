@@ -163,3 +163,42 @@ pub fn draw_align_dialog(state: &mut AppState, actions: &mut UiActions) {
         state.show_align_dialog = if close_dialog { false } else { open };
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core_math::Transform;
+    use geo_kernel::Primitives;
+    use graph_engine::{SceneGraph, SceneNode};
+
+    #[test]
+    fn test_face_mate_aabb_offset() {
+        let mut scene = SceneGraph::new();
+        let src_id = scene.add_node(SceneNode::new_mesh(
+            "Src",
+            Transform::IDENTITY,
+            Primitives::create_cube(2.0),
+        ));
+        let mut t_tgt = Transform::IDENTITY;
+        t_tgt.translation = Vec3::new(0.0, 5.0, 0.0);
+        let tgt_id = scene.add_node(SceneNode::new_mesh(
+            "Tgt",
+            t_tgt,
+            Primitives::create_cube(2.0),
+        ));
+
+        let src_node = &scene.nodes[src_id];
+        let tgt_node = &scene.nodes[tgt_id];
+        let NodeData::Mesh { base_mesh: sm, .. } = &src_node.data else {
+            panic!("expected mesh");
+        };
+        let NodeData::Mesh { base_mesh: tm, .. } = &tgt_node.data else {
+            panic!("expected mesh");
+        };
+        let (s_mn, _) = sm.bounding_box();
+        let (_, t_mx) = tm.bounding_box();
+        let s_min_y = src_node.local_transform.to_matrix().transform_point3(s_mn).y;
+        let t_max_y = tgt_node.local_transform.to_matrix().transform_point3(t_mx).y;
+        assert!((t_max_y - s_min_y - 7.0).abs() < 1e-3);
+    }
+}
