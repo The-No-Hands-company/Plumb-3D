@@ -4,8 +4,9 @@ use app::commands::SculptStrokeCommand;
 use app::state::AppState;
 use core_math::Vec3;
 use geo_kernel::openvdb::{
-    create_level_set_box, create_level_set_sphere, mesh_to_level_set, vdb_csg_boolean, vdb_dilate,
-    vdb_erode, vdb_smooth_filter, LevelSetConfig, VdbBooleanOp, VdbGrid,
+    create_level_set_box, create_level_set_capsule, create_level_set_sphere,
+    create_level_set_torus, mesh_to_level_set, vdb_csg_boolean, vdb_dilate, vdb_erode,
+    vdb_smooth_filter, LevelSetConfig, VdbBooleanOp, VdbGrid,
 };
 use graph_engine::NodeData;
 
@@ -52,6 +53,40 @@ fn apply_vdb_op<F: FnOnce(&VdbGrid) -> VdbGrid>(state: &mut AppState, op_name: &
 /// Draws VDB Volumetric Filters and Smooth Boolean Stamp controls.
 pub fn draw_vdb_studio(state: &mut AppState, ui: &mut egui::Ui) {
     let vs = state.vdb_voxel_size.clamp(0.04, 0.25);
+
+    ui.label(egui::RichText::new("Voxel Resolution Presets").small().strong());
+    ui.horizontal_wrapped(|ui| {
+        for (label, preset_vs) in [("Coarse", 0.16_f32), ("Medium", 0.10_f32), ("Fine", 0.06_f32)] {
+            if ui
+                .selectable_label((state.vdb_voxel_size - preset_vs).abs() < 0.01, label)
+                .clicked()
+            {
+                state.vdb_voxel_size = preset_vs;
+                state.vdb_sculpt_grids.clear();
+            }
+        }
+        if ui.small_button("Re-voxelize").clicked() {
+            if let Some(sel_id) = state.selected_node {
+                state.vdb_sculpt_grids.remove(&sel_id);
+                apply_vdb_op(state, "VDB Re-voxelize", |g| g.clone());
+            }
+        }
+    });
+    if let Some(sel_id) = state.selected_node {
+        if let Some(grid) = state.vdb_sculpt_grids.get(&sel_id) {
+            ui.label(
+                egui::RichText::new(format!(
+                    "Active VDB Bricks: {} (voxel {:.2})",
+                    grid.active_brick_count(),
+                    grid.voxel_size
+                ))
+                .small()
+                .weak(),
+            );
+        }
+    }
+
+    ui.add_space(4.0);
     ui.label(egui::RichText::new("Volumetric Clay Filters").small().strong());
     ui.horizontal_wrapped(|ui| {
         if ui.small_button("Smooth VDB").clicked() {
@@ -75,6 +110,11 @@ pub fn draw_vdb_studio(state: &mut AppState, ui: &mut egui::Ui) {
         .last_sculpt_hit
         .map(|(p, _)| p)
         .unwrap_or(Vec3::new(0.0, 1.35, 0.0));
+    let stamp_n = state
+        .last_sculpt_hit
+        .map(|(_, n)| n.normalize_or_zero())
+        .filter(|n| n.length_squared() > 1e-4)
+        .unwrap_or(Vec3::Y);
     let r = state.sculpt_settings.radius.clamp(0.15, 1.5);
     let blend = (vs * 2.5).max(0.1);
 
@@ -93,24 +133,62 @@ pub fn draw_vdb_studio(state: &mut AppState, ui: &mut egui::Ui) {
         }
         if ui.small_button("+ Union Box").clicked() {
             apply_vdb_op(state, "VDB Smooth Union Box", |g| {
-                let b = create_level_set_box(
-                    stamp_pos - Vec3::splat(r * 0.75),
-                    stamp_pos + Vec3::splat(r * 0.75),
-                    g.voxel_size,
-                    3.0,
-                );
+                let b = create_level_set_box(stamp_pos, Vec3::splat(r * 0.75), g.voxel_size, 3.0);
                 vdb_csg_boolean(g, &b, VdbBooleanOp::SmoothUnion, blend)
             });
         }
         if ui.small_button("- Carve Box").clicked() {
             apply_vdb_op(state, "VDB Carve Box", |g| {
-                let b = create_level_set_box(
-                    stamp_pos - Vec3::splat(r * 0.75),
-                    stamp_pos + Vec3::splat(r * 0.75),
+                let b = create_level_set_box(stamp_pos, Vec3::splat(r * 0.75), g.voxel_size, 3.0);
+                vdb_csg_boolean(g, &b, VdbBooleanOp::Difference, 0.0)
+            });
+        }
+        if ui.small_button("+ Union Capsule").clicked() {
+            apply_vdb_op(state, "VDB Smooth Union Capsule", |g| {
+                let c = create_level_set_capsule(
+                    stamp_pos,
+                    stamp_pos + stamp_n * (r * 1.4),
+                    r * 0.48,
                     g.voxel_size,
                     3.0,
                 );
-                vdb_csg_boolean(g, &b, VdbBooleanOp::Difference, 0.0)
+                vdb_csg_boolean(g, &c, VdbBooleanOp::SmoothUnion, blend)
+            });
+        }
+        if ui.small_button("- Carve Capsule").clicked() {
+            apply_vdb_op(state, "VDB Carve Capsule", |g| {
+                let c = create_level_set_capsule(
+                    stamp_pos - stamp_n * (r * 0.7),
+                    stamp_pos + stamp_n * (r * 0.7),
+                    r * 0.45,
+                    g.voxel_size,
+                    3.0,
+                );
+                vdb_csg_boolean(g, &c, VdbBooleanOp::Difference, 0.0)
+            });
+        }
+        if ui.small_button("+ Union Torus").clicked() {
+            apply_vdb_op(state, "VDB Smooth Union Torus", |g| {
+                let t = create_level_set_torus(
+                    stamp_pos,
+                    r * 0.9,
+                    (r * 0.28).max(g.voxel_size * 1.5),
+                    g.voxel_size,
+                    3.0,
+                );
+                vdb_csg_boolean(g, &t, VdbBooleanOp::SmoothUnion, blend)
+            });
+        }
+        if ui.small_button("- Carve Torus").clicked() {
+            apply_vdb_op(state, "VDB Carve Torus", |g| {
+                let t = create_level_set_torus(
+                    stamp_pos,
+                    r * 0.9,
+                    (r * 0.28).max(g.voxel_size * 1.5),
+                    g.voxel_size,
+                    3.0,
+                );
+                vdb_csg_boolean(g, &t, VdbBooleanOp::Difference, 0.0)
             });
         }
     });
@@ -120,8 +198,9 @@ pub fn draw_vdb_studio(state: &mut AppState, ui: &mut egui::Ui) {
 mod tests {
     use core_math::Vec3;
     use geo_kernel::openvdb::{
-        create_level_set_box, create_level_set_sphere, vdb_csg_boolean, vdb_dilate, vdb_erode,
-        vdb_smooth_filter, VdbBooleanOp,
+        create_level_set_box, create_level_set_capsule, create_level_set_sphere,
+        create_level_set_torus, vdb_csg_boolean, vdb_dilate, vdb_erode, vdb_smooth_filter,
+        VdbBooleanOp,
     };
 
     #[test]
@@ -134,11 +213,19 @@ mod tests {
         let eroded = vdb_erode(&dilated, 0.07);
         assert!(!eroded.extract_isosurface(0.0).faces.is_empty());
 
-        let stamp = create_level_set_box(Vec3::splat(0.4), Vec3::splat(1.2), 0.14, 3.0);
+        let stamp = create_level_set_box(Vec3::splat(0.6), Vec3::splat(0.45), 0.14, 3.0);
         let unioned = vdb_csg_boolean(&base, &stamp, VdbBooleanOp::SmoothUnion, 0.2);
         assert!(!unioned.extract_isosurface(0.0).faces.is_empty());
 
         let carved = vdb_csg_boolean(&base, &stamp, VdbBooleanOp::Difference, 0.0);
         assert!(!carved.extract_isosurface(0.0).faces.is_empty());
+
+        let capsule = create_level_set_capsule(Vec3::Y * 0.8, Vec3::Y * 1.8, 0.4, 0.14, 3.0);
+        let union_cap = vdb_csg_boolean(&base, &capsule, VdbBooleanOp::SmoothUnion, 0.2);
+        assert!(!union_cap.extract_isosurface(0.0).faces.is_empty());
+
+        let torus = create_level_set_torus(Vec3::Y * 1.1, 0.7, 0.22, 0.14, 3.0);
+        let union_torus = vdb_csg_boolean(&base, &torus, VdbBooleanOp::SmoothUnion, 0.2);
+        assert!(!union_torus.extract_isosurface(0.0).faces.is_empty());
     }
 }

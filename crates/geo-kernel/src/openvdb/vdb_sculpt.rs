@@ -134,15 +134,35 @@ impl VdbGrid {
                 | SculptBrush::Pinch
                 | SculptBrush::Pore
         );
+        let is_sharp_crease = matches!(
+            settings.brush,
+            SculptBrush::Crease | SculptBrush::DrawSharp | SculptBrush::Chisel | SculptBrush::Trench
+        );
         let carve = is_carve_default ^ settings.invert;
         let is_noise = matches!(
             settings.brush,
             SculptBrush::DisplaceNoise | SculptBrush::Crumple | SculptBrush::Wave
         );
+        let is_clay = matches!(
+            settings.brush,
+            SculptBrush::Clay
+                | SculptBrush::ClayBuildup
+                | SculptBrush::ClayStrips
+                | SculptBrush::Layer
+        );
+        let is_inflate = matches!(settings.brush, SculptBrush::Inflate);
+        let is_fill = matches!(settings.brush, SculptBrush::Fill);
+        let is_terrace = matches!(settings.brush, SculptBrush::Terrace);
 
         let mut updates: Vec<(i32, i32, i32, f32)> = Vec::new();
         let smooth_k = (r * 0.25).max(vs);
-        let stamp_r = r * (0.35 + str_mag * 0.35).clamp(0.25, 0.85);
+        let base_stamp_r = r * (0.35 + str_mag * 0.35).clamp(0.25, 0.85);
+        let stamp_r = if is_sharp_crease {
+            (base_stamp_r * 0.55).max(vs * 1.1)
+        } else {
+            base_stamp_r
+        };
+        let clay_height = (r * 0.22 * str_mag).max(vs * 0.8);
         let stamp_center = if carve {
             hit_point
         } else if is_drag_pull {
@@ -197,14 +217,54 @@ impl VdbGrid {
                         } else {
                             d - delta
                         }
+                    } else if is_clay {
+                        let radial_d = ((wp - hit_point) - n_dir * (wp - hit_point).dot(n_dir))
+                            .length()
+                            - stamp_r;
+                        let cap_plane = (wp - (hit_point + n_dir * clay_height)).dot(n_dir);
+                        let clay_sdf = radial_d.max(cap_plane);
+                        let blended = if settings.invert {
+                            smooth_max(d, -clay_sdf, smooth_k * 0.4)
+                        } else {
+                            smooth_min(d, clay_sdf, smooth_k * 0.45)
+                        };
+                        let alpha = (str_mag * 0.7 * weight).clamp(0.05, 1.0);
+                        d + (blended - d) * alpha
+                    } else if is_inflate {
+                        let delta = vs * str_mag * 1.35 * weight;
+                        if settings.invert {
+                            d + delta
+                        } else {
+                            d - delta
+                        }
+                    } else if is_fill {
+                        let d_plane = (wp - hit_point).dot(n_dir);
+                        if d > d_plane {
+                            let target = smooth_min(d, d_plane, smooth_k * 0.6);
+                            let alpha = (str_mag * 0.65 * weight).clamp(0.0, 0.95);
+                            d + (target - d) * alpha
+                        } else {
+                            d
+                        }
+                    } else if is_terrace {
+                        let step = (r * 0.22).max(vs);
+                        let h = (wp - hit_point).dot(n_dir);
+                        let q_h = (h / step).round() * step;
+                        let alpha = (str_mag * 0.55 * weight).clamp(0.0, 0.9);
+                        d + ((h - q_h) * 0.5) * alpha
                     } else {
                         let d_sphere = if is_drag_pull {
                             dist - stamp_r * 0.85
                         } else {
                             (wp - stamp_center).length() - stamp_r
                         };
+                        let k_carve = if is_sharp_crease {
+                            smooth_k * 0.25
+                        } else {
+                            smooth_k * 0.65
+                        };
                         let blended = if carve {
-                            smooth_max(d, -d_sphere, smooth_k * 0.65)
+                            smooth_max(d, -d_sphere, k_carve)
                         } else {
                             smooth_min(d, d_sphere, smooth_k)
                         };
@@ -273,5 +333,30 @@ mod tests {
         assert!(mesh.faces.iter().all(|(_, f)| f.normal.length_squared() > 1e-6));
         let ray = core_math::Ray::new(Vec3::new(0.0, 5.0, 0.0), -Vec3::Y);
         assert!(mesh.raycast(&ray, &core_math::Mat4::IDENTITY).is_some());
+    }
+
+    #[test]
+    fn test_vdb_sculpt_clay_inflate_fill_terrace() {
+        let mut grid = create_level_set_sphere(Vec3::ZERO, 1.2, 0.12, 3.0);
+        for brush in [
+            SculptBrush::Clay,
+            SculptBrush::Inflate,
+            SculptBrush::Fill,
+            SculptBrush::Terrace,
+            SculptBrush::Crease,
+        ] {
+            let settings = SculptSettings {
+                brush,
+                radius: 0.55,
+                strength: 0.75,
+                ..Default::default()
+            };
+            assert!(
+                grid.apply_sculpt_brush(Vec3::Y * 1.2, Vec3::Y, &settings, None) > 0,
+                "Expected {:?} to modify voxels",
+                brush
+            );
+        }
+        assert!(!grid.extract_isosurface(0.0).faces.is_empty());
     }
 }

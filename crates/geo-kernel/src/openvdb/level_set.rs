@@ -176,6 +176,98 @@ pub fn create_level_set_box(
     grid
 }
 
+fn build_analytical_level_set<F: Fn(Vec3) -> f32>(
+    name: &str,
+    min_pos: Vec3,
+    max_pos: Vec3,
+    voxel_size: f32,
+    half_width_voxels: f32,
+    sdf_fn: F,
+) -> VdbGrid {
+    let vs = voxel_size.max(0.001);
+    let half_band = half_width_voxels * vs;
+    let mut grid = VdbGrid::new_level_set(name, vs, half_width_voxels);
+
+    let lo = min_pos - Vec3::splat(half_band);
+    let hi = max_pos + Vec3::splat(half_band);
+    let (gx0, gy0, gz0) = (
+        (lo.x / vs).floor() as i32,
+        (lo.y / vs).floor() as i32,
+        (lo.z / vs).floor() as i32,
+    );
+    let (gx1, gy1, gz1) = (
+        (hi.x / vs).ceil() as i32,
+        (hi.y / vs).ceil() as i32,
+        (hi.z / vs).ceil() as i32,
+    );
+
+    for gx in gx0..=gx1 {
+        for gy in gy0..=gy1 {
+            for gz in gz0..=gz1 {
+                let p = Vec3::new(gx as f32 * vs, gy as f32 * vs, gz as f32 * vs);
+                let d = sdf_fn(p);
+                if d <= half_band {
+                    grid.set_grid_voxel(gx, gy, gz, d.clamp(-half_band, half_band));
+                }
+            }
+        }
+    }
+    grid
+}
+
+/// Creates a narrow-band level-set VdbGrid representing an analytical capsule between `a` and `b`.
+pub fn create_level_set_capsule(
+    a: Vec3,
+    b: Vec3,
+    radius: f32,
+    voxel_size: f32,
+    half_width_voxels: f32,
+) -> VdbGrid {
+    let ab = b - a;
+    let ab_len_sq = ab.length_squared();
+    let r = radius.max(0.001);
+    build_analytical_level_set(
+        "CapsuleLevelSet",
+        a.min(b) - Vec3::splat(r),
+        a.max(b) + Vec3::splat(r),
+        voxel_size,
+        half_width_voxels,
+        |p| {
+            let t = if ab_len_sq > 1e-8 {
+                ((p - a).dot(ab) / ab_len_sq).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            (p - (a + ab * t)).length() - r
+        },
+    )
+}
+
+/// Creates a narrow-band level-set VdbGrid representing an analytical torus in the XZ plane.
+pub fn create_level_set_torus(
+    center: Vec3,
+    major_radius: f32,
+    minor_radius: f32,
+    voxel_size: f32,
+    half_width_voxels: f32,
+) -> VdbGrid {
+    let maj = major_radius.max(0.01);
+    let min_r = minor_radius.max(0.005);
+    let extent = Vec3::new(maj + min_r, min_r, maj + min_r);
+    build_analytical_level_set(
+        "TorusLevelSet",
+        center - extent,
+        center + extent,
+        voxel_size,
+        half_width_voxels,
+        |p| {
+            let rel = p - center;
+            let qx = (rel.x * rel.x + rel.z * rel.z).sqrt() - maj;
+            (qx * qx + rel.y * rel.y).sqrt() - min_r
+        },
+    )
+}
+
 /// Computes squared distance and closest point from point P to triangle (A, B, C).
 fn point_triangle_dist_sq(p: Vec3, a: Vec3, b: Vec3, c: Vec3) -> (f32, Vec3) {
     let ab = b - a;
