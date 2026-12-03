@@ -223,7 +223,14 @@ pub fn handle_mouse_left_up(state: &mut AppState) {
             let mut post_mesh = None;
             if let Some(node) = state.scene.nodes.get_mut(sel_id) {
                 if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
-                    base_mesh.update_normals();
+                    if state.vdb_sculpt_enabled && state.vdb_dirty {
+                        if let Some(vdb) = state.vdb_sculpt_grids.get(&sel_id) {
+                            *base_mesh = vdb.extract_isosurface(0.0);
+                        }
+                        state.vdb_dirty = false;
+                    } else {
+                        base_mesh.update_normals();
+                    }
                     post_mesh = Some(base_mesh.clone());
                 }
             }

@@ -1,4 +1,4 @@
-//! Fast Smooth Welded Surface Nets Isosurface Polygonization for Sparse VdbGrids.
+//! Ultra-Fast Smooth Welded Surface Nets Isosurface Polygonization for Sparse VdbGrids.
 
 use std::collections::HashMap;
 
@@ -35,11 +35,11 @@ impl VdbGrid {
         let step = self.voxel_size;
         let dim = BRICK_DIM as i32;
 
-        // 1. Place one welded vertex per sign-changing cell directly from active bricks
-        let mut cell_verts: HashMap<(i32, i32, i32), VertexKey> =
-            HashMap::with_capacity(self.bricks.len() * 64);
-        let mut cell_normals: Vec<(VertexKey, Vec3)> =
-            Vec::with_capacity(self.bricks.len() * 64);
+        // 1. Place one welded vertex per sign-changing cell and retain its corner bitmask
+        let est = self.bricks.len() * 64;
+        let mut cell_verts: HashMap<(i32, i32, i32), (VertexKey, u8)> =
+            HashMap::with_capacity(est);
+        let mut cell_normals: Vec<(VertexKey, Vec3)> = Vec::with_capacity(est);
 
         for (&(bx, by, bz), brick) in &self.bricks {
             let base_gx = bx * dim;
@@ -102,7 +102,7 @@ impl VdbGrid {
 
                         if crossings > 0 {
                             let vk = mesh.add_vertex(sum / crossings as f32);
-                            cell_verts.insert((gx, gy, gz), vk);
+                            cell_verts.insert((gx, gy, gz), (vk, mask));
                             if self.grid_type == VdbGridType::LevelSetSdf {
                                 let n = Vec3::new(
                                     (vals[1] + vals[3] + vals[5] + vals[7])
@@ -121,59 +121,71 @@ impl VdbGrid {
             }
         }
 
-        // 2. Emit welded quads across sign-changing grid edges
-        let active_cells: Vec<(i32, i32, i32)> = cell_verts.keys().copied().collect();
-        for (gx, gy, gz) in active_cells {
-            let v_base = self.get_grid_voxel(gx, gy, gz);
-            let in_base = self.is_inside(v_base, isovalue);
+        // 2. Emit welded quads using cached corner bitmasks (zero extra grid lookups)
+        let active_cells: Vec<((i32, i32, i32), VertexKey, u8)> =
+            cell_verts.iter().map(|(&c, &(vk, m))| (c, vk, m)).collect();
 
-            if in_base != self.is_inside(self.get_grid_voxel(gx + 1, gy, gz), isovalue) {
-                if let (Some(&v0), Some(&v1), Some(&v2), Some(&v3)) = (
-                    cell_verts.get(&(gx, gy, gz)),
+        let emit_quad = |mesh: &mut Mesh, v0: VertexKey, v1: VertexKey, v2: VertexKey, v3: VertexKey| {
+            if let Ok(fk) = mesh.add_face(&[v0, v1, v2, v3]) {
+                let p0 = mesh.vertices[v0].position;
+                let p1 = mesh.vertices[v1].position;
+                let p2 = mesh.vertices[v2].position;
+                let fn_dir = (p1 - p0).cross(p2 - p0).normalize_or_zero();
+                if let Some(f) = mesh.faces.get_mut(fk) {
+                    f.normal = if fn_dir.length_squared() > 1e-8 { fn_dir } else { Vec3::Y };
+                }
+            }
+        };
+
+        for ((gx, gy, gz), v0, mask) in active_cells {
+            let in_base = (mask & 1) != 0;
+            let in_x = (mask & 2) != 0;
+            let in_y = (mask & 4) != 0;
+            let in_z = (mask & 16) != 0;
+
+            if in_base != in_x {
+                if let (Some(&(v1, _)), Some(&(v2, _)), Some(&(v3, _))) = (
                     cell_verts.get(&(gx, gy - 1, gz)),
                     cell_verts.get(&(gx, gy - 1, gz - 1)),
                     cell_verts.get(&(gx, gy, gz - 1)),
                 ) {
                     if in_base {
-                        let _ = mesh.add_face(&[v0, v1, v2, v3]);
+                        emit_quad(&mut mesh, v0, v1, v2, v3);
                     } else {
-                        let _ = mesh.add_face(&[v0, v3, v2, v1]);
+                        emit_quad(&mut mesh, v0, v3, v2, v1);
                     }
                 }
             }
 
-            if in_base != self.is_inside(self.get_grid_voxel(gx, gy + 1, gz), isovalue) {
-                if let (Some(&v0), Some(&v1), Some(&v2), Some(&v3)) = (
-                    cell_verts.get(&(gx, gy, gz)),
+            if in_base != in_y {
+                if let (Some(&(v1, _)), Some(&(v2, _)), Some(&(v3, _))) = (
                     cell_verts.get(&(gx, gy, gz - 1)),
                     cell_verts.get(&(gx - 1, gy, gz - 1)),
                     cell_verts.get(&(gx - 1, gy, gz)),
                 ) {
                     if in_base {
-                        let _ = mesh.add_face(&[v0, v1, v2, v3]);
+                        emit_quad(&mut mesh, v0, v1, v2, v3);
                     } else {
-                        let _ = mesh.add_face(&[v0, v3, v2, v1]);
+                        emit_quad(&mut mesh, v0, v3, v2, v1);
                     }
                 }
             }
 
-            if in_base != self.is_inside(self.get_grid_voxel(gx, gy, gz + 1), isovalue) {
-                if let (Some(&v0), Some(&v1), Some(&v2), Some(&v3)) = (
-                    cell_verts.get(&(gx, gy, gz)),
+            if in_base != in_z {
+                if let (Some(&(v1, _)), Some(&(v2, _)), Some(&(v3, _))) = (
                     cell_verts.get(&(gx - 1, gy, gz)),
                     cell_verts.get(&(gx - 1, gy - 1, gz)),
                     cell_verts.get(&(gx, gy - 1, gz)),
                 ) {
                     if in_base {
-                        let _ = mesh.add_face(&[v0, v1, v2, v3]);
+                        emit_quad(&mut mesh, v0, v1, v2, v3);
                     } else {
-                        let _ = mesh.add_face(&[v0, v3, v2, v1]);
+                        emit_quad(&mut mesh, v0, v3, v2, v1);
                     }
                 }
             }
         }
 
-        mesh.update_normals();
         if self.grid_type == VdbGridType::LevelSetSdf {
             for (vk, n) in cell_normals {
                 if let Some(v) = mesh.vertices.get_mut(vk) {
@@ -182,6 +194,8 @@ impl VdbGrid {
                     }
                 }
             }
+        } else {
+            mesh.update_normals();
         }
         mesh
     }

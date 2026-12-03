@@ -19,7 +19,7 @@ struct SculptorAppDelegate;
 
 impl StudioAppDelegate for SculptorAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Sculptor v2.68.2 — Digital Clay & Dynamic Topology"
+        "Plumb Sculptor v2.68.3 — Digital Clay & Dynamic Topology"
     }
 
     fn profile(&self) -> AppProfile {
@@ -45,7 +45,7 @@ impl StudioAppDelegate for SculptorAppDelegate {
         state.show_cavity = true;
         state.cavity_intensity = 0.55;
         state.vdb_sculpt_enabled = true;
-        state.vdb_voxel_size = 0.11;
+        state.vdb_voxel_size = 0.14;
         state.show_outliner = false;
         state.show_left_toolbar = true;
         state.welcome_hub.show_dialog = false;

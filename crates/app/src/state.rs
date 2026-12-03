@@ -518,6 +518,10 @@ pub struct AppState {
     pub vdb_voxel_size: f32,
     /// Cached sparse VDB level-set grids keyed by scene node ID.
     pub vdb_sculpt_grids: HashMap<NodeId, geo_kernel::openvdb::VdbGrid>,
+    /// True when VDB voxels were modified during a stroke and await surface extraction.
+    pub vdb_dirty: bool,
+    /// Last timestamp when `VdbGrid::extract_isosurface` ran during an active stroke.
+    pub last_vdb_extract_time: Instant,
     pub dof: DofSettings,
     pub live_pathtracer_buffer: Option<render_pathtracer::RenderBuffer>,
     pub live_pathtracer_scene: Option<render_pathtracer::PathTracerScene>,
@@ -1268,6 +1272,8 @@ impl AppState {
             vdb_sculpt_enabled: false,
             vdb_voxel_size: 0.10,
             vdb_sculpt_grids: HashMap::new(),
+            vdb_dirty: false,
+            last_vdb_extract_time: Instant::now(),
             dof: DofSettings::default(),
             live_pathtracer_buffer: None,
             live_pathtracer_scene: None,

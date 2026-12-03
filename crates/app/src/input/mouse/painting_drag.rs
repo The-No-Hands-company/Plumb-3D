@@ -249,8 +249,13 @@ impl AppState {
                                     }
                                 }
                                 if touched > 0 {
-                                    *base_mesh = vdb.extract_isosurface(0.0);
-                                    self.scene.mark_dirty(sel_id);
+                                    self.vdb_dirty = true;
+                                    if self.last_vdb_extract_time.elapsed().as_millis() >= 33 {
+                                        *base_mesh = vdb.extract_isosurface(0.0);
+                                        self.scene.mark_dirty(sel_id);
+                                        self.vdb_dirty = false;
+                                        self.last_vdb_extract_time = std::time::Instant::now();
+                                    }
                                 }
                             }
                             return;
