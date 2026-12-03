@@ -258,6 +258,18 @@ pub fn render(state: &mut AppState) {
                                 "Trench: Flat-bottomed carved moat with raised border rim",
                             ),
                             (
+                                SculptBrush::Chamfer,
+                                "Chamfer",
+                                "",
+                                "Chamfer: Curvature-selective beveling of sharp edges",
+                            ),
+                            (
+                                SculptBrush::Pore,
+                                "Pore",
+                                "",
+                                "Pore: Cellular organic skin-pore & weathered micro-pitting",
+                            ),
+                            (
                                 SculptBrush::Cloth,
                                 "Cloth",
                                 "",

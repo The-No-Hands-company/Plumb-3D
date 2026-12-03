@@ -147,12 +147,9 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                         geo_kernel::SculptBrush::Spherize => "Spherize",
                                         geo_kernel::SculptBrush::Scales => "Scales",
                                         geo_kernel::SculptBrush::Trench => "Trench",
-                                        geo_kernel::SculptBrush::Cloth => "Cloth",
-                                        geo_kernel::SculptBrush::Mask => "Mask",
-                                        geo_kernel::SculptBrush::TrimDynamic => "Trim Dyn",
-                                        geo_kernel::SculptBrush::TrimFlat => "Trim Flat",
-                                        geo_kernel::SculptBrush::GradientMask => "Grad Mask",
-                                        geo_kernel::SculptBrush::FloodFillMask => "Flood Mask",
+                                        geo_kernel::SculptBrush::Chamfer => "Chamfer",
+                                        geo_kernel::SculptBrush::Pore => "Pore",
+                                        _ => "Sculpt",
                                     })
                                     .width(80.0)
                                     .show_ui(ui, |ui| {

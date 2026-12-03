@@ -187,6 +187,74 @@ impl Mesh {
                     }
                 }
             }
+            SculptBrush::Scales => {
+                let raw_t = motion_delta.unwrap_or(Vec3::ZERO);
+                let proj_t = raw_t - hit_normal * raw_t.dot(hit_normal);
+                let stroke_dir = if proj_t.length_squared() > 1e-6 {
+                    proj_t.normalize()
+                } else {
+                    let fb = if hit_normal.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
+                    fb.cross(hit_normal).normalize_or_zero()
+                };
+                let side_axis = hit_normal.cross(stroke_dir).normalize_or_zero();
+                let n_dir = hit_normal.normalize_or_zero();
+                let scale_size = (r * 0.35).max(0.02);
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let local = v.position - hit_point;
+                        let row = (local.dot(stroke_dir) / scale_size).floor();
+                        let u_fwd = (local.dot(stroke_dir) / scale_size).rem_euclid(1.0);
+                        let u_side = (local.dot(side_axis) / scale_size + row * 0.5).rem_euclid(1.0);
+                        let arch = (1.0 - (u_side - 0.5).abs() * 2.0).clamp(0.0, 1.0);
+                        let shingle = u_fwd.clamp(0.0, 1.0) * arch;
+                        v.position += n_dir * (shingle * str_mag * sign * 0.08 * weight);
+                    }
+                }
+            }
+            SculptBrush::Trench => {
+                let n_dir = hit_normal.normalize_or_zero();
+                for &(vk, dist, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let t = (dist / r).clamp(0.0, 1.0);
+                        let profile = if t < 0.58 { -1.0 } else { 0.45 * (1.0 - (t - 0.78).abs() / 0.22).max(0.0) };
+                        v.position += n_dir * (profile * str_mag * sign * 0.09 * weight);
+                    }
+                }
+            }
+            SculptBrush::Chamfer => {
+                let mut mean_n = Vec3::ZERO;
+                for &(vk, _, _) in &affected {
+                    if let Some(v) = self.vertices.get(vk) {
+                        mean_n += v.normal;
+                    }
+                }
+                let mean_n = if mean_n.length_squared() > 1e-6 {
+                    mean_n.normalize()
+                } else {
+                    hit_normal.normalize_or_zero()
+                };
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let curv = (1.0 - v.normal.dot(mean_n).clamp(-1.0, 1.0)) * 0.5;
+                        let h = (v.position - hit_point).dot(mean_n);
+                        let alpha = (curv * 2.2 * str_mag * weight).clamp(0.0, 0.85);
+                        v.position -= mean_n * (h * alpha * sign);
+                    }
+                }
+            }
+            SculptBrush::Pore => {
+                let freq = 14.0 / r;
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let p = v.position * freq;
+                        let cell = Vec3::new(p.x.round(), p.y.round(), p.z.round());
+                        let d2 = (p - cell).length_squared();
+                        let pit = (1.0 - d2 * 3.2).clamp(0.0, 1.0);
+                        let n_dir = v.normal.normalize_or_zero();
+                        v.position -= n_dir * (pit * pit * str_mag * sign * 0.07 * weight);
+                    }
+                }
+            }
             _ => {}
         }
 
@@ -298,6 +366,16 @@ mod tests {
 
         let s_trench = SculptSettings { brush: SculptBrush::Trench, radius: 1.5, strength: 0.7, ..Default::default() };
         assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_trench, None) > 0);
+    }
+
+    #[test]
+    fn test_chamfer_and_pore_brushes() {
+        let mut sphere = Primitives::create_uv_sphere(1.0, 14, 14);
+        let s_chamfer = SculptSettings { brush: SculptBrush::Chamfer, radius: 1.5, strength: 0.7, ..Default::default() };
+        assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_chamfer, None) > 0);
+
+        let s_pore = SculptSettings { brush: SculptBrush::Pore, radius: 1.5, strength: 0.7, ..Default::default() };
+        assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_pore, None) > 0);
     }
 
     #[test]

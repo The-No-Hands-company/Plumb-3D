@@ -92,6 +92,10 @@ pub enum SculptBrush {
     Scales,
     /// Flat-bottomed trench carving with a displaced clay rim along the border
     Trench,
+    /// Curvature-selective edge chamfering that bevels sharp ridges while preserving flats
+    Chamfer,
+    /// Cellular organic pore/pit micro-crater displacement for skin and weathered surfaces
+    Pore,
 }
 
 /// Falloff curves for sculpt brushes
@@ -333,6 +337,8 @@ impl Mesh {
                 | SculptBrush::Spherize
                 | SculptBrush::Scales
                 | SculptBrush::Trench
+                | SculptBrush::Chamfer
+                | SculptBrush::Pore
         ) {
             return self.apply_ext_brush_step(hit_point, hit_normal, settings, motion_delta);
         }

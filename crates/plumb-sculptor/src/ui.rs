@@ -264,6 +264,8 @@ fn draw_tab_brush(state: &mut AppState, ui: &mut egui::Ui) {
             (SculptBrush::Spherize, "Spherize"),
             (SculptBrush::Scales, "Scales"),
             (SculptBrush::Trench, "Trench"),
+            (SculptBrush::Chamfer, "Chamfer"),
+            (SculptBrush::Pore, "Pore"),
         ] {
             ui.selectable_value(&mut state.sculpt_settings.brush, b, lbl);
         }
