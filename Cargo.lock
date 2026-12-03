@@ -2421,7 +2421,12 @@ name = "plumb-sculptor"
 version = "2.57.0"
 dependencies = [
  "app",
+ "core-math",
+ "egui",
  "env_logger",
+ "geo-kernel",
+ "graph-engine",
+ "render-viewport",
  "winit",
 ]
 

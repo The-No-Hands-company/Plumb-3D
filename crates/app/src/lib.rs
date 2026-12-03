@@ -57,10 +57,20 @@ pub fn parse_open_arg() -> Option<PathBuf> {
     None
 }
 
+/// App-specific lifecycle and UI delegate implemented by standalone binaries
+/// (`plumb-sculptor`, `plumb-modeler`, etc.) so `app` acts as a shared runtime shell.
+pub trait StudioAppDelegate {
+    fn window_title(&self) -> &str;
+    fn profile(&self) -> AppProfile;
+    fn draw_ui(&self) -> fn(&mut AppState);
+    fn init_state(&self, state: &mut AppState, open_path: Option<&PathBuf>);
+}
+
 pub struct App {
     state: Option<AppState>,
     profile: AppProfile,
     open_path: Option<PathBuf>,
+    delegate: Option<Box<dyn StudioAppDelegate>>,
 }
 
 impl Default for App {
@@ -79,6 +89,21 @@ impl App {
             state: None,
             profile,
             open_path,
+            delegate: None,
+        }
+    }
+
+    /// Creates an `App` driven by an external [`StudioAppDelegate`] from a dedicated app crate.
+    pub fn with_delegate(
+        delegate: Box<dyn StudioAppDelegate>,
+        open_path: Option<PathBuf>,
+    ) -> Self {
+        let profile = delegate.profile();
+        Self {
+            state: None,
+            profile,
+            open_path,
+            delegate: Some(delegate),
         }
     }
 }
@@ -86,10 +111,18 @@ impl App {
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.state.is_none() {
-            let title = match self.profile {
-                AppProfile::Modeler => "Plumb Modeler v1.71.0 — Beginner & Hard-Surface Modeling",
-                AppProfile::Sculptor => "Plumb Sculptor v2.57.0 — Digital Clay & Dynamic Topology",
-                AppProfile::CompleteSuite => "Plumb 3D — Architectural & CAD DCC Suite",
+            let title = if let Some(ref delegate) = self.delegate {
+                delegate.window_title()
+            } else {
+                match self.profile {
+                    AppProfile::Modeler => {
+                        "Plumb Modeler v1.71.0 — Beginner & Hard-Surface Modeling"
+                    }
+                    AppProfile::Sculptor => {
+                        "Plumb Sculptor v2.57.0 — Digital Clay & Dynamic Topology"
+                    }
+                    AppProfile::CompleteSuite => "Plumb 3D — Architectural & CAD DCC Suite",
+                }
             };
             let window_attributes = Window::default_attributes()
                 .with_title(title)
@@ -99,7 +132,11 @@ impl ApplicationHandler for App {
             let mut app_state = AppState::new(window);
             app_state.app_profile = self.profile;
 
-            match self.profile {
+            if let Some(ref delegate) = self.delegate {
+                app_state.ui_drawer = delegate.draw_ui();
+                delegate.init_state(&mut app_state, self.open_path.as_ref());
+            } else {
+                match self.profile {
                 AppProfile::Modeler => {
                     crate::ui::workspaces::apply_studio_domain(
                         &mut app_state,
@@ -153,6 +190,7 @@ impl ApplicationHandler for App {
                 AppProfile::CompleteSuite => {
                     crate::ui::workspace_storage::load_default_startup_layout(&mut app_state);
                 }
+            }
             }
 
             if let Some(ref path) = self.open_path {

@@ -1,4 +1,4 @@
-//! Dedicated Sculptor-Native UI (v2.57.0+)
+//! Dedicated Sculptor-Native UI owned by `plumb-sculptor`.
 //!
 //! Provides a 100% sculpting-focused studio interface (Top Studio Bar, Right Sculpt Studio,
 //! Bottom Telemetry Strip) without Modeler/CAD menus, Outliner, or engineering inspector tabs.
@@ -7,9 +7,19 @@ use geo_kernel::{BrushAlphaTexture, BrushFalloff, DyntopoMode, Primitives};
 use graph_engine::{NodeData, SceneGraph, SceneNode};
 use render_viewport::ViewportShadingMode;
 
-use crate::state::AppState;
-use crate::ui::actions::UiActions;
-use crate::ui::theme::{ThemePreset, ThemeTokens};
+use app::state::AppState;
+use app::ui::actions::{execute_ui_actions, UiActions};
+use app::ui::theme::{ThemePreset, ThemeTokens};
+
+/// Top-level Sculptor UI frame entry point invoked via `StudioAppDelegate`.
+pub fn draw_sculptor_frame(state: &mut AppState) {
+    let mut actions = UiActions::default();
+    draw_sculptor_ui(state, &mut actions);
+    app::ui::render_dialog::draw_render_dialog(state);
+    app::ui::help_dialog::draw_help_dialog(state);
+    execute_ui_actions(state, actions);
+    app::ui::overlays::draw_overlays(state);
+}
 
 pub fn draw_sculptor_ui(state: &mut AppState, actions: &mut UiActions) {
     draw_sculptor_top_bar(state, actions);
@@ -142,9 +152,13 @@ fn draw_sculptor_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         let v = base_mesh.vertices.len();
                         let f = base_mesh.faces.len();
                         ui.label(
-                            egui::RichText::new(format!("{:.1}k V | {:.1}k F", v as f32 / 1000.0, f as f32 / 1000.0))
-                                .small()
-                                .color(tokens.accent),
+                            egui::RichText::new(format!(
+                                "{:.1}k V | {:.1}k F",
+                                v as f32 / 1000.0,
+                                f as f32 / 1000.0
+                            ))
+                            .small()
+                            .color(tokens.accent),
                         );
                     }
                 }
@@ -155,7 +169,10 @@ fn draw_sculptor_top_bar(state: &mut AppState, actions: &mut UiActions) {
                     }
                     ui.menu_button("Theme", |ui| {
                         for preset in ThemePreset::ALL {
-                            if ui.selectable_label(state.current_theme == preset, preset.name()).clicked() {
+                            if ui
+                                .selectable_label(state.current_theme == preset, preset.name())
+                                .clicked()
+                            {
                                 state.set_theme(preset);
                                 ui.close_menu();
                             }
@@ -163,7 +180,7 @@ fn draw_sculptor_top_bar(state: &mut AppState, actions: &mut UiActions) {
                     });
                     if ui.small_button("Render").clicked() {
                         state.production_render.show_dialog = true;
-                        crate::ui::render_dialog::start_production_render(state);
+                        app::ui::render_dialog::start_production_render(state);
                     }
                     ui.toggle_value(&mut state.show_inspector, "Studio");
                 });
@@ -190,7 +207,8 @@ fn draw_sculptor_right_studio(state: &mut AppState, actions: &mut UiActions) {
                 });
             });
             ui.horizontal_wrapped(|ui| {
-                for (idx, lbl) in [(0, "Brush"), (1, "Alpha & Stroke"), (2, "DynTopo"), (3, "Clay")] {
+                for (idx, lbl) in [(0, "Brush"), (1, "Alpha & Stroke"), (2, "DynTopo"), (3, "Clay")]
+                {
                     if ui.selectable_label(state.outliner_tab == idx, lbl).clicked() {
                         state.outliner_tab = idx;
                     }
@@ -209,8 +227,16 @@ fn draw_sculptor_right_studio(state: &mut AppState, actions: &mut UiActions) {
 
 fn draw_tab_brush(state: &mut AppState, ui: &mut egui::Ui) {
     ui.label(egui::RichText::new(format!("Active: {:?}", state.sculpt_settings.brush)).strong());
-    ui.add(egui::Slider::new(&mut state.sculpt_settings.radius, 0.05..=3.0).text("Radius").logarithmic(true));
-    ui.add(egui::Slider::new(&mut state.sculpt_settings.strength, 0.01..=1.5).text("Strength").logarithmic(true));
+    ui.add(
+        egui::Slider::new(&mut state.sculpt_settings.radius, 0.05..=3.0)
+            .text("Radius")
+            .logarithmic(true),
+    );
+    ui.add(
+        egui::Slider::new(&mut state.sculpt_settings.strength, 0.01..=1.5)
+            .text("Strength")
+            .logarithmic(true),
+    );
     ui.add(egui::Slider::new(&mut state.sculpt_settings.auto_smooth, 0.0..=1.0).text("Auto-Smooth"));
     ui.add(egui::Slider::new(&mut state.sculpt_settings.stroke_spacing, 0.05..=1.0).text("Spacing"));
     ui.checkbox(&mut state.sculpt_settings.invert, "Invert Stroke (Ctrl)");
@@ -257,7 +283,9 @@ fn draw_tab_alpha_stroke(state: &mut AppState, ui: &mut egui::Ui) {
     ui.label(egui::RichText::new("LazyMouse Stabilizer").strong());
     ui.checkbox(&mut state.sculpt_lazy_mouse.enabled, "Enable LazyMouse (Shift+L)");
     ui.add(egui::Slider::new(&mut state.sculpt_lazy_mouse.radius, 0.05..=1.0).text("Leash"));
-    ui.add(egui::Slider::new(&mut state.sculpt_lazy_mouse.elasticity, 0.05..=1.0).text("Elasticity"));
+    ui.add(
+        egui::Slider::new(&mut state.sculpt_lazy_mouse.elasticity, 0.05..=1.0).text("Elasticity"),
+    );
     ui.separator();
     ui.label(egui::RichText::new("Radial Symmetry").strong());
     ui.checkbox(&mut state.radial_symmetry.enabled, "Enable Radial");
@@ -288,7 +316,9 @@ fn draw_tab_dyntopo(state: &mut AppState, actions: &mut UiActions, ui: &mut egui
     ui.horizontal(|ui| {
         if ui.button("Invert Mask").clicked() {
             if let Some(id) = state.selected_node {
-                if let Some(NodeData::Mesh { base_mesh, .. }) = state.scene.nodes.get_mut(id).map(|n| &mut n.data) {
+                if let Some(NodeData::Mesh { base_mesh, .. }) =
+                    state.scene.nodes.get_mut(id).map(|n| &mut n.data)
+                {
                     base_mesh.invert_sculpt_mask();
                     state.scene.mark_dirty(id);
                 }
@@ -296,7 +326,9 @@ fn draw_tab_dyntopo(state: &mut AppState, actions: &mut UiActions, ui: &mut egui
         }
         if ui.button("Clear Mask").clicked() {
             if let Some(id) = state.selected_node {
-                if let Some(NodeData::Mesh { base_mesh, .. }) = state.scene.nodes.get_mut(id).map(|n| &mut n.data) {
+                if let Some(NodeData::Mesh { base_mesh, .. }) =
+                    state.scene.nodes.get_mut(id).map(|n| &mut n.data)
+                {
                     base_mesh.clear_sculpt_mask();
                     state.scene.mark_dirty(id);
                 }
@@ -347,7 +379,11 @@ fn draw_sculptor_bottom_bar(state: &AppState) {
                     .color(tokens.text_muted),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new(format!("{:.0} FPS", state.fps)).small().color(tokens.text_muted));
+                    ui.label(
+                        egui::RichText::new(format!("{:.0} FPS", state.fps))
+                            .small()
+                            .color(tokens.text_muted),
+                    );
                 });
             });
         });

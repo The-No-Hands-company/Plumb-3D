@@ -678,7 +678,7 @@ pub fn render_frame(state: &mut AppState) {
     let raw_input = state.egui_state.take_egui_input(&state.window);
     state.egui_ctx.begin_pass(raw_input);
 
-    crate::ui::draw_ui(state);
+    (state.ui_drawer)(state);
 
     let full_output = state.egui_ctx.end_pass();
     state
