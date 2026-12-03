@@ -33,6 +33,11 @@ pub fn draw_modeler_command_palette(state: &mut AppState, actions: &mut UiAction
                 ("Modal Loop Cut (Interactive Multi-Cut)", "Edit", 13),
                 ("Modal Edge Slide", "Edit", 14),
                 ("Precision Numeric Transform (G/R/S)", "Object", 15),
+                ("Toggle 2-Point Measure Tape", "CAD", 16),
+                ("Toggle Live CAD Section Cut", "CAD", 17),
+                ("Spawn Starter: Flanged Bracket", "Starter", 18),
+                ("Spawn Starter: Hex Bolt Assembly", "Starter", 19),
+                ("Spawn Starter: Lofted Transition Duct", "Starter", 20),
                 ("Add VDB Smooth Boolean Modifier", "Modifiers", 3),
                 ("Open Align & Face-Mate Dialog", "Object", 4),
                 ("Switch to Edit Mode", "Mode", 5),
@@ -81,6 +86,11 @@ pub fn draw_modeler_command_palette(state: &mut AppState, actions: &mut UiAction
                                     buffer: String::new(),
                                 });
                             }
+                            16 => state.measure_tool.active = !state.measure_tool.active,
+                            17 => app::ui::overlays::measure_overlay::toggle_section_cut(state),
+                            18 => crate::ui::top_menu::menus_cad_tools::spawn_mechanical_starter(state, 0),
+                            19 => crate::ui::top_menu::menus_cad_tools::spawn_mechanical_starter(state, 1),
+                            20 => crate::ui::top_menu::menus_cad_tools::spawn_mechanical_starter(state, 2),
                             _ => {}
                         }
                         close = true;

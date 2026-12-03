@@ -102,6 +102,14 @@ pub fn draw_modeler_context_menu(state: &mut AppState, actions: &mut UiActions) 
                 }
 
                 ui.separator();
+                if ui.button("Toggle 2-Point Measure Tape").clicked() {
+                    state.measure_tool.active = !state.measure_tool.active;
+                    close_menu = true;
+                }
+                if ui.button("Toggle CAD Section Cut").clicked() {
+                    app::ui::overlays::measure_overlay::toggle_section_cut(state);
+                    close_menu = true;
+                }
                 if ui.button("Export Multi-Body 3MF (.3mf)...").clicked() {
                     actions.export_3mf = true;
                     close_menu = true;

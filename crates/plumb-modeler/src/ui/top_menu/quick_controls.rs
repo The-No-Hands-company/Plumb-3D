@@ -608,7 +608,7 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                         }
                                     });
 
-                                // Global Scene Unit Selector
+                                // Global Scene Unit Selector & Precision Inspection Toggles
                                 ui.menu_button(format!("Unit: {}", state.unit_suffix()), |ui| {
                                     for (lbl, u) in [
                                         ("Meters (m)", geo_kernel::UnitType::M),
@@ -622,6 +622,20 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                         }
                                     }
                                 });
+                                if ui
+                                    .selectable_label(state.measure_tool.active, "Measure")
+                                    .on_hover_text("2-Point Viewport Measure / Caliper Tape")
+                                    .clicked()
+                                {
+                                    state.measure_tool.active = !state.measure_tool.active;
+                                }
+                                if ui
+                                    .selectable_label(state.section_cut.enabled, "Section")
+                                    .on_hover_text("Live CAD Cross-Section Cut Inspection")
+                                    .clicked()
+                                {
+                                    app::ui::overlays::measure_overlay::toggle_section_cut(state);
+                                }
 
                                 // Live Surface Snapping
                                 let snap_surf_text = if state.live_surface_snap { "Surf [ON]" } else { "Surf" };

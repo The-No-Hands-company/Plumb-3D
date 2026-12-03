@@ -41,6 +41,21 @@ pub struct NumericTransformState {
     pub buffer: String,
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct MeasureToolState {
+    pub active: bool,
+    pub p0: Option<Vec3>,
+    pub p1: Option<Vec3>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct SectionCutState {
+    pub enabled: bool,
+    pub axis: usize,
+    pub offset: f32,
+    pub original_meshes: HashMap<NodeId, geo_kernel::Mesh>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModalEditKind {
     Bevel,
@@ -570,6 +585,10 @@ pub struct AppState {
     pub numeric_transform: Option<NumericTransformState>,
     /// Global CAD display & numeric input unit (`M`, `Cm`, `Mm`, `In`).
     pub scene_unit: geo_kernel::UnitType,
+    /// 2-Point viewport measure / caliper tape state.
+    pub measure_tool: MeasureToolState,
+    /// Live CAD section-cut cross-section inspection state.
+    pub section_cut: SectionCutState,
     pub dof: DofSettings,
     pub live_pathtracer_buffer: Option<render_pathtracer::RenderBuffer>,
     pub live_pathtracer_scene: Option<render_pathtracer::PathTracerScene>,
@@ -1326,6 +1345,8 @@ impl AppState {
             modal_edit: None,
             numeric_transform: None,
             scene_unit: geo_kernel::UnitType::M,
+            measure_tool: MeasureToolState::default(),
+            section_cut: SectionCutState::default(),
             dof: DofSettings::default(),
             live_pathtracer_buffer: None,
             live_pathtracer_scene: None,

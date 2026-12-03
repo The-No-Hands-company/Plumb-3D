@@ -4,33 +4,50 @@ use graph_engine::NodeId;
 use render_viewport::GizmoMode;
 
 pub fn draw_transform_panel(ui: &mut egui::Ui, state: &mut AppState, sel_id: NodeId) {
+    let unit_scale = state.unit_scale().max(1e-5);
+    let unit_suf = state.unit_suffix();
     if let Some(node) = state.scene.nodes.get_mut(sel_id) {
         egui::CollapsingHeader::new("Transform")
             .default_open(true)
             .show(ui, |ui| {
             let mut pos = node.local_transform.translation;
+            let mut disp_pos = pos * unit_scale;
             let mut changed = false;
 
-            ui.label(egui::RichText::new("Position").small().strong());
+            ui.label(egui::RichText::new(format!("Position ({})", unit_suf)).small().strong());
             ui.columns(3, |cols| {
-                changed |= cols[0]
+                let speed = 0.05 * unit_scale;
+                let suf = format!(" {}", unit_suf);
+                if cols[0]
                     .add_sized(
                         [cols[0].available_width(), 20.0],
-                        egui::DragValue::new(&mut pos.x).speed(0.05).prefix("X: "),
+                        egui::DragValue::new(&mut disp_pos.x).speed(speed).prefix("X: ").suffix(&suf),
                     )
-                    .changed();
-                changed |= cols[1]
+                    .changed()
+                {
+                    pos.x = disp_pos.x / unit_scale;
+                    changed = true;
+                }
+                if cols[1]
                     .add_sized(
                         [cols[1].available_width(), 20.0],
-                        egui::DragValue::new(&mut pos.y).speed(0.05).prefix("Y: "),
+                        egui::DragValue::new(&mut disp_pos.y).speed(speed).prefix("Y: ").suffix(&suf),
                     )
-                    .changed();
-                changed |= cols[2]
+                    .changed()
+                {
+                    pos.y = disp_pos.y / unit_scale;
+                    changed = true;
+                }
+                if cols[2]
                     .add_sized(
                         [cols[2].available_width(), 20.0],
-                        egui::DragValue::new(&mut pos.z).speed(0.05).prefix("Z: "),
+                        egui::DragValue::new(&mut disp_pos.z).speed(speed).prefix("Z: ").suffix(&suf),
                     )
-                    .changed();
+                    .changed()
+                {
+                    pos.z = disp_pos.z / unit_scale;
+                    changed = true;
+                }
             });
 
             let mut scale = node.local_transform.scale;
