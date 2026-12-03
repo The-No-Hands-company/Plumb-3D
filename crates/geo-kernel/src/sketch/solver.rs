@@ -44,16 +44,15 @@ impl Default for SolverConfig {
 
 /// Solves all active constraints in the sketch using iterative projection relaxation.
 pub fn solve_sketch(sketch: &mut Sketch, config: SolverConfig) -> SolverStatus {
+    if !sketch.constraints.iter().any(|c| c.is_active) {
+        return SolverStatus::Unconstrained;
+    }
     let active_constraints: Vec<SketchConstraint> = sketch
         .constraints
         .iter()
         .filter(|c| c.is_active)
         .copied()
         .collect();
-
-    if active_constraints.is_empty() {
-        return SolverStatus::Unconstrained;
-    }
 
     let mut max_residual = f32::MAX;
     let mut iter = 0;
@@ -394,7 +393,7 @@ fn relax_pair(
     fixed_a: bool,
     fixed_b: bool,
 ) {
-    if fixed_a && fixed_b {
+    if (fixed_a && fixed_b) || !step_a.is_finite() || !step_b.is_finite() {
         return;
     }
     if fixed_a {

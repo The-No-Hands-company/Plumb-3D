@@ -46,29 +46,44 @@ pub fn draw_mesh_info(
 
             if selected_vertices.len() == 2 {
                 let mut iter = selected_vertices.iter();
-                let v0 = *iter.next().unwrap();
-                let v1 = *iter.next().unwrap();
-                if let (Some(vert0), Some(vert1)) = (base_mesh.vertices.get(v0), base_mesh.vertices.get(v1)) {
-                    let p0 = vert0.position;
-                    let p1 = vert1.position;
-                    let delta = p1 - p0;
-                    let dist = delta.length();
-                    let dist_xz = (delta.x * delta.x + delta.z * delta.z).sqrt();
-                    let incline_deg = delta.y.atan2(dist_xz).to_degrees();
+                if let (Some(&v0), Some(&v1)) = (iter.next(), iter.next()) {
+                    if let (Some(vert0), Some(vert1)) =
+                        (base_mesh.vertices.get(v0), base_mesh.vertices.get(v1))
+                    {
+                        let p0 = vert0.position;
+                        let p1 = vert1.position;
+                        let delta = p1 - p0;
+                        let dist = delta.length();
+                        let dist_xz = (delta.x * delta.x + delta.z * delta.z).sqrt();
+                        let incline_deg = delta.y.atan2(dist_xz).to_degrees();
 
-                    ui.group(|ui| {
-                        ui.label(egui::RichText::new(format!("3D Distance: {:.4} m", dist)).strong().color(egui::Color32::from_rgb(100, 220, 160)));
-                        ui.label(format!("dX: {:.4} m | dY: {:.4} m (Height) | dZ: {:.4} m", delta.x.abs(), delta.y.abs(), delta.z.abs()));
-                        ui.label(format!("Ground Run (XZ): {:.4} m | Incline: {:.2} deg", dist_xz, incline_deg));
-                    });
+                        ui.group(|ui| {
+                            ui.label(
+                                egui::RichText::new(format!("3D Distance: {:.4} m", dist))
+                                    .strong()
+                                    .color(egui::Color32::from_rgb(100, 220, 160)),
+                            );
+                            ui.label(format!(
+                                "dX: {:.4} m | dY: {:.4} m (Height) | dZ: {:.4} m",
+                                delta.x.abs(),
+                                delta.y.abs(),
+                                delta.z.abs()
+                            ));
+                            ui.label(format!(
+                                "Ground Run (XZ): {:.4} m | Incline: {:.2} deg",
+                                dist_xz, incline_deg
+                            ));
+                        });
+                    }
                 }
             } else if selected_vertices.len() == 3 {
-                let v_list: Vec<_> = selected_vertices.iter().copied().collect();
-                if let (Some(va), Some(vb), Some(vc)) = (
-                    base_mesh.vertices.get(v_list[0]),
-                    base_mesh.vertices.get(v_list[1]),
-                    base_mesh.vertices.get(v_list[2]),
-                ) {
+                let mut iter = selected_vertices.iter();
+                if let (Some(&v0), Some(&v1), Some(&v2)) = (iter.next(), iter.next(), iter.next()) {
+                    if let (Some(va), Some(vb), Some(vc)) = (
+                        base_mesh.vertices.get(v0),
+                        base_mesh.vertices.get(v1),
+                        base_mesh.vertices.get(v2),
+                    ) {
                     let ba = va.position - vb.position;
                     let bc = vc.position - vb.position;
                     let len_prod = ba.length() * bc.length();
@@ -81,10 +96,11 @@ pub fn draw_mesh_info(
                         ui.label(egui::RichText::new(format!("Vertex Angle (ABC): {:.2} deg", angle_deg)).strong().color(egui::Color32::from_rgb(130, 200, 255)));
                         ui.label(format!("Leg 1 (BA): {:.4} m | Leg 2 (BC): {:.4} m", ba.length(), bc.length()));
                     });
+                    }
                 }
             } else if selected_edges.len() == 1 {
-                let ek = *selected_edges.iter().next().unwrap();
-                if let Some(edge) = base_mesh.edges.get(ek) {
+                if let Some(&ek) = selected_edges.iter().next() {
+                    if let Some(edge) = base_mesh.edges.get(ek) {
                     let he = &base_mesh.half_edges[edge.half_edge];
                     let p0 = base_mesh.vertices[he.origin].position;
                     let p1 = base_mesh.vertices[he.target].position;
@@ -94,10 +110,12 @@ pub fn draw_mesh_info(
                         let dy = (p1.y - p0.y).abs();
                         ui.label(format!("Vertical Rise (dY): {:.4} m", dy));
                     });
+                    }
                 }
             } else if selected_edges.len() == 2 {
-                let e_keys: Vec<_> = selected_edges.iter().copied().collect();
-                if let (Some(e0), Some(e1)) = (base_mesh.edges.get(e_keys[0]), base_mesh.edges.get(e_keys[1])) {
+                let mut iter = selected_edges.iter();
+                if let (Some(&ek0), Some(&ek1)) = (iter.next(), iter.next()) {
+                    if let (Some(e0), Some(e1)) = (base_mesh.edges.get(ek0), base_mesh.edges.get(ek1)) {
                     let he0 = &base_mesh.half_edges[e0.half_edge];
                     let p0a = base_mesh.vertices[he0.origin].position;
                     let p0b = base_mesh.vertices[he0.target].position;
@@ -117,10 +135,11 @@ pub fn draw_mesh_info(
                         ui.label(egui::RichText::new(format!("Edge Angle: {:.2} deg", angle_deg)).strong().color(egui::Color32::from_rgb(130, 200, 255)));
                         ui.label(format!("Midpoint Distance: {:.4} m", midpoint_dist));
                     });
+                    }
                 }
             } else if selected_faces.len() == 1 {
-                let fk = *selected_faces.iter().next().unwrap();
-                if let Some(face) = base_mesh.faces.get(fk) {
+                if let Some(&fk) = selected_faces.iter().next() {
+                    if let Some(face) = base_mesh.faces.get(fk) {
                     let v_keys = base_mesh.face_vertices(fk);
                     let mut perimeter = 0.0_f32;
                     let mut area = 0.0_f32;
@@ -143,17 +162,20 @@ pub fn draw_mesh_info(
                         ui.label(format!("Perimeter: {:.4} m | Vertices: {}", perimeter, v_keys.len()));
                         ui.label(format!("Surface Normal: [{:.2}, {:.2}, {:.2}]", face.normal.x, face.normal.y, face.normal.z));
                     });
+                    }
                 }
             } else if selected_faces.len() == 2 {
-                let f_keys: Vec<_> = selected_faces.iter().copied().collect();
-                if let (Some(f0), Some(f1)) = (base_mesh.faces.get(f_keys[0]), base_mesh.faces.get(f_keys[1])) {
-                    let dot = f0.normal.dot(f1.normal).clamp(-1.0, 1.0);
-                    let dihedral_deg = dot.acos().to_degrees();
-                    ui.group(|ui| {
-                        ui.label(egui::RichText::new(format!("Dihedral Angle: {:.2} deg", dihedral_deg)).strong().color(egui::Color32::from_rgb(255, 200, 120)));
-                        ui.label(format!("Normal 1: [{:.2}, {:.2}, {:.2}]", f0.normal.x, f0.normal.y, f0.normal.z));
-                        ui.label(format!("Normal 2: [{:.2}, {:.2}, {:.2}]", f1.normal.x, f1.normal.y, f1.normal.z));
-                    });
+                let mut iter = selected_faces.iter();
+                if let (Some(&fk0), Some(&fk1)) = (iter.next(), iter.next()) {
+                    if let (Some(f0), Some(f1)) = (base_mesh.faces.get(fk0), base_mesh.faces.get(fk1)) {
+                        let dot = f0.normal.dot(f1.normal).clamp(-1.0, 1.0);
+                        let dihedral_deg = dot.acos().to_degrees();
+                        ui.group(|ui| {
+                            ui.label(egui::RichText::new(format!("Dihedral Angle: {:.2} deg", dihedral_deg)).strong().color(egui::Color32::from_rgb(255, 200, 120)));
+                            ui.label(format!("Normal 1: [{:.2}, {:.2}, {:.2}]", f0.normal.x, f0.normal.y, f0.normal.z));
+                            ui.label(format!("Normal 2: [{:.2}, {:.2}, {:.2}]", f1.normal.x, f1.normal.y, f1.normal.z));
+                        });
+                    }
                 }
             } else if selected_faces.len() > 2 {
                 let mut total_area = 0.0_f32;

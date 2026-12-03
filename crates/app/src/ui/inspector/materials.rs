@@ -14,9 +14,6 @@ pub fn draw_materials_panel(
     let sub_element_level = state.sub_element_level;
     let mut auto_smooth_angle_degrees = state.auto_smooth_angle_degrees;
     let mut active_material_slot = state.active_material_slot;
-    let sel_verts = state.selected_vertices.clone();
-    let sel_edges = state.selected_edges.clone();
-    let sel_faces = state.selected_faces.clone();
 
     if let Some(node) = state.scene.nodes.get_mut(sel_id) {
         if let NodeData::Mesh {
@@ -28,9 +25,9 @@ pub fn draw_materials_panel(
             draw_mesh_info(
                 ui,
                 interaction_mode,
-                &sel_verts,
-                &sel_edges,
-                &sel_faces,
+                &state.selected_vertices,
+                &state.selected_edges,
+                &state.selected_faces,
                 base_mesh,
             );
             ui.collapsing("Material Slots & PBR Shading", |ui| {
