@@ -364,6 +364,7 @@ fn draw_tab_dyntopo(state: &mut AppState, actions: &mut UiActions, ui: &mut egui
         state.vdb_sculpt_grids.clear();
         state.set_status_message("VDB grid cache cleared — next stroke rebuilds from clay.");
     }
+    crate::vdb_studio::draw_vdb_studio(state, ui);
     ui.separator();
     ui.label(egui::RichText::new("Live Dynamic Topology").strong());
     ui.checkbox(&mut state.dyntopo.enabled, "Enable DynTopo");

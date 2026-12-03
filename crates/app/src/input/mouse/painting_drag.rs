@@ -225,12 +225,18 @@ impl AppState {
                                 let mut touched = 0usize;
                                 for world_dab in dab_points.iter().copied() {
                                     let lp = inv_mat.transform_point3(world_dab);
-                                    touched += vdb.apply_sculpt_brush(lp, local_hit_normal, &active_settings);
+                                    touched += vdb.apply_sculpt_brush(
+                                        lp,
+                                        local_hit_normal,
+                                        &active_settings,
+                                        local_motion_delta,
+                                    );
                                     if self.sculpt_symmetry_x {
                                         touched += vdb.apply_sculpt_brush(
                                             Vec3::new(-lp.x, lp.y, lp.z),
                                             Vec3::new(-local_hit_normal.x, local_hit_normal.y, local_hit_normal.z),
                                             &active_settings,
+                                            local_motion_delta.map(|m| Vec3::new(-m.x, m.y, m.z)),
                                         );
                                     }
                                     if self.sculpt_symmetry_y {
@@ -238,6 +244,7 @@ impl AppState {
                                             Vec3::new(lp.x, -lp.y, lp.z),
                                             Vec3::new(local_hit_normal.x, -local_hit_normal.y, local_hit_normal.z),
                                             &active_settings,
+                                            local_motion_delta.map(|m| Vec3::new(m.x, -m.y, m.z)),
                                         );
                                     }
                                     if self.sculpt_symmetry_z {
@@ -245,6 +252,7 @@ impl AppState {
                                             Vec3::new(lp.x, lp.y, -lp.z),
                                             Vec3::new(local_hit_normal.x, local_hit_normal.y, -local_hit_normal.z),
                                             &active_settings,
+                                            local_motion_delta.map(|m| Vec3::new(m.x, m.y, -m.z)),
                                         );
                                     }
                                 }

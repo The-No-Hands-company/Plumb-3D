@@ -5,6 +5,7 @@ mod sculpt_input;
 mod studio_tabs;
 mod subtools;
 mod ui;
+mod vdb_studio;
 
 use std::path::PathBuf;
 
@@ -19,7 +20,7 @@ struct SculptorAppDelegate;
 
 impl StudioAppDelegate for SculptorAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Sculptor v2.68.3 — Digital Clay & Dynamic Topology"
+        "Plumb Sculptor v2.69.0 — Digital Clay & Dynamic Topology"
     }
 
     fn profile(&self) -> AppProfile {

@@ -68,21 +68,43 @@ impl VdbGrid {
     }
 
     /// Applies a local volumetric SDF sculpt stamp centered at `hit_point` along `hit_normal`.
+    /// When `motion_delta` is provided for drag/pull brushes (`SnakeHook`, `Grab`, `ElasticMove`),
+    /// extrudes a smooth volumetric capsule along the drag vector.
     /// Returns the number of voxels touched in the sparse grid.
     pub fn apply_sculpt_brush(
         &mut self,
         hit_point: Vec3,
         hit_normal: Vec3,
         settings: &SculptSettings,
+        motion_delta: Option<Vec3>,
     ) -> usize {
         if !hit_point.is_finite() || !hit_normal.is_finite() {
             return 0;
         }
         let vs = self.voxel_size.max(0.005);
         let r = settings.radius.max(vs * 1.5);
+        let is_drag_pull = matches!(
+            settings.brush,
+            SculptBrush::SnakeHook
+                | SculptBrush::Grab
+                | SculptBrush::ElasticMove
+                | SculptBrush::Nudge
+                | SculptBrush::Thumb
+        );
+        let drag_vec = if is_drag_pull {
+            motion_delta
+                .filter(|m| m.is_finite() && m.length_squared() > 1e-6)
+                .map(|m| m.normalize() * (r * 0.45 * settings.strength.clamp(0.1, 1.5)).min(r * 0.8))
+                .unwrap_or(hit_normal.normalize_or_zero() * (r * 0.25))
+        } else {
+            Vec3::ZERO
+        };
+
         let pad = r + vs * 2.0;
-        let min_g = ((hit_point - Vec3::splat(pad)) / vs).floor();
-        let max_g = ((hit_point + Vec3::splat(pad)) / vs).ceil();
+        let lo_pt = hit_point.min(hit_point + drag_vec);
+        let hi_pt = hit_point.max(hit_point + drag_vec);
+        let min_g = ((lo_pt - Vec3::splat(pad)) / vs).floor();
+        let max_g = ((hi_pt + Vec3::splat(pad)) / vs).ceil();
 
         let (gx0, gy0, gz0) = (min_g.x as i32, min_g.y as i32, min_g.z as i32);
         let (gx1, gy1, gz1) = (max_g.x as i32, max_g.y as i32, max_g.z as i32);
@@ -123,6 +145,8 @@ impl VdbGrid {
         let stamp_r = r * (0.35 + str_mag * 0.35).clamp(0.25, 0.85);
         let stamp_center = if carve {
             hit_point
+        } else if is_drag_pull {
+            hit_point + drag_vec
         } else {
             hit_point + n_dir * (stamp_r * 0.25)
         };
@@ -131,7 +155,13 @@ impl VdbGrid {
             for gy in gy0..=gy1 {
                 for gz in gz0..=gz1 {
                     let wp = Vec3::new(gx as f32 * vs, gy as f32 * vs, gz as f32 * vs);
-                    let dist = (wp - hit_point).length();
+                    let dist = if is_drag_pull && drag_vec.length_squared() > 1e-6 {
+                        let t_seg = ((wp - hit_point).dot(drag_vec) / drag_vec.length_squared())
+                            .clamp(0.0, 1.0);
+                        (wp - (hit_point + drag_vec * t_seg)).length()
+                    } else {
+                        (wp - hit_point).length()
+                    };
                     if dist > r {
                         continue;
                     }
@@ -168,7 +198,11 @@ impl VdbGrid {
                             d - delta
                         }
                     } else {
-                        let d_sphere = (wp - stamp_center).length() - stamp_r;
+                        let d_sphere = if is_drag_pull {
+                            dist - stamp_r * 0.85
+                        } else {
+                            (wp - stamp_center).length() - stamp_r
+                        };
                         let blended = if carve {
                             smooth_max(d, -d_sphere, smooth_k * 0.65)
                         } else {
@@ -207,7 +241,7 @@ mod tests {
             strength: 0.8,
             ..Default::default()
         };
-        assert!(grid.apply_sculpt_brush(Vec3::Y * 1.2, Vec3::Y, &add_settings) > 0);
+        assert!(grid.apply_sculpt_brush(Vec3::Y * 1.2, Vec3::Y, &add_settings, None) > 0);
 
         let carve_settings = SculptSettings {
             brush: SculptBrush::Draw,
@@ -216,7 +250,15 @@ mod tests {
             invert: true,
             ..Default::default()
         };
-        assert!(grid.apply_sculpt_brush(Vec3::X * 1.2, Vec3::X, &carve_settings) > 0);
+        assert!(grid.apply_sculpt_brush(Vec3::X * 1.2, Vec3::X, &carve_settings, None) > 0);
+
+        let snake_settings = SculptSettings {
+            brush: SculptBrush::SnakeHook,
+            radius: 0.5,
+            strength: 0.8,
+            ..Default::default()
+        };
+        assert!(grid.apply_sculpt_brush(Vec3::Z * 1.2, Vec3::Z, &snake_settings, Some(Vec3::Z)) > 0);
 
         let smooth_settings = SculptSettings {
             brush: SculptBrush::Smooth,
@@ -224,7 +266,7 @@ mod tests {
             strength: 0.7,
             ..Default::default()
         };
-        let _ = grid.apply_sculpt_brush(Vec3::Y * 1.2, Vec3::Y, &smooth_settings);
+        let _ = grid.apply_sculpt_brush(Vec3::Y * 1.2, Vec3::Y, &smooth_settings, None);
 
         let mesh = grid.extract_isosurface(0.0);
         assert!(!mesh.faces.is_empty());
