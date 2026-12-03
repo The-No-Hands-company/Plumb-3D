@@ -254,8 +254,8 @@ pub use modifiers::{
     ParticleSystemModifier, RadialAxis, RemeshModifier, ScrewModifier, ShrinkwrapMethod,
     ShrinkwrapModifier, SimpleDeformMethod, SimpleDeformModifier, SkinBone, SkinEnvelopeModifier,
     SkinModifier, SmoothModifier, SolidifyModifier, SubdivideModifier, TaperModifier,
-    TransformModifier, TriangulateModifier, WeightedNormalMode, WeightedNormalModifier,
-    WeldModifier, WireframeModifier,
+    TransformModifier, TriangulateModifier, VdbBooleanModifier, WeightedNormalMode,
+    WeightedNormalModifier, WeldModifier, WireframeModifier,
 };
 pub use mold::{
     analyze_draft_angles, extract_parting_lines, generate_mold_plates, DraftAnalysisReport,
@@ -264,10 +264,13 @@ pub use mold::{
 };
 pub use multires::{MultiresLevel, MultiresMesh};
 pub use openvdb::{
-    create_level_set_box, create_level_set_sphere, mesh_to_level_set, vdb_csg_boolean, vdb_dilate,
-    vdb_erode, vdb_smooth_filter, LevelSetConfig, NanoGridBuffer, NanoGridHeader, NanoPackedBrick,
-    VdbBooleanOp, VdbGrid, VdbGridType, VdbLeafBrick, VolumeGenerators, VolumetricSample,
-    BRICK_DIM, BRICK_SIZE, NANOVDB_MAGIC, NANOVDB_VERSION_MAJOR, NANOVDB_VERSION_MINOR,
+    create_level_set_box, create_level_set_capsule, create_level_set_sphere,
+    create_level_set_torus, mesh_to_level_set, vdb_close_gaps, vdb_crop_plane, vdb_csg_boolean,
+    vdb_dilate, vdb_erode, vdb_hollow_shell, vdb_open_despike, vdb_smooth_filter,
+    vdb_symmetrize_axis, vdb_symmetrize_x, LevelSetConfig, NanoGridBuffer, NanoGridHeader,
+    NanoPackedBrick, VdbBooleanOp, VdbGrid, VdbGridType, VdbLeafBrick, VolumeGenerators,
+    VolumetricSample, BRICK_DIM, BRICK_SIZE, NANOVDB_MAGIC, NANOVDB_VERSION_MAJOR,
+    NANOVDB_VERSION_MINOR,
 };
 pub use operators::{
     bevel::BevelProfile, CableGenerator, CoonsPatchType, CurvatureTensor, CutPoint,

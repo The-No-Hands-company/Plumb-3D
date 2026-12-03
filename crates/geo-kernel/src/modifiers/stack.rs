@@ -39,6 +39,10 @@ pub trait Modifier: std::fmt::Debug + Send + Sync {
         None
     }
 
+    fn as_vdb_boolean_mut(&mut self) -> Option<&mut VdbBooleanModifier> {
+        None
+    }
+
     fn as_solidify_mut(&mut self) -> Option<&mut SolidifyModifier> {
         None
     }

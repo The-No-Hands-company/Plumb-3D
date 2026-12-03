@@ -29,6 +29,7 @@ pub struct UiActions {
     pub add_displace_to_selected: bool,
     pub add_taper_to_selected: bool,
     pub add_boolean_diff: bool,
+    pub add_vdb_boolean_smooth_union: bool,
     pub add_decimate_to_selected: bool,
     pub add_weld_to_selected: bool,
     pub add_bevel_to_selected: bool,

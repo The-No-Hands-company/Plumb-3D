@@ -2,6 +2,7 @@
 
 pub mod align_dialog;
 pub mod collab_dialog;
+pub mod manual;
 pub mod top_menu;
 
 use app::scripting::console::draw_script_console;
@@ -33,7 +34,7 @@ pub fn draw_modeler_frame(state: &mut AppState) {
     app::ui::bake_dialog::draw_bake_dialog(state);
     app::ui::print_inspector::draw_print_inspector(state);
     collab_dialog::draw_collab_dialog(state);
-    app::ui::help_dialog::draw_help_dialog(state);
+    manual::draw_modeler_manual(state);
     app::ui::context_menu::draw_context_menu(state, &mut actions);
 
     if state.preferences.show_viewport_hints {

@@ -299,19 +299,28 @@ impl SceneGraph {
             } = &mut node.data
             {
                 let mut modified = false;
+                let transform_operand = |target_name: &str| -> Option<geo_kernel::Mesh> {
+                    let (target_base_mesh, target_world) = mesh_sources.get(target_name)?;
+                    let local_transform = self_world_inv * *target_world;
+                    let mut local_operand = target_base_mesh.clone();
+                    for v in local_operand.vertices.values_mut() {
+                        v.position = local_transform.transform_point3(v.position);
+                    }
+                    local_operand.update_normals();
+                    Some(local_operand)
+                };
                 for modifier in modifier_stack.modifiers_mut() {
                     if let Some(bool_mod) = modifier.as_boolean_mut() {
                         if let Some(ref target_name) = bool_mod.target_node_name {
-                            if let Some((target_base_mesh, target_world)) =
-                                mesh_sources.get(target_name)
-                            {
-                                let local_transform = self_world_inv * *target_world;
-                                let mut local_operand = target_base_mesh.clone();
-                                for v in local_operand.vertices.values_mut() {
-                                    v.position = local_transform.transform_point3(v.position);
-                                }
-                                local_operand.update_normals();
+                            if let Some(local_operand) = transform_operand(target_name) {
                                 bool_mod.operand = local_operand;
+                                modified = true;
+                            }
+                        }
+                    } else if let Some(vdb_bool) = modifier.as_vdb_boolean_mut() {
+                        if let Some(ref target_name) = vdb_bool.target_node_name {
+                            if let Some(local_operand) = transform_operand(target_name) {
+                                vdb_bool.operand = local_operand;
                                 modified = true;
                             }
                         }

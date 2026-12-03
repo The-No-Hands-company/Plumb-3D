@@ -130,6 +130,69 @@ impl Modifier for BooleanModifier {
     }
 }
 
+/// Non-destructive OpenVDB Level-Set CSG Boolean Modifier (supports Smooth Union fillets).
+#[derive(Debug, Clone)]
+pub struct VdbBooleanModifier {
+    pub operand: Mesh,
+    pub operation: crate::openvdb::VdbBooleanOp,
+    pub voxel_size: f32,
+    pub smooth_radius: f32,
+    pub target_node_name: Option<String>,
+    pub enabled: bool,
+}
+
+impl VdbBooleanModifier {
+    pub fn new(
+        operand: Mesh,
+        operation: crate::openvdb::VdbBooleanOp,
+        voxel_size: f32,
+        smooth_radius: f32,
+    ) -> Self {
+        Self {
+            operand,
+            operation,
+            voxel_size: voxel_size.clamp(0.03, 0.35),
+            smooth_radius: smooth_radius.max(0.0),
+            target_node_name: None,
+            enabled: true,
+        }
+    }
+}
+
+impl Modifier for VdbBooleanModifier {
+    fn name(&self) -> &str {
+        match self.operation {
+            crate::openvdb::VdbBooleanOp::Union => "VDB Union",
+            crate::openvdb::VdbBooleanOp::Difference => "VDB Difference",
+            crate::openvdb::VdbBooleanOp::Intersection => "VDB Intersection",
+            crate::openvdb::VdbBooleanOp::SmoothUnion => "VDB Smooth Union",
+        }
+    }
+
+    fn as_vdb_boolean_mut(&mut self) -> Option<&mut VdbBooleanModifier> {
+        Some(self)
+    }
+
+    fn is_enabled(&self) -> bool {
+        self.enabled
+    }
+
+    fn set_enabled(&mut self, enabled: bool) {
+        self.enabled = enabled;
+    }
+
+    fn apply(&self, input: &Mesh) -> Result<Mesh, MeshError> {
+        let cfg = crate::openvdb::LevelSetConfig {
+            voxel_size: self.voxel_size.clamp(0.03, 0.35),
+            half_width_voxels: 3.0,
+        };
+        let a = crate::openvdb::mesh_to_level_set(input, cfg);
+        let b = crate::openvdb::mesh_to_level_set(&self.operand, cfg);
+        let res = crate::openvdb::vdb_csg_boolean(&a, &b, self.operation, self.smooth_radius);
+        Ok(res.extract_isosurface(0.0))
+    }
+}
+
 /// Non-destructive Vertex Weld Modifier (3ds Max Vertex Weld / Blender Merge by Distance)
 #[derive(Debug, Clone)]
 

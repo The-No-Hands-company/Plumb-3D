@@ -56,6 +56,10 @@ pub fn draw_modifiers_panel(
                         actions.add_boolean_diff = true;
                         ui.close_menu();
                     }
+                    if ui.button("VDB Smooth Boolean").clicked() {
+                        actions.add_vdb_boolean_smooth_union = true;
+                        ui.close_menu();
+                    }
                     if ui.button("Decimate (QEM Simplify)").clicked() {
                         actions.add_decimate_to_selected = true;
                         ui.close_menu();
@@ -225,6 +229,37 @@ pub fn draw_modifiers_panel(
                                                             }
                                                     }
                                                 });
+                                        });
+                                    }
+
+                                    if let Some(vdb_bool) = modifier.as_vdb_boolean_mut() {
+                                        ui.horizontal(|ui| {
+                                            ui.label("Operand:");
+                                            let cur_target = vdb_bool.target_node_name.as_deref().unwrap_or("Default Sphere");
+                                            egui::ComboBox::from_id_salt(format!("vdb_bool_target_{}", i))
+                                                .selected_text(cur_target)
+                                                .show_ui(ui, |ui| {
+                                                    for (_, mname) in available_mesh_ids {
+                                                        if mname != node_name
+                                                            && ui.selectable_label(vdb_bool.target_node_name.as_deref() == Some(mname.as_str()), mname).clicked() {
+                                                                vdb_bool.target_node_name = Some(mname.clone());
+                                                            }
+                                                    }
+                                                });
+                                        });
+                                        ui.horizontal(|ui| {
+                                            ui.selectable_value(&mut vdb_bool.operation, VdbBooleanOp::SmoothUnion, "Smooth");
+                                            ui.selectable_value(&mut vdb_bool.operation, VdbBooleanOp::Union, "Union");
+                                            ui.selectable_value(&mut vdb_bool.operation, VdbBooleanOp::Difference, "Diff");
+                                            ui.selectable_value(&mut vdb_bool.operation, VdbBooleanOp::Intersection, "Intersect");
+                                        });
+                                        ui.horizontal(|ui| {
+                                            ui.label("Voxel:");
+                                            ui.add(egui::DragValue::new(&mut vdb_bool.voxel_size).speed(0.005).range(0.03..=0.35));
+                                            if vdb_bool.operation == VdbBooleanOp::SmoothUnion {
+                                                ui.label("Blend:");
+                                                ui.add(egui::DragValue::new(&mut vdb_bool.smooth_radius).speed(0.01).range(0.0..=1.0));
+                                            }
                                         });
                                     }
 

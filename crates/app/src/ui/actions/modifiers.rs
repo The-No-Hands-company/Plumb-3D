@@ -40,6 +40,19 @@ pub fn handle_modifiers(state: &mut AppState, actions: &mut UiActions) {
             Box::new(BooleanModifier::new(cutter, BooleanOp::Difference)),
         );
     }
+    if actions.add_vdb_boolean_smooth_union {
+        let operand = Primitives::create_uv_sphere(0.8, 16, 16);
+        push_modifier(
+            state,
+            "Add VDB Smooth Boolean",
+            Box::new(VdbBooleanModifier::new(
+                operand,
+                VdbBooleanOp::SmoothUnion,
+                0.1,
+                0.15,
+            )),
+        );
+    }
     if actions.add_decimate_to_selected {
         push_modifier(state, "Add Decimate", Box::new(DecimateModifier::new(0.5)));
     }
