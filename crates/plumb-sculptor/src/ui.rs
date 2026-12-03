@@ -225,8 +225,14 @@ fn draw_sculptor_right_studio(state: &mut AppState, actions: &mut UiActions) {
                 });
             });
             ui.horizontal_wrapped(|ui| {
-                for (idx, lbl) in [(0, "Brush"), (1, "Alpha & Stroke"), (2, "DynTopo"), (3, "Clay")]
-                {
+                for (idx, lbl) in [
+                    (0, "Brush"),
+                    (1, "Stroke"),
+                    (2, "DynTopo"),
+                    (3, "Layers"),
+                    (4, "Mask/Paint"),
+                    (5, "Clay"),
+                ] {
                     if ui.selectable_label(state.outliner_tab == idx, lbl).clicked() {
                         state.outliner_tab = idx;
                     }
@@ -238,6 +244,8 @@ fn draw_sculptor_right_studio(state: &mut AppState, actions: &mut UiActions) {
                 0 => draw_tab_brush(state, ui),
                 1 => draw_tab_alpha_stroke(state, ui),
                 2 => draw_tab_dyntopo(state, actions, ui),
+                3 => crate::studio_tabs::draw_tab_layers_morph(state, ui),
+                4 => crate::studio_tabs::draw_tab_mask_paint(state, ui),
                 _ => draw_tab_clay(state, ui),
             });
         });
