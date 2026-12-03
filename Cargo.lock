@@ -2428,7 +2428,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-sculptor"
-version = "2.66.0"
+version = "2.67.0"
 dependencies = [
  "app",
  "core-math",

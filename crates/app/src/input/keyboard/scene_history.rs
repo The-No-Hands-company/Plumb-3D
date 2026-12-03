@@ -66,14 +66,17 @@ pub fn handle_scene_history_key(state: &mut AppState, key_code: KeyCode) -> bool
                 state.show_history_window = !state.show_history_window;
             } else if state.ctrl_pressed && state.shift_pressed {
                 let _ = state.history.redo(&mut state.scene);
+                state.vdb_sculpt_grids.clear();
             } else {
                 let _ = state.history.undo(&mut state.scene);
+                state.vdb_sculpt_grids.clear();
             }
             state.window.request_redraw();
             true
         }
         KeyCode::KeyY => {
             let _ = state.history.redo(&mut state.scene);
+            state.vdb_sculpt_grids.clear();
             state.window.request_redraw();
             true
         }

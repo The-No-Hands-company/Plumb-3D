@@ -187,7 +187,7 @@ impl HubState {
                         if let Some(open_sel) = render_app_card(
                             &mut cols[1],
                             "Plumb Sculptor",
-                            "v2.66.0",
+                            "v2.67.0",
                             "Dedicated digital clay studio with DynTopo, MatCap shading, and organic brush tools.",
                             egui::Color32::from_rgb(226, 179, 87),
                             self.selected_project.as_deref(),

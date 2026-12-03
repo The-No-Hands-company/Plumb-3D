@@ -13,6 +13,7 @@ pub mod grid;
 pub mod isosurface;
 pub mod level_set;
 pub mod nanovdb;
+pub mod vdb_sculpt;
 
 pub use csg::{vdb_csg_boolean, vdb_dilate, vdb_erode, vdb_smooth_filter, VdbBooleanOp};
 pub use grid::{

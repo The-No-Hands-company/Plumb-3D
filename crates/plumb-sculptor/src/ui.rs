@@ -157,6 +157,8 @@ fn draw_sculptor_top_bar(state: &mut AppState, actions: &mut UiActions) {
                 ui.toggle_value(&mut state.radial_symmetry.enabled, "Rad");
 
                 ui.separator();
+                ui.toggle_value(&mut state.vdb_sculpt_enabled, "VDB Clay")
+                    .on_hover_text("Live Sparse VDB / SDF Volumetric Clay (zero triangle stretching)");
                 ui.toggle_value(&mut state.dyntopo.enabled, "DynTopo");
                 ui.toggle_value(&mut state.sculpt_lazy_mouse.enabled, "Lazy");
                 ui.toggle_value(&mut state.show_wireframe, "WF")
@@ -323,6 +325,14 @@ fn draw_tab_alpha_stroke(state: &mut AppState, ui: &mut egui::Ui) {
 }
 
 fn draw_tab_dyntopo(state: &mut AppState, actions: &mut UiActions, ui: &mut egui::Ui) {
+    ui.label(egui::RichText::new("Live VDB Volumetric Clay (Sparse SDF)").strong());
+    ui.checkbox(&mut state.vdb_sculpt_enabled, "Enable VDB Volumetric Clay");
+    ui.add(egui::Slider::new(&mut state.vdb_voxel_size, 0.04..=0.25).text("VDB Voxel Size"));
+    if ui.button("Rebuild VDB Grid").clicked() {
+        state.vdb_sculpt_grids.clear();
+        state.set_status_message("VDB grid cache cleared — next stroke rebuilds from clay.");
+    }
+    ui.separator();
     ui.label(egui::RichText::new("Live Dynamic Topology").strong());
     ui.checkbox(&mut state.dyntopo.enabled, "Enable DynTopo");
     ui.add(egui::Slider::new(&mut state.dyntopo.detail_size, 0.02..=0.5).text("Detail Size"));

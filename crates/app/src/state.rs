@@ -512,6 +512,12 @@ pub struct AppState {
     pub ui_drawer: fn(&mut AppState),
     /// Per-app keyboard shortcut hook invoked before shared selection/modeling shortcuts.
     pub key_handler: fn(&mut AppState, winit::keyboard::KeyCode) -> bool,
+    /// When true, sculpt strokes mutate a sparse VDB level-set grid and re-extract the isosurface.
+    pub vdb_sculpt_enabled: bool,
+    /// World-space voxel size for Live VDB Volumetric Clay mode.
+    pub vdb_voxel_size: f32,
+    /// Cached sparse VDB level-set grids keyed by scene node ID.
+    pub vdb_sculpt_grids: HashMap<NodeId, geo_kernel::openvdb::VdbGrid>,
     pub dof: DofSettings,
     pub live_pathtracer_buffer: Option<render_pathtracer::RenderBuffer>,
     pub live_pathtracer_scene: Option<render_pathtracer::PathTracerScene>,
@@ -1259,6 +1265,9 @@ impl AppState {
             ssr: SsrSettings::default(),
             ui_drawer: |_| {},
             key_handler: |_, _| false,
+            vdb_sculpt_enabled: false,
+            vdb_voxel_size: 0.10,
+            vdb_sculpt_grids: HashMap::new(),
             dof: DofSettings::default(),
             live_pathtracer_buffer: None,
             live_pathtracer_scene: None,

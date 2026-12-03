@@ -162,9 +162,11 @@ pub fn handle_scene_ops(state: &mut AppState, actions: &mut UiActions) {
     // Handle Undo/Redo
     if actions.trigger_undo {
         let _ = state.history.undo(&mut state.scene);
+        state.vdb_sculpt_grids.clear();
     }
     if actions.trigger_redo {
         let _ = state.history.redo(&mut state.scene);
+        state.vdb_sculpt_grids.clear();
     }
 
     // Handle Delete

@@ -44,7 +44,8 @@ pub fn draw_sculptor_manual(state: &mut AppState) {
                 ui.label("• Studio -> Mask/Paint: Invert, Clear, Smooth, Blur, Grow, Shrink, Cavity/Convexity masks & live PolyPaint strokes.");
                 ui.separator();
 
-                ui.heading("Dynamic Topology, Multires, Symmetrize & SubTools");
+                ui.heading("VDB Volumetric Clay, DynTopo, Multires & SubTools");
+                ui.label("• VDB Clay (Top Bar / Studio -> DynTopo): Sculpts directly in a sparse 3D OpenVDB SDF grid with zero triangle stretching.");
                 ui.label("• DynTopo (Studio -> DynTopo): Subdivides/collapses triangles live as you sculpt.");
                 ui.label("• Voxel Remesh, Decimate (50%/25%), Symmetrize, Mesh Repair & Multiresolution Subdivision: Undoable topology tools.");
                 ui.label("• Studio -> Clay (SubTools): Append clay primitives, toggle visibility, duplicate, or Extract Masked Shell into a new SubTool.");

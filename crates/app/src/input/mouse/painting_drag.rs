@@ -166,6 +166,57 @@ impl AppState {
                         let mut active_settings = self.sculpt_settings;
                         active_settings.strength *= stencil_mult;
 
+                        if self.vdb_sculpt_enabled {
+                            let vs = self.vdb_voxel_size.clamp(0.03, 0.25);
+                            let needs_rebuild = self
+                                .vdb_sculpt_grids
+                                .get(&sel_id)
+                                .map(|g| (g.voxel_size - vs).abs() > 1e-4)
+                                .unwrap_or(true);
+                            if needs_rebuild {
+                                let grid = geo_kernel::openvdb::mesh_to_level_set(
+                                    base_mesh,
+                                    geo_kernel::openvdb::LevelSetConfig {
+                                        voxel_size: vs,
+                                        half_width_voxels: 3.0,
+                                    },
+                                );
+                                self.vdb_sculpt_grids.insert(sel_id, grid);
+                            }
+                            if let Some(vdb) = self.vdb_sculpt_grids.get_mut(&sel_id) {
+                                for world_dab in dab_points.iter().copied() {
+                                    let lp = inv_mat.transform_point3(world_dab);
+                                    vdb.apply_sculpt_brush(lp, local_hit_normal, &active_settings);
+                                    if self.sculpt_symmetry_x {
+                                        vdb.apply_sculpt_brush(
+                                            Vec3::new(-lp.x, lp.y, lp.z),
+                                            Vec3::new(-local_hit_normal.x, local_hit_normal.y, local_hit_normal.z),
+                                            &active_settings,
+                                        );
+                                    }
+                                    if self.sculpt_symmetry_y {
+                                        vdb.apply_sculpt_brush(
+                                            Vec3::new(lp.x, -lp.y, lp.z),
+                                            Vec3::new(local_hit_normal.x, -local_hit_normal.y, local_hit_normal.z),
+                                            &active_settings,
+                                        );
+                                    }
+                                    if self.sculpt_symmetry_z {
+                                        vdb.apply_sculpt_brush(
+                                            Vec3::new(lp.x, lp.y, -lp.z),
+                                            Vec3::new(local_hit_normal.x, local_hit_normal.y, -local_hit_normal.z),
+                                            &active_settings,
+                                        );
+                                    }
+                                }
+                                let mut extracted = vdb.extract_isosurface(0.0);
+                                extracted.update_normals();
+                                *base_mesh = extracted;
+                                self.scene.mark_dirty(sel_id);
+                            }
+                            return;
+                        }
+
                         let stamp_dab = |mesh: &mut geo_kernel::Mesh,
                                          pt: Vec3,
                                          norm: Vec3,
