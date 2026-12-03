@@ -101,6 +101,14 @@ fn escape_xml(s: &str) -> String {
 
 /// Exports multiple named meshes and colors into a multi-body `.3mf` archive (millimeter units).
 pub fn export_scene_meshes_to_3mf(bodies: &[(String, Mesh, [f32; 4])]) -> Vec<u8> {
+    let refs: Vec<(&str, &Mesh, [f32; 4])> = bodies
+        .iter()
+        .map(|(name, mesh, color)| (name.as_str(), mesh, *color))
+        .collect();
+    export_scene_mesh_refs_to_3mf(&refs)
+}
+
+fn export_scene_mesh_refs_to_3mf(bodies: &[(&str, &Mesh, [f32; 4])]) -> Vec<u8> {
     let content_types = r#"<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -116,14 +124,13 @@ pub fn export_scene_meshes_to_3mf(bodies: &[(String, Mesh, [f32; 4])]) -> Vec<u8
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<model unit=\"millimeter\" xml:lang=\"en-US\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\">\n  <resources>\n    <basematerials id=\"1\">\n",
     );
 
-    for (idx, (name, _, color)) in bodies.iter().enumerate() {
+    for (name, _, color) in bodies {
         let _ = writeln!(
             model,
             "      <base name=\"{}\" displaycolor=\"{}\"/>",
             escape_xml(name),
             color_to_hex(*color)
         );
-        let _ = idx;
     }
     model.push_str("    </basematerials>\n");
 
@@ -140,10 +147,15 @@ pub fn export_scene_meshes_to_3mf(bodies: &[(String, Mesh, [f32; 4])]) -> Vec<u8
         let mut vk_map: HashMap<VertexKey, usize> = HashMap::with_capacity(mesh.vertices.len());
         for (vi, (vk, v)) in mesh.vertices.iter().enumerate() {
             vk_map.insert(vk, vi);
+            let p = if v.position.is_finite() {
+                v.position
+            } else {
+                core_math::Vec3::ZERO
+            };
             let _ = writeln!(
                 model,
                 "          <vertex x=\"{:.5}\" y=\"{:.5}\" z=\"{:.5}\"/>",
-                v.position.x, v.position.y, v.position.z
+                p.x, p.y, p.z
             );
         }
         model.push_str("        </vertices>\n        <triangles>\n");
@@ -183,11 +195,7 @@ pub fn export_scene_meshes_to_3mf(bodies: &[(String, Mesh, [f32; 4])]) -> Vec<u8
 impl Mesh {
     /// Exports this mesh as a `.3mf` package byte buffer (millimeter units).
     pub fn to_3mf_bytes(&self, name: &str) -> Vec<u8> {
-        export_scene_meshes_to_3mf(&[(
-            name.to_string(),
-            self.clone(),
-            [0.8, 0.82, 0.85, 1.0],
-        )])
+        export_scene_mesh_refs_to_3mf(&[(name, self, [0.8, 0.82, 0.85, 1.0])])
     }
 }
 

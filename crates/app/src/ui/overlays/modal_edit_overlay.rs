@@ -40,7 +40,8 @@ fn evaluate_modal_preview(
             m
         }
         ModalEditKind::Solidify => {
-            let m = SolidifyModifier::new(amount);
+            let safe_amt = if amount.is_finite() { amount } else { 0.0 };
+            let m = SolidifyModifier::new(safe_amt);
             m.apply(old_mesh).unwrap_or_else(|_| old_mesh.clone())
         }
         ModalEditKind::LoopCut => {
@@ -303,7 +304,11 @@ fn render_numeric_transform(state: &mut AppState) {
                     state.sync_gpu_meshes();
                     state.set_status_message(format!("Applied numeric transform ({})", val));
                 }
+            } else {
+                state.set_status_message("Numeric transform value must be finite");
             }
+        } else if !nt.buffer.trim().is_empty() {
+            state.set_status_message(format!("Invalid numeric transform value: '{}'", nt.buffer.trim()));
         }
         return;
     }

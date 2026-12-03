@@ -1,6 +1,6 @@
 [package]
 name = "plumb-modeler"
-version = "1.79.4"
+version = "1.79.5"
 edition = "2021"
 
 [lints]

@@ -123,7 +123,11 @@ impl Mesh {
 
             // Normal and Origin
             let centroid = self.face_centroid(fk) * 1000.0;
-            let norm = face.normal.normalize_or_zero();
+            let norm = if face.normal.is_finite() && face.normal.length_squared() > 1e-10 {
+                face.normal.normalize()
+            } else {
+                Vec3::Y
+            };
 
             let norm_dir_id = next_id();
             writeln!(
