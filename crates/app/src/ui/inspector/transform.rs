@@ -75,8 +75,23 @@ pub fn draw_transform_panel(ui: &mut egui::Ui, state: &mut AppState, sel_id: Nod
             });
 
             if changed {
-                node.local_transform.translation = pos;
-                node.local_transform.scale = scale;
+                let clamp_scale = |s: f32| -> f32 {
+                    if !s.is_finite() {
+                        1.0
+                    } else if s.abs() < 1e-4 {
+                        if s < 0.0 { -1e-4 } else { 1e-4 }
+                    } else {
+                        s
+                    }
+                };
+                if pos.is_finite() {
+                    node.local_transform.translation = pos;
+                }
+                node.local_transform.scale = core_math::vec3(
+                    clamp_scale(scale.x),
+                    clamp_scale(scale.y),
+                    clamp_scale(scale.z),
+                );
             }
         });
 

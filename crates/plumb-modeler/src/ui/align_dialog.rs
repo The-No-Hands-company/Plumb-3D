@@ -4,31 +4,53 @@ use app::ui::actions::UiActions;
 use core_math::Vec3;
 use graph_engine::{NodeData, NodeId};
 
-fn world_aabb_and_verts(state: &AppState, id: NodeId) -> Option<(Vec3, Vec3, Vec<Vec3>)> {
+fn world_aabb(state: &AppState, id: NodeId) -> Option<(Vec3, Vec3)> {
     let node = state.scene.nodes.get(id)?;
     let NodeData::Mesh { base_mesh, .. } = &node.data else {
         return None;
     };
+    if base_mesh.vertices.is_empty() {
+        return None;
+    }
     let mut mn = Vec3::splat(f32::INFINITY);
     let mut mx = Vec3::splat(f32::NEG_INFINITY);
-    let mut verts = Vec::with_capacity(base_mesh.vertices.len());
     for (_, v) in &base_mesh.vertices {
         let wp = node.world_matrix.transform_point3(v.position);
         mn = mn.min(wp);
         mx = mx.max(wp);
-        verts.push(wp);
     }
-    if verts.is_empty() {
-        None
-    } else {
-        Some((mn, mx, verts))
-    }
+    Some((mn, mx))
+}
+
+fn nearest_world_vertex(state: &AppState, id: NodeId, target: Vec3) -> Option<Vec3> {
+    let node = state.scene.nodes.get(id)?;
+    let NodeData::Mesh { base_mesh, .. } = &node.data else {
+        return None;
+    };
+    base_mesh
+        .vertices
+        .iter()
+        .map(|(_, v)| node.world_matrix.transform_point3(v.position))
+        .min_by(|a, b| {
+            a.distance_squared(target)
+                .partial_cmp(&b.distance_squared(target))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
 }
 
 fn translate_node_by(state: &mut AppState, id: NodeId, delta: Vec3, label: &str) {
-    if let Some(node) = state.scene.nodes.get_mut(id) {
-        node.local_transform.translation += delta;
-        state.scene.mark_dirty(id);
+    if !delta.is_finite() {
+        return;
+    }
+    if let Some(old_t) = state.scene.nodes.get(id).map(|n| n.local_transform) {
+        let mut new_t = old_t;
+        new_t.translation += delta;
+        let cmd = Box::new(app::commands::TransformCommand {
+            node_id: id,
+            old_transform: old_t,
+            new_transform: new_t,
+        });
+        let _ = state.history.execute(cmd, &mut state.scene);
         state.sync_gpu_meshes();
         state.set_status_message(label);
     }
@@ -103,9 +125,9 @@ pub fn draw_align_dialog(state: &mut AppState, actions: &mut UiActions) {
                             if let (Some(sid), Some(tid)) =
                                 (state.selected_node, state.previous_selected_node)
                             {
-                                if let (Some((smn, smx, _)), Some((tmn, tmx, _))) = (
-                                    world_aabb_and_verts(state, sid),
-                                    world_aabb_and_verts(state, tid),
+                                if let (Some((smn, smx)), Some((tmn, tmx))) = (
+                                    world_aabb(state, sid),
+                                    world_aabb(state, tid),
                                 ) {
                                     let mut delta = Vec3::ZERO;
                                     delta[axis] = if src_min {
@@ -128,19 +150,9 @@ pub fn draw_align_dialog(state: &mut AppState, actions: &mut UiActions) {
                         if let (Some(sid), Some(tid)) =
                             (state.selected_node, state.previous_selected_node)
                         {
-                            if let (Some((smn, smx, _)), Some((_, _, tverts))) = (
-                                world_aabb_and_verts(state, sid),
-                                world_aabb_and_verts(state, tid),
-                            ) {
+                            if let Some((smn, smx)) = world_aabb(state, sid) {
                                 let sc = (smn + smx) * 0.5;
-                                if let Some(&best) = tverts
-                                    .iter()
-                                    .min_by(|a, b| {
-                                        a.distance_squared(sc)
-                                            .partial_cmp(&b.distance_squared(sc))
-                                            .unwrap_or(std::cmp::Ordering::Equal)
-                                    })
-                                {
+                                if let Some(best) = nearest_world_vertex(state, tid, sc) {
                                     translate_node_by(state, sid, best - sc, "Snapped to nearest target vertex");
                                 }
                             }

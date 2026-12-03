@@ -221,9 +221,8 @@ impl Sketch {
         (min, max)
     }
 
-    fn replicate_lines<F: Fn(Vec2) -> Vec2>(&mut self, map_pt: F) -> usize {
-        let lines: Vec<(Vec2, Vec2)> = self
-            .entities
+    fn collect_non_construction_lines(&self) -> Vec<(Vec2, Vec2)> {
+        self.entities
             .iter()
             .filter_map(|e| match e {
                 SketchEntity::Line(l) if !l.is_construction => {
@@ -233,7 +232,24 @@ impl Sketch {
                 }
                 _ => None,
             })
-            .collect();
+            .collect()
+    }
+
+    fn collect_non_construction_circles(&self) -> Vec<(Vec2, f32)> {
+        self.entities
+            .iter()
+            .filter_map(|e| match e {
+                SketchEntity::Circle(c) if !c.is_construction => {
+                    let center = self.get_point(c.center)?.pos;
+                    Some((center, c.radius))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn replicate_lines<F: Fn(Vec2) -> Vec2>(&mut self, map_pt: F) -> usize {
+        let lines = self.collect_non_construction_lines();
         let count = lines.len();
         for (a, b) in lines {
             let pa = self.add_point(map_pt(a));
@@ -243,25 +259,35 @@ impl Sketch {
         count
     }
 
-    /// Mirrors all non-construction sketch lines across the local X = 0 axis.
+    fn replicate_circles<F: Fn(Vec2) -> Vec2>(&mut self, map_pt: F) -> usize {
+        let circles = self.collect_non_construction_circles();
+        let count = circles.len();
+        for (center, radius) in circles {
+            let c_id = self.add_point(map_pt(center));
+            let id = SketchEntityId(self.next_entity_id);
+            self.next_entity_id += 1;
+            self.entities.push(SketchEntity::Circle(SketchCircle {
+                center: c_id,
+                radius,
+                is_construction: false,
+            }));
+            let _ = id;
+        }
+        count
+    }
+
+    /// Mirrors all non-construction sketch lines and circles across the local X = 0 axis.
     pub fn mirror_x(&mut self) -> usize {
-        self.replicate_lines(|p| vec2(-p.x, p.y))
+        self.replicate_lines(|p| vec2(-p.x, p.y)) + self.replicate_circles(|p| vec2(-p.x, p.y))
     }
 
     /// Creates `copies` linear pattern instances stepped by `step`.
     pub fn linear_pattern(&mut self, copies: usize, step: Vec2) -> usize {
-        let base_lines: Vec<(Vec2, Vec2)> = self
-            .entities
-            .iter()
-            .filter_map(|e| match e {
-                SketchEntity::Line(l) if !l.is_construction => {
-                    let a = self.get_point(l.start)?.pos;
-                    let b = self.get_point(l.end)?.pos;
-                    Some((a, b))
-                }
-                _ => None,
-            })
-            .collect();
+        if !step.is_finite() || step.length_squared() <= 1e-10 {
+            return 0;
+        }
+        let base_lines = self.collect_non_construction_lines();
+        let base_circles = self.collect_non_construction_circles();
         let mut added = 0;
         for i in 1..copies.max(1) {
             let off = step * i as f32;
@@ -271,24 +297,27 @@ impl Sketch {
                 self.add_line(pa, pb);
                 added += 1;
             }
+            for &(center, radius) in &base_circles {
+                let c_id = self.add_point(center + off);
+                self.next_entity_id += 1;
+                self.entities.push(SketchEntity::Circle(SketchCircle {
+                    center: c_id,
+                    radius,
+                    is_construction: false,
+                }));
+                added += 1;
+            }
         }
         added
     }
 
     /// Creates `count` circular pattern instances rotated evenly around `center`.
     pub fn circular_pattern(&mut self, count: usize, center: Vec2) -> usize {
-        let base_lines: Vec<(Vec2, Vec2)> = self
-            .entities
-            .iter()
-            .filter_map(|e| match e {
-                SketchEntity::Line(l) if !l.is_construction => {
-                    let a = self.get_point(l.start)?.pos;
-                    let b = self.get_point(l.end)?.pos;
-                    Some((a, b))
-                }
-                _ => None,
-            })
-            .collect();
+        if !center.is_finite() {
+            return 0;
+        }
+        let base_lines = self.collect_non_construction_lines();
+        let base_circles = self.collect_non_construction_circles();
         let mut added = 0;
         let total = count.max(2);
         for i in 1..total {
@@ -304,12 +333,25 @@ impl Sketch {
                 self.add_line(pa, pb);
                 added += 1;
             }
+            for &(cc, radius) in &base_circles {
+                let c_id = self.add_point(rot(cc));
+                self.next_entity_id += 1;
+                self.entities.push(SketchEntity::Circle(SketchCircle {
+                    center: c_id,
+                    radius,
+                    is_construction: false,
+                }));
+                added += 1;
+            }
         }
         added
     }
 
     /// Offsets existing line endpoints outward/inward around the sketch center.
     pub fn offset_profile(&mut self, offset_dist: f32) -> usize {
+        if !offset_dist.is_finite() || offset_dist.abs() <= 1e-6 {
+            return 0;
+        }
         let (mn, mx) = self.bounding_box();
         let center = (mn + mx) * 0.5;
         self.replicate_lines(|p| {
@@ -318,11 +360,14 @@ impl Sketch {
         })
     }
 
-    /// Bevels/fillets sharp line endpoints by trimming each segment by `radius`.
+    /// Bevels/fillets sharp line corners by trimming each segment by `radius` and bridging shared corners.
     pub fn fillet_corners(&mut self, radius: f32) -> usize {
+        if !radius.is_finite() || radius <= 0.0 {
+            return 0;
+        }
         let r = radius.max(0.01);
-        let mut trimmed_pts = Vec::new();
-        for e in &self.entities {
+        let mut trimmed_segs = Vec::new();
+        for (idx, e) in self.entities.iter().enumerate() {
             if let SketchEntity::Line(l) = e {
                 if !l.is_construction {
                     if let (Some(pa), Some(pb)) = (self.get_point(l.start), self.get_point(l.end)) {
@@ -330,19 +375,28 @@ impl Sketch {
                         let len = dir.length();
                         if len > r * 2.2 {
                             let u = dir / len;
-                            trimmed_pts.push((l.start, pa.pos + u * r, l.end, pb.pos - u * r));
+                            trimmed_segs.push((idx, l.start, pa.pos + u * r, l.end, pb.pos - u * r));
                         }
                     }
                 }
             }
         }
-        let count = trimmed_pts.len();
-        for (sa, p_a, sb, p_b) in trimmed_pts {
-            if let Some(pt) = self.points.iter_mut().find(|p| p.id == sa) {
-                pt.pos = p_a;
+        let count = trimmed_segs.len();
+        let mut corner_endpoints: std::collections::HashMap<SketchPointId, Vec<SketchPointId>> =
+            std::collections::HashMap::new();
+        for (idx, sa, p_a, sb, p_b) in trimmed_segs {
+            let new_a = self.add_point(p_a);
+            let new_b = self.add_point(p_b);
+            if let Some(SketchEntity::Line(l)) = self.entities.get_mut(idx) {
+                l.start = new_a;
+                l.end = new_b;
             }
-            if let Some(pt) = self.points.iter_mut().find(|p| p.id == sb) {
-                pt.pos = p_b;
+            corner_endpoints.entry(sa).or_default().push(new_a);
+            corner_endpoints.entry(sb).or_default().push(new_b);
+        }
+        for (_, pts) in corner_endpoints {
+            if pts.len() == 2 {
+                self.add_line(pts[0], pts[1]);
             }
         }
         count
@@ -372,5 +426,27 @@ mod tests {
         assert!(sketch.mirror_x() > 0);
         assert!(sketch.linear_pattern(2, vec2(60.0, 0.0)) > 0);
         assert!(sketch.circular_pattern(3, Vec2::ZERO) > 0);
+    }
+
+    #[test]
+    fn test_sketch_fillet_preserves_closed_loop_and_circle_patterns() {
+        let mut rect = Sketch::new("FilletRect", Workplane::xy());
+        rect.add_rectangle(vec2(0.0, 0.0), vec2(10.0, 10.0));
+        assert_eq!(rect.fillet_corners(1.0), 4);
+        assert_eq!(rect.offset_profile(0.0), 0);
+        assert_eq!(rect.linear_pattern(2, Vec2::ZERO), 0);
+        let mesh = crate::sketch::mesh_gen::extrude_sketch(&rect, 2.0)
+            .expect("Filleted rectangle remains a closed extrudable loop");
+        assert_eq!(mesh.face_count(), 10);
+
+        let mut holes = Sketch::new("BoltHoles", Workplane::xy());
+        let c = holes.add_point(vec2(5.0, 0.0));
+        holes.entities.push(SketchEntity::Circle(SketchCircle {
+            center: c,
+            radius: 1.0,
+            is_construction: false,
+        }));
+        assert_eq!(holes.circular_pattern(4, Vec2::ZERO), 3);
+        assert_eq!(holes.mirror_x(), 4);
     }
 }
