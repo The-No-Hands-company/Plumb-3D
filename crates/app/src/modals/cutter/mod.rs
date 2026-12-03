@@ -32,6 +32,7 @@ pub struct CutterModalState {
     pub radial_count: usize,
     pub symmetry_mirror: Option<MirrorAxis>,
     pub is_ghost: bool,
+    pub use_vdb: bool,
     pub auto_bevel: bool,
     pub auto_bevel_width: f32,
 }
@@ -53,6 +54,7 @@ impl Default for CutterModalState {
             radial_count: 1,
             symmetry_mirror: None,
             is_ghost: false,
+            use_vdb: false,
             auto_bevel: false,
             auto_bevel_width: 0.04,
         }
@@ -224,12 +226,28 @@ pub fn commit(state: &mut AppState) {
                 ..
             } = &mut target_node.data
             {
-                let bool_mod = geo_kernel::BooleanModifier::with_target(
-                    geo_kernel::Mesh::new(),
-                    cutter.operation,
-                    cutter_name,
-                );
-                modifier_stack.add_modifier(Box::new(bool_mod));
+                if cutter.use_vdb {
+                    let vdb_op = match cutter.operation {
+                        BooleanOp::Union => geo_kernel::VdbBooleanOp::SmoothUnion,
+                        BooleanOp::Difference => geo_kernel::VdbBooleanOp::Difference,
+                        BooleanOp::Intersection => geo_kernel::VdbBooleanOp::Intersection,
+                    };
+                    let mut vdb_mod = geo_kernel::VdbBooleanModifier::new(
+                        geo_kernel::Mesh::new(),
+                        vdb_op,
+                        0.08,
+                        0.12,
+                    );
+                    vdb_mod.target_node_name = Some(cutter_name);
+                    modifier_stack.add_modifier(Box::new(vdb_mod));
+                } else {
+                    let bool_mod = geo_kernel::BooleanModifier::with_target(
+                        geo_kernel::Mesh::new(),
+                        cutter.operation,
+                        cutter_name,
+                    );
+                    modifier_stack.add_modifier(Box::new(bool_mod));
+                }
                 if cutter.auto_bevel {
                     let bevel_mod = geo_kernel::BevelModifier::new(cutter.auto_bevel_width);
                     modifier_stack.add_modifier(Box::new(bevel_mod));

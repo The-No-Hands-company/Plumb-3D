@@ -258,7 +258,31 @@ pub fn draw_design_table_panel(ui: &mut egui::Ui, state: &mut AppState, _actions
             });
 
         if let Some((name, expr, unit, desc)) = to_update {
-            let _ = dt_state.env.set_variable(&name, &expr, unit, &desc);
+            if dt_state.env.set_variable(&name, &expr, unit, &desc).is_ok() {
+                let pairs: Vec<(String, f32)> = dt_state
+                    .env
+                    .variables
+                    .values()
+                    .filter(|v| v.is_valid)
+                    .map(|v| (v.name.clone(), v.evaluated_value as f32))
+                    .collect();
+                let n = state.apply_design_table_variables(&pairs);
+                if n > 0 {
+                    dt_state.status_msg = Some(format!("Synced '{}' -> {} 3D parameter(s)", name, n));
+                }
+            }
+        }
+
+        if ui.button("Sync Variables -> 3D Model").clicked() {
+            let pairs: Vec<(String, f32)> = dt_state
+                .env
+                .variables
+                .values()
+                .filter(|v| v.is_valid)
+                .map(|v| (v.name.clone(), v.evaluated_value as f32))
+                .collect();
+            let n = state.apply_design_table_variables(&pairs);
+            dt_state.status_msg = Some(format!("Synced {} variable binding(s) to 3D Model", n));
         }
 
         if let Some(name) = to_remove {
@@ -385,7 +409,15 @@ pub fn draw_design_table_panel(ui: &mut egui::Ui, state: &mut AppState, _actions
                 let _ = dt_state
                     .table
                     .set_active_configuration(&target, &mut dt_state.env);
-                dt_state.status_msg = Some(format!("Activated '{}'", target));
+                let pairs: Vec<(String, f32)> = dt_state
+                    .env
+                    .variables
+                    .values()
+                    .filter(|v| v.is_valid)
+                    .map(|v| (v.name.clone(), v.evaluated_value as f32))
+                    .collect();
+                let n = state.apply_design_table_variables(&pairs);
+                dt_state.status_msg = Some(format!("Activated '{}' (synced {} 3D param(s))", target, n));
             }
         }
 

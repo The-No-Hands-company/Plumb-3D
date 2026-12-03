@@ -67,6 +67,14 @@ pub fn draw_modeler_context_menu(state: &mut AppState, actions: &mut UiActions) 
                         state.start_modal_edit(ModalEditKind::Solidify);
                         close_menu = true;
                     }
+                    if ui.button("Modal Loop Cut (Scroll Cuts)").clicked() {
+                        state.start_modal_edit(ModalEditKind::LoopCut);
+                        close_menu = true;
+                    }
+                    if ui.button("Modal Edge Slide").clicked() {
+                        state.start_modal_edit(ModalEditKind::EdgeSlide);
+                        close_menu = true;
+                    }
 
                     ui.separator();
                     if ui.button("+ Add VDB Smooth Boolean").clicked() {

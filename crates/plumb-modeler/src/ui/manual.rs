@@ -26,7 +26,8 @@ pub fn draw_modeler_manual(state: &mut AppState) {
                 ui.heading("Object & Edit Mode Modeling");
                 ui.label("• 1 / 2 / 3 (in Edit Mode): Switch between Vertex, Edge, and Face selection.");
                 ui.label("• G / R / S: Grab (Move), Rotate, Scale | X / Y / Z: Constrain to axis.");
-                ui.label("• E: Extrude | I: Inset Faces | Ctrl+B: Bevel | Ctrl+R: Loop Cut | K: Knife | RMB / Ctrl+Space: Modal Bevel / Inset / Solidify.");
+                ui.label("• E: Extrude | I: Inset Faces | Ctrl+B: Bevel | Ctrl+R: Loop Cut | K: Knife | RMB / Ctrl+Space: Modal Bevel / Inset / Solidify / Loop Cut / Edge Slide.");
+                ui.label("• BoxCutter: Press [V] while cutting to toggle VDB Smooth Boolean mode.");
                 ui.label("• B: Box Select | A / Alt+A: Select All / Deselect All | Ctrl+Z / Ctrl+Y: Undo / Redo.");
                 ui.separator();
 
@@ -38,7 +39,7 @@ pub fn draw_modeler_manual(state: &mut AppState) {
                 ui.heading("Parametric CAD, Assemblies & Alignment");
                 ui.label("• S / Sketch Mode: Draw 2D constrained profiles with live DOF status and extrude associative solids that update when dimensions change.");
                 ui.label("• Align & Face-Mate: Snap objects flush (Bottom->Top, Left->Right, Front->Back) or snap to nearest target vertex.");
-                ui.label("• CAD Design & Analyze Tabs: Assemblies & Mates, Drawings (SVG/DXF), Sheet Metal, Standard Parts, Design Tables, FEA, CAM, Mold & CAD Audit.");
+                ui.label("• CAD Design & Analyze Tabs: Assemblies & Mates (with BOM CSV Export), Drawings (SVG/DXF), Sheet Metal, Standard Parts, Design Tables (synced to 3D), FEA, CAM, Mold & CAD Audit.");
                 ui.separator();
 
                 ui.heading("UVs, Import, Export & Handoff");

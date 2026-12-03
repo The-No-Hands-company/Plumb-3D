@@ -479,6 +479,70 @@ pub fn draw_assembly_panel(
                 }
             });
         }
+        ui.separator();
+        egui::CollapsingHeader::new("Bill of Materials (BOM)")
+            .default_open(false)
+            .show(ui, |ui| {
+                let mut bom_rows: std::collections::BTreeMap<String, (usize, Vec3, f32)> =
+                    std::collections::BTreeMap::new();
+                for (id, _) in &mesh_nodes {
+                    if let Some(node) = state.scene.nodes.get(*id) {
+                        if let NodeData::Mesh { base_mesh, .. } = &node.data {
+                            let (mn, mx) = base_mesh.bounding_box();
+                            let dims = mx - mn;
+                            let mut vol = 0.0_f32;
+                            for fk in base_mesh.faces.keys() {
+                                let fv = base_mesh.face_vertices(fk);
+                                if fv.len() >= 3 {
+                                    let p0 = base_mesh.vertices[fv[0]].position;
+                                    for w in fv[1..].windows(2) {
+                                        let p1 = base_mesh.vertices[w[0]].position;
+                                        let p2 = base_mesh.vertices[w[1]].position;
+                                        vol += p0.dot(p1.cross(p2)) / 6.0;
+                                    }
+                                }
+                            }
+                            let key = node.name.trim_end_matches("_Copy").to_string();
+                            let entry = bom_rows.entry(key).or_insert((0, dims, 0.0));
+                            entry.0 += 1;
+                            entry.2 += vol.abs();
+                        }
+                    }
+                }
+                egui::Grid::new("assembly_bom_grid")
+                    .striped(true)
+                    .show(ui, |ui| {
+                        ui.strong("Part");
+                        ui.strong("Qty");
+                        ui.strong("Bounds (W×H×D)");
+                        ui.strong("Total Vol");
+                        ui.end_row();
+                        for (name, (qty, dims, vol)) in &bom_rows {
+                            ui.label(name);
+                            ui.label(format!("{}", qty));
+                            ui.label(format!("{:.2}×{:.2}×{:.2}", dims.x, dims.y, dims.z));
+                            ui.label(format!("{:.3}", vol));
+                            ui.end_row();
+                        }
+                    });
+                if ui.button("Export BOM (.csv)...").clicked() {
+                    let mut csv = String::from("Part,Qty,Width,Height,Depth,TotalVolume\n");
+                    for (name, (qty, dims, vol)) in &bom_rows {
+                        csv.push_str(&format!(
+                            "\"{}\",{},{:.4},{:.4},{:.4},{:.5}\n",
+                            name, qty, dims.x, dims.y, dims.z, vol
+                        ));
+                    }
+                    if let Some(path) = rfd::FileDialog::new()
+                        .add_filter("CSV (*.csv)", &["csv"])
+                        .set_file_name("assembly_bom.csv")
+                        .save_file()
+                    {
+                        let _ = std::fs::write(&path, csv);
+                        state.set_status_message(format!("Exported BOM CSV to {}", path.display()));
+                    }
+                }
+            });
     });
 
     ui.data_mut(|d| d.insert_temp(state_id, assem_state));

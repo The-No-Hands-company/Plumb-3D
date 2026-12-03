@@ -440,6 +440,62 @@ fn draw_sidebar_controls(state: &mut AppState, ui: &mut egui::Ui) {
             }
         });
 
+    egui::CollapsingHeader::new("360° Turntable Sequence")
+        .default_open(false)
+        .show(ui, |ui| {
+            let tt_id = ui.make_persistent_id("turntable_frame_count");
+            let mut frames = ui
+                .data_mut(|d| d.get_temp::<usize>(tt_id))
+                .unwrap_or(16);
+            ui.horizontal(|ui| {
+                ui.label("Frames:");
+                ui.add(egui::DragValue::new(&mut frames).range(4..=72));
+                if ui.button("Export Turntable PNGs...").clicked() {
+                    if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                        let w = state.production_render.settings.width.max(128);
+                        let h = state.production_render.settings.height.max(128);
+                        let samples = state.production_render.settings.target_samples.clamp(1, 16);
+                        let bounces = state.production_render.settings.max_bounces;
+                        let scene = PathTracerScene::from_scene_graph(&state.scene);
+                        let eye0 = state.camera.eye_position();
+                        let target = state.camera.target;
+                        let rel = eye0 - target;
+                        let aspect = w as f32 / h as f32;
+                        for idx in 0..frames {
+                            let ang = (idx as f32 / frames as f32) * std::f32::consts::TAU;
+                            let (s, c) = ang.sin_cos();
+                            let rotated = Vec3::new(
+                                rel.x * c - rel.z * s,
+                                rel.y,
+                                rel.x * s + rel.z * c,
+                            );
+                            let cam = PathtracerCamera::new_thin_lens(
+                                target + rotated,
+                                target,
+                                Vec3::Y,
+                                state.camera.fov_y,
+                                aspect,
+                                0.0,
+                                state.production_render.focus_distance,
+                            );
+                            let mut buf = RenderBuffer::new(w, h);
+                            for _ in 0..samples {
+                                buf.render_sample_pass(&scene, &cam, bounces, None);
+                            }
+                            let out_file = folder.join(format!("turntable_{:03}.png", idx));
+                            let _ = buf.save_png_filmic(&out_file.to_string_lossy(), true);
+                        }
+                        state.production_render.status_message = format!(
+                            "Exported {} turntable frames to {}",
+                            frames,
+                            folder.display()
+                        );
+                    }
+                }
+            });
+            ui.data_mut(|d| d.insert_temp(tt_id, frames));
+        });
+
     ui.add_space(8.0);
     ui.label(
         egui::RichText::new(&state.production_render.status_message)

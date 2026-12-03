@@ -16,6 +16,7 @@ fn evaluate_modal_preview(
     amount: f32,
     segments: usize,
     selected_faces: &[geo_kernel::FaceKey],
+    selected_edges: &[geo_kernel::EdgeKey],
 ) -> geo_kernel::Mesh {
     match kind {
         ModalEditKind::Bevel => {
@@ -42,6 +43,23 @@ fn evaluate_modal_preview(
             let m = SolidifyModifier::new(amount);
             m.apply(old_mesh).unwrap_or_else(|_| old_mesh.clone())
         }
+        ModalEditKind::LoopCut => {
+            let mut m = old_mesh.clone();
+            if let Some(ek) = selected_edges.first().copied().or_else(|| m.edges.keys().next()) {
+                let _ = m.loop_cut_multi(ek, segments.clamp(1, 8), amount.clamp(0.05, 0.95));
+            }
+            m
+        }
+        ModalEditKind::EdgeSlide => {
+            let mut m = old_mesh.clone();
+            let edges: Vec<_> = if selected_edges.is_empty() {
+                m.edges.keys().take(1).collect()
+            } else {
+                selected_edges.to_vec()
+            };
+            let _ = m.slide_edges(&edges, amount.clamp(-0.95, 0.95));
+            m
+        }
     }
 }
 
@@ -60,12 +78,15 @@ pub fn render(state: &mut AppState) {
         ModalEditKind::Bevel => "Modal Bevel",
         ModalEditKind::Inset => "Modal Inset",
         ModalEditKind::Solidify => "Modal Solidify",
+        ModalEditKind::LoopCut => "Modal Loop Cut",
+        ModalEditKind::EdgeSlide => "Modal Edge Slide",
     };
 
+    let has_segments = matches!(modal.kind, ModalEditKind::Bevel | ModalEditKind::LoopCut);
     let scroll_y = state.egui_ctx.input(|i| i.raw_scroll_delta.y);
-    if modal.kind == ModalEditKind::Bevel && scroll_y.abs() > 0.5 {
+    if has_segments && scroll_y.abs() > 0.5 {
         if scroll_y > 0.0 {
-            modal.segments = (modal.segments + 1).min(6);
+            modal.segments = (modal.segments + 1).min(8);
         } else {
             modal.segments = modal.segments.saturating_sub(1).max(1);
         }
@@ -92,6 +113,8 @@ pub fn render(state: &mut AppState) {
                         ui.separator();
                         let range = match modal.kind {
                             ModalEditKind::Solidify => -1.5..=1.5,
+                            ModalEditKind::LoopCut => 0.05..=0.95,
+                            ModalEditKind::EdgeSlide => -0.95..=0.95,
                             _ => 0.002..=1.5,
                         };
                         if ui
@@ -105,13 +128,13 @@ pub fn render(state: &mut AppState) {
                         {
                             changed = true;
                         }
-                        if modal.kind == ModalEditKind::Bevel {
-                            ui.label(format!("Seg: {}", modal.segments));
+                        if has_segments {
+                            ui.label(format!("Cuts/Seg: {}", modal.segments));
                             if ui.small_button("-").clicked() && modal.segments > 1 {
                                 modal.segments -= 1;
                                 changed = true;
                             }
-                            if ui.small_button("+").clicked() && modal.segments < 6 {
+                            if ui.small_button("+").clicked() && modal.segments < 8 {
                                 modal.segments += 1;
                                 changed = true;
                             }
@@ -140,6 +163,7 @@ pub fn render(state: &mut AppState) {
     }
 
     let sel_faces: Vec<_> = state.selected_faces.iter().copied().collect();
+    let sel_edges: Vec<_> = state.selected_edges.iter().copied().collect();
     if changed || commit {
         let preview = evaluate_modal_preview(
             &modal.old_mesh,
@@ -147,6 +171,7 @@ pub fn render(state: &mut AppState) {
             modal.amount,
             modal.segments,
             &sel_faces,
+            &sel_edges,
         );
         if commit {
             if let Some(node) = state.scene.nodes.get_mut(modal.node_id) {

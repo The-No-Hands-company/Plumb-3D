@@ -30,6 +30,8 @@ pub enum ModalEditKind {
     Bevel,
     Inset,
     Solidify,
+    LoopCut,
+    EdgeSlide,
 }
 
 #[derive(Debug, Clone)]
@@ -1560,6 +1562,8 @@ impl AppState {
             ModalEditKind::Bevel => 0.08,
             ModalEditKind::Inset => 0.12,
             ModalEditKind::Solidify => 0.15,
+            ModalEditKind::LoopCut => 0.5,
+            ModalEditKind::EdgeSlide => 0.0,
         };
         self.modal_edit = Some(ModalEditState {
             kind,
@@ -1568,5 +1572,124 @@ impl AppState {
             amount: default_amount,
             segments: 2,
         });
+    }
+
+    /// Pushes Design Table variable values to linked Sketch constraints, Extrude depths, and ModifierStack parameters.
+    pub fn apply_design_table_variables(&mut self, vars: &[(String, f32)]) -> usize {
+        if vars.is_empty() {
+            return 0;
+        }
+        let lookup: HashMap<String, f32> = vars
+            .iter()
+            .filter(|(_, v)| v.is_finite() && *v > 0.0)
+            .map(|(k, v)| (k.to_lowercase(), *v))
+            .collect();
+        let mut updated = 0usize;
+
+        if let Some(&depth_val) = lookup
+            .get("extrudedepth")
+            .or_else(|| lookup.get("depth"))
+            .or_else(|| lookup.get("height"))
+        {
+            for link in self.sketch_solid_links.values_mut() {
+                link.depth = depth_val.max(0.01);
+                updated += 1;
+            }
+        }
+
+        let bevel_val = lookup
+            .get("bevel")
+            .or_else(|| lookup.get("fillet"))
+            .or_else(|| lookup.get("chamfer"))
+            .copied();
+        let thick_val = lookup
+            .get("thickness")
+            .or_else(|| lookup.get("wall"))
+            .copied();
+        let length_val = lookup.get("length").copied();
+        let width_val = lookup.get("width").copied();
+        let rad_val = lookup
+            .get("radius")
+            .copied()
+            .or_else(|| lookup.get("diameter").map(|d| d * 0.5));
+
+        let node_ids: Vec<NodeId> = self.scene.nodes.keys().collect();
+        for id in node_ids {
+            if let Some(node) = self.scene.nodes.get_mut(id) {
+                match &mut node.data {
+                    graph_engine::NodeData::Mesh {
+                        modifier_stack,
+                        cached_render_mesh,
+                        ..
+                    } => {
+                        let mut mod_changed = false;
+                        for m in modifier_stack.modifiers_mut() {
+                            if let (Some(bw), Some(bev)) = (bevel_val, m.as_bevel_mut()) {
+                                bev.width = bw.clamp(0.001, 5.0);
+                                mod_changed = true;
+                                updated += 1;
+                            }
+                            if let (Some(tw), Some(sol)) = (thick_val, m.as_solidify_mut()) {
+                                sol.thickness = tw;
+                                mod_changed = true;
+                                updated += 1;
+                            }
+                        }
+                        if mod_changed {
+                            *cached_render_mesh = None;
+                            self.scene.mark_dirty(id);
+                        }
+                    }
+                    graph_engine::NodeData::Sketch {
+                        sketch,
+                        cached_render_mesh,
+                    } => {
+                        let mut sk_changed = false;
+                        for c in &mut sketch.constraints {
+                            match &mut c.kind {
+                                geo_kernel::ConstraintType::Distance { distance, .. }
+                                | geo_kernel::ConstraintType::HorizontalDistance { distance, .. } => {
+                                    if let Some(lv) = length_val.or(width_val).or(rad_val) {
+                                        *distance = lv;
+                                        sk_changed = true;
+                                        updated += 1;
+                                    }
+                                }
+                                geo_kernel::ConstraintType::VerticalDistance { distance, .. } => {
+                                    if let Some(wv) = width_val {
+                                        *distance = wv;
+                                        sk_changed = true;
+                                        updated += 1;
+                                    }
+                                }
+                                geo_kernel::ConstraintType::Angle { angle_rad, .. } => {
+                                    if let Some(av) = lookup.get("angle").copied() {
+                                        *angle_rad = av.to_radians();
+                                        sk_changed = true;
+                                        updated += 1;
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                        if sk_changed {
+                            let _ = geo_kernel::solve_sketch(
+                                sketch,
+                                geo_kernel::SolverConfig::default(),
+                            );
+                            *cached_render_mesh = None;
+                            self.scene.mark_dirty(id);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        if updated > 0 {
+            self.sync_sketch_solids();
+            self.sync_gpu_meshes();
+        }
+        updated
     }
 }

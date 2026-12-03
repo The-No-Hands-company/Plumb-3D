@@ -30,6 +30,8 @@ pub fn draw_modeler_command_palette(state: &mut AppState, actions: &mut UiAction
                 ("Modal Bevel (Interactive Width & Segments)", "Edit", 0),
                 ("Modal Inset Faces", "Edit", 1),
                 ("Modal Solidify (Interactive Thickness)", "Edit", 2),
+                ("Modal Loop Cut (Interactive Multi-Cut)", "Edit", 13),
+                ("Modal Edge Slide", "Edit", 14),
                 ("Add VDB Smooth Boolean Modifier", "Modifiers", 3),
                 ("Open Align & Face-Mate Dialog", "Object", 4),
                 ("Switch to Edit Mode", "Mode", 5),
@@ -69,6 +71,8 @@ pub fn draw_modeler_command_palette(state: &mut AppState, actions: &mut UiAction
                             10 => actions.export_3mf = true,
                             11 => actions.export_stl = true,
                             12 => app::ui::actions::handoff_to_app(state, "plumb-sculptor"),
+                            13 => state.start_modal_edit(ModalEditKind::LoopCut),
+                            14 => state.start_modal_edit(ModalEditKind::EdgeSlide),
                             _ => {}
                         }
                         close = true;

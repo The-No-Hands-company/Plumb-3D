@@ -4,7 +4,9 @@ pub mod align_dialog;
 pub mod collab_dialog;
 pub mod command_palette;
 pub mod context_menu;
+pub mod inspector;
 pub mod manual;
+pub mod outliner;
 pub mod top_menu;
 
 use app::scripting::console::draw_script_console;
@@ -24,8 +26,8 @@ pub fn draw_modeler_frame(state: &mut AppState) {
         app::ui::docking::draw_dock_area(state, &mut actions);
     } else {
         app::ui::timeline::draw_timeline(state, &mut actions);
-        app::ui::outliner::draw_outliner(state, &mut actions);
-        app::ui::inspector::draw_inspector(state, &mut actions);
+        outliner::draw_modeler_outliner(state, &mut actions);
+        inspector::draw_modeler_inspector(state, &mut actions);
         app::ui::uv_editor::draw_uv_editor(state, &mut actions);
         app::ui::node_editor::draw_node_editor(state);
         draw_script_console(state);

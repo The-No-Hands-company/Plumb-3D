@@ -6,6 +6,11 @@
 use crate::state::AppState;
 
 pub fn render(state: &mut AppState) {
+    if state.egui_ctx.input(|i| i.key_pressed(egui::Key::V)) {
+        if let Some(c) = &mut state.cutter_modal {
+            c.use_vdb = !c.use_vdb;
+        }
+    }
     let cutter = match &state.cutter_modal {
         Some(c) => c,
         None => return,
@@ -129,6 +134,7 @@ pub fn render(state: &mut AppState) {
             String::new()
         };
         let ghost_label = if cutter.is_ghost { " | Ghost" } else { "" };
+        let vdb_label = if cutter.use_vdb { " | VDB [V]" } else { "" };
         let sym_label = match cutter.symmetry_mirror {
             Some(geo_kernel::MirrorAxis::X) => " | Mirror X",
             Some(geo_kernel::MirrorAxis::Y) => " | Mirror Y",
@@ -136,8 +142,8 @@ pub fn render(state: &mut AppState) {
             None => "",
         };
         let caliper_text = format!(
-            "{} W: {:.1} mm H: {:.1} mm D: {:.1} mm{}{}{}",
-            shape_label, dim_w, dim_h, dim_d, array_label, sym_label, ghost_label
+            "{} W: {:.1} mm H: {:.1} mm D: {:.1} mm{}{}{}{}",
+            shape_label, dim_w, dim_h, dim_d, array_label, sym_label, ghost_label, vdb_label
         );
 
         let center_screen = egui::pos2(
