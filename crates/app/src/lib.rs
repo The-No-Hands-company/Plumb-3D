@@ -88,7 +88,7 @@ impl ApplicationHandler for App {
         if self.state.is_none() {
             let title = match self.profile {
                 AppProfile::Modeler => "Plumb Modeler v1.71.0 — Beginner & Hard-Surface Modeling",
-                AppProfile::Sculptor => "Plumb Sculptor v2.50.0 — Digital Clay & Dynamic Topology",
+                AppProfile::Sculptor => "Plumb Sculptor v2.51.0 — Digital Clay & Dynamic Topology",
                 AppProfile::CompleteSuite => "Plumb 3D — Architectural & CAD DCC Suite",
             };
             let window_attributes = Window::default_attributes()
@@ -120,6 +120,8 @@ impl ApplicationHandler for App {
                         crate::ui::workspaces::StudioDomain::Sculpting,
                     );
                     app_state.interaction_mode = InteractionMode::Sculpt;
+                    app_state.inspector_tab = InspectorTab::Tools;
+                    app_state.show_pro_inspector_tabs = false;
                     app_state.viewport_shading = render_viewport::ViewportShadingMode::MatCapClay;
                     app_state.show_wireframe = false;
                     app_state.show_outliner = false;

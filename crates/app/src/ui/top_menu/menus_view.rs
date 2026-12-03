@@ -421,30 +421,36 @@ pub fn draw_window_menu(state: &mut AppState, ui: &mut egui::Ui) {
             }
         });
         ui.separator();
-        ui.checkbox(
-            &mut state.docking_state.is_enabled,
-            "Drag-and-Drop Docking Workspace",
-        );
-        ui.separator();
+        if state.app_profile != AppProfile::Sculptor {
+            ui.checkbox(
+                &mut state.docking_state.is_enabled,
+                "Drag-and-Drop Docking Workspace",
+            );
+            ui.separator();
+        }
         ui.checkbox(&mut state.show_outliner, "Scene Outliner");
         ui.checkbox(&mut state.show_inspector, "Properties Inspector");
-        ui.checkbox(&mut state.show_left_toolbar, "Left Tool Strip");
+        if state.app_profile != AppProfile::Sculptor {
+            ui.checkbox(&mut state.show_left_toolbar, "Left Tool Strip");
+        }
         ui.checkbox(&mut state.show_viewport_hud, "Scene Statistics HUD");
-        ui.separator();
-        ui.checkbox(&mut state.show_node_editor, "Geometry Nodes Canvas");
-        ui.checkbox(&mut state.show_uv_editor, "2D UV Editor Window");
-        ui.checkbox(
-            &mut state.show_script_console,
+        if state.app_profile != AppProfile::Sculptor {
+            ui.separator();
+            ui.checkbox(&mut state.show_node_editor, "Geometry Nodes Canvas");
+            ui.checkbox(&mut state.show_uv_editor, "2D UV Editor Window");
+            ui.checkbox(
+                &mut state.show_script_console,
             "Multi-Engine Scripting Console",
         );
         ui.checkbox(
             &mut state.show_collab_dialog,
             "Live Collaboration Session (Figma for 3D)",
         );
-        ui.checkbox(
-            &mut state.xr_session.is_active,
-            "OpenXR Spatial Computing (VR 6-DoF)",
-        );
+            ui.checkbox(
+                &mut state.xr_session.is_active,
+                "OpenXR Spatial Computing (VR 6-DoF)",
+            );
+        }
         ui.checkbox(
             &mut state.production_render.show_dialog,
             "Production Render Result",

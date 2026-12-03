@@ -412,8 +412,19 @@ pub fn draw_edit_menu(state: &mut AppState, actions: &mut UiActions, ui: &mut eg
     });
 }
 
-pub fn draw_add_menu(actions: &mut UiActions, ui: &mut egui::Ui) {
+pub fn draw_add_menu(state: &AppState, actions: &mut UiActions, ui: &mut egui::Ui) {
     ui.menu_button("Add", |ui| {
+        if state.app_profile == AppProfile::Sculptor {
+            if ui.button("Clay Sphere (Quad-Sphere)").clicked() {
+                actions.spawn_mesh = Some(("DigitalClay", Primitives::create_clay_sphere(1.5, 4)));
+                ui.close_menu();
+            }
+            if ui.button("Plumb Bob (Clay Base)").clicked() {
+                actions.spawn_mesh = Some(("PlumbBobClay", Primitives::create_plumb_bob_detailed(32)));
+                ui.close_menu();
+            }
+            ui.separator();
+        }
         ui.menu_button("Mesh Primitives", |ui| {
             if ui.button("Box / Cube").clicked() {
                 actions.spawn_mesh = Some(("Cube", Primitives::create_cube(2.0)));

@@ -124,8 +124,21 @@ pub fn draw_tab_bar_with_pro(
     tools_label: Option<&'static str>,
     show_pro: &mut bool,
 ) {
+    draw_tab_bar_filtered(ui, current, tools_label, show_pro, true);
+}
+
+pub fn draw_tab_bar_filtered(
+    ui: &mut egui::Ui,
+    current: &mut InspectorTab,
+    tools_label: Option<&'static str>,
+    show_pro: &mut bool,
+    allow_pro: bool,
+) {
+    if !allow_pro {
+        *show_pro = false;
+    }
     let active_cat = info(*current).category;
-    if active_cat != TabCategory::Object {
+    if allow_pro && active_cat != TabCategory::Object {
         *show_pro = true;
     }
 
@@ -143,21 +156,23 @@ pub fn draw_tab_bar_with_pro(
                 }
             }
         }
-        if !*show_pro {
-            if ui
-                .small_button("+ Pro")
-                .on_hover_text("Show CAD Design, Analyze & Make, and Advanced engineering tabs")
-                .clicked()
+        if allow_pro {
+            if !*show_pro {
+                if ui
+                    .small_button("+ Pro")
+                    .on_hover_text("Show CAD Design, Analyze & Make, and Advanced engineering tabs")
+                    .clicked()
+                {
+                    *show_pro = true;
+                }
+            } else if active_cat == TabCategory::Object
+                && ui
+                    .small_button("Simple")
+                    .on_hover_text("Hide CAD/Engineering/Advanced tabs for clean modeling")
+                    .clicked()
             {
-                *show_pro = true;
+                *show_pro = false;
             }
-        } else if active_cat == TabCategory::Object
-            && ui
-                .small_button("Simple")
-                .on_hover_text("Hide CAD/Engineering/Advanced tabs for clean modeling")
-                .clicked()
-        {
-            *show_pro = false;
         }
     });
 

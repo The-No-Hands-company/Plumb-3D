@@ -8,7 +8,10 @@ use super::tool_strip_edit::{render_edit_mode_tools, render_quick_add_menu};
 use super::tool_strip_object::{render_object_actions, render_sketch_curve_tools};
 
 pub fn render_tool_strip(state: &mut AppState) {
-    if !state.show_left_toolbar || state.interaction_mode == InteractionMode::Sculpt {
+    if !state.show_left_toolbar
+        || state.interaction_mode == InteractionMode::Sculpt
+        || state.app_profile == AppProfile::Sculptor
+    {
         return;
     }
 

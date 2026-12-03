@@ -54,14 +54,18 @@ pub fn draw_top_menu(state: &mut AppState, actions: &mut UiActions) {
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     draw_file_menu(state, actions, ui);
                     draw_edit_menu(state, actions, ui);
-                    draw_add_menu(actions, ui);
-                    draw_cad_tools_menu(state, actions, ui);
+                    draw_add_menu(state, actions, ui);
+                    if state.app_profile != crate::types::AppProfile::Sculptor {
+                        draw_cad_tools_menu(state, actions, ui);
+                    }
                     draw_render_menu(state, ui);
                     draw_window_menu(state, ui);
                     draw_help_menu(state, ui);
 
-                    ui.separator();
-                    crate::ui::workspaces::draw_workspace_bar(state, ui);
+                    if state.app_profile != crate::types::AppProfile::Sculptor {
+                        ui.separator();
+                        crate::ui::workspaces::draw_workspace_bar(state, ui);
+                    }
                 });
             });
         });

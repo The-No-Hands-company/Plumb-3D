@@ -404,6 +404,7 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                     .on_hover_text("Evaluate only placed scene lights without modeling headlight fallback.");
                                 });
 
+                            if state.app_profile != AppProfile::Sculptor {
                             // 6. Camera Mode Selector
                             egui::ComboBox::from_id_salt("quick_camera_combo")
                                 .selected_text(if let Some(cam_id) = state.active_camera_node {
@@ -425,6 +426,7 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                         }
                                     }
                                 });
+                            }
 
                             // 7. Viewport Options (Wireframe, Grid)
                             if icon_button(
