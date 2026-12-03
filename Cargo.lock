@@ -2412,7 +2412,17 @@ name = "plumb-modeler"
 version = "1.71.0"
 dependencies = [
  "app",
+ "core-math",
+ "egui",
+ "egui_dock",
  "env_logger",
+ "geo-kernel",
+ "graph-engine",
+ "render-pathtracer",
+ "render-viewport",
+ "rfd",
+ "serde",
+ "serde_json",
  "winit",
 ]
 

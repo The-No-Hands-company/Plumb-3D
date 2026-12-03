@@ -510,6 +510,8 @@ pub struct AppState {
     pub ssr: SsrSettings,
     /// Per-app UI frame callback; defaults to `crate::ui::draw_ui` and can be overridden by app crates.
     pub ui_drawer: fn(&mut AppState),
+    /// Per-app keyboard shortcut hook invoked before shared selection/modeling shortcuts.
+    pub key_handler: fn(&mut AppState, winit::keyboard::KeyCode) -> bool,
     pub dof: DofSettings,
     pub live_pathtracer_buffer: Option<render_pathtracer::RenderBuffer>,
     pub live_pathtracer_scene: Option<render_pathtracer::PathTracerScene>,
@@ -1255,7 +1257,8 @@ impl AppState {
             show_cavity: true,
             cavity_intensity: 0.5,
             ssr: SsrSettings::default(),
-            ui_drawer: crate::ui::draw_ui,
+            ui_drawer: |_| {},
+            key_handler: |_, _| false,
             dof: DofSettings::default(),
             live_pathtracer_buffer: None,
             live_pathtracer_scene: None,

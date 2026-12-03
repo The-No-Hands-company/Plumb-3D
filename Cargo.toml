@@ -11,7 +11,7 @@ members = [
     "crates/plumb-sculptor",
     "crates/plumb-hub",
 ]
-default-members = ["crates/app"]
+default-members = ["crates/plumb-hub"]
 resolver = "2"
 
 [workspace.dependencies]

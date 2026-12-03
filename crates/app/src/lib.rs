@@ -63,6 +63,9 @@ pub trait StudioAppDelegate {
     fn window_title(&self) -> &str;
     fn profile(&self) -> AppProfile;
     fn draw_ui(&self) -> fn(&mut AppState);
+    fn key_handler(&self) -> fn(&mut AppState, winit::keyboard::KeyCode) -> bool {
+        |_, _| false
+    }
     fn init_state(&self, state: &mut AppState, open_path: Option<&PathBuf>);
 }
 
@@ -134,6 +137,7 @@ impl ApplicationHandler for App {
 
             if let Some(ref delegate) = self.delegate {
                 app_state.ui_drawer = delegate.draw_ui();
+                app_state.key_handler = delegate.key_handler();
                 delegate.init_state(&mut app_state, self.open_path.as_ref());
             } else {
                 match self.profile {

@@ -83,17 +83,30 @@ pub fn handle_painting_cursor_moved(state: &mut AppState, position: PhysicalPosi
     true
 }
 
+fn evaluate_stencil(state: &AppState, screen_x: f32, screen_y: f32) -> f32 {
+    if !state.sculpt_stencil_enabled {
+        return 1.0;
+    }
+    let (cx, cy) = state.sculpt_stencil_pos;
+    let dx = screen_x - cx;
+    let dy = screen_y - cy;
+    let angle = -state.sculpt_stencil_angle;
+    let (cos_a, sin_a) = (angle.cos(), angle.sin());
+    let rx = dx * cos_a - dy * sin_a;
+    let ry = dx * sin_a + dy * cos_a;
+    let scale = state.sculpt_stencil_scale.max(10.0);
+    let u = rx / scale;
+    let v = ry / scale;
+    if u.abs() > 1.0 || v.abs() > 1.0 {
+        0.0
+    } else {
+        state.sculpt_stencil_alpha.evaluate(u, v)
+    }
+}
+
 impl AppState {
     pub fn sculpt_step(&mut self, x: f64, y: f64, motion_delta: Option<Vec3>) {
-        let stencil_mult = if self.sculpt_stencil_enabled {
-            crate::ui::overlays::sculpt_stencil_overlay::evaluate_stencil(
-                self,
-                x as f32,
-                y as f32,
-            )
-        } else {
-            1.0
-        };
+        let stencil_mult = evaluate_stencil(self, x as f32, y as f32);
         if stencil_mult < 1e-4 {
             return;
         }

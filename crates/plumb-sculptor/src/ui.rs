@@ -18,7 +18,7 @@ pub fn draw_sculptor_frame(state: &mut AppState) {
     app::ui::render_dialog::draw_render_dialog(state);
     app::ui::help_dialog::draw_help_dialog(state);
     execute_ui_actions(state, actions);
-    app::ui::overlays::draw_overlays(state);
+    crate::overlays::draw_sculptor_overlays(state);
 }
 
 pub fn draw_sculptor_ui(state: &mut AppState, actions: &mut UiActions) {

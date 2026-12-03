@@ -1,3 +1,5 @@
+mod overlays;
+mod sculpt_input;
 mod ui;
 
 use std::path::PathBuf;
@@ -22,6 +24,10 @@ impl StudioAppDelegate for SculptorAppDelegate {
 
     fn draw_ui(&self) -> fn(&mut AppState) {
         ui::draw_sculptor_frame
+    }
+
+    fn key_handler(&self) -> fn(&mut AppState, winit::keyboard::KeyCode) -> bool {
+        sculpt_input::handle_sculpt_key
     }
 
     fn init_state(&self, state: &mut AppState, open_path: Option<&PathBuf>) {
