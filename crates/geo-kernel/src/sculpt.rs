@@ -60,6 +60,10 @@ pub enum SculptBrush {
     Fill,
     /// Dual-plane angled scrape creating crisp stylized bevels and faceted planes
     MultiPlaneScrape,
+    /// Razor-sharp crease/panel-line carving with lateral pinch and squared falloff
+    DrawSharp,
+    /// Procedural 3D spatial noise displacement along vertex normals
+    DisplaceNoise,
 }
 
 /// Falloff curves for sculpt brushes
@@ -302,6 +306,8 @@ impl Mesh {
                 | SculptBrush::Thumb
                 | SculptBrush::Fill
                 | SculptBrush::MultiPlaneScrape
+                | SculptBrush::DrawSharp
+                | SculptBrush::DisplaceNoise
         );
         if is_advanced {
             let count = self.apply_advanced_brush_step(hit_point, hit_normal, settings, motion_delta);
@@ -514,7 +520,9 @@ impl Mesh {
             | SculptBrush::Layer
             | SculptBrush::Thumb
             | SculptBrush::Fill
-            | SculptBrush::MultiPlaneScrape => unreachable!(),
+            | SculptBrush::MultiPlaneScrape
+            | SculptBrush::DrawSharp
+            | SculptBrush::DisplaceNoise => unreachable!(),
         }
 
         if settings.auto_smooth > 1e-4 && !matches!(settings.brush, SculptBrush::Smooth | SculptBrush::Mask) {

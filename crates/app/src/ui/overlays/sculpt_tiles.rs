@@ -75,6 +75,8 @@ fn render_brush_tile(
         SculptBrush::Thumb => ("THMB", "Thumb", "-"),
         SculptBrush::Fill => ("FILL", "Fill", "-"),
         SculptBrush::MultiPlaneScrape => ("MSCR", "MultiScrape", "-"),
+        SculptBrush::DrawSharp => ("DSHP", "DrawSharp", "-"),
+        SculptBrush::DisplaceNoise => ("NOIS", "Noise", "-"),
         SculptBrush::Cloth => ("CLTH", "Cloth", "-"),
         SculptBrush::Mask => ("MASK", "Mask", "M"),
         SculptBrush::TrimDynamic => ("TRMD", "Trim Dyn", "-"),
@@ -111,7 +113,8 @@ fn render_brush_tile(
 
             if resp.clicked() {
                 state.sculpt_settings.brush = match cur_brush {
-                    SculptBrush::Draw => SculptBrush::Clay,
+                    SculptBrush::Draw => SculptBrush::DrawSharp,
+                    SculptBrush::DrawSharp => SculptBrush::Clay,
                     SculptBrush::Clay => SculptBrush::ClayBuildup,
                     SculptBrush::ClayBuildup => SculptBrush::ClayStrips,
                     SculptBrush::ClayStrips => SculptBrush::Layer,

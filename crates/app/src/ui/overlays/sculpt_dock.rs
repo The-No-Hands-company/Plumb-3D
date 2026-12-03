@@ -162,6 +162,18 @@ pub fn render(state: &mut AppState) {
                                 "Multi-Plane Scrape: Dual-angle faceted bevels",
                             ),
                             (
+                                SculptBrush::DrawSharp,
+                                "DrawSharp",
+                                "",
+                                "Draw Sharp: Razor-sharp crease & panel-line carving",
+                            ),
+                            (
+                                SculptBrush::DisplaceNoise,
+                                "Noise",
+                                "",
+                                "Displace Noise: Procedural 3D spatial surface relief",
+                            ),
+                            (
                                 SculptBrush::Cloth,
                                 "Cloth",
                                 "",

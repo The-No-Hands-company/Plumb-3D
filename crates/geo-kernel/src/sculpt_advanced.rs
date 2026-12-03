@@ -242,6 +242,41 @@ impl Mesh {
                     }
                 }
             }
+            SculptBrush::DrawSharp => {
+                let raw_t = motion_delta.unwrap_or(Vec3::ZERO);
+                let proj_t = raw_t - hit_normal * raw_t.dot(hit_normal);
+                let stroke_dir = proj_t.normalize_or_zero();
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let sharp_w = weight * weight;
+                        let local = v.position - hit_point;
+                        let lateral = if stroke_dir.length_squared() > 1e-4 {
+                            let along = stroke_dir * local.dot(stroke_dir);
+                            local - hit_normal * local.dot(hit_normal) - along
+                        } else {
+                            local - hit_normal * local.dot(hit_normal)
+                        };
+                        let carve = -hit_normal * (str_mag * sign * 0.14 * sharp_w);
+                        let pinch = -lateral * (str_mag * 0.28 * sharp_w).clamp(0.0, 0.5);
+                        v.position += carve + pinch;
+                    }
+                }
+            }
+            SculptBrush::DisplaceNoise => {
+                let freq = 8.0 / r;
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let p = v.position * freq;
+                        let n = ((p.x * 12.9898 + p.y * 78.233 + p.z * 37.719).sin()
+                            * 43_758.547)
+                            .fract()
+                            * 2.0
+                            - 1.0;
+                        let disp = v.normal * (n * str_mag * sign * 0.08 * weight);
+                        v.position += disp;
+                    }
+                }
+            }
             _ => {}
         }
 
@@ -346,44 +381,22 @@ impl Mesh {
 mod tests {
     use super::*;
     use crate::primitives::Primitives;
-    use crate::sculpt::{BrushAlphaTexture, BrushFalloff, SculptBrush, SculptSettings};
+    use crate::sculpt::{BrushAlphaTexture, SculptBrush, SculptSettings};
 
     fn mk_settings(brush: SculptBrush) -> SculptSettings {
-        SculptSettings {
-            brush,
-            radius: 2.0,
-            strength: 0.8,
-            falloff: BrushFalloff::Smooth,
-            alpha: BrushAlphaTexture::None,
-            invert: false,
-            automask_backface: false,
-            automask_cavity: false,
-            ..Default::default()
-        }
+        SculptSettings { brush, radius: 2.0, strength: 0.8, ..Default::default() }
     }
 
     #[test]
     fn test_trim_dynamic_affects_mesh() {
         let mut cube = Primitives::create_cube(2.0);
-        let n = cube.apply_advanced_brush_step(
-            Vec3::new(0.0, 1.0, 0.0),
-            Vec3::new(0.0, 1.0, 0.0),
-            &mk_settings(SculptBrush::TrimDynamic),
-            None,
-        );
-        assert!(n > 0);
+        assert!(cube.apply_advanced_brush_step(Vec3::Y, Vec3::Y, &mk_settings(SculptBrush::TrimDynamic), None) > 0);
     }
 
     #[test]
     fn test_trim_flat_clips_above_plane() {
         let mut cube = Primitives::create_cube(2.0);
-        let n = cube.apply_advanced_brush_step(
-            Vec3::ZERO,
-            Vec3::new(0.0, 1.0, 0.0),
-            &mk_settings(SculptBrush::TrimFlat),
-            None,
-        );
-        assert!(n > 0);
+        assert!(cube.apply_advanced_brush_step(Vec3::ZERO, Vec3::Y, &mk_settings(SculptBrush::TrimFlat), None) > 0);
     }
 
     #[test]
@@ -585,5 +598,25 @@ mod tests {
         let y_top = sphere.gather_sculpt_affected(Vec3::Y, Vec3::Y, &s);
         assert!(!x_wall.is_empty());
         assert!(!y_top.is_empty());
+    }
+
+    #[test]
+    fn test_draw_sharp_and_displace_noise_brushes() {
+        let mut sphere = Primitives::create_uv_sphere(1.0, 12, 12);
+        let n_sharp = sphere.apply_sculpt_brush(
+            Vec3::Y,
+            Vec3::Y,
+            &mk_settings(SculptBrush::DrawSharp),
+            Some(Vec3::new(0.1, 0.0, 0.0)),
+        );
+        assert!(n_sharp > 0);
+
+        let n_noise = sphere.apply_sculpt_brush(
+            Vec3::Y,
+            Vec3::Y,
+            &mk_settings(SculptBrush::DisplaceNoise),
+            None,
+        );
+        assert!(n_noise > 0);
     }
 }
