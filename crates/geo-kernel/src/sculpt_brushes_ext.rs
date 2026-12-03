@@ -291,6 +291,16 @@ mod tests {
     }
 
     #[test]
+    fn test_scales_and_trench_brushes() {
+        let mut sphere = Primitives::create_uv_sphere(1.0, 14, 14);
+        let s_scales = SculptSettings { brush: SculptBrush::Scales, radius: 1.5, strength: 0.7, ..Default::default() };
+        assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_scales, Some(Vec3::X)) > 0);
+
+        let s_trench = SculptSettings { brush: SculptBrush::Trench, radius: 1.5, strength: 0.7, ..Default::default() };
+        assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_trench, None) > 0);
+    }
+
+    #[test]
     fn test_brush_alpha_textures() {
         assert_eq!(BrushAlphaTexture::None.evaluate(0.5, 0.5), 1.0);
         assert!((0.1..=1.0).contains(&BrushAlphaTexture::Tile.evaluate(0.2, 0.3)));

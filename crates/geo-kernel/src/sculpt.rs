@@ -88,6 +88,10 @@ pub enum SculptBrush {
     Rake,
     /// Smoothly rounds affected geometry toward a local subsurface sphere
     Spherize,
+    /// Directional overlapping shingle/scale displacement along the stroke
+    Scales,
+    /// Flat-bottomed trench carving with a displaced clay rim along the border
+    Trench,
 }
 
 /// Falloff curves for sculpt brushes
@@ -327,6 +331,8 @@ impl Mesh {
                 | SculptBrush::Wave
                 | SculptBrush::Rake
                 | SculptBrush::Spherize
+                | SculptBrush::Scales
+                | SculptBrush::Trench
         ) {
             return self.apply_ext_brush_step(hit_point, hit_normal, settings, motion_delta);
         }

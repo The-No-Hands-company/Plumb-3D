@@ -246,6 +246,18 @@ pub fn render(state: &mut AppState) {
                                 "Spherize: Smoothly rounds geometry into a local sphere",
                             ),
                             (
+                                SculptBrush::Scales,
+                                "Scales",
+                                "",
+                                "Scales: Overlapping shingle/dragon-scale displacement",
+                            ),
+                            (
+                                SculptBrush::Trench,
+                                "Trench",
+                                "",
+                                "Trench: Flat-bottomed carved moat with raised border rim",
+                            ),
+                            (
                                 SculptBrush::Cloth,
                                 "Cloth",
                                 "",
