@@ -153,12 +153,27 @@ impl VdbGrid {
         let is_inflate = matches!(settings.brush, SculptBrush::Inflate);
         let is_fill = matches!(settings.brush, SculptBrush::Fill);
         let is_terrace = matches!(settings.brush, SculptBrush::Terrace);
+        let is_ridge = matches!(settings.brush, SculptBrush::Ridge);
+        let is_blob = matches!(settings.brush, SculptBrush::Blob | SculptBrush::Spherize);
+        let is_peaks = matches!(settings.brush, SculptBrush::Peaks);
+        let is_magnet = matches!(settings.brush, SculptBrush::Magnet);
+        let is_rake = matches!(settings.brush, SculptBrush::Rake);
+        let rake_side = motion_delta
+            .filter(|m| m.is_finite() && m.length_squared() > 1e-6)
+            .map(|m| n_dir.cross(m.normalize()).normalize_or_zero())
+            .filter(|s| s.length_squared() > 1e-4)
+            .unwrap_or_else(|| {
+                let up = if n_dir.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
+                n_dir.cross(up).normalize_or_zero()
+            });
 
         let mut updates: Vec<(i32, i32, i32, f32)> = Vec::new();
         let smooth_k = (r * 0.25).max(vs);
         let base_stamp_r = r * (0.35 + str_mag * 0.35).clamp(0.25, 0.85);
-        let stamp_r = if is_sharp_crease {
+        let stamp_r = if is_sharp_crease || is_ridge {
             (base_stamp_r * 0.55).max(vs * 1.1)
+        } else if is_blob {
+            (r * 0.65).max(vs * 1.5)
         } else {
             base_stamp_r
         };
@@ -252,6 +267,32 @@ impl VdbGrid {
                         let q_h = (h / step).round() * step;
                         let alpha = (str_mag * 0.55 * weight).clamp(0.0, 0.9);
                         d + ((h - q_h) * 0.5) * alpha
+                    } else if is_peaks {
+                        let h = (wp - hit_point).dot(n_dir);
+                        let boost = h * str_mag * 0.45 * weight;
+                        if settings.invert {
+                            d + boost
+                        } else {
+                            d - boost
+                        }
+                    } else if is_magnet {
+                        let d_mag = (wp - hit_point).length() - stamp_r * 0.75;
+                        let blended = if settings.invert {
+                            smooth_max(d, -d_mag, smooth_k * 0.8)
+                        } else {
+                            smooth_min(d, d_mag, smooth_k * 0.8)
+                        };
+                        let alpha = (str_mag * 0.65 * weight).clamp(0.05, 0.95);
+                        d + (blended - d) * alpha
+                    } else if is_rake {
+                        let lat = (wp - hit_point).dot(rake_side);
+                        let grooves = (lat * std::f32::consts::TAU / (r * 0.32).max(vs * 2.0)).cos();
+                        let delta = grooves * vs * str_mag * 1.5 * weight;
+                        if settings.invert {
+                            d - delta
+                        } else {
+                            d + delta
+                        }
                     } else {
                         let d_sphere = if is_drag_pull {
                             dist - stamp_r * 0.85
@@ -263,10 +304,15 @@ impl VdbGrid {
                         } else {
                             smooth_k * 0.65
                         };
+                        let k_add = if is_ridge {
+                            smooth_k * 0.35
+                        } else {
+                            smooth_k
+                        };
                         let blended = if carve {
                             smooth_max(d, -d_sphere, k_carve)
                         } else {
-                            smooth_min(d, d_sphere, smooth_k)
+                            smooth_min(d, d_sphere, k_add)
                         };
                         let alpha = (str_mag * 0.75 * weight).clamp(0.05, 1.0);
                         d + (blended - d) * alpha
@@ -344,6 +390,11 @@ mod tests {
             SculptBrush::Fill,
             SculptBrush::Terrace,
             SculptBrush::Crease,
+            SculptBrush::Ridge,
+            SculptBrush::Blob,
+            SculptBrush::Peaks,
+            SculptBrush::Magnet,
+            SculptBrush::Rake,
         ] {
             let settings = SculptSettings {
                 brush,
@@ -352,7 +403,7 @@ mod tests {
                 ..Default::default()
             };
             assert!(
-                grid.apply_sculpt_brush(Vec3::Y * 1.2, Vec3::Y, &settings, None) > 0,
+                grid.apply_sculpt_brush(Vec3::Y * 1.2, Vec3::Y, &settings, Some(Vec3::X)) > 0,
                 "Expected {:?} to modify voxels",
                 brush
             );

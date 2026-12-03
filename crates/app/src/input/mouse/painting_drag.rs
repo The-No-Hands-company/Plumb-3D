@@ -255,6 +255,19 @@ impl AppState {
                                             local_motion_delta.map(|m| Vec3::new(m.x, m.y, -m.z)),
                                         );
                                     }
+                                    if self.radial_symmetry.enabled && self.radial_symmetry.count > 1 {
+                                        let radial_hits = self
+                                            .radial_symmetry
+                                            .transform_hit(lp, local_hit_normal);
+                                        for (rad_pt, rad_norm) in radial_hits.into_iter().skip(1) {
+                                            touched += vdb.apply_sculpt_brush(
+                                                rad_pt,
+                                                rad_norm,
+                                                &active_settings,
+                                                local_motion_delta,
+                                            );
+                                        }
+                                    }
                                 }
                                 if touched > 0 {
                                     self.vdb_dirty = true;

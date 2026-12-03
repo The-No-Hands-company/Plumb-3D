@@ -6,7 +6,7 @@ use core_math::Vec3;
 use geo_kernel::openvdb::{
     create_level_set_box, create_level_set_capsule, create_level_set_sphere,
     create_level_set_torus, mesh_to_level_set, vdb_csg_boolean, vdb_dilate, vdb_erode,
-    vdb_smooth_filter, LevelSetConfig, VdbBooleanOp, VdbGrid,
+    vdb_hollow_shell, vdb_smooth_filter, vdb_symmetrize_x, LevelSetConfig, VdbBooleanOp, VdbGrid,
 };
 use graph_engine::NodeData;
 
@@ -97,6 +97,15 @@ pub fn draw_vdb_studio(state: &mut AppState, ui: &mut egui::Ui) {
         }
         if ui.small_button("Erode -").clicked() {
             apply_vdb_op(state, "VDB Erode", |g| vdb_erode(g, vs * 0.5));
+        }
+        if ui.small_button("Hollow Shell").clicked() {
+            apply_vdb_op(state, "VDB Hollow Shell", |g| vdb_hollow_shell(g, (vs * 2.0).max(0.15)));
+        }
+        if ui.small_button("Mirror +X->-X").clicked() {
+            apply_vdb_op(state, "VDB Symmetrize +X", |g| vdb_symmetrize_x(g, true));
+        }
+        if ui.small_button("Mirror -X->+X").clicked() {
+            apply_vdb_op(state, "VDB Symmetrize -X", |g| vdb_symmetrize_x(g, false));
         }
     });
 
@@ -199,8 +208,8 @@ mod tests {
     use core_math::Vec3;
     use geo_kernel::openvdb::{
         create_level_set_box, create_level_set_capsule, create_level_set_sphere,
-        create_level_set_torus, vdb_csg_boolean, vdb_dilate, vdb_erode, vdb_smooth_filter,
-        VdbBooleanOp,
+        create_level_set_torus, vdb_csg_boolean, vdb_dilate, vdb_erode, vdb_hollow_shell,
+        vdb_smooth_filter, vdb_symmetrize_x, VdbBooleanOp,
     };
 
     #[test]
@@ -227,5 +236,11 @@ mod tests {
         let torus = create_level_set_torus(Vec3::Y * 1.1, 0.7, 0.22, 0.14, 3.0);
         let union_torus = vdb_csg_boolean(&base, &torus, VdbBooleanOp::SmoothUnion, 0.2);
         assert!(!union_torus.extract_isosurface(0.0).faces.is_empty());
+
+        let shell = vdb_hollow_shell(&base, 0.35);
+        assert!(!shell.extract_isosurface(0.0).faces.is_empty());
+
+        let sym = vdb_symmetrize_x(&unioned, true);
+        assert!(!sym.extract_isosurface(0.0).faces.is_empty());
     }
 }

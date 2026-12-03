@@ -129,3 +129,44 @@ pub fn vdb_smooth_filter(grid: &VdbGrid, iterations: usize) -> VdbGrid {
 
     current
 }
+
+/// Hollows a solid level-set into a shell of the given wall thickness (`thickness > 0`).
+pub fn vdb_hollow_shell(grid: &VdbGrid, thickness: f32) -> VdbGrid {
+    let t = thickness.max(grid.voxel_size * 0.5);
+    let inner = vdb_erode(grid, t);
+    vdb_csg_boolean(grid, &inner, VdbBooleanOp::Difference, 0.0)
+}
+
+/// Mirrors the level-set across X = 0 (`pos_to_neg`: `+X -> -X`, else `-X -> +X`).
+pub fn vdb_symmetrize_x(grid: &VdbGrid, pos_to_neg: bool) -> VdbGrid {
+    let hw = (grid.background_value / grid.voxel_size.max(1e-5)).max(1.0);
+    let mut result = VdbGrid::new_level_set(&grid.name, grid.voxel_size, hw);
+    result.background_value = grid.background_value;
+
+    for (&(bx, by, bz), brick) in &grid.bricks {
+        let base_x = bx * BRICK_DIM as i32;
+        let base_y = by * BRICK_DIM as i32;
+        let base_z = bz * BRICK_DIM as i32;
+
+        for lx in 0..BRICK_DIM {
+            let gx = base_x + lx as i32;
+            let keep = if pos_to_neg { gx >= 0 } else { gx <= 0 };
+            if !keep {
+                continue;
+            }
+            for ly in 0..BRICK_DIM {
+                let gy = base_y + ly as i32;
+                for lz in 0..BRICK_DIM {
+                    let gz = base_z + lz as i32;
+                    let val = brick.get(lx, ly, lz);
+                    if (val - grid.background_value).abs() > 1e-6 {
+                        result.set_grid_voxel(gx, gy, gz, val);
+                        result.set_grid_voxel(-gx, gy, gz, val);
+                    }
+                }
+            }
+        }
+    }
+
+    result
+}
