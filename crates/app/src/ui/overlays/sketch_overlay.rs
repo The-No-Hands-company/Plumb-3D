@@ -240,7 +240,11 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
                 if ui.small_button("Sweep").on_hover_text("Sweep closed profile along the first 3D Spline/Curve node").clicked() {
                     let path_info = state.scene.nodes.iter().find_map(|(id, n)| {
                         if let NodeData::Curve { spline, .. } = &n.data {
-                            let pts: Vec<_> = spline.points.iter().map(|bp| bp.position).collect();
+                            let pts: Vec<_> = if spline.points.len() >= 2 {
+                                spline.sample(12)
+                            } else {
+                                spline.points.iter().map(|bp| bp.position).collect()
+                            };
                             Some((id, pts))
                         } else {
                             None

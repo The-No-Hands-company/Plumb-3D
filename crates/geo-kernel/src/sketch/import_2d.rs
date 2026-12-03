@@ -110,6 +110,9 @@ pub fn import_svg_into_sketch(sketch: &mut Sketch, svg_text: &str, scale: f32) -
 
 /// Imports ASCII DXF `LINE`, `CIRCLE`, and `LWPOLYLINE` entities into `sketch`.
 pub fn import_dxf_into_sketch(sketch: &mut Sketch, dxf_text: &str, scale: f32) -> usize {
+    if !scale.is_finite() || scale <= 0.0 {
+        return 0;
+    }
     let lines: Vec<&str> = dxf_text.lines().map(|l| l.trim()).collect();
     let mut count = 0usize;
     let mut i = 0usize;
@@ -120,6 +123,7 @@ pub fn import_dxf_into_sketch(sketch: &mut Sketch, dxf_text: &str, scale: f32) -
     let mut y2 = 0.0_f32;
     let mut rad = 0.0_f32;
     let mut poly_pts: Vec<core_math::Vec2> = Vec::new();
+    let mut poly_closed: Option<bool> = None;
     let mut cur_px: Option<f32> = None;
 
     let flush_entity = |sketch: &mut Sketch,
@@ -129,17 +133,24 @@ pub fn import_dxf_into_sketch(sketch: &mut Sketch, dxf_text: &str, scale: f32) -
                         x2: f32,
                         y2: f32,
                         rad: f32,
-                        poly_pts: &mut Vec<core_math::Vec2>|
+                        poly_pts: &mut Vec<core_math::Vec2>,
+                        poly_closed: Option<bool>|
      -> usize {
         let mut added = 0;
         match ent {
             Some("LINE") => {
-                let a = sketch.add_point(vec2(x1 * scale, y1 * scale));
-                let b = sketch.add_point(vec2(x2 * scale, y2 * scale));
-                sketch.add_line(a, b);
-                added += 1;
+                let p0 = vec2(x1 * scale, y1 * scale);
+                let p1 = vec2(x2 * scale, y2 * scale);
+                if p0.is_finite() && p1.is_finite() && (p1 - p0).length_squared() > 1e-10 {
+                    let a = sketch.add_point(p0);
+                    let b = sketch.add_point(p1);
+                    sketch.add_line(a, b);
+                    added += 1;
+                }
             }
-            Some("CIRCLE") if rad > 1e-4 => {
+            Some("CIRCLE")
+                if x1.is_finite() && y1.is_finite() && rad.is_finite() && rad > 1e-4 =>
+            {
                 let c = sketch.add_point(vec2(x1 * scale, y1 * scale));
                 sketch.entities.push(SketchEntity::Circle(SketchCircle {
                     center: c,
@@ -148,15 +159,28 @@ pub fn import_dxf_into_sketch(sketch: &mut Sketch, dxf_text: &str, scale: f32) -
                 }));
                 added += 1;
             }
-            Some("LWPOLYLINE") if poly_pts.len() >= 2 => {
-                let ids: Vec<_> = poly_pts.iter().map(|&p| sketch.add_point(p * scale)).collect();
-                for w in ids.windows(2) {
-                    sketch.add_line(w[0], w[1]);
-                    added += 1;
+            Some("LWPOLYLINE") => {
+                let mut clean_pts: Vec<core_math::Vec2> = Vec::with_capacity(poly_pts.len());
+                for &p in poly_pts.iter() {
+                    let sp = p * scale;
+                    if sp.is_finite()
+                        && clean_pts
+                            .last()
+                            .is_none_or(|prev| (sp - *prev).length_squared() > 1e-10)
+                    {
+                        clean_pts.push(sp);
+                    }
                 }
-                if ids.len() >= 3 {
-                    sketch.add_line(ids[ids.len() - 1], ids[0]);
-                    added += 1;
+                if clean_pts.len() >= 2 {
+                    let ids: Vec<_> = clean_pts.iter().map(|&p| sketch.add_point(p)).collect();
+                    for w in ids.windows(2) {
+                        sketch.add_line(w[0], w[1]);
+                        added += 1;
+                    }
+                    if poly_closed.unwrap_or(true) && ids.len() >= 3 {
+                        sketch.add_line(ids[ids.len() - 1], ids[0]);
+                        added += 1;
+                    }
                 }
             }
             _ => {}
@@ -170,7 +194,17 @@ pub fn import_dxf_into_sketch(sketch: &mut Sketch, dxf_text: &str, scale: f32) -
         let val = lines[i + 1];
         i += 2;
         if code == "0" {
-            count += flush_entity(sketch, current_entity, x1, y1, x2, y2, rad, &mut poly_pts);
+            count += flush_entity(
+                sketch,
+                current_entity,
+                x1,
+                y1,
+                x2,
+                y2,
+                rad,
+                &mut poly_pts,
+                poly_closed,
+            );
             current_entity = match val {
                 "LINE" | "CIRCLE" | "LWPOLYLINE" => Some(val),
                 _ => None,
@@ -180,11 +214,16 @@ pub fn import_dxf_into_sketch(sketch: &mut Sketch, dxf_text: &str, scale: f32) -
             x2 = 0.0;
             y2 = 0.0;
             rad = 0.0;
+            poly_closed = None;
             cur_px = None;
             continue;
         }
         if let Some(ent) = current_entity {
-            if let Ok(num) = val.parse::<f32>() {
+            if ent == "LWPOLYLINE" && code == "70" {
+                if let Ok(flags) = val.parse::<i32>() {
+                    poly_closed = Some((flags & 1) != 0);
+                }
+            } else if let Ok(num) = val.parse::<f32>() {
                 match (ent, code) {
                     ("LWPOLYLINE", "10") => cur_px = Some(num),
                     ("LWPOLYLINE", "20") => {
@@ -202,7 +241,17 @@ pub fn import_dxf_into_sketch(sketch: &mut Sketch, dxf_text: &str, scale: f32) -
             }
         }
     }
-    count += flush_entity(sketch, current_entity, x1, y1, x2, y2, rad, &mut poly_pts);
+    count += flush_entity(
+        sketch,
+        current_entity,
+        x1,
+        y1,
+        x2,
+        y2,
+        rad,
+        &mut poly_pts,
+        poly_closed,
+    );
     count
 }
 
@@ -219,5 +268,18 @@ mod tests {
 
         let dxf = "0\nLINE\n10\n0.0\n20\n0.0\n11\n10.0\n21\n0.0\n0\nCIRCLE\n10\n5.0\n20\n5.0\n40\n2.0\n0\nEOF\n";
         assert_eq!(import_dxf_into_sketch(&mut sk, dxf, 1.0), 2);
+    }
+
+    #[test]
+    fn test_dxf_import_hardening_and_polyline_flag() {
+        let mut sk = Sketch::new("DxfHardening", Workplane::xy());
+        // Invalid scale rejected
+        assert_eq!(import_dxf_into_sketch(&mut sk, "0\nLINE\n10\n0\n20\n0\n11\n1\n21\n0\n", -1.0), 0);
+        // Zero-length line and NaN circle rejected
+        let bad = "0\nLINE\n10\n1\n20\n1\n11\n1\n21\n1\n0\nCIRCLE\n10\n0\n20\n0\n40\nNaN\n0\nEOF\n";
+        assert_eq!(import_dxf_into_sketch(&mut sk, bad, 1.0), 0);
+        // Open LWPOLYLINE (70 = 0) with 3 points should add 2 segments, not 3
+        let open_poly = "0\nLWPOLYLINE\n70\n0\n10\n0\n20\n0\n10\n1\n20\n0\n10\n1\n20\n1\n0\nEOF\n";
+        assert_eq!(import_dxf_into_sketch(&mut sk, open_poly, 1.0), 2);
     }
 }

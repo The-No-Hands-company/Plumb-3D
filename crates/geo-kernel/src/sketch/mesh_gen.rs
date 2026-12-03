@@ -9,6 +9,9 @@ use core_math::Vec2;
 
 /// Extrudes a closed 2D polygon profile from a sketch along the workplane normal into a 2-manifold BMesh.
 pub fn extrude_sketch(sketch: &Sketch, depth: f32) -> Result<Mesh, String> {
+    if !depth.is_finite() || depth.abs() <= 1e-6 {
+        return Err("Extrude depth must be finite and non-zero".into());
+    }
     let loops = extract_closed_polygon_loops(sketch);
     if loops.is_empty() {
         return Err("No closed polygon loops found in sketch to extrude".into());
@@ -83,6 +86,13 @@ pub fn revolve_sketch(
     angle_rad: f32,
     segments: usize,
 ) -> Result<Mesh, String> {
+    if !angle_rad.is_finite() || angle_rad.abs() <= 1e-6 {
+        return Err("Revolve angle must be finite and non-zero".into());
+    }
+    let norm_axis = axis_dir.normalize_or_zero();
+    if norm_axis == Vec2::ZERO || !norm_axis.is_finite() || !axis_origin.is_finite() {
+        return Err("Revolve axis must be finite and non-zero".into());
+    }
     let loops = extract_closed_polygon_loops(sketch);
     if loops.is_empty() {
         return Err("No closed polygon loops found in sketch to revolve".into());
@@ -90,8 +100,8 @@ pub fn revolve_sketch(
 
     let segs = segments.max(4);
     let mut mesh = Mesh::new();
-    let norm_axis = axis_dir.normalize_or_zero();
     let perp_axis = Vec2::new(-norm_axis.y, norm_axis.x);
+    let is_partial = angle_rad.abs() < std::f32::consts::TAU - 1e-3;
 
     for poly in loops {
         let n = poly.len();
@@ -132,6 +142,13 @@ pub fn revolve_sketch(
 
                 let _ = mesh.add_face(&[v0, v1, v2, v3]);
             }
+        }
+
+        if is_partial {
+            let mut start_cap = ring_vertices[0].clone();
+            start_cap.reverse();
+            let _ = mesh.add_face(&start_cap);
+            let _ = mesh.add_face(&ring_vertices[segs]);
         }
     }
 
@@ -264,7 +281,9 @@ fn extract_closed_polygon_loops(sketch: &Sketch) -> Vec<Vec<Vec2>> {
         let mut loop_closed = false;
 
         while !loop_closed {
-            let last_pt = *current_loop.last().unwrap();
+            let Some(&last_pt) = current_loop.last() else {
+                break;
+            };
             let mut found_next = false;
 
             for j in 0..lines.len() {
@@ -330,7 +349,11 @@ fn resample_loop_2d(loop_pts: &[Vec2], target_count: usize) -> Vec<Vec2> {
         }
         let s0 = cum_len[seg];
         let s1 = cum_len[seg + 1];
-        let t = if (s1 - s0) > 1e-6 { (d - s0) / (s1 - s0) } else { 0.0 };
+        let t = if (s1 - s0) > 1e-6 {
+            ((d - s0) / (s1 - s0)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         out.push(loop_pts[seg].lerp(loop_pts[(seg + 1) % n], t));
     }
     out
@@ -504,5 +527,21 @@ mod tests {
         }));
         let cyl = extrude_sketch(&sc, 2.0).expect("Circle extrusion succeeds");
         assert!(cyl.face_count() >= 26);
+    }
+
+    #[test]
+    fn test_sketch_mesh_gen_hardening_and_partial_revolve_caps() {
+        let mut sk = Sketch::new("Rect", Workplane::xy());
+        sk.add_rectangle(vec2(1.0, 0.0), vec2(2.0, 1.0));
+
+        assert!(extrude_sketch(&sk, 0.0).is_err());
+        assert!(extrude_sketch(&sk, f32::NAN).is_err());
+        assert!(revolve_sketch(&sk, Vec2::ZERO, Vec2::ZERO, 1.0, 8).is_err());
+        assert!(revolve_sketch(&sk, Vec2::ZERO, Vec2::Y, 0.0, 8).is_err());
+
+        // Partial 90-degree revolve should include 2 end-cap faces (8*4 + 2 = 34 faces)
+        let partial = revolve_sketch(&sk, Vec2::ZERO, Vec2::Y, std::f32::consts::FRAC_PI_2, 8)
+            .expect("Partial revolve succeeds");
+        assert_eq!(partial.face_count(), 34);
     }
 }

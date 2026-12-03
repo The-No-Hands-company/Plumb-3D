@@ -208,11 +208,12 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                 .set_file_name(format!("{}.step", name))
                 .save_file()
             {
-                if mesh.export_step_file(&path).is_ok() {
-                    state.set_status_message(format!(
+                match mesh.export_step_file(&path) {
+                    Ok(()) => state.set_status_message(format!(
                         "Exported CAD Solid STEP to: {}",
                         path.display()
-                    ));
+                    )),
+                    Err(e) => state.set_status_message(format!("STEP export failed: {:?}", e)),
                 }
             }
         }
@@ -226,11 +227,12 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                 .set_file_name(format!("{}.igs", name))
                 .save_file()
             {
-                if mesh.export_iges_file(&path).is_ok() {
-                    state.set_status_message(format!(
+                match mesh.export_iges_file(&path) {
+                    Ok(()) => state.set_status_message(format!(
                         "Exported CAD Solid IGES to: {}",
                         path.display()
-                    ));
+                    )),
+                    Err(e) => state.set_status_message(format!("IGES export failed: {:?}", e)),
                 }
             }
         }
@@ -276,12 +278,15 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                     .set_file_name("assembly.step")
                     .save_file()
                 {
-                    if combined.export_step_file(&path).is_ok() {
-                        state.set_status_message(format!(
+                    match combined.export_step_file(&path) {
+                        Ok(()) => state.set_status_message(format!(
                             "Exported Multi-Body STEP ({} bodies) to: {}",
                             body_count,
                             path.display()
-                        ));
+                        )),
+                        Err(e) => {
+                            state.set_status_message(format!("STEP assembly export failed: {:?}", e))
+                        }
                     }
                 }
             } else if let Some(path) = rfd::FileDialog::new()
@@ -289,14 +294,19 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                 .set_file_name("assembly.igs")
                 .save_file()
             {
-                if combined.export_iges_file(&path).is_ok() {
-                    state.set_status_message(format!(
+                match combined.export_iges_file(&path) {
+                    Ok(()) => state.set_status_message(format!(
                         "Exported Multi-Body IGES ({} bodies) to: {}",
                         body_count,
                         path.display()
-                    ));
+                    )),
+                    Err(e) => {
+                        state.set_status_message(format!("IGES assembly export failed: {:?}", e))
+                    }
                 }
             }
+        } else {
+            state.set_status_message("No visible meshes to export in assembly.");
         }
     }
 

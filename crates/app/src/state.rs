@@ -1574,6 +1574,10 @@ impl AppState {
 
     /// Re-solves linked CAD sketches and regenerates downstream extruded solids.
     pub fn sync_sketch_solids(&mut self) {
+        self.sketch_solid_links.retain(|solid_id, link| {
+            self.scene.nodes.get(*solid_id).is_some()
+                && self.scene.nodes.get(link.sketch_id).is_some()
+        });
         let links: Vec<(NodeId, SketchSolidLink)> = self
             .sketch_solid_links
             .iter()
@@ -1599,7 +1603,11 @@ impl AppState {
                             let path_pts: Option<Vec<core_math::Vec3>> =
                                 self.scene.nodes.get(path_node_id).and_then(|pn| {
                                     if let graph_engine::NodeData::Curve { spline, .. } = &pn.data {
-                                        Some(spline.points.iter().map(|bp| bp.position).collect())
+                                        Some(if spline.points.len() >= 2 {
+                                            spline.sample(12)
+                                        } else {
+                                            spline.points.iter().map(|bp| bp.position).collect()
+                                        })
                                     } else {
                                         None
                                     }
