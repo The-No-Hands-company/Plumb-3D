@@ -10,9 +10,11 @@ pub mod ply;
 pub mod step;
 pub mod step_import;
 pub mod stl;
+pub mod threemf;
 pub mod usd;
 
 pub use alembic::AlembicCache;
 pub use iges_import::import_iges_str;
 pub use plmb::*;
 pub use step_import::import_step_str;
+pub use threemf::export_scene_meshes_to_3mf;

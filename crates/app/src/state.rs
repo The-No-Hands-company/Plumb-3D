@@ -19,6 +19,28 @@ use std::sync::Arc;
 use std::time::Instant;
 use winit::window::Window;
 
+#[derive(Debug, Clone, Copy)]
+pub struct SketchSolidLink {
+    pub sketch_id: NodeId,
+    pub depth: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModalEditKind {
+    Bevel,
+    Inset,
+    Solidify,
+}
+
+#[derive(Debug, Clone)]
+pub struct ModalEditState {
+    pub kind: ModalEditKind,
+    pub node_id: NodeId,
+    pub old_mesh: geo_kernel::Mesh,
+    pub amount: f32,
+    pub segments: usize,
+}
+
 pub struct AppState {
     pub depth_view: wgpu::TextureView,
     pub depth_texture: wgpu::Texture,
@@ -522,6 +544,10 @@ pub struct AppState {
     pub vdb_dirty: bool,
     /// Last timestamp when `VdbGrid::extract_isosurface` ran during an active stroke.
     pub last_vdb_extract_time: Instant,
+    /// Associative links from extruded/revolved solid NodeId back to their source CAD Sketch NodeId.
+    pub sketch_solid_links: HashMap<NodeId, SketchSolidLink>,
+    /// Active modal viewport edit handle (Bevel / Inset / Solidify) with live preview.
+    pub modal_edit: Option<ModalEditState>,
     pub dof: DofSettings,
     pub live_pathtracer_buffer: Option<render_pathtracer::RenderBuffer>,
     pub live_pathtracer_scene: Option<render_pathtracer::PathTracerScene>,
@@ -1274,6 +1300,8 @@ impl AppState {
             vdb_sculpt_grids: HashMap::new(),
             vdb_dirty: false,
             last_vdb_extract_time: Instant::now(),
+            sketch_solid_links: HashMap::new(),
+            modal_edit: None,
             dof: DofSettings::default(),
             live_pathtracer_buffer: None,
             live_pathtracer_scene: None,
@@ -1478,5 +1506,67 @@ impl AppState {
     pub fn set_theme(&mut self, theme: crate::ui::theme::ThemePreset) {
         self.current_theme = theme;
         crate::ui::theme::apply_theme(&self.egui_ctx, theme);
+    }
+
+    /// Re-solves linked CAD sketches and regenerates downstream extruded solids.
+    pub fn sync_sketch_solids(&mut self) {
+        let links: Vec<(NodeId, SketchSolidLink)> = self
+            .sketch_solid_links
+            .iter()
+            .map(|(&k, &v)| (k, v))
+            .collect();
+        let mut any_updated = false;
+        for (solid_id, link) in links {
+            let regenerated = self.scene.nodes.get(link.sketch_id).and_then(|n| {
+                if let graph_engine::NodeData::Sketch { sketch, .. } = &n.data {
+                    let mut solved = sketch.clone();
+                    let _ = geo_kernel::solve_sketch(&mut solved, geo_kernel::SolverConfig::default());
+                    geo_kernel::extrude_sketch(&solved, link.depth).ok()
+                } else {
+                    None
+                }
+            });
+            if let Some(new_mesh) = regenerated {
+                if let Some(solid_node) = self.scene.nodes.get_mut(solid_id) {
+                    if let graph_engine::NodeData::Mesh {
+                        base_mesh,
+                        cached_render_mesh,
+                        ..
+                    } = &mut solid_node.data
+                    {
+                        *base_mesh = new_mesh;
+                        *cached_render_mesh = None;
+                        self.scene.mark_dirty(solid_id);
+                        any_updated = true;
+                    }
+                }
+            }
+        }
+        if any_updated {
+            self.sync_gpu_meshes();
+        }
+    }
+
+    /// Starts a live modal viewport edit (Bevel / Inset / Solidify) on the active mesh.
+    pub fn start_modal_edit(&mut self, kind: ModalEditKind) {
+        let Some(sel_id) = self.selected_node else {
+            return;
+        };
+        let old_mesh = match self.scene.nodes.get(sel_id).map(|n| &n.data) {
+            Some(graph_engine::NodeData::Mesh { base_mesh, .. }) => base_mesh.clone(),
+            _ => return,
+        };
+        let default_amount = match kind {
+            ModalEditKind::Bevel => 0.08,
+            ModalEditKind::Inset => 0.12,
+            ModalEditKind::Solidify => 0.15,
+        };
+        self.modal_edit = Some(ModalEditState {
+            kind,
+            node_id: sel_id,
+            old_mesh,
+            amount: default_amount,
+            segments: 2,
+        });
     }
 }

@@ -8,6 +8,7 @@ pub mod drafting_sheet_overlay;
 pub mod fea_overlay;
 pub mod hud;
 pub mod mesh_features;
+pub mod modal_edit_overlay;
 pub mod modals;
 pub mod mold_draft_overlay;
 pub mod operator_panel;
@@ -51,6 +52,7 @@ pub fn draw_overlays(state: &mut AppState) {
     crate::live_pathtracer::render_live_pathtracer_overlay(state);
     if state.app_profile != crate::types::AppProfile::Sculptor {
         camera_gate::render(state);
+        modal_edit_overlay::render(state);
         cutter_overlay::render(state);
         cam_toolpath_overlay::render(state);
         mold_draft_overlay::render(state);

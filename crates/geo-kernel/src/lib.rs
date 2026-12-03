@@ -227,7 +227,7 @@ pub use half_face::{
     VolumetricCell, VolumetricHalfEdge, VolumetricHalfFace, VolumetricVertex,
     VoronoiFractureConfig, VoronoiFractureEngine,
 };
-pub use io::{PlmbMetadata, PlmbVersion, PLMB_MAGIC};
+pub use io::{export_scene_meshes_to_3mf, PlmbMetadata, PlmbVersion, PLMB_MAGIC};
 pub use kernel_bridge::{
     BridgeAuditReport, BridgeContainer, BridgeOptions, KernelRepresentation,
     UniversalGeometryBridge,

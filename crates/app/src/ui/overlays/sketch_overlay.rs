@@ -158,11 +158,27 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
                     ));
                     match state.history.execute(cmd, &mut state.scene) {
                         Ok(()) => {
+                            if let Some(solid_id) = state
+                                .scene
+                                .nodes
+                                .iter()
+                                .filter(|(_, n)| matches!(n.data, NodeData::Mesh { .. }))
+                                .last()
+                                .map(|(id, _)| id)
+                            {
+                                state.sketch_solid_links.insert(
+                                    solid_id,
+                                    crate::state::SketchSolidLink {
+                                        sketch_id: node_id,
+                                        depth: state.sketch_extrude_depth,
+                                    },
+                                );
+                            }
                             state.sketch_active = false;
                             state.interaction_mode = crate::types::InteractionMode::Object;
                             state.sync_gpu_meshes();
                             state.set_status_message(
-                                "Extruded Sketch to 2-Manifold BMesh Solid! (Ctrl+Z to Undo)",
+                                "Extruded Associative Solid! Editing sketch dimensions updates this solid.",
                             );
                         }
                         Err(e) => state.set_status_message(e),
@@ -174,6 +190,31 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
                     state.sketch_active = false;
                     state.sketch_in_progress_point = None;
                     state.window.request_redraw();
+                }
+
+                if let Some(NodeData::Sketch { sketch, .. }) =
+                    state.scene.nodes.get(node_id).map(|n| &n.data)
+                {
+                    let dof_est =
+                        (sketch.points.len() as isize * 2) - (sketch.constraints.len() as isize);
+                    let (badge_txt, badge_col) = if sketch.constraints.is_empty() {
+                        (
+                            format!("Unconstrained ({} DOF)", dof_est.max(0)),
+                            egui::Color32::from_rgb(235, 180, 75),
+                        )
+                    } else if dof_est <= 3 {
+                        (
+                            "Fully Constrained".to_string(),
+                            egui::Color32::from_rgb(100, 220, 140),
+                        )
+                    } else {
+                        (
+                            format!("Under-Constrained ({} DOF)", dof_est),
+                            egui::Color32::from_rgb(120, 190, 255),
+                        )
+                    };
+                    ui.separator();
+                    ui.label(egui::RichText::new(badge_txt).small().strong().color(badge_col));
                 }
             });
         });
@@ -447,7 +488,9 @@ fn render_dimension_callouts(
                             ConstraintId(cid_num),
                             new_val,
                         ));
-                        let _ = state.history.execute(cmd, &mut state.scene);
+                        if state.history.execute(cmd, &mut state.scene).is_ok() {
+                            state.sync_sketch_solids();
+                        }
                     }
                     state.editing_dimension = None;
                     state.window.request_redraw();

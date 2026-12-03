@@ -71,6 +71,13 @@ pub fn draw_file_menu(state: &mut AppState, actions: &mut UiActions, ui: &mut eg
             actions.export_stl = true;
             ui.close_menu();
         }
+        if ui
+            .button("Export Multi-Body Scene as 3MF for 3D Printing (.3mf)")
+            .clicked()
+        {
+            actions.export_3mf = true;
+            ui.close_menu();
+        }
         if ui.button("Export Active Mesh as OBJ (.obj)").clicked() {
             actions.export_obj = true;
             ui.close_menu();

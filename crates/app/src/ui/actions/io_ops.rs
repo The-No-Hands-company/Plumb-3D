@@ -133,6 +133,54 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
         }
     }
 
+    if actions.export_3mf {
+        let mut bodies: Vec<(String, geo_kernel::Mesh, [f32; 4])> = Vec::new();
+        for (id, node) in &mut state.scene.nodes {
+            if !node.visible {
+                continue;
+            }
+            if let graph_engine::NodeData::Mesh {
+                base_mesh,
+                modifier_stack,
+                ..
+            } = &mut node.data
+            {
+                let mut m = modifier_stack
+                    .evaluate(base_mesh)
+                    .unwrap_or(base_mesh)
+                    .clone();
+                for (_, v) in m.vertices.iter_mut() {
+                    v.position = node.world_matrix.transform_point3(v.position);
+                }
+                let c3 = state
+                    .object_colors
+                    .get(&id)
+                    .copied()
+                    .unwrap_or([0.8, 0.82, 0.85]);
+                bodies.push((node.name.clone(), m, [c3[0], c3[1], c3[2], 1.0]));
+            }
+        }
+        if !bodies.is_empty() {
+            let default_name = bodies
+                .first()
+                .map(|(n, _, _)| n.as_str())
+                .unwrap_or("Scene");
+            if let Some(path) = rfd::FileDialog::new()
+                .add_filter("3D Manufacturing Format (*.3mf)", &["3mf"])
+                .set_file_name(format!("{}.3mf", default_name))
+                .save_file()
+            {
+                let bytes = geo_kernel::export_scene_meshes_to_3mf(&bodies);
+                let _ = std::fs::write(&path, bytes);
+                state.set_status_message(format!(
+                    "Exported Multi-Body 3MF ({} bodies) to: {}",
+                    bodies.len(),
+                    path.display()
+                ));
+            }
+        }
+    }
+
     // 8. Handle PLY Export with native file dialog
     if actions.export_ply {
         if let Some((name, mesh)) = get_active_mesh(state) {

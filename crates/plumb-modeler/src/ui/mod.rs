@@ -2,6 +2,8 @@
 
 pub mod align_dialog;
 pub mod collab_dialog;
+pub mod command_palette;
+pub mod context_menu;
 pub mod manual;
 pub mod top_menu;
 
@@ -35,12 +37,12 @@ pub fn draw_modeler_frame(state: &mut AppState) {
     app::ui::print_inspector::draw_print_inspector(state);
     collab_dialog::draw_collab_dialog(state);
     manual::draw_modeler_manual(state);
-    app::ui::context_menu::draw_context_menu(state, &mut actions);
+    context_menu::draw_modeler_context_menu(state, &mut actions);
 
     if state.preferences.show_viewport_hints {
         app::ui::viewport_hints::draw_viewport_hints(state);
     }
-    app::ui::command_palette::draw_command_palette(state, &mut actions);
+    command_palette::draw_modeler_command_palette(state, &mut actions);
     app::ui::history_panel::draw_history_window(state);
     app::ui::welcome_hub::draw_welcome_hub(state, &mut actions);
     app::ui::preferences::draw_preferences_dialog(state);

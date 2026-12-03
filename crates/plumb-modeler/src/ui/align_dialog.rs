@@ -1,17 +1,51 @@
 use app::state::AppState;
 use app::types::*;
 use app::ui::actions::UiActions;
+use core_math::Vec3;
+use graph_engine::{NodeData, NodeId};
+
+fn world_aabb_and_verts(state: &AppState, id: NodeId) -> Option<(Vec3, Vec3, Vec<Vec3>)> {
+    let node = state.scene.nodes.get(id)?;
+    let NodeData::Mesh { base_mesh, .. } = &node.data else {
+        return None;
+    };
+    let mut mn = Vec3::splat(f32::INFINITY);
+    let mut mx = Vec3::splat(f32::NEG_INFINITY);
+    let mut verts = Vec::with_capacity(base_mesh.vertices.len());
+    for (_, v) in &base_mesh.vertices {
+        let wp = node.world_matrix.transform_point3(v.position);
+        mn = mn.min(wp);
+        mx = mx.max(wp);
+        verts.push(wp);
+    }
+    if verts.is_empty() {
+        None
+    } else {
+        Some((mn, mx, verts))
+    }
+}
+
+fn translate_node_by(state: &mut AppState, id: NodeId, delta: Vec3, label: &str) {
+    if let Some(node) = state.scene.nodes.get_mut(id) {
+        node.local_transform.translation += delta;
+        state.scene.mark_dirty(id);
+        state.sync_gpu_meshes();
+        state.set_status_message(label);
+    }
+}
 
 pub fn draw_align_dialog(state: &mut AppState, actions: &mut UiActions) {
     // Render Align Objects Dialog (Maya Align / 3ds Max Align Tool)
     if state.show_align_dialog {
+        let mut open = state.show_align_dialog;
+        let ctx = state.egui_ctx.clone();
         let mut close_dialog = false;
         let can_align = state.selected_node.is_some() && state.previous_selected_node.is_some();
 
         egui::Window::new("Align Objects (3ds Max / Maya)")
-            .open(&mut state.show_align_dialog)
+            .open(&mut open)
             .resizable(false)
-            .show(&state.egui_ctx, |ui| {
+            .show(&ctx, |ui| {
                 if !can_align {
                     ui.label("Select a source object, then a target object to align.");
                     return;
@@ -62,6 +96,59 @@ pub fn draw_align_dialog(state: &mut AppState, actions: &mut UiActions) {
                 });
 
                 ui.separator();
+                ui.heading("Face-to-Face Mate & Vertex Snap");
+                ui.horizontal_wrapped(|ui| {
+                    let mut mate_axis = |axis: usize, src_min: bool, label: &str| {
+                        if ui.small_button(label).clicked() {
+                            if let (Some(sid), Some(tid)) =
+                                (state.selected_node, state.previous_selected_node)
+                            {
+                                if let (Some((smn, smx, _)), Some((tmn, tmx, _))) = (
+                                    world_aabb_and_verts(state, sid),
+                                    world_aabb_and_verts(state, tid),
+                                ) {
+                                    let mut delta = Vec3::ZERO;
+                                    delta[axis] = if src_min {
+                                        tmx[axis] - smn[axis]
+                                    } else {
+                                        tmn[axis] - smx[axis]
+                                    };
+                                    translate_node_by(state, sid, delta, &format!("Mated {}", label));
+                                }
+                            }
+                        }
+                    };
+                    mate_axis(1, true, "Bottom->Top (+Y)");
+                    mate_axis(1, false, "Top->Bottom (-Y)");
+                    mate_axis(0, true, "Left->Right (+X)");
+                    mate_axis(0, false, "Right->Left (-X)");
+                    mate_axis(2, true, "Front->Back (+Z)");
+                    mate_axis(2, false, "Back->Front (-Z)");
+                    if ui.small_button("Snap Nearest Vertex").clicked() {
+                        if let (Some(sid), Some(tid)) =
+                            (state.selected_node, state.previous_selected_node)
+                        {
+                            if let (Some((smn, smx, _)), Some((_, _, tverts))) = (
+                                world_aabb_and_verts(state, sid),
+                                world_aabb_and_verts(state, tid),
+                            ) {
+                                let sc = (smn + smx) * 0.5;
+                                if let Some(&best) = tverts
+                                    .iter()
+                                    .min_by(|a, b| {
+                                        a.distance_squared(sc)
+                                            .partial_cmp(&b.distance_squared(sc))
+                                            .unwrap_or(std::cmp::Ordering::Equal)
+                                    })
+                                {
+                                    translate_node_by(state, sid, best - sc, "Snapped to nearest target vertex");
+                                }
+                            }
+                        }
+                    }
+                });
+
+                ui.separator();
                 ui.horizontal(|ui| {
                     if ui.button("Apply Alignment").clicked() {
                         actions.trigger_apply_align = true;
@@ -73,8 +160,6 @@ pub fn draw_align_dialog(state: &mut AppState, actions: &mut UiActions) {
                 });
             });
 
-        if close_dialog {
-            state.show_align_dialog = false;
-        }
+        state.show_align_dialog = if close_dialog { false } else { open };
     }
 }

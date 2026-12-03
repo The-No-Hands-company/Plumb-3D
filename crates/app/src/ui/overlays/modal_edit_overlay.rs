@@ -1,0 +1,179 @@
+//! Interactive Modal Viewport Drag HUD for Bevel, Inset, and Solidify.
+//!
+//! Renders a live floating parameter bar with drag-value, scroll-wheel segment adjustment,
+//! real-time mesh preview, and undoable Commit / Cancel.
+
+use geo_kernel::{BevelModifier, Modifier, SolidifyModifier};
+use graph_engine::NodeData;
+
+use crate::commands::SculptStrokeCommand;
+use crate::state::{AppState, ModalEditKind};
+
+/// Evaluates the live preview mesh for the active modal operation.
+fn evaluate_modal_preview(
+    old_mesh: &geo_kernel::Mesh,
+    kind: ModalEditKind,
+    amount: f32,
+    segments: usize,
+    selected_faces: &[geo_kernel::FaceKey],
+) -> geo_kernel::Mesh {
+    match kind {
+        ModalEditKind::Bevel => {
+            let m = BevelModifier::new(amount.max(0.002));
+            let mut res = m.apply(old_mesh).unwrap_or_else(|_| old_mesh.clone());
+            for _ in 1..segments.clamp(1, 3) {
+                if let Ok(next) = BevelModifier::new((amount * 0.45).max(0.002)).apply(&res) {
+                    res = next;
+                }
+            }
+            res
+        }
+        ModalEditKind::Inset => {
+            let mut m = old_mesh.clone();
+            let faces: Vec<_> = if selected_faces.is_empty() {
+                m.faces.keys().collect()
+            } else {
+                selected_faces.to_vec()
+            };
+            let _ = m.inset_faces(&faces, amount.max(0.002), false);
+            m
+        }
+        ModalEditKind::Solidify => {
+            let m = SolidifyModifier::new(amount);
+            m.apply(old_mesh).unwrap_or_else(|_| old_mesh.clone())
+        }
+    }
+}
+
+/// Renders the Modal Bevel / Inset / Solidify viewport HUD and updates live preview.
+pub fn render(state: &mut AppState) {
+    let Some(mut modal) = state.modal_edit.take() else {
+        return;
+    };
+
+    let width = state.surface_config.width as f32;
+    let mut commit = false;
+    let mut cancel = false;
+    let mut changed = false;
+
+    let title = match modal.kind {
+        ModalEditKind::Bevel => "Modal Bevel",
+        ModalEditKind::Inset => "Modal Inset",
+        ModalEditKind::Solidify => "Modal Solidify",
+    };
+
+    let scroll_y = state.egui_ctx.input(|i| i.raw_scroll_delta.y);
+    if modal.kind == ModalEditKind::Bevel && scroll_y.abs() > 0.5 {
+        if scroll_y > 0.0 {
+            modal.segments = (modal.segments + 1).min(6);
+        } else {
+            modal.segments = modal.segments.saturating_sub(1).max(1);
+        }
+        changed = true;
+    }
+
+    if state.egui_ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
+        commit = true;
+    } else if state.egui_ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        cancel = true;
+    }
+
+    let ctx = state.egui_ctx.clone();
+    egui::Area::new(egui::Id::new("modal_edit_hud_area"))
+        .fixed_pos(egui::pos2((width * 0.5 - 190.0).max(16.0), 64.0))
+        .order(egui::Order::Foreground)
+        .show(&ctx, |ui| {
+            egui::Frame::window(&ctx.style())
+                .fill(egui::Color32::from_rgba_premultiplied(24, 28, 36, 240))
+                .stroke(egui::Stroke::new(1.2_f32, egui::Color32::from_rgb(100, 185, 255)))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(title).strong().color(egui::Color32::from_rgb(100, 185, 255)));
+                        ui.separator();
+                        let range = match modal.kind {
+                            ModalEditKind::Solidify => -1.5..=1.5,
+                            _ => 0.002..=1.5,
+                        };
+                        if ui
+                            .add(
+                                egui::DragValue::new(&mut modal.amount)
+                                    .speed(0.005)
+                                    .range(range)
+                                    .prefix("Amt: "),
+                            )
+                            .changed()
+                        {
+                            changed = true;
+                        }
+                        if modal.kind == ModalEditKind::Bevel {
+                            ui.label(format!("Seg: {}", modal.segments));
+                            if ui.small_button("-").clicked() && modal.segments > 1 {
+                                modal.segments -= 1;
+                                changed = true;
+                            }
+                            if ui.small_button("+").clicked() && modal.segments < 6 {
+                                modal.segments += 1;
+                                changed = true;
+                            }
+                        }
+                        if ui.button("Apply").clicked() {
+                            commit = true;
+                        }
+                        if ui.button("Cancel").clicked() {
+                            cancel = true;
+                        }
+                    });
+                });
+        });
+
+    if cancel {
+        if let Some(node) = state.scene.nodes.get_mut(modal.node_id) {
+            if let NodeData::Mesh { base_mesh, cached_render_mesh, .. } = &mut node.data {
+                *base_mesh = modal.old_mesh;
+                *cached_render_mesh = None;
+            }
+        }
+        state.scene.mark_dirty(modal.node_id);
+        state.sync_gpu_meshes();
+        state.set_status_message(format!("Cancelled {}", title));
+        return;
+    }
+
+    let sel_faces: Vec<_> = state.selected_faces.iter().copied().collect();
+    if changed || commit {
+        let preview = evaluate_modal_preview(
+            &modal.old_mesh,
+            modal.kind,
+            modal.amount,
+            modal.segments,
+            &sel_faces,
+        );
+        if commit {
+            if let Some(node) = state.scene.nodes.get_mut(modal.node_id) {
+                if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
+                    *base_mesh = modal.old_mesh.clone();
+                }
+            }
+            let cmd = Box::new(SculptStrokeCommand {
+                node_id: modal.node_id,
+                brush_name: title.to_string(),
+                old_mesh: modal.old_mesh,
+                new_mesh: preview,
+            });
+            let _ = state.history.execute(cmd, &mut state.scene);
+            state.sync_gpu_meshes();
+            state.set_status_message(format!("Applied {}", title));
+            return;
+        }
+        if let Some(node) = state.scene.nodes.get_mut(modal.node_id) {
+            if let NodeData::Mesh { base_mesh, cached_render_mesh, .. } = &mut node.data {
+                *base_mesh = preview;
+                *cached_render_mesh = None;
+            }
+        }
+        state.scene.mark_dirty(modal.node_id);
+        state.sync_gpu_meshes();
+    }
+
+    state.modal_edit = Some(modal);
+}

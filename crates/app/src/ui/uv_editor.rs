@@ -20,6 +20,8 @@ pub fn draw_uv_editor(state: &mut AppState, actions: &mut UiActions) {
 }
 
 pub fn draw_uv_editor_inner(state: &mut AppState, actions: &mut UiActions, ui: &mut egui::Ui) {
+    let mut normalize_texel = false;
+    let mut export_pbr_set = false;
     if let Some(sel_id) = state.selected_node {
         if let Some(node) = state.scene.nodes.get_mut(sel_id) {
             if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
@@ -78,6 +80,12 @@ pub fn draw_uv_editor_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                     }
                     if ui.button("Relax UVs").on_hover_text("Smooths vertex UVs using Laplacian diffusion to minimize distortion while pinning island boundaries").clicked() {
                         actions.trigger_relax_uvs = true;
+                    }
+                    if ui.button("Normalize Texel").on_hover_text("Normalizes UV scale to uniform world-space texel density and repacks islands").clicked() {
+                        normalize_texel = true;
+                    }
+                    if ui.button("Export PBR Set").on_hover_text("Bakes & exports Normal, AO, Curvature, and Height PNG maps to a folder").clicked() {
+                        export_pbr_set = true;
                     }
                 });
 
@@ -284,6 +292,83 @@ pub fn draw_uv_editor_inner(state: &mut AppState, actions: &mut UiActions, ui: &
         }
     } else {
         ui.label("Select a mesh object in the 3D scene to view and edit its UV coordinates.");
+    }
+
+    if normalize_texel {
+        if let Some(sel_id) = state.selected_node {
+            if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+                if let NodeData::Mesh { base_mesh, cached_render_mesh, .. } = &mut node.data {
+                    let mut area_3d = 0.0_f32;
+                    let mut area_uv = 0.0_f32;
+                    let fkeys: Vec<_> = base_mesh.faces.keys().collect();
+                    for fk in fkeys {
+                        let fverts = base_mesh.face_vertices(fk);
+                        if fverts.len() >= 3 {
+                            let (v0, v1, v2) = (
+                                &base_mesh.vertices[fverts[0]],
+                                &base_mesh.vertices[fverts[1]],
+                                &base_mesh.vertices[fverts[2]],
+                            );
+                            area_3d += 0.5 * (v1.position - v0.position).cross(v2.position - v0.position).length();
+                            let d1 = v1.uv - v0.uv;
+                            let d2 = v2.uv - v0.uv;
+                            area_uv += 0.5 * (d1.x * d2.y - d1.y * d2.x).abs();
+                        }
+                    }
+                    if area_3d > 1e-6 && area_uv > 1e-6 {
+                        let scale = (area_3d / area_uv).sqrt().clamp(0.1, 10.0);
+                        for (_, v) in base_mesh.vertices.iter_mut() {
+                            v.uv *= scale;
+                        }
+                    }
+                    let chart: std::collections::HashMap<_, _> =
+                        base_mesh.vertices.iter().map(|(k, v)| (k, v.uv)).collect();
+                    base_mesh.pack_uv_islands(&[chart], 0.02);
+                    *cached_render_mesh = None;
+                }
+            }
+            state.scene.mark_dirty(sel_id);
+            state.sync_gpu_meshes();
+            state.set_status_message("Normalized texel density & packed UV islands");
+        }
+    }
+
+    if export_pbr_set {
+        if let Some(sel_id) = state.selected_node {
+            if let Some((name, mesh)) = state.scene.nodes.get(sel_id).and_then(|n| {
+                if let NodeData::Mesh { base_mesh, .. } = &n.data {
+                    Some((n.name.clone(), base_mesh.clone()))
+                } else {
+                    None
+                }
+            }) {
+                if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                    let res = state.bake_state.resolution.max(256);
+                    for (suffix, map_type) in [
+                        ("normal", render_pathtracer::BakeMapType::TangentNormal),
+                        ("ao", render_pathtracer::BakeMapType::AmbientOcclusion),
+                        ("curvature", render_pathtracer::BakeMapType::Curvature),
+                        ("height", render_pathtracer::BakeMapType::Height),
+                    ] {
+                        let settings = render_pathtracer::BakeSettings {
+                            map_type,
+                            width: res,
+                            height: res,
+                            cage_distance: state.bake_state.cage_distance,
+                            ao_samples: state.bake_state.ao_samples,
+                        };
+                        let img = render_pathtracer::bake_texture(&mesh, &mesh, &settings);
+                        let _ = img.save(folder.join(format!("{}_{}.png", name, suffix)));
+                    }
+                    state.set_status_message(format!(
+                        "Exported PBR map set ({}x{}) to {}",
+                        res,
+                        res,
+                        folder.display()
+                    ));
+                }
+            }
+        }
     }
 }
 

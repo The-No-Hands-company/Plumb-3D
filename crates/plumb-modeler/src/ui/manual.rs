@@ -26,7 +26,7 @@ pub fn draw_modeler_manual(state: &mut AppState) {
                 ui.heading("Object & Edit Mode Modeling");
                 ui.label("• 1 / 2 / 3 (in Edit Mode): Switch between Vertex, Edge, and Face selection.");
                 ui.label("• G / R / S: Grab (Move), Rotate, Scale | X / Y / Z: Constrain to axis.");
-                ui.label("• E: Extrude | I: Inset Faces | Ctrl+B: Bevel | Ctrl+R: Loop Cut | K: Knife.");
+                ui.label("• E: Extrude | I: Inset Faces | Ctrl+B: Bevel | Ctrl+R: Loop Cut | K: Knife | RMB / Ctrl+Space: Modal Bevel / Inset / Solidify.");
                 ui.label("• B: Box Select | A / Alt+A: Select All / Deselect All | Ctrl+Z / Ctrl+Y: Undo / Redo.");
                 ui.separator();
 
@@ -35,14 +35,15 @@ pub fn draw_modeler_manual(state: &mut AppState) {
                 ui.label("• Inspector -> Volumes (OpenVDB): Execute Volumetric Remesh, VDB CSG Booleans (SmoothUnion/Union/Diff/Intersect), Hollow Shell, Close Gaps, Despike, Slice Flat Base, Mirror X/Y/Z, and spawn Sphere/Box/Capsule/Torus level-sets.");
                 ui.separator();
 
-                ui.heading("Parametric CAD, Assemblies & Engineering");
-                ui.label("• S / Sketch Mode: Draw 2D constrained profiles and extrude/revolve into solids.");
-                ui.label("• CAD Design Tabs: Assemblies & Mates, Orthographic Drawings, Sheet Metal, Standard Parts & Design Tables.");
-                ui.label("• Analyze & Make Tabs: Stress (FEA), CNC Toolpaths (CAM), Mold Draft/Split, CAD Audit & Generative Design.");
+                ui.heading("Parametric CAD, Assemblies & Alignment");
+                ui.label("• S / Sketch Mode: Draw 2D constrained profiles with live DOF status and extrude associative solids that update when dimensions change.");
+                ui.label("• Align & Face-Mate: Snap objects flush (Bottom->Top, Left->Right, Front->Back) or snap to nearest target vertex.");
+                ui.label("• CAD Design & Analyze Tabs: Assemblies & Mates, Drawings (SVG/DXF), Sheet Metal, Standard Parts, Design Tables, FEA, CAM, Mold & CAD Audit.");
                 ui.separator();
 
-                ui.heading("Import, Export & Handoff");
-                ui.label("• File Menu: Save/Open (.plmb), Import/Export STL, OBJ, glTF/GLB, PLY, STEP, IGES, OpenUSD (.usda), FBX, Alembic (.abc), and G-Code.");
+                ui.heading("UVs, Import, Export & Handoff");
+                ui.label("• UV Editor: Unwrap Seams, Pack Islands, Normalize Texel Density & Export PBR Set (Normal/AO/Curvature/Height PNGs).");
+                ui.label("• File Menu: Save/Open (.plmb), Import/Export 3MF (.3mf), STL, OBJ, glTF/GLB, PLY, STEP, IGES, OpenUSD (.usda), FBX, Alembic (.abc), and G-Code.");
                 ui.label("• File -> Send to Plumb Sculptor: Hands off the active model directly to Plumb Sculptor for VDB clay sculpting.");
             });
         });
