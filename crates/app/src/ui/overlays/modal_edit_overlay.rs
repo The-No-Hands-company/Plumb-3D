@@ -260,7 +260,9 @@ fn render_numeric_transform(state: &mut AppState) {
         if let (Ok(val), Some(sel_id)) = (nt.buffer.trim().parse::<f32>(), state.selected_node) {
             if val.is_finite() {
                 let unit_scale = state.unit_scale().max(1e-5);
-                if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+                let old_t = state.scene.nodes.get(sel_id).map(|n| n.local_transform);
+                if let Some(old_transform) = old_t {
+                    let mut new_transform = old_transform;
                     let mask = match nt.axis {
                         Some(0) => core_math::Vec3::X,
                         Some(1) => core_math::Vec3::Y,
@@ -270,7 +272,7 @@ fn render_numeric_transform(state: &mut AppState) {
                     match nt.mode {
                         render_viewport::GizmoMode::Translate => {
                             let meters = val / unit_scale;
-                            node.local_transform.translation += mask * meters;
+                            new_transform.translation += mask * meters;
                         }
                         render_viewport::GizmoMode::Rotate => {
                             let rad = val.to_radians();
@@ -279,8 +281,7 @@ fn render_numeric_transform(state: &mut AppState) {
                                 Some(1) => core_math::Quat::from_rotation_y(rad),
                                 _ => core_math::Quat::from_rotation_z(rad),
                             };
-                            node.local_transform.rotation =
-                                (q * node.local_transform.rotation).normalize();
+                            new_transform.rotation = (q * new_transform.rotation).normalize();
                         }
                         render_viewport::GizmoMode::Scale => {
                             let s = match nt.axis {
@@ -289,10 +290,15 @@ fn render_numeric_transform(state: &mut AppState) {
                                 Some(2) => core_math::Vec3::new(1.0, 1.0, val),
                                 _ => core_math::Vec3::splat(val),
                             };
-                            node.local_transform.scale *= s;
+                            new_transform.scale *= s;
                         }
                     }
-                    state.scene.mark_dirty(sel_id);
+                    let cmd = Box::new(crate::commands::TransformCommand {
+                        node_id: sel_id,
+                        old_transform,
+                        new_transform,
+                    });
+                    let _ = state.history.execute(cmd, &mut state.scene);
                     state.sync_gpu_meshes();
                     state.set_status_message(format!("Applied numeric transform ({})", val));
                 }

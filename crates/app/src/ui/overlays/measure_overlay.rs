@@ -154,8 +154,52 @@ fn apply_section_cut(state: &mut AppState) {
                         wc[state.section_cut.axis] > state.section_cut.offset
                     })
                     .collect();
+                let had_removed = !to_remove.is_empty();
                 for fk in to_remove {
                     clipped.delete_face(fk);
+                }
+                if state.section_cut.cap_fill && had_removed {
+                    let ax = state.section_cut.axis;
+                    let (u_ax, v_ax) = match ax {
+                        0 => (1, 2),
+                        1 => (0, 2),
+                        _ => (0, 1),
+                    };
+                    let mut boundary_pts: Vec<(geo_kernel::VertexKey, Vec3)> = clipped
+                        .edges
+                        .iter()
+                        .filter_map(|(_, e)| {
+                            let he0 = clipped.half_edges.get(e.half_edge)?;
+                            let is_boundary = he0.face.is_none()
+                                || clipped
+                                    .half_edges
+                                    .get(he0.twin)
+                                    .is_none_or(|t| t.face.is_none());
+                            if is_boundary {
+                                Some((he0.origin, clipped.vertices[he0.origin].position))
+                            } else {
+                                None
+                            }
+                        })
+                        .collect();
+                    boundary_pts.sort_by_key(|(vk, _)| *vk);
+                    boundary_pts.dedup_by_key(|(vk, _)| *vk);
+                    if boundary_pts.len() >= 3 {
+                        let centroid = boundary_pts
+                            .iter()
+                            .fold(Vec3::ZERO, |acc, (_, p)| acc + *p)
+                            / boundary_pts.len() as f32;
+                        boundary_pts.sort_by(|(_, a), (_, b)| {
+                            let ang_a = (a[v_ax] - centroid[v_ax]).atan2(a[u_ax] - centroid[u_ax]);
+                            let ang_b = (b[v_ax] - centroid[v_ax]).atan2(b[u_ax] - centroid[u_ax]);
+                            ang_a
+                                .partial_cmp(&ang_b)
+                                .unwrap_or(std::cmp::Ordering::Equal)
+                        });
+                        let cap_vks: Vec<_> = boundary_pts.into_iter().map(|(vk, _)| vk).collect();
+                        let _ = clipped.add_face(&cap_vks);
+                        let _ = clipped.recalculate_face_normals(false);
+                    }
                 }
                 *base_mesh = clipped;
                 *cached_render_mesh = None;
@@ -244,6 +288,12 @@ fn render_section_cut_hud(state: &mut AppState) {
                                 egui::Slider::new(&mut state.section_cut.offset, -3.0..=3.0)
                                     .text(format!("({:.2} {})", cur_disp, unit_suf)),
                             )
+                            .changed()
+                        {
+                            changed = true;
+                        }
+                        if ui
+                            .checkbox(&mut state.section_cut.cap_fill, "Cap Fill")
                             .changed()
                         {
                             changed = true;

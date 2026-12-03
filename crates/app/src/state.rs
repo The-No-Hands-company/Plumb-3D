@@ -53,6 +53,7 @@ pub struct SectionCutState {
     pub enabled: bool,
     pub axis: usize,
     pub offset: f32,
+    pub cap_fill: bool,
     pub original_meshes: HashMap<NodeId, geo_kernel::Mesh>,
 }
 

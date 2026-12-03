@@ -194,24 +194,64 @@ pub fn sketch_to_splines(sketch: &Sketch) -> Vec<Spline> {
     splines
 }
 
-/// Helper to trace closed connected loops of sketch line segments.
+/// Helper to trace closed connected loops of sketch line/arc segments and circles.
 fn extract_closed_polygon_loops(sketch: &Sketch) -> Vec<Vec<Vec2>> {
     let mut lines = Vec::new();
+    let mut loops = Vec::new();
     for entity in &sketch.entities {
-        if let SketchEntity::Line(l) = entity {
-            if !l.is_construction {
+        match entity {
+            SketchEntity::Line(l) if !l.is_construction => {
                 if let (Some(p1), Some(p2)) = (sketch.get_point(l.start), sketch.get_point(l.end)) {
                     lines.push((p1.pos, p2.pos));
                 }
             }
+            SketchEntity::Arc(a) if !a.is_construction => {
+                if let (Some(pc), Some(ps), Some(pe)) = (
+                    sketch.get_point(a.center),
+                    sketch.get_point(a.start),
+                    sketch.get_point(a.end),
+                ) {
+                    let r = a.radius.max((ps.pos - pc.pos).length());
+                    let a0 = (ps.pos.y - pc.pos.y).atan2(ps.pos.x - pc.pos.x);
+                    let a1 = (pe.pos.y - pc.pos.y).atan2(pe.pos.x - pc.pos.x);
+                    let mut sweep = if a.ccw { a1 - a0 } else { a0 - a1 };
+                    if sweep <= 0.0 {
+                        sweep += std::f32::consts::TAU;
+                    }
+                    let steps = 12usize;
+                    let mut prev = ps.pos;
+                    for s in 1..=steps {
+                        let t = s as f32 / steps as f32;
+                        let ang = if a.ccw { a0 + sweep * t } else { a0 - sweep * t };
+                        let next = if s == steps {
+                            pe.pos
+                        } else {
+                            pc.pos + Vec2::new(ang.cos() * r, ang.sin() * r)
+                        };
+                        lines.push((prev, next));
+                        prev = next;
+                    }
+                }
+            }
+            SketchEntity::Circle(c) if !c.is_construction && c.radius > 1e-4 => {
+                if let Some(pc) = sketch.get_point(c.center) {
+                    let segs = 24usize;
+                    let mut ring = Vec::with_capacity(segs);
+                    for s in 0..segs {
+                        let ang = (s as f32 / segs as f32) * std::f32::consts::TAU;
+                        ring.push(pc.pos + Vec2::new(ang.cos() * c.radius, ang.sin() * c.radius));
+                    }
+                    loops.push(ring);
+                }
+            }
+            _ => {}
         }
     }
 
     if lines.len() < 3 {
-        return Vec::new();
+        return loops;
     }
 
-    let mut loops = Vec::new();
     let mut visited = vec![false; lines.len()];
 
     for i in 0..lines.len() {
@@ -443,5 +483,15 @@ mod tests {
         ];
         let swept = sweep_sketch_along_points(&sa, &path).expect("Sweep succeeds");
         assert!(swept.face_count() >= 10);
+
+        let mut sc = Sketch::new("CircleSketch", Workplane::xy());
+        let c = sc.add_point(Vec2::ZERO);
+        sc.entities.push(SketchEntity::Circle(crate::sketch::entities::SketchCircle {
+            center: c,
+            radius: 1.5,
+            is_construction: false,
+        }));
+        let cyl = extrude_sketch(&sc, 2.0).expect("Circle extrusion succeeds");
+        assert!(cyl.face_count() >= 26);
     }
 }
