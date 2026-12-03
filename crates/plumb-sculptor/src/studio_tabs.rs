@@ -1,10 +1,97 @@
 //! Sculpt Layers, Morph Targets, Masking & PolyPaint Studio Tabs for Plumb Sculptor.
 
+use app::commands::SculptStrokeCommand;
 use app::state::AppState;
+use core_math::Vec3;
 use geo_kernel::{
     Mesh, PolypaintCurvatureSettings, SculptLayerBlendMode,
 };
 use graph_engine::NodeData;
+
+fn with_selected_mesh_undoable<F: FnOnce(&mut Mesh)>(state: &mut AppState, op_name: &str, f: F) {
+    if let Some(id) = state.selected_node {
+        let mut old_snap = None;
+        let mut new_snap = None;
+        if let Some(NodeData::Mesh { base_mesh, .. }) =
+            state.scene.nodes.get_mut(id).map(|n| &mut n.data)
+        {
+            old_snap = Some(base_mesh.clone());
+            f(base_mesh);
+            base_mesh.update_normals();
+            new_snap = Some(base_mesh.clone());
+        }
+        if let (Some(old_m), Some(new_m)) = (old_snap, new_snap) {
+            let cmd = Box::new(SculptStrokeCommand {
+                node_id: id,
+                brush_name: op_name.to_string(),
+                old_mesh: old_m,
+                new_mesh: new_m,
+            });
+            let _ = state.history.execute(cmd, &mut state.scene);
+            state.sync_gpu_meshes();
+        }
+    }
+}
+
+/// Symmetrize, Mesh Repair & Multiresolution tools embedded in the Topology Studio tab.
+pub fn draw_topology_tools(state: &mut AppState, ui: &mut egui::Ui) {
+    ui.separator();
+    ui.label(egui::RichText::new("Multiresolution Subdivision").strong());
+    ui.label(
+        egui::RichText::new(format!(
+            "Level: {} / {}",
+            state.sculpt_multires_level.max(1),
+            state.sculpt_multires_levels.len().max(1)
+        ))
+        .small(),
+    );
+    ui.horizontal(|ui| {
+        if ui.button("Subdivide +").clicked() {
+            crate::overlays::sculpt_multires_hud::multires_subdivide(state);
+        }
+        if ui.button("Down -").clicked() {
+            crate::overlays::sculpt_multires_hud::multires_step_down(state);
+        }
+        if ui.button("Up +").clicked() {
+            crate::overlays::sculpt_multires_hud::multires_step_up(state);
+        }
+    });
+
+    ui.separator();
+    ui.label(egui::RichText::new("Symmetrize Clay").strong());
+    ui.horizontal_wrapped(|ui| {
+        for (lbl, axis) in [
+            ("+X -> -X", Vec3::X),
+            ("-X -> +X", -Vec3::X),
+            ("+Y -> -Y", Vec3::Y),
+            ("+Z -> -Z", Vec3::Z),
+        ] {
+            if ui.button(lbl).clicked() {
+                with_selected_mesh_undoable(state, &format!("Symmetrize {}", lbl), |mesh| {
+                    let _ = mesh.symmetrize_plane(Vec3::ZERO, axis);
+                });
+            }
+        }
+    });
+
+    ui.separator();
+    ui.label(egui::RichText::new("Mesh Cleanup & Repair").strong());
+    if ui.button("Repair & Fill Holes").clicked() {
+        let mut summary = String::new();
+        with_selected_mesh_undoable(state, "Repair Clay", |mesh| {
+            let report = mesh.repair_all(1e-6);
+            summary = format!(
+                "Repaired clay: {} isolated verts, {} dup faces, {} zero-area faces removed",
+                report.isolated_vertices_removed,
+                report.duplicate_faces_removed,
+                report.zero_area_faces_removed
+            );
+        });
+        if !summary.is_empty() {
+            state.set_status_message(summary);
+        }
+    }
+}
 
 fn with_selected_mesh<F: FnOnce(&mut Mesh)>(state: &mut AppState, f: F) {
     if let Some(id) = state.selected_node {
@@ -201,5 +288,14 @@ mod tests {
 
         mesh.bake_polypaint_from_curvature(&PolypaintCurvatureSettings::default());
         assert!(mesh.vertices.iter().all(|(_, v)| v.color[3] >= 0.0));
+    }
+
+    #[test]
+    fn test_symmetrize_repair_and_live_polypaint_stroke() {
+        let mut mesh = Primitives::create_uv_sphere(1.0, 10, 10);
+        assert!(mesh.symmetrize_plane(core_math::Vec3::ZERO, core_math::Vec3::X).is_ok());
+        let _report = mesh.repair_all(1e-6);
+        let paint = geo_kernel::PolyPaintSettings::default();
+        assert!(mesh.apply_polypaint_stroke(core_math::Vec3::Y, &paint) > 0);
     }
 }

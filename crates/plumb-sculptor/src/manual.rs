@@ -41,12 +41,12 @@ pub fn draw_sculptor_manual(state: &mut AppState) {
 
                 ui.heading("Layers, Morph, Masking & PolyPaint");
                 ui.label("• Studio -> Layers: Create non-destructive Sculpt Layers, blend intensity/mode, flatten, or snapshot Morph Targets.");
-                ui.label("• Studio -> Mask/Paint: Invert, Clear, Smooth, Blur, Grow, Shrink, Cavity/Convexity masks & PolyPaint vertex color.");
+                ui.label("• Studio -> Mask/Paint: Invert, Clear, Smooth, Blur, Grow, Shrink, Cavity/Convexity masks & live PolyPaint strokes.");
                 ui.separator();
 
-                ui.heading("Dynamic Topology & Clay Shading");
+                ui.heading("Dynamic Topology, Multires, Symmetrize & Clay Shading");
                 ui.label("• DynTopo (Studio -> DynTopo): Subdivides/collapses triangles live as you sculpt.");
-                ui.label("• Voxel Remesh: Rebuilds uniform watertight clay at chosen resolution.");
+                ui.label("• Voxel Remesh, Symmetrize (+X/-X/+Y/+Z), Mesh Repair & Multiresolution Subdivision: Undoable topology tools.");
                 ui.label("• Clay Tab / Top Bar: Switch MatCap Clay, Red Wax, Chrome, Studio, or PBR, and toggle optional WF (Wireframe).");
             });
         });

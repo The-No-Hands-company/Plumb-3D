@@ -182,6 +182,9 @@ impl AppState {
                             } else {
                                 mesh.apply_sculpt_brush(pt, norm, &active_settings, motion);
                             }
+                            if self.polypaint_active {
+                                mesh.apply_polypaint_stroke(pt, &self.polypaint_settings);
+                            }
                         };
 
                         let last_dab_idx = dab_points.len().saturating_sub(1);

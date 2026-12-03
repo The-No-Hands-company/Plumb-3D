@@ -339,6 +339,7 @@ fn draw_tab_dyntopo(state: &mut AppState, actions: &mut UiActions, ui: &mut egui
         let voxel_size = (2.0 / state.voxel_remesh_resolution.max(1) as f32).clamp(0.02, 0.5);
         actions.trigger_voxel_remesh = Some(voxel_size);
     }
+    crate::studio_tabs::draw_topology_tools(state, ui);
     ui.separator();
     ui.label(egui::RichText::new("Masking").strong());
     ui.horizontal(|ui| {
