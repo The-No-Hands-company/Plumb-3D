@@ -65,24 +65,10 @@ impl Mesh {
         let mut de_index = 1;
         let mut p_index = 1;
 
-        for (f_key, _face) in &self.faces {
-            let v_keys = self.face_vertices(f_key);
-            if v_keys.len() < 3 {
-                continue;
+        let mut emit_surf_128 = |p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3| {
+            if !p0.is_finite() || !p1.is_finite() || !p2.is_finite() || !p3.is_finite() {
+                return;
             }
-            let pts: Vec<Vec3> = v_keys
-                .iter()
-                .filter_map(|&vk| self.vertices.get(vk).map(|v| v.position))
-                .collect();
-            if pts.len() < 3 {
-                continue;
-            }
-
-            let p0 = pts[0];
-            let p1 = pts[1];
-            let p2 = pts[2];
-            let p3 = if pts.len() >= 4 { pts[3] } else { pts[2] };
-
             let param_body = format!(
                 "128,1,1,1,1,0,0,1,0,0,0.0,0.0,1.0,1.0,0.0,0.0,1.0,1.0,1.0,1.0,1.0,1.0,{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4},0.0,1.0,0.0,1.0;",
                 p0.x, p0.y, p0.z,
@@ -125,21 +111,53 @@ impl Mesh {
             d_lines.push(d1);
             d_lines.push(d2);
             de_index += 2;
+        };
+
+        for (f_key, _face) in &self.faces {
+            let v_keys = self.face_vertices(f_key);
+            if v_keys.len() < 3 {
+                continue;
+            }
+            if v_keys.len() <= 4 {
+                let Some(p0) = self.vertices.get(v_keys[0]).map(|v| v.position) else {
+                    continue;
+                };
+                let Some(p1) = self.vertices.get(v_keys[1]).map(|v| v.position) else {
+                    continue;
+                };
+                let Some(p2) = self.vertices.get(v_keys[2]).map(|v| v.position) else {
+                    continue;
+                };
+                let p3 = if v_keys.len() == 4 {
+                    self.vertices.get(v_keys[3]).map(|v| v.position).unwrap_or(p2)
+                } else {
+                    p2
+                };
+                emit_surf_128(p0, p1, p2, p3);
+            } else if let Some(p0) = self.vertices.get(v_keys[0]).map(|v| v.position) {
+                for w in v_keys[1..].windows(2) {
+                    if let (Some(va), Some(vb)) = (self.vertices.get(w[0]), self.vertices.get(w[1]))
+                    {
+                        emit_surf_128(p0, va.position, vb.position, vb.position);
+                    }
+                }
+            }
         }
 
         // Also export boundary edges as Entity 110 (Line)
         for (_edge_key, edge) in &self.edges {
             if let Some(he) = self.half_edges.get(edge.half_edge) {
-                let p0 = self
-                    .vertices
-                    .get(he.origin)
-                    .map(|v| v.position)
-                    .unwrap_or(Vec3::ZERO);
-                let p1 = self
-                    .vertices
-                    .get(he.target)
-                    .map(|v| v.position)
-                    .unwrap_or(Vec3::ZERO);
+                let (Some(v0), Some(v1)) = (
+                    self.vertices.get(he.origin),
+                    self.vertices.get(he.target),
+                ) else {
+                    continue;
+                };
+                let p0 = v0.position;
+                let p1 = v1.position;
+                if !p0.is_finite() || !p1.is_finite() || (p1 - p0).length_squared() <= 1e-12 {
+                    continue;
+                }
 
                 let param_body = format!(
                     "110,{:.4},{:.4},{:.4},{:.4},{:.4},{:.4};",
@@ -302,5 +320,18 @@ mod tests {
         assert!(lines.iter().any(|l| l.chars().nth(72) == Some('D')));
         assert!(lines.iter().any(|l| l.chars().nth(72) == Some('P')));
         assert!(lines.iter().any(|l| l.chars().nth(72) == Some('T')));
+    }
+
+    #[test]
+    fn test_iges_export_ngon_fan_and_nan_guard() {
+        let mut mesh = Primitives::create_cylinder(1.0, 2.0, 8);
+        mesh.add_vertex(core_math::Vec3::NAN);
+        let mut buffer = Vec::new();
+        mesh.export_iges(&mut buffer, "CylNgon").unwrap();
+        let text = String::from_utf8(buffer).unwrap();
+        assert!(!text.contains("NaN"));
+        // 8-gon top + 8-gon bottom fan out into 6*2 = 12 tris + 8 quads = 20 Entity 128 surfaces
+        let surf_count = text.lines().filter(|l| l.contains("SURF")).count();
+        assert_eq!(surf_count, 20);
     }
 }

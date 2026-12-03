@@ -16,9 +16,17 @@ pub fn draw_modeler_context_menu(state: &mut AppState, actions: &mut UiActions) 
     let mut close_menu = false;
     let ctx = state.egui_ctx.clone();
     let tokens = app::ui::theme::ThemeTokens::from_preset(state.current_theme);
+    let max_x = (state.surface_config.width as f32 - 240.0).max(8.0);
+    let max_y = (state.surface_config.height as f32 - 360.0).max(8.0);
+    let clamped_x = pos.0.clamp(8.0, max_x);
+    let clamped_y = pos.1.clamp(8.0, max_y);
+    let is_mesh_selected = state
+        .selected_node
+        .and_then(|id| state.scene.nodes.get(id))
+        .is_some_and(|n| matches!(n.data, graph_engine::NodeData::Mesh { .. }));
 
     egui::Area::new(egui::Id::new("modeler_rmb_context_menu"))
-        .fixed_pos(egui::pos2(pos.0, pos.1))
+        .fixed_pos(egui::pos2(clamped_x, clamped_y))
         .order(egui::Order::Foreground)
         .show(&ctx, |ui| {
             let frame = tokens.floating_frame(&ctx, egui::Margin::symmetric(10.0, 8.0));
@@ -53,35 +61,43 @@ pub fn draw_modeler_context_menu(state: &mut AppState, actions: &mut UiActions) 
                 }
 
                 if state.selected_node.is_some() {
-                    ui.separator();
-                    ui.label(egui::RichText::new("Interactive Modal Tools").small().weak());
-                    if ui.button("Modal Bevel (Width + Segments)").clicked() {
-                        state.start_modal_edit(ModalEditKind::Bevel);
-                        close_menu = true;
-                    }
-                    if ui.button("Modal Inset Faces").clicked() {
-                        state.start_modal_edit(ModalEditKind::Inset);
-                        close_menu = true;
-                    }
-                    if ui.button("Modal Solidify (Thickness)").clicked() {
-                        state.start_modal_edit(ModalEditKind::Solidify);
-                        close_menu = true;
-                    }
-                    if ui.button("Modal Loop Cut (Scroll Cuts)").clicked() {
-                        state.start_modal_edit(ModalEditKind::LoopCut);
-                        close_menu = true;
-                    }
-                    if ui.button("Modal Edge Slide").clicked() {
-                        state.start_modal_edit(ModalEditKind::EdgeSlide);
-                        close_menu = true;
-                    }
+                    if is_mesh_selected {
+                        ui.separator();
+                        ui.label(egui::RichText::new("Interactive Modal Tools").small().weak());
+                        if ui.button("Modal Bevel (Width + Segments)").clicked() {
+                            state.start_modal_edit(ModalEditKind::Bevel);
+                            close_menu = true;
+                        }
+                        if ui.button("Modal Inset Faces").clicked() {
+                            state.start_modal_edit(ModalEditKind::Inset);
+                            close_menu = true;
+                        }
+                        if ui.button("Modal Solidify (Thickness)").clicked() {
+                            state.start_modal_edit(ModalEditKind::Solidify);
+                            close_menu = true;
+                        }
+                        if ui.button("Modal Loop Cut (Scroll Cuts)").clicked() {
+                            state.start_modal_edit(ModalEditKind::LoopCut);
+                            close_menu = true;
+                        }
+                        if ui.button("Modal Edge Slide").clicked() {
+                            state.start_modal_edit(ModalEditKind::EdgeSlide);
+                            close_menu = true;
+                        }
 
-                    ui.separator();
-                    if ui.button("+ Add VDB Smooth Boolean").clicked() {
-                        actions.add_vdb_boolean_smooth_union = true;
-                        state.inspector_tab = InspectorTab::Modifiers;
-                        state.show_inspector = true;
-                        close_menu = true;
+                        ui.separator();
+                        if ui.button("+ Add VDB Smooth Boolean").clicked() {
+                            actions.add_vdb_boolean_smooth_union = true;
+                            state.inspector_tab = InspectorTab::Modifiers;
+                            state.show_inspector = true;
+                            close_menu = true;
+                        }
+                        if ui.button("Open 2D UV Editor...").clicked() {
+                            state.show_uv_editor = true;
+                            close_menu = true;
+                        }
+                    } else {
+                        ui.separator();
                     }
                     if ui.button("Numeric Transform (G + X/Y/Z + Val)").clicked() {
                         state.numeric_transform = Some(app::state::NumericTransformState {
@@ -93,10 +109,6 @@ pub fn draw_modeler_context_menu(state: &mut AppState, actions: &mut UiActions) 
                     }
                     if ui.button("Align & Face-Mate Objects...").clicked() {
                         state.show_align_dialog = true;
-                        close_menu = true;
-                    }
-                    if ui.button("Open 2D UV Editor...").clicked() {
-                        state.show_uv_editor = true;
                         close_menu = true;
                     }
                 }

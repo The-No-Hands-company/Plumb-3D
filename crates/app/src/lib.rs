@@ -119,7 +119,7 @@ impl ApplicationHandler for App {
             } else {
                 match self.profile {
                     AppProfile::Modeler => {
-                        "Plumb Modeler v1.79.5 — Beginner & Hard-Surface Modeling"
+                        "Plumb Modeler v1.79.6 — Beginner & Hard-Surface Modeling"
                     }
                     AppProfile::Sculptor => {
                         "Plumb Sculptor v2.73.0 — Digital Clay & Dynamic Topology"
