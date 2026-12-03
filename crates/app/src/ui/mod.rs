@@ -16,6 +16,7 @@ pub mod overlays;
 pub mod preferences;
 pub mod print_inspector;
 pub mod render_dialog;
+pub mod sculptor_ui;
 pub mod status_bar;
 pub mod theme;
 pub mod timeline;
@@ -55,6 +56,15 @@ use crate::state::AppState;
 
 pub fn draw_ui(state: &mut AppState) {
     let mut actions = UiActions::default();
+
+    if state.app_profile == crate::types::AppProfile::Sculptor {
+        sculptor_ui::draw_sculptor_ui(state, &mut actions);
+        render_dialog::draw_render_dialog(state);
+        help_dialog::draw_help_dialog(state);
+        actions::execute_ui_actions(state, actions);
+        overlays::draw_overlays(state);
+        return;
+    }
 
     top_menu::draw_top_menu(state, &mut actions);
     if state.show_status_bar {

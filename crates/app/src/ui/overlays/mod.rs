@@ -87,15 +87,17 @@ pub fn draw_overlays(state: &mut AppState) {
         return;
     }
     crate::live_pathtracer::render_live_pathtracer_overlay(state);
-    camera_gate::render(state);
-    cutter_overlay::render(state);
-    cam_toolpath_overlay::render(state);
-    mold_draft_overlay::render(state);
-    assembly_mate_overlay::render(state);
-    sheet_metal_overlay::render(state);
-    drafting_sheet_overlay::render(state);
-    fea_overlay::render(state);
-    selection_overlay::render_selection_overlay(state);
+    if state.app_profile != crate::types::AppProfile::Sculptor {
+        camera_gate::render(state);
+        cutter_overlay::render(state);
+        cam_toolpath_overlay::render(state);
+        mold_draft_overlay::render(state);
+        assembly_mate_overlay::render(state);
+        sheet_metal_overlay::render(state);
+        drafting_sheet_overlay::render(state);
+        fea_overlay::render(state);
+        selection_overlay::render_selection_overlay(state);
+    }
     if state.interaction_mode == crate::types::InteractionMode::Sculpt {
         sculpt_tiles::render(state);
         sculpt_dock::render(state);
@@ -137,19 +139,21 @@ pub fn draw_overlays(state: &mut AppState) {
         sculpt_facesets_overlay::render(state);
     }
     tools::render(state);
-    csg_panel::render(state);
-    sdf_studio_panel::render(state);
-    voxel_panel::render(state);
-    sketch_photo_panel::render(state);
-    planar_draw::render(state);
-    modals::render(state);
-    push_pull_overlay::render(state);
-    operator_panel::render(state);
-    sketch_overlay::render(state);
-    curvature_comb_overlay::render(state);
-    mesh_features::render(state);
-    hud::render(state);
-    walkthrough::render(state);
+    if state.app_profile != crate::types::AppProfile::Sculptor {
+        csg_panel::render(state);
+        sdf_studio_panel::render(state);
+        voxel_panel::render(state);
+        sketch_photo_panel::render(state);
+        planar_draw::render(state);
+        modals::render(state);
+        push_pull_overlay::render(state);
+        operator_panel::render(state);
+        sketch_overlay::render(state);
+        curvature_comb_overlay::render(state);
+        mesh_features::render(state);
+        hud::render(state);
+        walkthrough::render(state);
+    }
 }
 
 #[cfg(test)]
