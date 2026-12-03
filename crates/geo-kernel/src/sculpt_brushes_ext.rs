@@ -155,6 +155,38 @@ impl Mesh {
                     }
                 }
             }
+            SculptBrush::Rake => {
+                let raw_t = motion_delta.unwrap_or(Vec3::ZERO);
+                let proj_t = raw_t - hit_normal * raw_t.dot(hit_normal);
+                let stroke_dir = if proj_t.length_squared() > 1e-6 {
+                    proj_t.normalize()
+                } else {
+                    let fb = if hit_normal.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
+                    fb.cross(hit_normal).normalize_or_zero()
+                };
+                let side_axis = hit_normal.cross(stroke_dir).normalize_or_zero();
+                let n_dir = hit_normal.normalize_or_zero();
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let side_u = (v.position - hit_point).dot(side_axis) / r;
+                        let teeth = (side_u * std::f32::consts::PI * 5.0).cos();
+                        v.position += n_dir * (teeth * str_mag * sign * 0.06 * weight);
+                    }
+                }
+            }
+            SculptBrush::Spherize => {
+                let n_dir = hit_normal.normalize_or_zero();
+                let sphere_r = r * 0.65;
+                let center = hit_point - n_dir * sphere_r;
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let dir = (v.position - center).normalize_or_zero();
+                        let target = center + dir * sphere_r;
+                        let alpha = (str_mag * 0.45 * weight).clamp(0.0, 0.9);
+                        v.position = v.position + (target - v.position) * (alpha * sign);
+                    }
+                }
+            }
             _ => {}
         }
 
@@ -246,6 +278,16 @@ mod tests {
 
         let s_wave = SculptSettings { brush: SculptBrush::Wave, radius: 1.5, strength: 0.8, ..Default::default() };
         assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_wave, None) > 0);
+    }
+
+    #[test]
+    fn test_rake_and_spherize_brushes() {
+        let mut sphere = Primitives::create_uv_sphere(1.0, 14, 14);
+        let s_rake = SculptSettings { brush: SculptBrush::Rake, radius: 1.5, strength: 0.7, ..Default::default() };
+        assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_rake, Some(Vec3::X)) > 0);
+
+        let s_spherize = SculptSettings { brush: SculptBrush::Spherize, radius: 1.5, strength: 0.7, ..Default::default() };
+        assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_spherize, None) > 0);
     }
 
     #[test]

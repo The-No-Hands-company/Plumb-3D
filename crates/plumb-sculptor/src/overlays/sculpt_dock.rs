@@ -234,6 +234,18 @@ pub fn render(state: &mut AppState) {
                                 "Wave: Concentric radial ripple along surface normal",
                             ),
                             (
+                                SculptBrush::Rake,
+                                "Rake",
+                                "",
+                                "Rake: Parallel claw/tooth striations along stroke",
+                            ),
+                            (
+                                SculptBrush::Spherize,
+                                "Spherize",
+                                "",
+                                "Spherize: Smoothly rounds geometry into a local sphere",
+                            ),
+                            (
                                 SculptBrush::Cloth,
                                 "Cloth",
                                 "",

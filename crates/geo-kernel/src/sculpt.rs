@@ -84,6 +84,10 @@ pub enum SculptBrush {
     PlanarFacet,
     /// Concentric radial wave/ripple displacement along the local surface normal
     Wave,
+    /// Directional parallel claw/tooth striations along the stroke tangent
+    Rake,
+    /// Smoothly rounds affected geometry toward a local subsurface sphere
+    Spherize,
 }
 
 /// Falloff curves for sculpt brushes
@@ -321,6 +325,8 @@ impl Mesh {
                 | SculptBrush::Crumple
                 | SculptBrush::PlanarFacet
                 | SculptBrush::Wave
+                | SculptBrush::Rake
+                | SculptBrush::Spherize
         ) {
             return self.apply_ext_brush_step(hit_point, hit_normal, settings, motion_delta);
         }
@@ -541,33 +547,8 @@ impl Mesh {
                     }
                 }
             }
-            // Advanced variants are handled by the early-return delegation above.
-            SculptBrush::TrimDynamic
-            | SculptBrush::TrimFlat
-            | SculptBrush::GradientMask
-            | SculptBrush::FloodFillMask
-            | SculptBrush::Blob
-            | SculptBrush::ElasticMove
-            | SculptBrush::ClayStrips
-            | SculptBrush::SlideRelax
-            | SculptBrush::Twist
-            | SculptBrush::Nudge
-            | SculptBrush::Layer
-            | SculptBrush::Thumb
-            | SculptBrush::Fill
-            | SculptBrush::MultiPlaneScrape
-            | SculptBrush::DrawSharp
-            | SculptBrush::DisplaceNoise
-            | SculptBrush::Fairing
-            | SculptBrush::Vortex
-            | SculptBrush::Chisel
-            | SculptBrush::Ridge
-            | SculptBrush::Terrace
-            | SculptBrush::Magnet
-            | SculptBrush::Peaks
-            | SculptBrush::Crumple
-            | SculptBrush::PlanarFacet
-            | SculptBrush::Wave => unreachable!(),
+            // Advanced and extended variants are handled by the early-return delegations above.
+            _ => unreachable!(),
         }
 
         if settings.auto_smooth > 1e-4 && !matches!(settings.brush, SculptBrush::Smooth | SculptBrush::Mask) {

@@ -227,6 +227,28 @@ fn draw_sculptor_right_studio(state: &mut AppState, actions: &mut UiActions) {
 
 fn draw_tab_brush(state: &mut AppState, ui: &mut egui::Ui) {
     ui.label(egui::RichText::new(format!("Active: {:?}", state.sculpt_settings.brush)).strong());
+    ui.horizontal_wrapped(|ui| {
+        use geo_kernel::SculptBrush;
+        for (b, lbl) in [
+            (SculptBrush::Draw, "Draw"),
+            (SculptBrush::Clay, "Clay"),
+            (SculptBrush::ClayBuildup, "Buildup"),
+            (SculptBrush::Smooth, "Smooth"),
+            (SculptBrush::Grab, "Grab"),
+            (SculptBrush::Crease, "Crease"),
+            (SculptBrush::Pinch, "Pinch"),
+            (SculptBrush::Inflate, "Inflate"),
+            (SculptBrush::Flatten, "Flatten"),
+            (SculptBrush::Scrape, "Scrape"),
+            (SculptBrush::PlanarFacet, "Planar"),
+            (SculptBrush::Wave, "Wave"),
+            (SculptBrush::Rake, "Rake"),
+            (SculptBrush::Spherize, "Spherize"),
+        ] {
+            ui.selectable_value(&mut state.sculpt_settings.brush, b, lbl);
+        }
+    });
+    ui.separator();
     ui.add(
         egui::Slider::new(&mut state.sculpt_settings.radius, 0.05..=3.0)
             .text("Radius")
