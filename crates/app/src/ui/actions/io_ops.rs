@@ -127,8 +127,10 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                 .save_file()
             {
                 let bytes = mesh.to_stl_binary();
-                let _ = std::fs::write(&path, bytes);
-                state.set_status_message(format!("Exported Binary STL to: {}", path.display()));
+                match std::fs::write(&path, bytes) {
+                    Ok(()) => state.set_status_message(format!("Exported Binary STL to: {}", path.display())),
+                    Err(e) => state.set_status_message(format!("STL export failed: {e}")),
+                }
             }
         }
     }
@@ -171,12 +173,14 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                 .save_file()
             {
                 let bytes = geo_kernel::export_scene_meshes_to_3mf(&bodies);
-                let _ = std::fs::write(&path, bytes);
-                state.set_status_message(format!(
-                    "Exported Multi-Body 3MF ({} bodies) to: {}",
-                    bodies.len(),
-                    path.display()
-                ));
+                match std::fs::write(&path, bytes) {
+                    Ok(()) => state.set_status_message(format!(
+                        "Exported Multi-Body 3MF ({} bodies) to: {}",
+                        bodies.len(),
+                        path.display()
+                    )),
+                    Err(e) => state.set_status_message(format!("3MF export failed: {e}")),
+                }
             }
         }
     }
@@ -498,6 +502,10 @@ pub fn open_plmb_file(state: &mut AppState, path: &Path) -> bool {
     state.scene.nodes.clear();
     state.gpu_mesh_cache.clear();
     state.sketch_solid_links.clear();
+    state.modal_edit = None;
+    state.numeric_transform = None;
+    state.measure_tool = Default::default();
+    state.section_cut = Default::default();
     state.selected_vertices.clear();
     state.selected_edges.clear();
     state.selected_faces.clear();

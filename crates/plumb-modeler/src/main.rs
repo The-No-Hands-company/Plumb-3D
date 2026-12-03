@@ -13,7 +13,7 @@ struct ModelerAppDelegate;
 
 impl StudioAppDelegate for ModelerAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Modeler v1.79.0 — Beginner & Hard-Surface Modeling"
+        "Plumb Modeler v1.79.1 — Beginner & Hard-Surface Modeling"
     }
 
     fn profile(&self) -> AppProfile {

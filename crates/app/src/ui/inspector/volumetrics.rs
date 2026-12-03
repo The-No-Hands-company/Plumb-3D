@@ -21,6 +21,7 @@ pub struct VdbUiState {
     pub smooth_radius: f32,
     pub morph_offset: f32,
     pub csg_target_id: Option<NodeId>,
+    pub cached_nano_stats: Option<(NodeId, usize, usize, f32, u32, u64)>,
     pub status_message: Option<String>,
 }
 
@@ -32,6 +33,7 @@ impl Default for VdbUiState {
             smooth_radius: 0.15,
             morph_offset: 0.1,
             csg_target_id: None,
+            cached_nano_stats: None,
             status_message: None,
         }
     }
@@ -317,27 +319,52 @@ pub fn draw_volumetrics_panel(ui: &mut Ui, state: &mut AppState) {
         if let Some(id) = sel_id {
             if let Some(node) = state.scene.nodes.get(id) {
                 if let NodeData::Mesh { base_mesh, .. } = &node.data {
-                    let config = LevelSetConfig {
-                        voxel_size: v_state.voxel_size,
-                        half_width_voxels: 3.0,
-                    };
-                    let grid = mesh_to_level_set(base_mesh, config);
-                    let nano = NanoGridBuffer::from_vdb_grid(&grid);
+                    let vc = base_mesh.vertices.len();
+                    let fc = base_mesh.faces.len();
+                    let vs = v_state.voxel_size.clamp(0.03, 0.35);
+                    let needs_recompute = v_state.cached_nano_stats.is_none_or(|(cid, cv, cf, cvs, _, _)| {
+                        cid != id || cv != vc || cf != fc || (cvs - vs).abs() > 1e-4
+                    });
+                    if needs_recompute {
+                        let config = LevelSetConfig {
+                            voxel_size: vs,
+                            half_width_voxels: 3.0,
+                        };
+                        let grid = mesh_to_level_set(base_mesh, config);
+                        let nano = NanoGridBuffer::from_vdb_grid(&grid);
+                        v_state.cached_nano_stats = Some((
+                            id,
+                            vc,
+                            fc,
+                            vs,
+                            nano.header.brick_count,
+                            nano.header.total_byte_size,
+                        ));
+                    }
+                    let (brick_count, total_byte_size) = v_state
+                        .cached_nano_stats
+                        .map(|(_, _, _, _, b, s)| (b, s))
+                        .unwrap_or((0, 0));
 
                     ui.horizontal(|ui| {
-                        ui.label(format!("Active Bricks: {}", nano.header.brick_count));
+                        ui.label(format!("Active Bricks: {}", brick_count));
                         ui.separator();
-                        ui.label(format!("Voxels: {}", nano.header.brick_count * 512));
+                        ui.label(format!("Voxels: {}", brick_count * 512));
                         ui.separator();
-                        ui.label(format!(
-                            "Size: {:.1} KB",
-                            nano.header.total_byte_size as f32 / 1024.0
-                        ));
+                        ui.label(format!("Size: {:.1} KB", total_byte_size as f32 / 1024.0));
                     });
 
                     ui.add_space(4.0);
 
                     if ui.button("Export NanoVDB Buffer (.nvdb)").clicked() {
+                        let grid = mesh_to_level_set(
+                            base_mesh,
+                            LevelSetConfig {
+                                voxel_size: vs,
+                                half_width_voxels: 3.0,
+                            },
+                        );
+                        let nano = NanoGridBuffer::from_vdb_grid(&grid);
                         let bytes = nano.to_bytes();
                         v_state.status_message = Some(format!(
                             "Packed NanoVDB binary buffer: {} bytes (Ready for GPU compute)",

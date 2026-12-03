@@ -341,9 +341,20 @@ pub fn sweep_sketch_along_points(
     sketch: &Sketch,
     path: &[core_math::Vec3],
 ) -> Result<Mesh, String> {
-    if path.len() < 2 {
-        return Err("Sweep path must contain at least 2 points".into());
+    let mut clean_path: Vec<core_math::Vec3> = Vec::with_capacity(path.len());
+    for &pt in path {
+        if pt.is_finite()
+            && clean_path
+                .last()
+                .is_none_or(|prev| (pt - *prev).length_squared() > 1e-8)
+        {
+            clean_path.push(pt);
+        }
     }
+    if clean_path.len() < 2 {
+        return Err("Sweep path must contain at least 2 distinct finite points".into());
+    }
+    let path = &clean_path;
     let loops = extract_closed_polygon_loops(sketch);
     if loops.is_empty() {
         return Err("No closed polygon loops found in sketch to sweep".into());

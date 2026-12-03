@@ -35,6 +35,9 @@ fn parse_points_list(pts_str: &str, scale: f32) -> Vec<core_math::Vec2> {
 
 /// Imports `<line>`, `<rect>`, `<circle>`, `<polyline>`, and `<polygon>` primitives from SVG into `sketch`.
 pub fn import_svg_into_sketch(sketch: &mut Sketch, svg_text: &str, scale: f32) -> usize {
+    if !scale.is_finite() || scale <= 0.0 {
+        return 0;
+    }
     let mut count = 0usize;
     let mut cursor = 0usize;
     while let Some(open) = svg_text[cursor..].find('<') {
@@ -53,10 +56,14 @@ pub fn import_svg_into_sketch(sketch: &mut Sketch, svg_text: &str, scale: f32) -
                 parse_f32_attr(tag_trim, "x2"),
                 parse_f32_attr(tag_trim, "y2"),
             ) {
-                let p1 = sketch.add_point(vec2(x1 * scale, -y1 * scale));
-                let p2 = sketch.add_point(vec2(x2 * scale, -y2 * scale));
-                sketch.add_line(p1, p2);
-                count += 1;
+                let a = vec2(x1 * scale, -y1 * scale);
+                let b = vec2(x2 * scale, -y2 * scale);
+                if a.is_finite() && b.is_finite() && (b - a).length_squared() > 1e-10 {
+                    let p1 = sketch.add_point(a);
+                    let p2 = sketch.add_point(b);
+                    sketch.add_line(p1, p2);
+                    count += 1;
+                }
             }
         } else if tag_trim.starts_with("rect") {
             let x = parse_f32_attr(tag_trim, "x").unwrap_or(0.0) * scale;

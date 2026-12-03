@@ -18,6 +18,11 @@ pub fn draw_file_menu(state: &mut AppState, actions: &mut UiActions, ui: &mut eg
             state.object_colors.clear();
             state.object_materials.clear();
             state.constraints.constraints.clear();
+            state.sketch_solid_links.clear();
+            state.modal_edit = None;
+            state.numeric_transform = None;
+            state.measure_tool = Default::default();
+            state.section_cut = Default::default();
             state.selected_node = None;
             state.previous_selected_node = None;
             state.selected_vertices.clear();

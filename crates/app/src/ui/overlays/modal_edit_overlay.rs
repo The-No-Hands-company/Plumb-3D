@@ -284,11 +284,12 @@ fn render_numeric_transform(state: &mut AppState) {
                             new_transform.rotation = (q * new_transform.rotation).normalize();
                         }
                         render_viewport::GizmoMode::Scale => {
+                            let safe_val = if val.abs() < 1e-4 { 1e-4 } else { val };
                             let s = match nt.axis {
-                                Some(0) => core_math::Vec3::new(val, 1.0, 1.0),
-                                Some(1) => core_math::Vec3::new(1.0, val, 1.0),
-                                Some(2) => core_math::Vec3::new(1.0, 1.0, val),
-                                _ => core_math::Vec3::splat(val),
+                                Some(0) => core_math::Vec3::new(safe_val, 1.0, 1.0),
+                                Some(1) => core_math::Vec3::new(1.0, safe_val, 1.0),
+                                Some(2) => core_math::Vec3::new(1.0, 1.0, safe_val),
+                                _ => core_math::Vec3::splat(safe_val),
                             };
                             new_transform.scale *= s;
                         }
