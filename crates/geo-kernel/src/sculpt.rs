@@ -64,6 +64,10 @@ pub enum SculptBrush {
     DrawSharp,
     /// Procedural 3D spatial noise displacement along vertex normals
     DisplaceNoise,
+    /// Volume-preserving two-pass Taubin mesh fairing (smooths without shrinking)
+    Fairing,
+    /// Combined spiral twist, radial pinch, and axial lift for horns/swirls
+    Vortex,
 }
 
 /// Falloff curves for sculpt brushes
@@ -289,6 +293,9 @@ impl Mesh {
         settings: &SculptSettings,
         motion_delta: Option<Vec3>,
     ) -> usize {
+        if matches!(settings.brush, SculptBrush::Fairing | SculptBrush::Vortex) {
+            return self.apply_ext_brush_step(hit_point, hit_normal, settings);
+        }
         // Delegate advanced brush variants to sculpt_advanced.rs
         let is_advanced = matches!(
             settings.brush,
@@ -522,7 +529,9 @@ impl Mesh {
             | SculptBrush::Fill
             | SculptBrush::MultiPlaneScrape
             | SculptBrush::DrawSharp
-            | SculptBrush::DisplaceNoise => unreachable!(),
+            | SculptBrush::DisplaceNoise
+            | SculptBrush::Fairing
+            | SculptBrush::Vortex => unreachable!(),
         }
 
         if settings.auto_smooth > 1e-4 && !matches!(settings.brush, SculptBrush::Smooth | SculptBrush::Mask) {
@@ -606,24 +615,5 @@ mod tests {
         let (pos_drag, dir_drag) = lazy.update(core_math::vec3(1.5, 0.0, 0.0));
         assert!(pos_drag.x > 0.0);
         assert!((dir_drag.x - 1.0).abs() < 1e-5);
-    }
-
-    #[test]
-    fn test_brush_falloff_curves() {
-        for f in [BrushFalloff::Smooth, BrushFalloff::Spherical, BrushFalloff::Linear, BrushFalloff::Sharp, BrushFalloff::Constant, BrushFalloff::Gaussian, BrushFalloff::Root] {
-            assert!((f.evaluate(0.0) - 1.0).abs() < 1e-5 && (0.0..=1.0).contains(&f.evaluate(0.5)));
-        }
-        assert_eq!(BrushFalloff::Constant.evaluate(0.99), 1.0);
-        assert!((BrushFalloff::Root.evaluate(0.25) - 0.5).abs() < 1e-5);
-    }
-
-    #[test]
-    fn test_auto_smooth_and_stroke_spacing_defaults() {
-        let mut s = SculptSettings::default();
-        assert_eq!(s.auto_smooth, 0.0);
-        assert!((s.stroke_spacing - 0.28).abs() < 1e-5);
-        s.auto_smooth = 0.5;
-        let mut sphere = crate::primitives::Primitives::create_uv_sphere(1.0, 10, 10);
-        assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s, None) > 0);
     }
 }

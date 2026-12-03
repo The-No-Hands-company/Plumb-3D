@@ -144,6 +144,7 @@ pub mod voxel_remesh;
 pub mod wall_thickness;
 pub mod sculpt;
 pub mod sculpt_advanced;
+pub mod sculpt_brushes_ext;
 pub mod sculpt_dyntopo;
 pub mod sculpt_layers;
 pub mod sdf;

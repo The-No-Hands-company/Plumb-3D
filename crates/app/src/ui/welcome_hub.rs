@@ -142,7 +142,7 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
             // Header Banner
             let (hub_title, hub_sub) = match state.app_profile {
                 AppProfile::Modeler => ("PLUMB MODELER", "3D Modeling & CAD  |  v1.71.0"),
-                AppProfile::Sculptor => ("PLUMB SCULPTOR", "Digital Clay & Sculpting  |  v2.52.0"),
+                AppProfile::Sculptor => ("PLUMB SCULPTOR", "Digital Clay & Sculpting  |  v2.53.0"),
                 AppProfile::CompleteSuite => ("PLUMB 3D", "3D modeling & CAD"),
             };
             let sub_line = if state.app_profile == AppProfile::CompleteSuite {

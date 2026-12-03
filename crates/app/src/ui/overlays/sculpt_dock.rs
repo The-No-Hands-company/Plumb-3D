@@ -174,6 +174,18 @@ pub fn render(state: &mut AppState) {
                                 "Displace Noise: Procedural 3D spatial surface relief",
                             ),
                             (
+                                SculptBrush::Fairing,
+                                "Fairing",
+                                "",
+                                "Fairing: Volume-preserving two-pass Taubin smoothing",
+                            ),
+                            (
+                                SculptBrush::Vortex,
+                                "Vortex",
+                                "",
+                                "Vortex: Combined spiral twist, radial pinch & lift",
+                            ),
+                            (
                                 SculptBrush::Cloth,
                                 "Cloth",
                                 "",
