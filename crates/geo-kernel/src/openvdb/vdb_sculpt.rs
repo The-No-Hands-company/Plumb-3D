@@ -331,6 +331,36 @@ impl VdbGrid {
         }
         count
     }
+
+    /// Bakes volumetric SDF cavity shading into `mesh` vertex colors for tactile clay depth.
+    pub fn bake_cavity_clay_tint(
+        &self,
+        mesh: &mut crate::mesh::Mesh,
+        base_color: [f32; 4],
+        crevice_color: [f32; 4],
+        strength: f32,
+    ) {
+        let vs = self.voxel_size.max(0.005);
+        let s = strength.clamp(0.0, 1.0);
+        for (_, v) in mesh.vertices.iter_mut() {
+            let p = v.position;
+            let c = self.sample_density(p);
+            let avg = (self.sample_density(p + Vec3::X * vs)
+                + self.sample_density(p - Vec3::X * vs)
+                + self.sample_density(p + Vec3::Y * vs)
+                + self.sample_density(p - Vec3::Y * vs)
+                + self.sample_density(p + Vec3::Z * vs)
+                + self.sample_density(p - Vec3::Z * vs))
+                / 6.0;
+            let cavity = (-(avg - c) / vs).clamp(0.0, 1.0) * s;
+            v.color = [
+                base_color[0] + (crevice_color[0] - base_color[0]) * cavity,
+                base_color[1] + (crevice_color[1] - base_color[1]) * cavity,
+                base_color[2] + (crevice_color[2] - base_color[2]) * cavity,
+                base_color[3],
+            ];
+        }
+    }
 }
 
 #[cfg(test)]
@@ -409,5 +439,8 @@ mod tests {
             );
         }
         assert!(!grid.extract_isosurface(0.0).faces.is_empty());
+        let mut mesh = grid.extract_isosurface(0.0);
+        grid.bake_cavity_clay_tint(&mut mesh, [0.85, 0.72, 0.62, 1.0], [0.32, 0.22, 0.16, 1.0], 0.85);
+        assert!(mesh.vertices.iter().any(|(_, v)| v.color[0] < 0.85));
     }
 }

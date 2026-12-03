@@ -137,8 +137,8 @@ pub fn vdb_hollow_shell(grid: &VdbGrid, thickness: f32) -> VdbGrid {
     vdb_csg_boolean(grid, &inner, VdbBooleanOp::Difference, 0.0)
 }
 
-/// Mirrors the level-set across X = 0 (`pos_to_neg`: `+X -> -X`, else `-X -> +X`).
-pub fn vdb_symmetrize_x(grid: &VdbGrid, pos_to_neg: bool) -> VdbGrid {
+/// Mirrors the level-set across `axis` (`0=X, 1=Y, 2=Z`; `pos_to_neg`: `+ -> -`, else `- -> +`).
+pub fn vdb_symmetrize_axis(grid: &VdbGrid, axis: u8, pos_to_neg: bool) -> VdbGrid {
     let hw = (grid.background_value / grid.voxel_size.max(1e-5)).max(1.0);
     let mut result = VdbGrid::new_level_set(&grid.name, grid.voxel_size, hw);
     result.background_value = grid.background_value;
@@ -150,24 +150,78 @@ pub fn vdb_symmetrize_x(grid: &VdbGrid, pos_to_neg: bool) -> VdbGrid {
 
         for lx in 0..BRICK_DIM {
             let gx = base_x + lx as i32;
-            let keep = if pos_to_neg { gx >= 0 } else { gx <= 0 };
-            if !keep {
-                continue;
-            }
             for ly in 0..BRICK_DIM {
                 let gy = base_y + ly as i32;
                 for lz in 0..BRICK_DIM {
                     let gz = base_z + lz as i32;
+                    let coord = match axis {
+                        1 => gy,
+                        2 => gz,
+                        _ => gx,
+                    };
+                    let keep = if pos_to_neg { coord >= 0 } else { coord <= 0 };
+                    if !keep {
+                        continue;
+                    }
                     let val = brick.get(lx, ly, lz);
                     if (val - grid.background_value).abs() > 1e-6 {
                         result.set_grid_voxel(gx, gy, gz, val);
-                        result.set_grid_voxel(-gx, gy, gz, val);
+                        let (mx, my, mz) = match axis {
+                            1 => (gx, -gy, gz),
+                            2 => (gx, gy, -gz),
+                            _ => (-gx, gy, gz),
+                        };
+                        result.set_grid_voxel(mx, my, mz, val);
                     }
                 }
             }
         }
     }
 
+    result
+}
+
+/// Mirrors the level-set across X = 0 (`pos_to_neg`: `+X -> -X`, else `-X -> +X`).
+pub fn vdb_symmetrize_x(grid: &VdbGrid, pos_to_neg: bool) -> VdbGrid {
+    vdb_symmetrize_axis(grid, 0, pos_to_neg)
+}
+
+/// Clips the level-set against a half-space plane (`(p - plane_point).dot(plane_normal) <= 0`).
+pub fn vdb_crop_plane(
+    grid: &VdbGrid,
+    plane_point: core_math::Vec3,
+    plane_normal: core_math::Vec3,
+) -> VdbGrid {
+    let n = plane_normal.normalize_or_zero();
+    if n.length_squared() < 1e-6 {
+        return grid.clone();
+    }
+    let hw = (grid.background_value / grid.voxel_size.max(1e-5)).max(1.0);
+    let vs = grid.voxel_size;
+    let mut result = VdbGrid::new_level_set(&grid.name, vs, hw);
+    result.background_value = grid.background_value;
+
+    for (&(bx, by, bz), brick) in &grid.bricks {
+        let base_x = bx * BRICK_DIM as i32;
+        let base_y = by * BRICK_DIM as i32;
+        let base_z = bz * BRICK_DIM as i32;
+        for lx in 0..BRICK_DIM {
+            let gx = base_x + lx as i32;
+            for ly in 0..BRICK_DIM {
+                let gy = base_y + ly as i32;
+                for lz in 0..BRICK_DIM {
+                    let gz = base_z + lz as i32;
+                    let d = brick.get(lx, ly, lz);
+                    let wp = core_math::Vec3::new(gx as f32 * vs, gy as f32 * vs, gz as f32 * vs);
+                    let d_plane = (wp - plane_point).dot(n);
+                    let clipped = d.max(d_plane).clamp(-grid.background_value, grid.background_value);
+                    if (clipped - grid.background_value).abs() > 1e-6 {
+                        result.set_grid_voxel(gx, gy, gz, clipped);
+                    }
+                }
+            }
+        }
+    }
     result
 }
 

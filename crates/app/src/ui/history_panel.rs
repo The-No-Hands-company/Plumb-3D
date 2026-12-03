@@ -12,6 +12,7 @@ pub fn draw_history_inner(state: &mut AppState, ui: &mut egui::Ui) {
                 .clicked()
             {
                 let _ = state.history.redo(&mut state.scene);
+                state.vdb_sculpt_grids.clear();
                 state.window.request_redraw();
             }
             let undo_enabled = state.history.can_undo();
@@ -21,6 +22,7 @@ pub fn draw_history_inner(state: &mut AppState, ui: &mut egui::Ui) {
                 .clicked()
             {
                 let _ = state.history.undo(&mut state.scene);
+                state.vdb_sculpt_grids.clear();
                 state.window.request_redraw();
             }
         });

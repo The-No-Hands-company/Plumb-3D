@@ -16,8 +16,8 @@ pub mod nanovdb;
 pub mod vdb_sculpt;
 
 pub use csg::{
-    vdb_close_gaps, vdb_csg_boolean, vdb_dilate, vdb_erode, vdb_hollow_shell, vdb_open_despike,
-    vdb_smooth_filter, vdb_symmetrize_x, VdbBooleanOp,
+    vdb_close_gaps, vdb_crop_plane, vdb_csg_boolean, vdb_dilate, vdb_erode, vdb_hollow_shell,
+    vdb_open_despike, vdb_smooth_filter, vdb_symmetrize_axis, vdb_symmetrize_x, VdbBooleanOp,
 };
 pub use grid::{
     VdbGrid, VdbGridType, VdbLeafBrick, VolumeGenerators, VolumetricSample, BRICK_DIM, BRICK_SIZE,
