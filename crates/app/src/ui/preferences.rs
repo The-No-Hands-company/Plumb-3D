@@ -124,6 +124,14 @@ pub fn default_keybindings() -> Vec<KeybindingEntry> {
     ]
 }
 
+/// Standard startup primitive for Plumb Sculptor
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SculptorPrimitive {
+    #[default]
+    ClaySphere,
+    PlumbBob,
+}
+
 /// Persistent preferences state for user customization and personal layout.
 #[derive(Debug, Clone)]
 pub struct PreferencesState {
@@ -132,6 +140,7 @@ pub struct PreferencesState {
     pub ui_density: UiDensity,
     pub keymap_style: KeymapStyle,
     pub show_viewport_hints: bool,
+    pub sculptor_default_primitive: SculptorPrimitive,
     pub undo_depth_limit: usize,
     pub custom_workspace_name: String,
     pub keybindings: Vec<KeybindingEntry>,
@@ -147,6 +156,7 @@ impl Default for PreferencesState {
             ui_density: UiDensity::Comfortable,
             keymap_style: KeymapStyle::PlumbStandard,
             show_viewport_hints: true,
+            sculptor_default_primitive: SculptorPrimitive::ClaySphere,
             undo_depth_limit: 64,
             custom_workspace_name: String::new(),
             keybindings: default_keybindings(),

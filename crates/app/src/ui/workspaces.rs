@@ -38,7 +38,11 @@ impl StudioDomain {
                 WorkspaceTemplate::General,
             ],
             Self::Animation => &[WorkspaceTemplate::LookDev, WorkspaceTemplate::General],
-            Self::Sculpting => &[WorkspaceTemplate::LookDev, WorkspaceTemplate::General],
+            Self::Sculpting => &[
+                WorkspaceTemplate::Sculpting,
+                WorkspaceTemplate::LookDev,
+                WorkspaceTemplate::General,
+            ],
             Self::CompleteSuite => &WorkspaceTemplate::ALL,
         }
     }
@@ -47,7 +51,7 @@ impl StudioDomain {
         match self {
             Self::HardSurfaceCad => WorkspaceTemplate::HardSurface,
             Self::Animation => WorkspaceTemplate::General,
-            Self::Sculpting => WorkspaceTemplate::General,
+            Self::Sculpting => WorkspaceTemplate::Sculpting,
             Self::CompleteSuite => WorkspaceTemplate::HardSurface,
         }
     }

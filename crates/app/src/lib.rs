@@ -88,7 +88,7 @@ impl ApplicationHandler for App {
         if self.state.is_none() {
             let title = match self.profile {
                 AppProfile::Modeler => "Plumb Modeler v1.70.0 — Beginner & Hard-Surface Modeling",
-                AppProfile::Sculptor => "Plumb Sculptor v2.49.0 — Digital Clay & Dynamic Topology",
+                AppProfile::Sculptor => "Plumb Sculptor v2.50.0 — Digital Clay & Dynamic Topology",
                 AppProfile::CompleteSuite => "Plumb 3D — Architectural & CAD DCC Suite",
             };
             let window_attributes = Window::default_attributes()
@@ -124,12 +124,24 @@ impl ApplicationHandler for App {
                     app_state.show_outliner = false;
                     app_state.show_left_toolbar = true;
                     app_state.welcome_hub.show_dialog = false;
-                    if self.open_path.is_none() && app_state.scene.nodes.is_empty() {
-                        let sphere = geo_kernel::Primitives::create_clay_sphere(1.5, 4);
+                    if self.open_path.is_none() {
+                        app_state.scene.nodes.clear();
+                        app_state.object_colors.clear();
+                        app_state.object_materials.clear();
+                        let (name, mesh) = match app_state.preferences.sculptor_default_primitive {
+                            crate::ui::preferences::SculptorPrimitive::ClaySphere => (
+                                "DigitalClay",
+                                geo_kernel::Primitives::create_clay_sphere(1.5, 4),
+                            ),
+                            crate::ui::preferences::SculptorPrimitive::PlumbBob => (
+                                "PlumbBobClay",
+                                geo_kernel::Primitives::create_plumb_bob_detailed(32),
+                            ),
+                        };
                         let id = app_state.scene.add_node(graph_engine::SceneNode::new_mesh(
-                            "DigitalClay",
+                            name,
                             core_math::Transform::IDENTITY,
-                            sphere,
+                            mesh,
                         ));
                         app_state.selected_node = Some(id);
                         app_state.sync_gpu_meshes();

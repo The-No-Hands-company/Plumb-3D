@@ -199,6 +199,32 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                 let dyn_lbl = if state.dyntopo.enabled { "DynTopo [ON]" } else { "DynTopo [OFF]" };
                                 ui.toggle_value(&mut state.dyntopo.enabled, dyn_lbl)
                                     .on_hover_text("Live Dynamic Topology (DynTopo)\nReal-time triangle decimation & subdivision during stroke.");
+                                ui.toggle_value(&mut state.show_wireframe, "WF")
+                                    .on_hover_text("Optional Wireframe Overlay in Sculpt Mode");
+                                if ui.small_button("Sphere").on_hover_text("Reset sculpt canvas to Clay Sphere (no wireframe)").clicked() {
+                                    state.scene.nodes.clear();
+                                    let id = state.scene.add_node(graph_engine::SceneNode::new_mesh(
+                                        "DigitalClay",
+                                        core_math::Transform::IDENTITY,
+                                        geo_kernel::Primitives::create_clay_sphere(1.5, 4),
+                                    ));
+                                    state.selected_node = Some(id);
+                                    state.viewport_shading = render_viewport::ViewportShadingMode::MatCapClay;
+                                    state.show_wireframe = false;
+                                    state.sync_gpu_meshes();
+                                }
+                                if ui.small_button("PlumbBob").on_hover_text("Reset sculpt canvas to Plumb Bob (no wireframe)").clicked() {
+                                    state.scene.nodes.clear();
+                                    let id = state.scene.add_node(graph_engine::SceneNode::new_mesh(
+                                        "PlumbBobClay",
+                                        core_math::Transform::IDENTITY,
+                                        geo_kernel::Primitives::create_plumb_bob_detailed(32),
+                                    ));
+                                    state.selected_node = Some(id);
+                                    state.viewport_shading = render_viewport::ViewportShadingMode::MatCapClay;
+                                    state.show_wireframe = false;
+                                    state.sync_gpu_meshes();
+                                }
 
                                 ui.separator();
 
