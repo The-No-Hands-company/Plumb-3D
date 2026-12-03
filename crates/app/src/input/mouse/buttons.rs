@@ -150,14 +150,15 @@ pub fn handle_mouse_left_down(state: &mut AppState) {
                 }
             }
         }
-    } else if let Some(axis) = state.hovered_gizmo_axis {
+    } else if state.app_profile != AppProfile::Sculptor && state.hovered_gizmo_axis.is_some() {
+        let axis = state.hovered_gizmo_axis.unwrap();
         state.active_gizmo_axis = Some(axis);
         if let Some(sel_id) = state.selected_node {
             if let Some(node) = state.scene.nodes.get(sel_id) {
                 state.drag_start_transform = Some(node.local_transform);
             }
         }
-    } else if state.interaction_mode == InteractionMode::Sculpt {
+    } else if state.interaction_mode == InteractionMode::Sculpt && !state.alt_pressed {
         if let Some((mx, my)) = state.last_mouse_pos {
             let ray = state.get_screen_ray(mx, my);
             let mut hit_found = false;

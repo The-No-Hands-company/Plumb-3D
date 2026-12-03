@@ -5,6 +5,9 @@ use graph_engine::NodeData;
 use winit::dpi::PhysicalPosition;
 
 pub fn handle_painting_cursor_moved(state: &mut AppState, position: PhysicalPosition<f64>) -> bool {
+    if state.is_orbiting || state.is_panning {
+        return false;
+    }
     if state.interaction_mode != InteractionMode::WeightPaint
         && state.interaction_mode != InteractionMode::VertexPaint
         && state.interaction_mode != InteractionMode::TexturePaint

@@ -108,6 +108,24 @@ fn draw_sculptor_top_bar(state: &mut AppState, actions: &mut UiActions) {
                 }
 
                 ui.separator();
+                let is_sculpt = state.interaction_mode == app::types::InteractionMode::Sculpt;
+                if ui
+                    .selectable_label(is_sculpt, "Sculpt")
+                    .on_hover_text("Sculpt Clay Mode (Tab)")
+                    .clicked()
+                {
+                    state.interaction_mode = app::types::InteractionMode::Sculpt;
+                }
+                if ui
+                    .selectable_label(!is_sculpt, "Orbit")
+                    .on_hover_text("Free Camera Orbit Mode (Tab) — drag anywhere to orbit")
+                    .clicked()
+                {
+                    state.is_sculpting = false;
+                    state.interaction_mode = app::types::InteractionMode::Object;
+                }
+
+                ui.separator();
                 let clay_lbl = match state.viewport_shading {
                     ViewportShadingMode::MatCapClay => "MatCap Clay",
                     ViewportShadingMode::MatCapRedWax => "Red Wax",
@@ -389,9 +407,15 @@ fn draw_sculptor_bottom_bar(state: &AppState) {
         .frame(tokens.header_frame())
         .show(&ctx, |ui| {
             ui.horizontal(|ui| {
+                let mode_lbl = if state.interaction_mode == app::types::InteractionMode::Sculpt {
+                    "SCULPT"
+                } else {
+                    "ORBIT"
+                };
                 ui.label(
                     egui::RichText::new(format!(
-                        "Brush: {:?}  |  R: {:.2}  |  Str: {:.2}  |  DynTopo: {}  |  Spacebar: Radial HUD",
+                        "{}  |  Brush: {:?}  |  R: {:.2}  |  Str: {:.2}  |  DynTopo: {}  |  Tab: Sculpt/Orbit  |  Alt+Drag: Orbit  |  Space: Radial HUD",
+                        mode_lbl,
                         state.sculpt_settings.brush,
                         state.sculpt_settings.radius,
                         state.sculpt_settings.strength,

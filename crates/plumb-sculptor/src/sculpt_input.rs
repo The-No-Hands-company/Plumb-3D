@@ -6,6 +6,19 @@ use app::state::AppState;
 use app::types::*;
 
 pub fn handle_sculpt_key(state: &mut AppState, key_code: KeyCode) -> bool {
+    if key_code == KeyCode::Tab && !state.shift_pressed {
+        state.interaction_mode = if state.interaction_mode == InteractionMode::Sculpt {
+            state.is_sculpting = false;
+            state.set_status_message("Orbit Mode (Free Camera) [Tab]");
+            InteractionMode::Object
+        } else {
+            state.set_status_message("Sculpt Mode [Tab]");
+            InteractionMode::Sculpt
+        };
+        state.window.request_redraw();
+        return true;
+    }
+
     if state.interaction_mode != InteractionMode::Sculpt {
         return false;
     }
