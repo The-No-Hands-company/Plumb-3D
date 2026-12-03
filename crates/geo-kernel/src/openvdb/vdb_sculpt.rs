@@ -24,6 +24,49 @@ fn smooth_max(a: f32, b: f32, k: f32) -> f32 {
 }
 
 impl VdbGrid {
+    /// Fast sphere-tracing raycast against the sparse VDB level-set surface.
+    pub fn raycast_sdf(&self, origin: Vec3, dir: Vec3, max_dist: f32) -> Option<(Vec3, Vec3)> {
+        let d_norm = dir.normalize_or_zero();
+        if d_norm.length_squared() < 1e-6 || self.bricks.is_empty() {
+            return None;
+        }
+        let (bmin, bmax) = self.world_bounds();
+        let pad = Vec3::splat(self.voxel_size * 2.0);
+        let lo = bmin - pad;
+        let hi = bmax + pad;
+        let mut t = 0.0_f32;
+        for ax in 0..3 {
+            let o = origin[ax];
+            let d = d_norm[ax];
+            if d.abs() < 1e-6 {
+                if o < lo[ax] || o > hi[ax] {
+                    return None;
+                }
+            } else {
+                let mut t0 = (lo[ax] - o) / d;
+                let mut t1 = (hi[ax] - o) / d;
+                if t0 > t1 {
+                    std::mem::swap(&mut t0, &mut t1);
+                }
+                t = t.max(t0);
+            }
+        }
+        let step_min = (self.voxel_size * 0.45).max(0.01);
+        for _ in 0..160 {
+            if t > max_dist {
+                return None;
+            }
+            let p = origin + d_norm * t;
+            let sdf = self.sample_density(p);
+            if sdf <= 0.002 {
+                let n = self.sample_gradient(p).normalize_or_zero();
+                return Some((p, if n.length_squared() > 1e-6 { n } else { -d_norm }));
+            }
+            t += sdf.max(step_min);
+        }
+        None
+    }
+
     /// Applies a local volumetric SDF sculpt stamp centered at `hit_point` along `hit_normal`.
     /// Returns the number of voxels touched in the sparse grid.
     pub fn apply_sculpt_brush(
@@ -32,6 +75,9 @@ impl VdbGrid {
         hit_normal: Vec3,
         settings: &SculptSettings,
     ) -> usize {
+        if !hit_point.is_finite() || !hit_normal.is_finite() {
+            return 0;
+        }
         let vs = self.voxel_size.max(0.005);
         let r = settings.radius.max(vs * 1.5);
         let pad = r + vs * 2.0;

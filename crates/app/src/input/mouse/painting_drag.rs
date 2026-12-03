@@ -19,7 +19,20 @@ pub fn handle_painting_cursor_moved(state: &mut AppState, position: PhysicalPosi
     let ray = state.get_screen_ray(position.x, position.y);
     if let Some(sel_id) = state.selected_node {
         if let Some(node) = state.scene.nodes.get(sel_id) {
-            if let NodeData::Mesh { base_mesh, .. } = &node.data {
+            if state.interaction_mode == InteractionMode::Sculpt && state.vdb_sculpt_enabled {
+                if let Some(vdb) = state.vdb_sculpt_grids.get(&sel_id) {
+                    let inv = node.world_matrix.inverse();
+                    let local_o = inv.transform_point3(ray.origin);
+                    let local_d = inv.transform_vector3(ray.direction).normalize_or_zero();
+                    if let Some((lp, ln)) = vdb.raycast_sdf(local_o, local_d, 100.0) {
+                        let wp = node.world_matrix.transform_point3(lp);
+                        let wn = node.world_matrix.transform_vector3(ln).normalize_or_zero();
+                        state.last_sculpt_hit = Some((wp, wn));
+                    } else {
+                        state.last_sculpt_hit = None;
+                    }
+                }
+            } else if let NodeData::Mesh { base_mesh, .. } = &node.data {
                 if let Some(hit) = base_mesh.raycast(&ray, &node.world_matrix) {
                     state.last_sculpt_hit = Some((hit.point, hit.normal));
                 } else {
@@ -146,7 +159,13 @@ impl AppState {
                                 | geo_kernel::SculptBrush::Nudge
                                 | geo_kernel::SculptBrush::Thumb
                         );
-                        let max_sub_dabs = if self.dyntopo.enabled { 3 } else { 8 };
+                        let max_sub_dabs = if self.vdb_sculpt_enabled {
+                            2
+                        } else if self.dyntopo.enabled {
+                            3
+                        } else {
+                            8
+                        };
                         let spacing_frac = self.sculpt_settings.stroke_spacing.clamp(0.05, 1.0);
                         let step_spacing = (self.sculpt_settings.radius * spacing_frac).max(0.02);
                         let dab_points: Vec<Vec3> = match prev_dab {
@@ -160,7 +179,10 @@ impl AppState {
                             _ => vec![effective_world_pt],
                         };
 
-                        let local_hit_normal = inv_mat.transform_vector3(hit.normal).normalize();
+                        let local_hit_normal = inv_mat.transform_vector3(hit.normal).normalize_or_zero();
+                        if local_hit_normal.length_squared() < 1e-6 {
+                            return;
+                        }
                         let local_motion_delta = motion_delta.map(|m| inv_mat.transform_vector3(m));
 
                         let mut active_settings = self.sculpt_settings;
@@ -184,35 +206,36 @@ impl AppState {
                                 self.vdb_sculpt_grids.insert(sel_id, grid);
                             }
                             if let Some(vdb) = self.vdb_sculpt_grids.get_mut(&sel_id) {
+                                let mut touched = 0usize;
                                 for world_dab in dab_points.iter().copied() {
                                     let lp = inv_mat.transform_point3(world_dab);
-                                    vdb.apply_sculpt_brush(lp, local_hit_normal, &active_settings);
+                                    touched += vdb.apply_sculpt_brush(lp, local_hit_normal, &active_settings);
                                     if self.sculpt_symmetry_x {
-                                        vdb.apply_sculpt_brush(
+                                        touched += vdb.apply_sculpt_brush(
                                             Vec3::new(-lp.x, lp.y, lp.z),
                                             Vec3::new(-local_hit_normal.x, local_hit_normal.y, local_hit_normal.z),
                                             &active_settings,
                                         );
                                     }
                                     if self.sculpt_symmetry_y {
-                                        vdb.apply_sculpt_brush(
+                                        touched += vdb.apply_sculpt_brush(
                                             Vec3::new(lp.x, -lp.y, lp.z),
                                             Vec3::new(local_hit_normal.x, -local_hit_normal.y, local_hit_normal.z),
                                             &active_settings,
                                         );
                                     }
                                     if self.sculpt_symmetry_z {
-                                        vdb.apply_sculpt_brush(
+                                        touched += vdb.apply_sculpt_brush(
                                             Vec3::new(lp.x, lp.y, -lp.z),
                                             Vec3::new(local_hit_normal.x, local_hit_normal.y, -local_hit_normal.z),
                                             &active_settings,
                                         );
                                     }
                                 }
-                                let mut extracted = vdb.extract_isosurface(0.0);
-                                extracted.update_normals();
-                                *base_mesh = extracted;
-                                self.scene.mark_dirty(sel_id);
+                                if touched > 0 {
+                                    *base_mesh = vdb.extract_isosurface(0.0);
+                                    self.scene.mark_dirty(sel_id);
+                                }
                             }
                             return;
                         }
