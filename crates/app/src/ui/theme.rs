@@ -1,7 +1,7 @@
 use egui::{Color32, Context, Margin, Rounding, Stroke, Style, Visuals};
 
 /// Identifiers for curated visual themes supported by Plumb 3D.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum ThemePreset {
     /// Modern dark graphite slate with architectural gold accents (Default).
     #[default]

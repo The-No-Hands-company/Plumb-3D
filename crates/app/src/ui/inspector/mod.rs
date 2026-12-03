@@ -80,8 +80,12 @@ pub fn draw_inspector(state: &mut AppState, actions: &mut UiActions) {
     }
 
     let egui_ctx = state.egui_ctx.clone();
+    let side = match state.inspector_side {
+        crate::types::PanelSide::Left => egui::panel::Side::Left,
+        crate::types::PanelSide::Right => egui::panel::Side::Right,
+    };
 
-    egui::SidePanel::right("inspector_panel")
+    egui::SidePanel::new(side, "inspector_panel")
         .resizable(true)
         .default_width(280.0)
         .min_width(240.0)

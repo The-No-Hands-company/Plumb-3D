@@ -23,6 +23,7 @@ pub mod top_menu;
 pub mod uv_editor;
 pub mod viewport_hints;
 pub mod welcome_hub;
+pub mod workspace_storage;
 pub mod workspaces;
 
 pub use actions::*;
@@ -56,7 +57,9 @@ pub fn draw_ui(state: &mut AppState) {
     let mut actions = UiActions::default();
 
     top_menu::draw_top_menu(state, &mut actions);
-    timeline::draw_status_bar(state);
+    if state.show_status_bar {
+        timeline::draw_status_bar(state);
+    }
 
     if state.docking_state.is_enabled {
         docking::draw_dock_area(state, &mut actions);

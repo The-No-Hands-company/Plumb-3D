@@ -163,11 +163,28 @@ pub fn draw_tab_tutorials(ui: &mut egui::Ui, state: &mut AppState, query: &str) 
 
     for (step_title, step_desc) in steps.iter() {
         ui.group(|ui| {
-            ui.label(
-                egui::RichText::new(*step_title)
-                    .strong()
-                    .color(egui::Color32::from_rgb(130, 220, 160)),
-            );
+            ui.horizontal(|ui| {
+                ui.label(
+                    egui::RichText::new(*step_title)
+                        .strong()
+                        .color(egui::Color32::from_rgb(130, 220, 160)),
+                );
+                let keys: Vec<&str> = step_desc
+                    .split('\'')
+                    .enumerate()
+                    .filter_map(|(i, part)| if i % 2 == 1 && part.len() <= 14 { Some(part) } else { None })
+                    .collect();
+                if !keys.is_empty() {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(
+                            egui::RichText::new(format!("Pro: [{}]", keys.join(" / ")))
+                                .monospace()
+                                .size(11.0)
+                                .color(egui::Color32::from_rgb(226, 179, 87)),
+                        );
+                    });
+                }
+            });
             ui.label(*step_desc);
         });
         ui.add_space(4.0);

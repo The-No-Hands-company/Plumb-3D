@@ -363,57 +363,84 @@ pub fn draw_preferences_dialog(state: &mut AppState) {
                     });
                 }
                 2 => {
-                    // Workspaces Tab
-                    ui.label(egui::RichText::new("Personalized Custom Workspaces").strong().size(13.0));
-                    ui.label(egui::RichText::new("Save your current UI panels, shading, and inspector arrangement as a named workspace.").small().color(egui::Color32::GRAY));
+                    // Workspaces & UI Customization Tab
+                    ui.label(egui::RichText::new("Free-Form UI & Panel Placement").strong().size(13.0));
+                    ui.checkbox(&mut state.docking_state.is_enabled, "Free-Form Docking Mode (drag, split & float any panel)");
+                    ui.horizontal(|ui| {
+                        ui.label("Dock Presets:");
+                        for preset in crate::ui::workspace_storage::DockPreset::ALL {
+                            if ui.small_button(preset.label()).clicked() {
+                                crate::ui::workspace_storage::apply_dock_preset(state, preset);
+                            }
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label("Outliner Side:");
+                        ui.selectable_value(&mut state.outliner_side, PanelSide::Left, "Left");
+                        ui.selectable_value(&mut state.outliner_side, PanelSide::Right, "Right");
+                        ui.separator();
+                        ui.label("Inspector Side:");
+                        ui.selectable_value(&mut state.inspector_side, PanelSide::Left, "Left");
+                        ui.selectable_value(&mut state.inspector_side, PanelSide::Right, "Right");
+                    });
+                    ui.horizontal(|ui| {
+                        ui.checkbox(&mut state.show_outliner, "Outliner");
+                        ui.checkbox(&mut state.show_inspector, "Inspector");
+                        ui.checkbox(&mut state.show_left_toolbar, "Toolbar");
+                        ui.checkbox(&mut state.show_status_bar, "Status Bar");
+                        ui.checkbox(&mut state.preferences.show_viewport_hints, "Hints");
+                    });
+
+                    ui.add_space(6.0);
+                    ui.separator();
                     ui.add_space(6.0);
 
+                    ui.label(egui::RichText::new("Save Preferred Workspace Layout (Persisted to Disk)").strong().size(12.0));
                     ui.horizontal(|ui| {
                         ui.label("Name:");
                         ui.text_edit_singleline(&mut state.preferences.custom_workspace_name);
-                        if ui.button("Save Current Setup").clicked() && !state.preferences.custom_workspace_name.trim().is_empty() {
-                            let name = state.preferences.custom_workspace_name.trim().to_string();
-                            state.custom_workspaces.push(crate::ui::workspaces::CustomWorkspace {
-                                name,
-                                interaction_mode: state.interaction_mode,
-                                shading: state.viewport_shading,
-                                show_outliner: state.show_outliner,
-                                show_inspector: state.show_inspector,
-                                show_left_toolbar: state.show_left_toolbar,
-                                show_wireframe: state.show_wireframe,
-                                inspector_tab: state.inspector_tab,
-                            });
+                        let trimmed = state.preferences.custom_workspace_name.trim().to_string();
+                        if ui.button("Save Setup").clicked() && !trimmed.is_empty() {
+                            crate::ui::workspace_storage::save_current_layout(state, trimmed, false);
+                            state.preferences.custom_workspace_name.clear();
+                        }
+                        let trimmed_def = state.preferences.custom_workspace_name.trim().to_string();
+                        if ui.button("Save as Startup Default").clicked() && !trimmed_def.is_empty() {
+                            crate::ui::workspace_storage::save_current_layout(state, trimmed_def, true);
                             state.preferences.custom_workspace_name.clear();
                         }
                     });
 
-                    ui.add_space(8.0);
-                    ui.separator();
-                    ui.add_space(8.0);
-
-                    ui.label(egui::RichText::new("User Saved Workspaces").strong().size(12.0));
-                    if state.custom_workspaces.is_empty() {
-                        ui.label(egui::RichText::new("No custom workspaces saved yet.").color(egui::Color32::DARK_GRAY));
+                    ui.add_space(6.0);
+                    if state.workspace_store.layouts.is_empty() {
+                        ui.label(egui::RichText::new("No saved layouts yet. Customize panels above and click Save Setup.").color(egui::Color32::GRAY));
                     } else {
+                        let layouts = state.workspace_store.layouts.clone();
                         let mut to_load = None;
+                        let mut to_default = None;
                         let mut to_remove = None;
-                        for idx in 0..state.custom_workspaces.len() {
-                            let name = state.custom_workspaces[idx].name.clone();
+                        for (idx, layout) in layouts.iter().enumerate() {
+                            let is_def = state.workspace_store.default_layout.as_deref() == Some(&layout.name);
                             ui.horizontal(|ui| {
-                                ui.label(format!("[W] {}", name));
-                                if ui.button("Load").clicked() {
-                                    to_load = Some(idx);
-                                }
-                                if ui.button("Delete").clicked() {
-                                    to_remove = Some(idx);
-                                }
+                                ui.label(if is_def { format!("★ {} (Startup Default)", layout.name) } else { layout.name.clone() });
+                                if ui.button("Load").clicked() { to_load = Some(layout.clone()); }
+                                if !is_def && ui.button("Set Default").clicked() { to_default = Some(layout.name.clone()); }
+                                if ui.button("Delete").clicked() { to_remove = Some(idx); }
                             });
                         }
-                        if let Some(load_idx) = to_load {
-                            crate::ui::workspaces::apply_custom_workspace(state, load_idx);
+                        if let Some(layout) = to_load {
+                            crate::ui::workspace_storage::apply_saved_layout(state, &layout);
+                        }
+                        if let Some(def_name) = to_default {
+                            state.workspace_store.default_layout = Some(def_name);
+                            state.workspace_store.save_to_disk();
                         }
                         if let Some(del_idx) = to_remove {
-                            state.custom_workspaces.remove(del_idx);
+                            let removed = state.workspace_store.layouts.remove(del_idx);
+                            if state.workspace_store.default_layout.as_deref() == Some(&removed.name) {
+                                state.workspace_store.default_layout = None;
+                            }
+                            state.workspace_store.save_to_disk();
                         }
                     }
                 }

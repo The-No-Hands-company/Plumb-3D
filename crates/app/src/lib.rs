@@ -87,7 +87,7 @@ impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.state.is_none() {
             let title = match self.profile {
-                AppProfile::Modeler => "Plumb Modeler v1.70.0 — Beginner & Hard-Surface Modeling",
+                AppProfile::Modeler => "Plumb Modeler v1.71.0 — Beginner & Hard-Surface Modeling",
                 AppProfile::Sculptor => "Plumb Sculptor v2.50.0 — Digital Clay & Dynamic Topology",
                 AppProfile::CompleteSuite => "Plumb 3D — Architectural & CAD DCC Suite",
             };
@@ -112,6 +112,7 @@ impl ApplicationHandler for App {
                     app_state.show_left_toolbar = true;
                     // Launched from Plumb Hub (or standalone): go straight to the live viewport.
                     app_state.welcome_hub.show_dialog = false;
+                    crate::ui::workspace_storage::load_default_startup_layout(&mut app_state);
                 }
                 AppProfile::Sculptor => {
                     crate::ui::workspaces::apply_studio_domain(
@@ -147,7 +148,9 @@ impl ApplicationHandler for App {
                         app_state.sync_gpu_meshes();
                     }
                 }
-                AppProfile::CompleteSuite => {}
+                AppProfile::CompleteSuite => {
+                    crate::ui::workspace_storage::load_default_startup_layout(&mut app_state);
+                }
             }
 
             if let Some(ref path) = self.open_path {

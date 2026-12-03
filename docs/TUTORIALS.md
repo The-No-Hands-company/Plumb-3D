@@ -1,6 +1,10 @@
 # Plumb 3D Beginner Modeling Tutorials
 
-Welcome to the **Plumb 3D Beginner Tutorials**! This guide contains 7 comprehensive, hands-on tutorials designed to teach you the fundamentals of 3D modeling, sculpting, procedural design, and rendering across different styles and industries.
+Welcome to the **Plumb 3D Beginner Tutorials**! Every step below gives you **both** the **Beginner UI Click Path** (so you never have to memorize hotkeys to start) and the **Pro Keyboard Shortcut**.
+
+![Plumb 3D Viewport Overview](images/plumb_3d_viewport.jpg)
+
+> **Screenshot Drop-in Guide**: Drop additional step screenshots into `docs/images/` (for example `tut_crate_steps.png`, `ui_sculptor_clay.png`, `ui_workspace_custom.png`) to automatically enrich the Markdown guides and web portal.
 
 ---
 

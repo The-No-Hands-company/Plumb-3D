@@ -13,7 +13,7 @@ pub enum AppProfile {
 }
 
 /// Interaction modes for the DCC Suite viewport (Blender / Maya style).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum InteractionMode {
     Object,
     Edit,
@@ -103,8 +103,16 @@ pub enum UVProjectionType {
     Spherical,
 }
 
+/// Side placement for dockable side panels when not using Free-Form Docking.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum PanelSide {
+    #[default]
+    Left,
+    Right,
+}
+
 /// Active tab in the right-hand Inspector panel (Blender / Cinema4D style).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum InspectorTab {
     #[default]
     Transform,

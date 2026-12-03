@@ -45,17 +45,22 @@ Welcome to the **Plumb 3D User Guide**! This comprehensive manual walks you thro
 
 ## 1. User Interface Layout & Docking System
 
-The workspace is organized into clean, focused functional areas designed to eliminate panel overlap and visual clutter:
+![Plumb 3D Welcome Hub](images/plumb_3d_welcome_hub.jpg)
+![Plumb 3D Modeler Viewport](images/plumb_3d_viewport.jpg)
 
-- **Top App Menu Bar**: Desktop menus (`File`, `Edit`, `Add`, `Render`, `Window`, `Help`) along with quick-access buttons (`Render F12`, `Help F1`, `Welcome F2`, `Search F3`).
-- **Workspace Ribbon Header Bar**: Quick-access pills for Interaction Modes (`Object`, `Edit`, `Sculpt`, `Curve`), Sub-Element levels (`Vert (1)`, `Edge (2)`, `Face (3)`), Transform tools (`Move (W)`, `Rotate (E)`, `Scale (R)`), Coordinate spaces (`Global`, `Local`, `Normal`, `View`), Shading modes (`Studio`, `PBR`, `Normals`, `Zebra`, `Rendered`), Snapping presets, and panel toggles.
-- **Drag-and-Drop Docking Workspace (`egui_dock`)**:
-  - Toggle via **Window -> Drag-and-Drop Docking Workspace**.
-  - Allows clicking and dragging any tab to rearrange the workspace into custom split panes.
-  - Supported dockable tabs: `3D Viewport`, `Scene Outliner`, `Inspector`, `Geometry Nodes`, `2D UV Editor`, `Animation Timeline`, and `Script Console`.
-- **Scene Outliner (Left Panel)**: Hierarchical DAG scene graph displaying Meshes, Lights, Cameras, Joints, and Splines. Features group parenting (`P`), unparenting (`Shift+P`), mesh joining (`Ctrl+J`), and integrated vertical scrolling that prevents status bar clipping.
-- **Properties Inspector (Right Panel)**: Deep inspector providing access to Transform parameters, 3ds Max Modifier Stack, PBR Shading, Brushes, Rigging Constraints, and SubD NURBS topology.
-- **Status Bar (Footer)**: Real-time telemetry: FPS, interaction mode, gizmo space, camera projection, vertex/edge/face counts, and selection counts.
+> **Screenshot Slot (`docs/images/ui_workspace_custom.png`)**: Drop a screenshot of your customized Free-Form Docking workspace here (`![Customized Docking Workspace](images/ui_workspace_custom.png)`).
+
+The workspace is organized into clean, focused functional areas designed for both **absolute beginners** (click-first UI) and **pros** (keyboard-first speed):
+
+| UI Area | Beginner Click Path | Pro Shortcut |
+|---|---|---|
+| **Top App Menu Bar** | Click `File`, `Edit`, `Add`, `Render`, `Window`, `Help` | `F1` Manual · `F2` Welcome · `F12` Render · `Ctrl+Space` Search |
+| **Workspace Bar** | Click `Layout`, `Hard-Surface`, `CAD Precision`, `Sculpting`, `UV & Retopo`, `LookDev`, `Minimal` | Toggle **`Free Dock`** to drag/split any tab |
+| **Customize & Save Layout** | Click `Customize...` in top bar (`Edit -> Preferences -> Workspaces`) -> choose `Outliner/Inspector Side`, `Dock Presets`, and **`Save as Startup Default`** | Persisted in `~/.config/plumb3d/workspaces.json` |
+| **Left Tool Strip** | Click `Move`, `Rotate`, `Scale`, `Extrude`, `Inset`, `Bevel`, or Sculpt Brushes | `G` / `R` / `S` / `E` / `I` / `Ctrl+B` |
+| **Scene Outliner** | Click objects to select, toggle visibility, or switch to Action History (`Left` or `Right` side) | `P` Parent · `Shift+P` Unparent · `Ctrl+J` Join |
+| **Properties Inspector** | Adjust Transform, Modifier Stack, PBR Materials, and Sculpt Settings (`Right` or `Left` side) | `Tab` toggles `Object <-> Edit` |
+| **Sculptor Startup Canvas** | Opens directly on a **Clay Sphere** (or **Plumb Bob**) in **MatCap Clay** with wireframe off by default | Toggle `WF` in the Sculpt bar for optional wireframe |
 
 ---
 

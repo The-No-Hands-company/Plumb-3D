@@ -36,6 +36,7 @@ impl StudioDomain {
                 WorkspaceTemplate::LookDev,
                 WorkspaceTemplate::UvRetopo,
                 WorkspaceTemplate::General,
+                WorkspaceTemplate::Minimal,
             ],
             Self::Animation => &[WorkspaceTemplate::LookDev, WorkspaceTemplate::General],
             Self::Sculpting => &[
@@ -84,16 +85,19 @@ pub enum WorkspaceTemplate {
     LookDev,
     /// Keyframe timeline, dope sheet, and F-curve graph animation layout.
     Animation,
+    /// Clean viewport-focused layout with collapsible sidebars.
+    Minimal,
 }
 
 impl WorkspaceTemplate {
-    pub const ALL: [WorkspaceTemplate; 6] = [
+    pub const ALL: [WorkspaceTemplate; 7] = [
         Self::General,
         Self::HardSurface,
         Self::CadPrecision,
         Self::Sculpting,
         Self::UvRetopo,
         Self::LookDev,
+        Self::Minimal,
     ];
 
     pub fn label(&self) -> &'static str {
@@ -105,6 +109,7 @@ impl WorkspaceTemplate {
             Self::UvRetopo => "UV & Retopo",
             Self::LookDev => "LookDev",
             Self::Animation => "Animation",
+            Self::Minimal => "Minimal",
         }
     }
 
@@ -123,6 +128,7 @@ impl WorkspaceTemplate {
             Self::Animation => {
                 "Keyframing, timeline transport, dope sheet (Decoupling for v3.0: The Animator)"
             }
+            Self::Minimal => "Clean viewport-first canvas with side panels collapsed",
         }
     }
 }
@@ -223,6 +229,16 @@ pub fn apply_workspace(state: &mut AppState, workspace: WorkspaceTemplate) {
             state.show_uv_editor = false;
             state.show_node_editor = false;
         }
+        WorkspaceTemplate::Minimal => {
+            state.docking_state.is_enabled = false;
+            state.show_outliner = false;
+            state.show_inspector = false;
+            state.show_left_toolbar = false;
+            state.show_viewport_hud = false;
+            state.show_uv_editor = false;
+            state.show_node_editor = false;
+            state.timeline_expanded = false;
+        }
     }
 }
 
@@ -280,16 +296,22 @@ pub fn draw_workspace_bar(state: &mut AppState, ui: &mut egui::Ui) {
             resp.on_hover_text(template.tooltip());
         }
 
-        if !state.custom_workspaces.is_empty() {
+        ui.separator();
+        ui.toggle_value(&mut state.docking_state.is_enabled, "Free Dock")
+            .on_hover_text("Free-Form Docking: drag, split & float any UI panel");
+        if ui.small_button("Customize...").on_hover_text("Customize panel sides, dock presets & save preferred layout").clicked() {
+            state.preferences.show_dialog = true;
+            state.preferences.active_tab = 2;
+        }
+
+        if !state.workspace_store.layouts.is_empty() {
             ui.separator();
-            for idx in 0..state.custom_workspaces.len() {
-                let name = state.custom_workspaces[idx].name.clone();
-                if ui
-                    .button(format!("[W] {}", name))
-                    .on_hover_text("Load personalized custom workspace")
-                    .clicked()
-                {
-                    apply_custom_workspace(state, idx);
+            let layouts = state.workspace_store.layouts.clone();
+            for layout in &layouts {
+                let is_def = state.workspace_store.default_layout.as_deref() == Some(&layout.name);
+                let lbl = if is_def { format!("★ {}", layout.name) } else { layout.name.clone() };
+                if ui.button(lbl).on_hover_text("Load saved workspace layout").clicked() {
+                    crate::ui::workspace_storage::apply_saved_layout(state, layout);
                 }
             }
         }
@@ -311,7 +333,7 @@ mod tests {
 
     #[test]
     fn test_workspace_template_metadata() {
-        assert_eq!(WorkspaceTemplate::ALL.len(), 6);
+        assert_eq!(WorkspaceTemplate::ALL.len(), 7);
         for w in WorkspaceTemplate::ALL {
             assert!(!w.label().is_empty());
             assert!(!w.tooltip().is_empty());

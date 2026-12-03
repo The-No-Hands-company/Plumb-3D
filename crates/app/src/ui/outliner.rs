@@ -9,7 +9,11 @@ pub fn draw_outliner(state: &mut AppState, actions: &mut UiActions) {
     }
 
     let egui_ctx = state.egui_ctx.clone();
-    egui::SidePanel::left("outliner_panel")
+    let side = match state.outliner_side {
+        crate::types::PanelSide::Left => egui::panel::Side::Left,
+        crate::types::PanelSide::Right => egui::panel::Side::Right,
+    };
+    egui::SidePanel::new(side, "outliner_panel")
         .resizable(true)
         .default_width(220.0)
         .min_width(190.0)

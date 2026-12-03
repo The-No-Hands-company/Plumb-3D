@@ -34,6 +34,7 @@ pub fn draw_help_dialog(state: &mut AppState) {
             ui.horizontal_wrapped(|ui| {
                 ui.selectable_value(&mut state.help_dialog_tab, 0, "Shortcuts");
                 ui.selectable_value(&mut state.help_dialog_tab, 1, "Tutorials");
+                ui.selectable_value(&mut state.help_dialog_tab, 8, "UI & Layout");
                 ui.selectable_value(&mut state.help_dialog_tab, 2, "Modeling");
                 ui.selectable_value(&mut state.help_dialog_tab, 3, "Geo Nodes");
                 ui.selectable_value(&mut state.help_dialog_tab, 4, "Rhai Scripts");
@@ -53,6 +54,7 @@ pub fn draw_help_dialog(state: &mut AppState) {
                 4 => draw_tab_rhai(ui, &query),
                 5 => draw_tab_pathtracer(ui, &query),
                 6 => draw_tab_printing(ui, &query),
+                8 => draw_tab_ui_tour(ui, &query),
                 _ => draw_tab_about(ui),
             });
         });
@@ -397,6 +399,35 @@ fn draw_tab_printing(ui: &mut egui::Ui, query: &str) {
                     .color(egui::Color32::from_rgb(255, 230, 110)),
             );
             ui.label(text);
+        });
+        ui.add_space(4.0);
+    }
+}
+
+fn draw_tab_ui_tour(ui: &mut egui::Ui, query: &str) {
+    ui.heading("Visual UI Tour & Customizing Your Workspace");
+    ui.label("Beginner-friendly click paths paired with Pro keyboard shortcuts.");
+    ui.add_space(6.0);
+    let zones: &[(&str, &str, &str)] = &[
+        ("1. Top Workspace Bar", "Click Layout / Hard-Surface / CAD / Sculpting / Minimal pills, toggle Free Dock, or click Customize... to save your startup layout.", "Ctrl+Space (Command Palette)"),
+        ("2. Left Tool Strip", "Click Move, Rotate, Scale, Extrude, Inset, Bevel, or Sculpt brushes directly with your mouse.", "G / R / S / E / I / Ctrl+B"),
+        ("3. Scene Outliner (Left or Right)", "Click objects to select, toggle visibility eye icons, or switch to Action History. Move to Left/Right in Customize.", "Click / Shift+Click"),
+        ("4. 3D Viewport & Shading", "Orbit, pan, zoom, and switch Studio / MatCap Clay / PBR / Wireframe from the top-right Viewport Quick Bar.", "Alt+LMB / F / Shift+Z"),
+        ("5. Inspector Panel (Right or Left)", "Adjust Transform, Modifiers (+ Bevel / Subdivide / Solidify), Materials, and Sculpt Brush settings.", "Tab (Object <-> Edit)"),
+        ("6. Free-Form Docking & Save Layout", "Enable Free Dock in the top bar to drag, split, or float any tab. Save & set your Startup Default in Preferences -> Workspaces.", "Edit -> Preferences"),
+    ];
+    for (title, ui_path, pro_key) in zones {
+        if !query.is_empty() && !title.to_lowercase().contains(query) && !ui_path.to_lowercase().contains(query) {
+            continue;
+        }
+        ui.group(|ui| {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(*title).strong().color(egui::Color32::from_rgb(100, 200, 255)));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(egui::RichText::new(format!("Pro: {}", pro_key)).monospace().size(11.0).color(egui::Color32::from_rgb(226, 179, 87)));
+                });
+            });
+            ui.label(*ui_path);
         });
         ui.add_space(4.0);
     }
