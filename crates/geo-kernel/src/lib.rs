@@ -375,8 +375,8 @@ pub use sheet_metal::{
     FlatPattern, SheetBend, SheetMetalBuilder, SheetMetalParams,
 };
 pub use sketch::{
-    extract_dimension_callouts, extrude_sketch, loft_sketches, revolve_sketch, sketch_to_splines,
-    solve_sketch, sweep_sketch_along_points, ConstraintId, ConstraintType, DimensionCallout,
+    extract_dimension_callouts, extrude_sketch, import_dxf_into_sketch, import_svg_into_sketch,
+    loft_sketches, revolve_sketch, sketch_to_splines, solve_sketch, sweep_sketch_along_points, ConstraintId, ConstraintType, DimensionCallout,
     DimensionType, Sketch, SketchArc, SketchCircle, SketchConstraint, SketchEntity,
     SketchEntityId, SketchLine, SketchPoint, SketchPointId, SolverConfig, SolverStatus, Workplane,
 };

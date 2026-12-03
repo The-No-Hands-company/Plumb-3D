@@ -3,7 +3,7 @@ use crate::types::*;
 use crate::ui::theme::ThemePreset;
 
 /// Configurable keybinding definition with category, description, and conflict tracking.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct KeybindingEntry {
     pub action_id: String,
     pub category: String,
@@ -51,6 +51,9 @@ pub fn default_keybindings() -> Vec<KeybindingEntry> {
         ),
         KeybindingEntry::new("model.bridge", "Modeling", "Bridge Edge Loops", "Alt+B"),
         KeybindingEntry::new("model.subdivide", "Modeling", "Subdivide Selected", "W"),
+        KeybindingEntry::new("model.numeric_transform", "Modeling", "Precision Numeric Transform", "G"),
+        KeybindingEntry::new("model.measure", "CAD", "2-Point Measure Tape", "Shift+M"),
+        KeybindingEntry::new("model.section_cut", "CAD", "Live Section Cut", "Alt+X"),
         // Navigation & Gizmo
         KeybindingEntry::new(
             "nav.translate",
@@ -148,6 +151,34 @@ pub struct PreferencesState {
     pub editing_binding_idx: Option<usize>,
 }
 
+fn keybindings_path() -> std::path::PathBuf {
+    let home = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .unwrap_or_else(|_| ".".to_string());
+    std::path::PathBuf::from(home).join(".plumb3d").join("keybindings.json")
+}
+
+pub fn save_keybindings_to_disk(entries: &[KeybindingEntry]) -> Result<(), String> {
+    let path = keybindings_path();
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let json = serde_json::to_string_pretty(entries).map_err(|e| e.to_string())?;
+    std::fs::write(&path, json).map_err(|e| e.to_string())
+}
+
+pub fn load_keybindings_from_disk() -> Vec<KeybindingEntry> {
+    let path = keybindings_path();
+    if let Ok(json) = std::fs::read_to_string(&path) {
+        if let Ok(entries) = serde_json::from_str::<Vec<KeybindingEntry>>(&json) {
+            if !entries.is_empty() {
+                return entries;
+            }
+        }
+    }
+    default_keybindings()
+}
+
 impl Default for PreferencesState {
     fn default() -> Self {
         Self {
@@ -159,7 +190,7 @@ impl Default for PreferencesState {
             sculptor_default_primitive: SculptorPrimitive::ClaySphere,
             undo_depth_limit: 64,
             custom_workspace_name: String::new(),
-            keybindings: default_keybindings(),
+            keybindings: load_keybindings_from_disk(),
             keybinding_filter: String::new(),
             editing_binding_idx: None,
         }
@@ -302,6 +333,12 @@ pub fn draw_preferences_dialog(state: &mut AppState) {
                         }
                         if ui.button("Reset All to Defaults").clicked() {
                             state.preferences.keybindings = default_keybindings();
+                            let _ = save_keybindings_to_disk(&state.preferences.keybindings);
+                        }
+                        if ui.button("Save Keybindings").clicked() {
+                            if save_keybindings_to_disk(&state.preferences.keybindings).is_ok() {
+                                state.set_status_message("Saved custom keybindings to ~/.plumb3d/keybindings.json");
+                            }
                         }
                     });
 

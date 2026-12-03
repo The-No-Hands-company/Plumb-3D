@@ -204,6 +204,18 @@ impl ViewportCamera {
         }
     }
 
+    /// Formats the active adaptive grid step in the user's chosen global scene unit.
+    pub fn adaptive_grid_label_in_unit(&self, unit_scale: f32, unit_suffix: &str) -> String {
+        let val = self.adaptive_grid_step() * unit_scale.max(1e-5);
+        if val >= 10.0 {
+            format!("{:.0} {}", val, unit_suffix)
+        } else if val >= 0.1 {
+            format!("{:.2} {}", val, unit_suffix)
+        } else {
+            format!("{:.3} {}", val, unit_suffix)
+        }
+    }
+
     /// Cast a ray from screen coordinates (normalized [0, 1]) into 3D world space
     pub fn screen_to_ray(&self, screen_uv: Vec2) -> Ray {
         let ndc_x = screen_uv.x * 2.0 - 1.0;

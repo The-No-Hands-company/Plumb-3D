@@ -609,15 +609,19 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                     });
 
                                 // Global Scene Unit Selector & Precision Inspection Toggles
-                                ui.menu_button(format!("Unit: {}", state.unit_suffix()), |ui| {
-                                    for (lbl, u) in [
-                                        ("Meters (m)", geo_kernel::UnitType::M),
-                                        ("Centimeters (cm)", geo_kernel::UnitType::Cm),
-                                        ("Millimeters (mm)", geo_kernel::UnitType::Mm),
-                                        ("Inches (in)", geo_kernel::UnitType::In),
+                                let grid_lbl = state
+                                    .camera
+                                    .adaptive_grid_label_in_unit(state.unit_scale(), state.unit_suffix());
+                                ui.menu_button(format!("Unit: {} (Grid {})", state.unit_suffix(), grid_lbl), |ui| {
+                                    for (lbl, u, snap_m) in [
+                                        ("Meters (m)", geo_kernel::UnitType::M, 0.1_f32),
+                                        ("Centimeters (cm)", geo_kernel::UnitType::Cm, 0.01),
+                                        ("Millimeters (mm)", geo_kernel::UnitType::Mm, 0.005),
+                                        ("Inches (in)", geo_kernel::UnitType::In, 0.0254),
                                     ] {
                                         if ui.selectable_label(state.scene_unit == u, lbl).clicked() {
                                             state.scene_unit = u;
+                                            state.grid_snap_size = snap_m;
                                             ui.close_menu();
                                         }
                                     }

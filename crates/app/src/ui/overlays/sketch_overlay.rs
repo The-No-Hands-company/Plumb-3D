@@ -347,6 +347,41 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
                 if ui.small_button("Circ Pat").clicked() {
                     sketch_op = Some(4);
                 }
+                if ui.small_button("Import SVG/DXF").clicked() {
+                    if let Some(path) = rfd::FileDialog::new()
+                        .add_filter("2D Vector (*.svg, *.dxf)", &["svg", "dxf"])
+                        .pick_file()
+                    {
+                        if let Ok(text) = std::fs::read_to_string(&path) {
+                            let is_dxf = path
+                                .extension()
+                                .and_then(|e| e.to_str())
+                                .is_some_and(|e| e.eq_ignore_ascii_case("dxf"));
+                            let mut imported = 0usize;
+                            if let Some(node) = state.scene.nodes.get_mut(node_id) {
+                                if let NodeData::Sketch {
+                                    sketch,
+                                    cached_render_mesh,
+                                } = &mut node.data
+                                {
+                                    imported = if is_dxf {
+                                        geo_kernel::import_dxf_into_sketch(sketch, &text, 0.05)
+                                    } else {
+                                        geo_kernel::import_svg_into_sketch(sketch, &text, 0.05)
+                                    };
+                                    *cached_render_mesh = None;
+                                    state.scene.mark_dirty(node_id);
+                                }
+                            }
+                            state.sync_sketch_solids();
+                            state.set_status_message(format!(
+                                "Imported {} 2D vector entities from {}",
+                                imported,
+                                path.display()
+                            ));
+                        }
+                    }
+                }
                 if let Some(op_idx) = sketch_op {
                     if let Some(node) = state.scene.nodes.get_mut(node_id) {
                         if let NodeData::Sketch { sketch, cached_render_mesh } = &mut node.data {
