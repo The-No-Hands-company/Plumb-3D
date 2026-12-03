@@ -75,6 +75,25 @@ pub fn draw_topology_tools(state: &mut AppState, ui: &mut egui::Ui) {
     });
 
     ui.separator();
+    ui.label(egui::RichText::new("Clay Decimation").strong());
+    ui.horizontal(|ui| {
+        if ui.button("Decimate 50%").clicked() {
+            with_selected_mesh_undoable(state, "Decimate 50%", |mesh| {
+                if let Ok(dec) = mesh.decimate(0.5) {
+                    *mesh = dec;
+                }
+            });
+        }
+        if ui.button("Decimate 25%").clicked() {
+            with_selected_mesh_undoable(state, "Decimate 25%", |mesh| {
+                if let Ok(dec) = mesh.decimate(0.25) {
+                    *mesh = dec;
+                }
+            });
+        }
+    });
+
+    ui.separator();
     ui.label(egui::RichText::new("Mesh Cleanup & Repair").strong());
     if ui.button("Repair & Fill Holes").clicked() {
         let mut summary = String::new();

@@ -44,9 +44,10 @@ pub fn draw_sculptor_manual(state: &mut AppState) {
                 ui.label("• Studio -> Mask/Paint: Invert, Clear, Smooth, Blur, Grow, Shrink, Cavity/Convexity masks & live PolyPaint strokes.");
                 ui.separator();
 
-                ui.heading("Dynamic Topology, Multires, Symmetrize & Clay Shading");
+                ui.heading("Dynamic Topology, Multires, Symmetrize & SubTools");
                 ui.label("• DynTopo (Studio -> DynTopo): Subdivides/collapses triangles live as you sculpt.");
-                ui.label("• Voxel Remesh, Symmetrize (+X/-X/+Y/+Z), Mesh Repair & Multiresolution Subdivision: Undoable topology tools.");
+                ui.label("• Voxel Remesh, Decimate (50%/25%), Symmetrize, Mesh Repair & Multiresolution Subdivision: Undoable topology tools.");
+                ui.label("• Studio -> Clay (SubTools): Append clay primitives, toggle visibility, duplicate, or Extract Masked Shell into a new SubTool.");
                 ui.label("• Clay Tab / Top Bar: Switch MatCap Clay, Red Wax, Chrome, Studio, or PBR, and toggle optional WF (Wireframe).");
             });
         });

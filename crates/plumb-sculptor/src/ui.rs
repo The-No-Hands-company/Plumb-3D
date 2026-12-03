@@ -387,6 +387,7 @@ fn draw_tab_clay(state: &mut AppState, ui: &mut egui::Ui) {
     if ui.button("Reset to Plumb Bob").clicked() {
         reset_sculpt_canvas(state, true);
     }
+    crate::subtools::draw_subtools_panel(state, ui);
 }
 
 fn draw_sculptor_bottom_bar(state: &AppState) {
