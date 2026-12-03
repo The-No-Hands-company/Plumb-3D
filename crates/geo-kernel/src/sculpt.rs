@@ -68,6 +68,10 @@ pub enum SculptBrush {
     Fairing,
     /// Combined spiral twist, radial pinch, and axial lift for horns/swirls
     Vortex,
+    /// Stylized V-bevel chisel carving crisp planar channels along the stroke
+    Chisel,
+    /// Builds raised sharp anatomical or stylized ridges with lateral pinch
+    Ridge,
 }
 
 /// Falloff curves for sculpt brushes
@@ -293,8 +297,11 @@ impl Mesh {
         settings: &SculptSettings,
         motion_delta: Option<Vec3>,
     ) -> usize {
-        if matches!(settings.brush, SculptBrush::Fairing | SculptBrush::Vortex) {
-            return self.apply_ext_brush_step(hit_point, hit_normal, settings);
+        if matches!(
+            settings.brush,
+            SculptBrush::Fairing | SculptBrush::Vortex | SculptBrush::Chisel | SculptBrush::Ridge
+        ) {
+            return self.apply_ext_brush_step(hit_point, hit_normal, settings, motion_delta);
         }
         // Delegate advanced brush variants to sculpt_advanced.rs
         let is_advanced = matches!(
@@ -531,7 +538,9 @@ impl Mesh {
             | SculptBrush::DrawSharp
             | SculptBrush::DisplaceNoise
             | SculptBrush::Fairing
-            | SculptBrush::Vortex => unreachable!(),
+            | SculptBrush::Vortex
+            | SculptBrush::Chisel
+            | SculptBrush::Ridge => unreachable!(),
         }
 
         if settings.auto_smooth > 1e-4 && !matches!(settings.brush, SculptBrush::Smooth | SculptBrush::Mask) {

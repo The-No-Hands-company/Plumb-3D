@@ -186,6 +186,18 @@ pub fn render(state: &mut AppState) {
                                 "Vortex: Combined spiral twist, radial pinch & lift",
                             ),
                             (
+                                SculptBrush::Chisel,
+                                "Chisel",
+                                "",
+                                "Chisel: Stylized V-bevel groove along the stroke",
+                            ),
+                            (
+                                SculptBrush::Ridge,
+                                "Ridge",
+                                "",
+                                "Ridge: Builds raised sharp stylized ridges",
+                            ),
+                            (
                                 SculptBrush::Cloth,
                                 "Cloth",
                                 "",

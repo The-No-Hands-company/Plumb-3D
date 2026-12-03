@@ -79,6 +79,8 @@ fn render_brush_tile(
         SculptBrush::DisplaceNoise => ("NOIS", "Noise", "-"),
         SculptBrush::Fairing => ("FAIR", "Fairing", "-"),
         SculptBrush::Vortex => ("VRTX", "Vortex", "-"),
+        SculptBrush::Chisel => ("CHSL", "Chisel", "-"),
+        SculptBrush::Ridge => ("RIDG", "Ridge", "-"),
         SculptBrush::Cloth => ("CLTH", "Cloth", "-"),
         SculptBrush::Mask => ("MASK", "Mask", "M"),
         SculptBrush::TrimDynamic => ("TRMD", "Trim Dyn", "-"),
@@ -116,7 +118,9 @@ fn render_brush_tile(
             if resp.clicked() {
                 state.sculpt_settings.brush = match cur_brush {
                     SculptBrush::Draw => SculptBrush::DrawSharp,
-                    SculptBrush::DrawSharp => SculptBrush::Clay,
+                    SculptBrush::DrawSharp => SculptBrush::Chisel,
+                    SculptBrush::Chisel => SculptBrush::Ridge,
+                    SculptBrush::Ridge => SculptBrush::Clay,
                     SculptBrush::Clay => SculptBrush::ClayBuildup,
                     SculptBrush::ClayBuildup => SculptBrush::ClayStrips,
                     SculptBrush::ClayStrips => SculptBrush::Layer,

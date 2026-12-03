@@ -11,6 +11,7 @@ impl Mesh {
         hit_point: Vec3,
         hit_normal: Vec3,
         settings: &SculptSettings,
+        motion_delta: Option<Vec3>,
     ) -> usize {
         let r = settings.radius.max(1e-4);
         let str_mag = settings.strength;
@@ -41,6 +42,37 @@ impl Mesh {
                         let pinch = -radial * (str_mag * 0.14 * weight).clamp(0.0, 0.45);
                         let lift = axis * (str_mag * 0.06 * sign * weight);
                         v.position = hit_point + rotated + pinch + lift;
+                    }
+                }
+            }
+            SculptBrush::Chisel => {
+                let raw_t = motion_delta.unwrap_or(Vec3::ZERO);
+                let proj_t = raw_t - hit_normal * raw_t.dot(hit_normal);
+                let stroke_dir = if proj_t.length_squared() > 1e-6 {
+                    proj_t.normalize()
+                } else {
+                    let fb = if hit_normal.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
+                    fb.cross(hit_normal).normalize_or_zero()
+                };
+                let side_axis = hit_normal.cross(stroke_dir).normalize_or_zero();
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let local = v.position - hit_point;
+                        let side_d = (local.dot(side_axis).abs() / r).clamp(0.0, 1.0);
+                        let v_profile = (1.0 - side_d).clamp(0.0, 1.0);
+                        let carve = -hit_normal * (str_mag * sign * 0.14 * v_profile * weight);
+                        v.position += carve;
+                    }
+                }
+            }
+            SculptBrush::Ridge => {
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let local = v.position - hit_point;
+                        let tangent = local - hit_normal * local.dot(hit_normal);
+                        let lift = hit_normal * (str_mag * sign * 0.12 * weight * weight);
+                        let pinch = -tangent * (str_mag * 0.24 * weight).clamp(0.0, 0.45);
+                        v.position += lift + pinch;
                     }
                 }
             }
@@ -95,6 +127,16 @@ mod tests {
 
         let s_vortex = SculptSettings { brush: SculptBrush::Vortex, radius: 1.5, strength: 0.7, ..Default::default() };
         assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_vortex, None) > 0);
+    }
+
+    #[test]
+    fn test_chisel_and_ridge_brushes() {
+        let mut sphere = Primitives::create_uv_sphere(1.0, 12, 12);
+        let s_chisel = SculptSettings { brush: SculptBrush::Chisel, radius: 1.5, strength: 0.7, ..Default::default() };
+        assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_chisel, Some(Vec3::X * 0.1)) > 0);
+
+        let s_ridge = SculptSettings { brush: SculptBrush::Ridge, radius: 1.5, strength: 0.7, ..Default::default() };
+        assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_ridge, None) > 0);
     }
 
     #[test]
