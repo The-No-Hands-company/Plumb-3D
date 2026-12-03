@@ -153,7 +153,6 @@ fn draw_viewport_orientation_compass(camera: &mut ViewportCamera, ui: &mut egui:
 
 pub fn render(state: &mut AppState) {
     let vp = state.egui_ctx.available_rect();
-    let top_y_offset = vp.min.y + 12.0;
 
     // 1. Render Viewport Statistics Heads-Up Display (HUD)
     if state.show_viewport_hud {
@@ -249,18 +248,56 @@ pub fn render(state: &mut AppState) {
             });
     }
 
-    // 2. Render 3D Viewport Navigation Orbit Gizmo in top-right overlay area
+    render_navigation_gizmo(state);
+}
+
+/// Shared 3D Viewport Navigation Orbit Gizmo + Persp/Ortho & Frame controls
+/// used by both Plumb Modeler and Plumb Sculptor.
+pub fn render_navigation_gizmo(state: &mut AppState) {
+    let vp = state.egui_ctx.available_rect();
+    let top_y_offset = vp.min.y + 12.0;
     let compass_x = (vp.max.x - 88.0).max(vp.min.x + 8.0);
-    let camera = &mut state.camera;
     let mut compass_changed = false;
+    let mut trigger_frame = false;
+
     egui::Area::new(egui::Id::new("viewport_compass_area"))
         .fixed_pos(egui::pos2(compass_x, top_y_offset))
         .show(&state.egui_ctx, |ui| {
-            if draw_viewport_orientation_compass(camera, ui) {
-                compass_changed = true;
-            }
+            ui.vertical_centered(|ui| {
+                if draw_viewport_orientation_compass(&mut state.camera, ui) {
+                    compass_changed = true;
+                }
+                ui.add_space(2.0);
+                ui.horizontal(|ui| {
+                    let is_ortho =
+                        state.camera.projection == render_viewport::CameraProjection::Orthographic;
+                    let proj_lbl = if is_ortho { "Ortho" } else { "Persp" };
+                    if ui
+                        .small_button(proj_lbl)
+                        .on_hover_text("Toggle Perspective / Orthographic")
+                        .clicked()
+                    {
+                        state.camera.projection = if is_ortho {
+                            render_viewport::CameraProjection::Perspective
+                        } else {
+                            render_viewport::CameraProjection::Orthographic
+                        };
+                        compass_changed = true;
+                    }
+                    if ui
+                        .small_button("Fit")
+                        .on_hover_text("Frame Sculpture (F)")
+                        .clicked()
+                    {
+                        trigger_frame = true;
+                    }
+                });
+            });
         });
-    if compass_changed {
+
+    if trigger_frame {
+        state.frame_selected();
+    } else if compass_changed {
         state.window.request_redraw();
     }
 }

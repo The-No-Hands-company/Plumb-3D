@@ -122,7 +122,7 @@ impl ApplicationHandler for App {
                         "Plumb Modeler v1.71.0 — Beginner & Hard-Surface Modeling"
                     }
                     AppProfile::Sculptor => {
-                        "Plumb Sculptor v2.59.0 — Digital Clay & Dynamic Topology"
+                        "Plumb Sculptor v2.60.0 — Digital Clay & Dynamic Topology"
                     }
                     AppProfile::CompleteSuite => "Plumb 3D — Architectural & CAD DCC Suite",
                 }

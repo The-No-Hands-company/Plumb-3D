@@ -88,4 +88,5 @@ pub fn draw_sculptor_overlays(state: &mut AppState) {
         sculpt_facesets_overlay::render(state);
     }
     app::ui::overlays::tools::render(state);
+    app::ui::overlays::hud::render_navigation_gizmo(state);
 }
