@@ -27,24 +27,56 @@ pub fn draw_sculptor_ui(state: &mut AppState, actions: &mut UiActions) {
     draw_sculptor_right_studio(state, actions);
 }
 
-fn reset_sculpt_canvas(state: &mut AppState, plumb_bob: bool) {
+pub fn reset_sculpt_canvas(state: &mut AppState, plumb_bob: bool) {
     state.scene = SceneGraph::new();
     state.gpu_mesh_cache.clear();
+    state.vdb_sculpt_grids.clear();
     state.object_colors.clear();
     state.object_materials.clear();
-    let (name, mesh) = if plumb_bob {
-        ("PlumbBobClay", Primitives::create_plumb_bob_detailed(32))
+
+    let vs = state.vdb_voxel_size.clamp(0.03, 0.25);
+    let (name, grid, mesh) = if plumb_bob {
+        let base = Primitives::create_plumb_bob_detailed(32);
+        if state.vdb_sculpt_enabled {
+            let g = geo_kernel::openvdb::mesh_to_level_set(
+                &base,
+                geo_kernel::openvdb::LevelSetConfig {
+                    voxel_size: vs,
+                    half_width_voxels: 3.0,
+                },
+            );
+            let m = g.extract_isosurface(0.0);
+            ("PlumbBobClay", Some(g), m)
+        } else {
+            ("PlumbBobClay", None, base)
+        }
+    } else if state.vdb_sculpt_enabled {
+        let g = geo_kernel::openvdb::create_level_set_sphere(
+            core_math::Vec3::ZERO,
+            1.5,
+            vs,
+            3.0,
+        );
+        let m = g.extract_isosurface(0.0);
+        ("DigitalClay", Some(g), m)
     } else {
-        ("DigitalClay", Primitives::create_clay_sphere(1.5, 4))
+        ("DigitalClay", None, Primitives::create_clay_sphere(1.5, 4))
     };
+
     let id = state.scene.add_node(SceneNode::new_mesh(
         name,
         core_math::Transform::IDENTITY,
         mesh,
     ));
+    if let Some(g) = grid {
+        state.vdb_sculpt_grids.insert(id, g);
+    }
     state.selected_node = Some(id);
     state.viewport_shading = ViewportShadingMode::MatCapClay;
     state.show_wireframe = false;
+    state.flat_shading = false;
+    state.show_cavity = true;
+    state.cavity_intensity = 0.55;
     state.sync_gpu_meshes();
 }
 

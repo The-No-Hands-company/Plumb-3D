@@ -19,7 +19,7 @@ struct SculptorAppDelegate;
 
 impl StudioAppDelegate for SculptorAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Sculptor v2.67.0 — Digital Clay & Dynamic Topology"
+        "Plumb Sculptor v2.68.0 — Digital Clay & Dynamic Topology"
     }
 
     fn profile(&self) -> AppProfile {
@@ -41,31 +41,21 @@ impl StudioAppDelegate for SculptorAppDelegate {
         state.show_pro_inspector_tabs = false;
         state.viewport_shading = render_viewport::ViewportShadingMode::MatCapClay;
         state.show_wireframe = false;
+        state.flat_shading = false;
+        state.show_cavity = true;
+        state.cavity_intensity = 0.55;
+        state.vdb_sculpt_enabled = true;
+        state.vdb_voxel_size = 0.08;
         state.show_outliner = false;
         state.show_left_toolbar = true;
         state.welcome_hub.show_dialog = false;
 
         if open_path.is_none() {
-            state.scene.nodes.clear();
-            state.object_colors.clear();
-            state.object_materials.clear();
-            let (name, mesh) = match state.preferences.sculptor_default_primitive {
-                SculptorPrimitive::ClaySphere => (
-                    "DigitalClay",
-                    geo_kernel::Primitives::create_clay_sphere(1.5, 4),
-                ),
-                SculptorPrimitive::PlumbBob => (
-                    "PlumbBobClay",
-                    geo_kernel::Primitives::create_plumb_bob_detailed(32),
-                ),
-            };
-            let id = state.scene.add_node(graph_engine::SceneNode::new_mesh(
-                name,
-                core_math::Transform::IDENTITY,
-                mesh,
-            ));
-            state.selected_node = Some(id);
-            state.sync_gpu_meshes();
+            let plumb_bob = matches!(
+                state.preferences.sculptor_default_primitive,
+                SculptorPrimitive::PlumbBob
+            );
+            ui::reset_sculpt_canvas(state, plumb_bob);
         }
     }
 }
