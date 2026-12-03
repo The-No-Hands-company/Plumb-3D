@@ -221,3 +221,53 @@ impl Command for SlideEdgesCommand {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core_math::{Transform, Vec3};
+    use geo_kernel::{Primitives, SculptBrush, SculptSettings};
+    use graph_engine::SceneNode;
+
+    #[test]
+    fn test_sculpt_stroke_command_undo_redo() {
+        let mut scene = SceneGraph::new();
+        let before = Primitives::create_uv_sphere(1.0, 10, 10);
+        let mut after = before.clone();
+        let settings = SculptSettings {
+            brush: SculptBrush::Draw,
+            radius: 1.5,
+            strength: 0.8,
+            ..Default::default()
+        };
+        assert!(after.apply_sculpt_brush(Vec3::Y, Vec3::Y, &settings, None) > 0);
+        let id = scene.add_node(SceneNode::new_mesh("Clay", Transform::IDENTITY, after.clone()));
+
+        let mut cmd = SculptStrokeCommand {
+            node_id: id,
+            brush_name: "Sculpt: Draw".into(),
+            old_mesh: before.clone(),
+            new_mesh: after.clone(),
+        };
+        cmd.undo(&mut scene).unwrap();
+        if let NodeData::Mesh { base_mesh, .. } = &scene.nodes.get(id).unwrap().data {
+            let max_diff: f32 = base_mesh
+                .vertices
+                .iter()
+                .zip(before.vertices.iter())
+                .map(|((_, a), (_, b))| (a.position - b.position).length())
+                .fold(0.0, f32::max);
+            assert!(max_diff < 1e-6);
+        }
+        cmd.execute(&mut scene).unwrap();
+        if let NodeData::Mesh { base_mesh, .. } = &scene.nodes.get(id).unwrap().data {
+            let max_diff: f32 = base_mesh
+                .vertices
+                .iter()
+                .zip(after.vertices.iter())
+                .map(|((_, a), (_, b))| (a.position - b.position).length())
+                .fold(0.0, f32::max);
+            assert!(max_diff < 1e-6);
+        }
+    }
+}

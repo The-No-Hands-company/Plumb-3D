@@ -16,7 +16,7 @@ pub fn draw_sculptor_frame(state: &mut AppState) {
     let mut actions = UiActions::default();
     draw_sculptor_ui(state, &mut actions);
     app::ui::render_dialog::draw_render_dialog(state);
-    app::ui::help_dialog::draw_help_dialog(state);
+    crate::manual::draw_sculptor_manual(state);
     execute_ui_actions(state, actions);
     crate::overlays::draw_sculptor_overlays(state);
 }
@@ -245,31 +245,7 @@ fn draw_sculptor_right_studio(state: &mut AppState, actions: &mut UiActions) {
 
 fn draw_tab_brush(state: &mut AppState, ui: &mut egui::Ui) {
     ui.label(egui::RichText::new(format!("Active: {:?}", state.sculpt_settings.brush)).strong());
-    ui.horizontal_wrapped(|ui| {
-        use geo_kernel::SculptBrush;
-        for (b, lbl) in [
-            (SculptBrush::Draw, "Draw"),
-            (SculptBrush::Clay, "Clay"),
-            (SculptBrush::ClayBuildup, "Buildup"),
-            (SculptBrush::Smooth, "Smooth"),
-            (SculptBrush::Grab, "Grab"),
-            (SculptBrush::Crease, "Crease"),
-            (SculptBrush::Pinch, "Pinch"),
-            (SculptBrush::Inflate, "Inflate"),
-            (SculptBrush::Flatten, "Flatten"),
-            (SculptBrush::Scrape, "Scrape"),
-            (SculptBrush::PlanarFacet, "Planar"),
-            (SculptBrush::Wave, "Wave"),
-            (SculptBrush::Rake, "Rake"),
-            (SculptBrush::Spherize, "Spherize"),
-            (SculptBrush::Scales, "Scales"),
-            (SculptBrush::Trench, "Trench"),
-            (SculptBrush::Chamfer, "Chamfer"),
-            (SculptBrush::Pore, "Pore"),
-        ] {
-            ui.selectable_value(&mut state.sculpt_settings.brush, b, lbl);
-        }
-    });
+    crate::brush_palette::draw_brush_palette(state, ui);
     ui.separator();
     ui.add(
         egui::Slider::new(&mut state.sculpt_settings.radius, 0.05..=3.0)

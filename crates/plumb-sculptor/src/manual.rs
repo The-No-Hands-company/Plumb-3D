@@ -1,0 +1,49 @@
+//! Dedicated Sculptor-Native F1 Manual & Shortcut Reference.
+
+use app::state::AppState;
+
+/// Renders the Sculptor-only User Manual & Shortcut Reference window (`F1`).
+pub fn draw_sculptor_manual(state: &mut AppState) {
+    if !state.show_help_dialog {
+        return;
+    }
+
+    let ctx = state.egui_ctx.clone();
+    let mut open = state.show_help_dialog;
+    egui::Window::new("Plumb Sculptor Manual & Shortcuts (F1)")
+        .open(&mut open)
+        .default_size([540.0, 480.0])
+        .resizable(true)
+        .show(&ctx, |ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                ui.heading("Camera & Orbit Navigation");
+                ui.label("• Tab or Top Bar [Sculpt / Orbit]: Toggle between Sculpt mode and free Orbit mode.");
+                ui.label("• Alt + Left-Drag: Orbit around the clay anytime without leaving Sculpt mode.");
+                ui.label("• Left-Drag Empty Space: Orbit when clicking outside the sculpture.");
+                ui.label("• Middle-Drag / Shift+Middle-Drag: Pan viewport | Scroll: Zoom.");
+                ui.label("• Top-Right Orbit Compass: Drag to orbit; click X/Y/Z bubbles to snap views; [Persp/Ortho] & [Fit].");
+                ui.separator();
+
+                ui.heading("Sculpting Brushes & Strokes");
+                ui.label("• Spacebar or Right-Click: Open Quick Radial Brush & Tool HUD.");
+                ui.label("• Hold Ctrl while stroking: Invert brush direction (push <-> pull / mask <-> unmask).");
+                ui.label("• Hold Shift while stroking: Temporary Smooth.");
+                ui.label("• [ / ]: Decrease / Increase brush radius.");
+                ui.label("• Shift + [ / ]: Decrease / Increase brush strength.");
+                ui.label("• Ctrl + Z / Ctrl + Y: Full Sculpt-Stroke Undo / Redo.");
+                ui.separator();
+
+                ui.heading("Stabilizer, Stencil & Symmetry");
+                ui.label("• Shift + L: Toggle LazyMouse leash stabilizer.");
+                ui.label("• Shift + S: Toggle Screen-Space Stencil projection.");
+                ui.label("• Top Bar [X / Y / Z / Rad]: Mirror or radial symmetry around the clay.");
+                ui.separator();
+
+                ui.heading("Dynamic Topology & Clay Shading");
+                ui.label("• DynTopo (Studio -> DynTopo): Subdivides/collapses triangles live as you sculpt.");
+                ui.label("• Voxel Remesh: Rebuilds uniform watertight clay at chosen resolution.");
+                ui.label("• Clay Tab / Top Bar: Switch MatCap Clay, Red Wax, Chrome, Studio, or PBR, and toggle optional WF (Wireframe).");
+            });
+        });
+    state.show_help_dialog = open;
+}

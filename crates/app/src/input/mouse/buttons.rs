@@ -167,6 +167,7 @@ pub fn handle_mouse_left_down(state: &mut AppState) {
                     if let NodeData::Mesh { base_mesh, .. } = &node.data {
                         if let Some(hit) = base_mesh.raycast(&ray, &node.world_matrix) {
                             state.last_sculpt_hit = Some((hit.point, hit.normal));
+                            state.sculpt_stroke_start_mesh = Some(base_mesh.clone());
                             hit_found = true;
                         }
                     }
@@ -201,10 +202,21 @@ pub fn handle_mouse_left_up(state: &mut AppState) {
         state.sculpt_lazy_mouse.reset();
         state.last_sculpt_dab_world = None;
         if let Some(sel_id) = state.selected_node {
+            let mut post_mesh = None;
             if let Some(node) = state.scene.nodes.get_mut(sel_id) {
                 if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
                     base_mesh.update_normals();
+                    post_mesh = Some(base_mesh.clone());
                 }
+            }
+            if let (Some(old_m), Some(new_m)) = (state.sculpt_stroke_start_mesh.take(), post_mesh) {
+                let cmd = Box::new(SculptStrokeCommand {
+                    node_id: sel_id,
+                    brush_name: format!("Sculpt: {:?}", state.sculpt_settings.brush),
+                    old_mesh: old_m,
+                    new_mesh: new_m,
+                });
+                let _ = state.history.execute(cmd, &mut state.scene);
             }
         }
         state.sync_gpu_meshes();
