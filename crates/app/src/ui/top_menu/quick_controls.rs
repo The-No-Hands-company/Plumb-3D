@@ -139,6 +139,8 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                         geo_kernel::SculptBrush::Ridge => "Ridge",
                                         geo_kernel::SculptBrush::Terrace => "Terrace",
                                         geo_kernel::SculptBrush::Magnet => "Magnet",
+                                        geo_kernel::SculptBrush::Peaks => "Peaks",
+                                        geo_kernel::SculptBrush::Crumple => "Crumple",
                                         geo_kernel::SculptBrush::Cloth => "Cloth",
                                         geo_kernel::SculptBrush::Mask => "Mask",
                                         geo_kernel::SculptBrush::TrimDynamic => "Trim Dyn",
@@ -178,6 +180,8 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Ridge, "Ridge Crest");
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Terrace, "Terrace");
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Magnet, "Magnet Pull");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Peaks, "Peaks Contrast");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Crumple, "Crumple");
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Cloth, "Cloth");
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Mask, "Mask [M]");
                                     });

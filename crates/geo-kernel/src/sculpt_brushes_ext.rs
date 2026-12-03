@@ -95,6 +95,34 @@ impl Mesh {
                     }
                 }
             }
+            SculptBrush::Peaks => {
+                let mut h_sum = 0.0_f32;
+                for &(vk, _, _) in &affected {
+                    if let Some(v) = self.vertices.get(vk) {
+                        h_sum += (v.position - hit_point).dot(hit_normal);
+                    }
+                }
+                let mean_h = h_sum / count as f32;
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let dev = (v.position - hit_point).dot(hit_normal) - mean_h;
+                        v.position += hit_normal * (dev * str_mag * 0.45 * sign * weight);
+                    }
+                }
+            }
+            SculptBrush::Crumple => {
+                let freq = 9.0 / r;
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let p = v.position * freq;
+                        let dx = (p.y * 11.3 + p.z * 17.7).sin();
+                        let dy = (p.z * 13.1 + p.x * 19.3).cos();
+                        let dz = (p.x * 15.7 + p.y * 23.1).sin();
+                        let dir = Vec3::new(dx, dy, dz).normalize_or_zero();
+                        v.position += dir * (str_mag * sign * 0.06 * weight);
+                    }
+                }
+            }
             _ => {}
         }
 
@@ -166,6 +194,16 @@ mod tests {
 
         let s_magnet = SculptSettings { brush: SculptBrush::Magnet, radius: 1.5, strength: 0.7, ..Default::default() };
         assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_magnet, None) > 0);
+    }
+
+    #[test]
+    fn test_peaks_and_crumple_brushes() {
+        let mut sphere = Primitives::create_uv_sphere(1.0, 12, 12);
+        let s_peaks = SculptSettings { brush: SculptBrush::Peaks, radius: 1.5, strength: 0.7, ..Default::default() };
+        assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_peaks, None) > 0);
+
+        let s_crumple = SculptSettings { brush: SculptBrush::Crumple, radius: 1.5, strength: 0.7, ..Default::default() };
+        assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_crumple, None) > 0);
     }
 
     #[test]

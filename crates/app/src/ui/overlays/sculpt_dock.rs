@@ -210,6 +210,18 @@ pub fn render(state: &mut AppState) {
                                 "Magnet: Smoothly pulls vertices toward the brush center",
                             ),
                             (
+                                SculptBrush::Peaks,
+                                "Peaks",
+                                "",
+                                "Peaks: Amplifies height contrast relative to local mean",
+                            ),
+                            (
+                                SculptBrush::Crumple,
+                                "Crumple",
+                                "",
+                                "Crumple: 3D organic foil/stone wrinkling",
+                            ),
+                            (
                                 SculptBrush::Cloth,
                                 "Cloth",
                                 "",

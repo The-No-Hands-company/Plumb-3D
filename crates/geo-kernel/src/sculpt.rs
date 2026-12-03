@@ -76,6 +76,10 @@ pub enum SculptBrush {
     Terrace,
     /// Smoothly pulls vertices toward the brush hit point (or repels when inverted)
     Magnet,
+    /// Amplifies height contrast relative to the local mean plane (sharpens peaks & valleys)
+    Peaks,
+    /// 3D directional organic crumpling for foil, paper, and weathered stone
+    Crumple,
 }
 
 /// Falloff curves for sculpt brushes
@@ -309,6 +313,8 @@ impl Mesh {
                 | SculptBrush::Ridge
                 | SculptBrush::Terrace
                 | SculptBrush::Magnet
+                | SculptBrush::Peaks
+                | SculptBrush::Crumple
         ) {
             return self.apply_ext_brush_step(hit_point, hit_normal, settings, motion_delta);
         }
@@ -551,7 +557,9 @@ impl Mesh {
             | SculptBrush::Chisel
             | SculptBrush::Ridge
             | SculptBrush::Terrace
-            | SculptBrush::Magnet => unreachable!(),
+            | SculptBrush::Magnet
+            | SculptBrush::Peaks
+            | SculptBrush::Crumple => unreachable!(),
         }
 
         if settings.auto_smooth > 1e-4 && !matches!(settings.brush, SculptBrush::Smooth | SculptBrush::Mask) {
