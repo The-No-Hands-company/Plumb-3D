@@ -173,6 +173,7 @@ impl VdbGrid {
             }
         }
 
+        mesh.update_normals();
         if self.grid_type == VdbGridType::LevelSetSdf {
             for (vk, n) in cell_normals {
                 if let Some(v) = mesh.vertices.get_mut(vk) {
@@ -181,8 +182,6 @@ impl VdbGrid {
                     }
                 }
             }
-        } else {
-            mesh.update_normals();
         }
         mesh
     }

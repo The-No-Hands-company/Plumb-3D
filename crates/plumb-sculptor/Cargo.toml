@@ -1,6 +1,6 @@
 [package]
 name = "plumb-sculptor"
-version = "2.68.1"
+version = "2.68.2"
 edition = "2021"
 
 [lints]

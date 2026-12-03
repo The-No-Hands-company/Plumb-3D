@@ -164,11 +164,29 @@ pub fn handle_mouse_left_down(state: &mut AppState) {
             let mut hit_found = false;
             if let Some(sel_id) = state.selected_node {
                 if let Some(node) = state.scene.nodes.get(sel_id) {
-                    if let NodeData::Mesh { base_mesh, .. } = &node.data {
-                        if let Some(hit) = base_mesh.raycast(&ray, &node.world_matrix) {
-                            state.last_sculpt_hit = Some((hit.point, hit.normal));
-                            state.sculpt_stroke_start_mesh = Some(base_mesh.clone());
-                            hit_found = true;
+                    if state.vdb_sculpt_enabled {
+                        if let Some(vdb) = state.vdb_sculpt_grids.get(&sel_id) {
+                            let inv = node.world_matrix.inverse();
+                            let local_o = inv.transform_point3(ray.origin);
+                            let local_d = inv.transform_vector3(ray.direction).normalize_or_zero();
+                            if let Some((lp, ln)) = vdb.raycast_sdf(local_o, local_d, 100.0) {
+                                let wp = node.world_matrix.transform_point3(lp);
+                                let wn = node.world_matrix.transform_vector3(ln).normalize_or_zero();
+                                state.last_sculpt_hit = Some((wp, wn));
+                                if let NodeData::Mesh { base_mesh, .. } = &node.data {
+                                    state.sculpt_stroke_start_mesh = Some(base_mesh.clone());
+                                }
+                                hit_found = true;
+                            }
+                        }
+                    }
+                    if !hit_found {
+                        if let NodeData::Mesh { base_mesh, .. } = &node.data {
+                            if let Some(hit) = base_mesh.raycast(&ray, &node.world_matrix) {
+                                state.last_sculpt_hit = Some((hit.point, hit.normal));
+                                state.sculpt_stroke_start_mesh = Some(base_mesh.clone());
+                                hit_found = true;
+                            }
                         }
                     }
                 }

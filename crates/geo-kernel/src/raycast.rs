@@ -104,10 +104,15 @@ impl Mesh {
 
                     if dist < min_dist {
                         min_dist = dist;
+                        let raw_n = if face.normal.length_squared() > 1e-6 {
+                            face.normal
+                        } else {
+                            (p1 - p0).cross(p2 - p0).normalize_or_zero()
+                        };
                         let world_normal = inv_model
                             .transpose()
-                            .transform_vector3(face.normal)
-                            .normalize();
+                            .transform_vector3(raw_n)
+                            .normalize_or_zero();
 
                         closest_hit = Some(RaycastHit {
                             distance: dist,

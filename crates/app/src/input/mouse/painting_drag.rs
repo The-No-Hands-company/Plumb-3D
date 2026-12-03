@@ -133,15 +133,31 @@ impl AppState {
                 let world_mat = node.world_matrix;
                 let inv_mat = world_mat.inverse();
                 if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
-                    if let Some(hit) = base_mesh.raycast(&ray, &world_mat) {
-                        self.last_sculpt_hit = Some((hit.point, hit.normal));
+                    let hit_opt = if self.vdb_sculpt_enabled {
+                        self.vdb_sculpt_grids.get(&sel_id).and_then(|vdb| {
+                            let local_o = inv_mat.transform_point3(ray.origin);
+                            let local_d = inv_mat.transform_vector3(ray.direction).normalize_or_zero();
+                            vdb.raycast_sdf(local_o, local_d, 100.0).map(|(lp, ln)| {
+                                (
+                                    world_mat.transform_point3(lp),
+                                    world_mat.transform_vector3(ln).normalize_or_zero(),
+                                )
+                            })
+                        })
+                    } else {
+                        base_mesh
+                            .raycast(&ray, &world_mat)
+                            .map(|h| (h.point, h.normal))
+                    };
+                    if let Some((hit_point, hit_normal)) = hit_opt {
+                        self.last_sculpt_hit = Some((hit_point, hit_normal));
 
                         let (effective_world_pt, has_leash_moved) = if self.sculpt_lazy_mouse.enabled {
                             let was_none = self.sculpt_lazy_mouse.current_pos.is_none();
-                            let (pt, dir) = self.sculpt_lazy_mouse.update(hit.point);
+                            let (pt, dir) = self.sculpt_lazy_mouse.update(hit_point);
                             (pt, was_none || dir.length_squared() > 1e-6)
                         } else {
-                            (hit.point, true)
+                            (hit_point, true)
                         };
 
                         if !has_leash_moved {
@@ -179,7 +195,7 @@ impl AppState {
                             _ => vec![effective_world_pt],
                         };
 
-                        let local_hit_normal = inv_mat.transform_vector3(hit.normal).normalize_or_zero();
+                        let local_hit_normal = inv_mat.transform_vector3(hit_normal).normalize_or_zero();
                         if local_hit_normal.length_squared() < 1e-6 {
                             return;
                         }

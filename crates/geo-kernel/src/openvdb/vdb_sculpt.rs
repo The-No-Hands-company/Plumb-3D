@@ -228,5 +228,8 @@ mod tests {
 
         let mesh = grid.extract_isosurface(0.0);
         assert!(!mesh.faces.is_empty());
+        assert!(mesh.faces.iter().all(|(_, f)| f.normal.length_squared() > 1e-6));
+        let ray = core_math::Ray::new(Vec3::new(0.0, 5.0, 0.0), -Vec3::Y);
+        assert!(mesh.raycast(&ray, &core_math::Mat4::IDENTITY).is_some());
     }
 }
