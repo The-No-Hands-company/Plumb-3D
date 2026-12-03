@@ -83,6 +83,31 @@ pub fn draw_materials_panel(
                         }
                     });
 
+                ui.add_space(4.0);
+                ui.label(egui::RichText::new("1-Click Engineering Presets").small().strong());
+                ui.horizontal_wrapped(|ui| {
+                    let presets: [(&str, [f32; 4], f32, f32); 7] = [
+                        ("Aluminum", [0.82, 0.84, 0.87, 1.0], 0.92, 0.24),
+                        ("Titanium", [0.56, 0.54, 0.52, 1.0], 0.90, 0.30),
+                        ("Brass", [0.88, 0.72, 0.32, 1.0], 0.95, 0.22),
+                        ("Matte ABS", [0.18, 0.20, 0.23, 1.0], 0.0, 0.65),
+                        ("Carbon", [0.10, 0.11, 0.12, 1.0], 0.15, 0.32),
+                        ("Clear Glass", [0.85, 0.94, 0.98, 0.35], 0.0, 0.05),
+                        ("Studio Clay", [0.78, 0.62, 0.52, 1.0], 0.0, 0.72),
+                    ];
+                    for (pname, col, met, rgh) in presets {
+                        if ui.small_button(pname).clicked() {
+                            if let Some(m) = materials.get_mut(active_material_slot) {
+                                m.name = pname.to_string();
+                                m.base_color = col;
+                                m.metallic = met;
+                                m.roughness = rgh;
+                                m.emissive = 0.0;
+                            }
+                        }
+                    }
+                });
+
                 if interaction_mode == InteractionMode::Edit
                     && sub_element_level == SubElementLevel::Face
                 {

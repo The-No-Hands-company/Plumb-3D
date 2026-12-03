@@ -32,6 +32,7 @@ pub fn draw_modeler_command_palette(state: &mut AppState, actions: &mut UiAction
                 ("Modal Solidify (Interactive Thickness)", "Edit", 2),
                 ("Modal Loop Cut (Interactive Multi-Cut)", "Edit", 13),
                 ("Modal Edge Slide", "Edit", 14),
+                ("Precision Numeric Transform (G/R/S)", "Object", 15),
                 ("Add VDB Smooth Boolean Modifier", "Modifiers", 3),
                 ("Open Align & Face-Mate Dialog", "Object", 4),
                 ("Switch to Edit Mode", "Mode", 5),
@@ -73,6 +74,13 @@ pub fn draw_modeler_command_palette(state: &mut AppState, actions: &mut UiAction
                             12 => app::ui::actions::handoff_to_app(state, "plumb-sculptor"),
                             13 => state.start_modal_edit(ModalEditKind::LoopCut),
                             14 => state.start_modal_edit(ModalEditKind::EdgeSlide),
+                            15 => {
+                                state.numeric_transform = Some(app::state::NumericTransformState {
+                                    mode: render_viewport::GizmoMode::Translate,
+                                    axis: None,
+                                    buffer: String::new(),
+                                });
+                            }
                             _ => {}
                         }
                         close = true;

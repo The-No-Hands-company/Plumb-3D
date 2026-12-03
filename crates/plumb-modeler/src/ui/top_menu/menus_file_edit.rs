@@ -115,6 +115,20 @@ pub fn draw_file_menu(state: &mut AppState, actions: &mut UiActions, ui: &mut eg
             ui.close_menu();
         }
         if ui
+            .button("Export Multi-Body Assembly as STEP (.step)")
+            .clicked()
+        {
+            actions.export_step_assembly = true;
+            ui.close_menu();
+        }
+        if ui
+            .button("Export Multi-Body Assembly as IGES (.igs)")
+            .clicked()
+        {
+            actions.export_iges_assembly = true;
+            ui.close_menu();
+        }
+        if ui
             .button("Export SubD Limit Surface as Continuous NURBS CAD STEP (.step)")
             .clicked()
         {

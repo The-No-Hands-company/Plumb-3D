@@ -83,6 +83,14 @@ pub fn draw_modeler_context_menu(state: &mut AppState, actions: &mut UiActions) 
                         state.show_inspector = true;
                         close_menu = true;
                     }
+                    if ui.button("Numeric Transform (G + X/Y/Z + Val)").clicked() {
+                        state.numeric_transform = Some(app::state::NumericTransformState {
+                            mode: render_viewport::GizmoMode::Translate,
+                            axis: None,
+                            buffer: String::new(),
+                        });
+                        close_menu = true;
+                    }
                     if ui.button("Align & Face-Mate Objects...").clicked() {
                         state.show_align_dialog = true;
                         close_menu = true;

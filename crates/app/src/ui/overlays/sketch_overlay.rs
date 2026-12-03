@@ -171,6 +171,7 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
                                     crate::state::SketchSolidLink {
                                         sketch_id: node_id,
                                         depth: state.sketch_extrude_depth,
+                                        op: crate::state::SketchFeatureOp::Extrude,
                                     },
                                 );
                             }
@@ -182,6 +183,56 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
                             );
                         }
                         Err(e) => state.set_status_message(e),
+                    }
+                    state.window.request_redraw();
+                }
+
+                if ui
+                    .button(
+                        egui::RichText::new("Revolve 360°")
+                            .color(egui::Color32::from_rgb(130, 195, 255))
+                            .strong(),
+                    )
+                    .clicked()
+                {
+                    let revolved = state.scene.nodes.get(node_id).and_then(|n| {
+                        if let NodeData::Sketch { sketch, .. } = &n.data {
+                            let mut solved = sketch.clone();
+                            let _ = solve_sketch(&mut solved, SolverConfig::default());
+                            geo_kernel::revolve_sketch(
+                                &solved,
+                                Vec2::ZERO,
+                                Vec2::Y,
+                                std::f32::consts::TAU,
+                                32,
+                            )
+                            .ok()
+                            .map(|m| (format!("{}_Revolve", n.name), m))
+                        } else {
+                            None
+                        }
+                    });
+                    if let Some((rname, rmesh)) = revolved {
+                        let solid_id = state.scene.add_node(graph_engine::SceneNode::new_mesh(
+                            rname,
+                            core_math::Transform::IDENTITY,
+                            rmesh,
+                        ));
+                        state.sketch_solid_links.insert(
+                            solid_id,
+                            crate::state::SketchSolidLink {
+                                sketch_id: node_id,
+                                depth: 360.0,
+                                op: crate::state::SketchFeatureOp::Revolve,
+                            },
+                        );
+                        state.selected_node = Some(solid_id);
+                        state.sketch_active = false;
+                        state.interaction_mode = crate::types::InteractionMode::Object;
+                        state.sync_gpu_meshes();
+                        state.set_status_message("Revolved Associative Solid!");
+                    } else {
+                        state.set_status_message("Close a sketch loop first to revolve.");
                     }
                     state.window.request_redraw();
                 }

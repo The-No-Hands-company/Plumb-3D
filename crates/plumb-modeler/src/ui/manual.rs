@@ -25,7 +25,7 @@ pub fn draw_modeler_manual(state: &mut AppState) {
 
                 ui.heading("Object & Edit Mode Modeling");
                 ui.label("• 1 / 2 / 3 (in Edit Mode): Switch between Vertex, Edge, and Face selection.");
-                ui.label("• G / R / S: Grab (Move), Rotate, Scale | X / Y / Z: Constrain to axis.");
+                ui.label("• G / R / S: Grab, Rotate, Scale (press G in Object Mode for exact numeric Move/Rot°/Scale input) | X / Y / Z: Constrain to axis.");
                 ui.label("• E: Extrude | I: Inset Faces | Ctrl+B: Bevel | Ctrl+R: Loop Cut | K: Knife | RMB / Ctrl+Space: Modal Bevel / Inset / Solidify / Loop Cut / Edge Slide.");
                 ui.label("• BoxCutter: Press [V] while cutting to toggle VDB Smooth Boolean mode.");
                 ui.label("• B: Box Select | A / Alt+A: Select All / Deselect All | Ctrl+Z / Ctrl+Y: Undo / Redo.");
@@ -37,14 +37,14 @@ pub fn draw_modeler_manual(state: &mut AppState) {
                 ui.separator();
 
                 ui.heading("Parametric CAD, Assemblies & Alignment");
-                ui.label("• S / Sketch Mode: Draw 2D constrained profiles with live DOF status and extrude associative solids that update when dimensions change.");
+                ui.label("• S / Sketch Mode: Draw 2D constrained profiles with live DOF status and Extrude or Revolve 360° associative solids.");
                 ui.label("• Align & Face-Mate: Snap objects flush (Bottom->Top, Left->Right, Front->Back) or snap to nearest target vertex.");
                 ui.label("• CAD Design & Analyze Tabs: Assemblies & Mates (with BOM CSV Export), Drawings (SVG/DXF), Sheet Metal, Standard Parts, Design Tables (synced to 3D), FEA, CAM, Mold & CAD Audit.");
                 ui.separator();
 
                 ui.heading("UVs, Import, Export & Handoff");
                 ui.label("• UV Editor: Unwrap Seams, Pack Islands, Normalize Texel Density & Export PBR Set (Normal/AO/Curvature/Height PNGs).");
-                ui.label("• File Menu: Save/Open (.plmb), Import/Export 3MF (.3mf), STL, OBJ, glTF/GLB, PLY, STEP, IGES, OpenUSD (.usda), FBX, Alembic (.abc), and G-Code.");
+                ui.label("• File Menu: Save/Open (.plmb), Import/Export 3MF (.3mf), STEP/IGES (Single & Multi-Body Assembly), STL, OBJ, glTF/GLB, PLY, OpenUSD (.usda), FBX, Alembic (.abc), and G-Code.");
                 ui.label("• File -> Send to Plumb Sculptor: Hands off the active model directly to Plumb Sculptor for VDB clay sculpting.");
             });
         });

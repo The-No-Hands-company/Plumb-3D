@@ -102,6 +102,15 @@ pub fn handle_transform_gizmo_key(state: &mut AppState, key_code: KeyCode) -> bo
                 )
             {
                 reset_selected_transform(state, TransformResetKind::Translation);
+            } else if state.interaction_mode == InteractionMode::Object
+                && state.selected_node.is_some()
+                && !state.ctrl_pressed
+            {
+                state.numeric_transform = Some(crate::state::NumericTransformState {
+                    mode: GizmoMode::Translate,
+                    axis: None,
+                    buffer: String::new(),
+                });
             } else if state.interaction_mode == InteractionMode::Edit {
                 if let Some(sel_id) = state.selected_node {
                     let target_edges: Vec<EdgeKey> = state.selected_edges.iter().copied().collect();

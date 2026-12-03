@@ -23,6 +23,9 @@ pub fn draw_modeler_frame(state: &mut AppState) {
     }
 
     if state.docking_state.is_enabled {
+        if state.interaction_mode == app::types::InteractionMode::Sculpt {
+            state.interaction_mode = app::types::InteractionMode::Object;
+        }
         app::ui::docking::draw_dock_area(state, &mut actions);
     } else {
         app::ui::timeline::draw_timeline(state, &mut actions);

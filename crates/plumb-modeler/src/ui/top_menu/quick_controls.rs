@@ -586,6 +586,11 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                             state.grid_snap_size = 0.001;
                                             state.snap_enabled = true;
                                         }
+                                        if ui.selectable_label(state.snap_target == SnapTarget::Grid && (state.grid_snap_size - 0.005).abs() < 1e-4, "5mm (0.005m)").clicked() {
+                                            state.snap_target = SnapTarget::Grid;
+                                            state.grid_snap_size = 0.005;
+                                            state.snap_enabled = true;
+                                        }
                                         if ui.selectable_label(state.snap_target == SnapTarget::Grid && (state.grid_snap_size - 0.01).abs() < 1e-4, "10mm (0.01m)").clicked() {
                                             state.snap_target = SnapTarget::Grid;
                                             state.grid_snap_size = 0.01;

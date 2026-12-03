@@ -65,6 +65,7 @@ fn evaluate_modal_preview(
 
 /// Renders the Modal Bevel / Inset / Solidify viewport HUD and updates live preview.
 pub fn render(state: &mut AppState) {
+    render_numeric_transform(state);
     let Some(mut modal) = state.modal_edit.take() else {
         return;
     };
@@ -201,4 +202,101 @@ pub fn render(state: &mut AppState) {
     }
 
     state.modal_edit = Some(modal);
+}
+
+fn render_numeric_transform(state: &mut AppState) {
+    let Some(mut nt) = state.numeric_transform.take() else {
+        return;
+    };
+    let ctx = state.egui_ctx.clone();
+    let width = state.surface_config.width as f32;
+    let mut commit = ctx.input(|i| i.key_pressed(egui::Key::Enter));
+    let mut cancel = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    if ctx.input(|i| i.key_pressed(egui::Key::X)) {
+        nt.axis = Some(0);
+    } else if ctx.input(|i| i.key_pressed(egui::Key::Y)) {
+        nt.axis = Some(1);
+    } else if ctx.input(|i| i.key_pressed(egui::Key::Z)) {
+        nt.axis = Some(2);
+    }
+
+    egui::Area::new(egui::Id::new("numeric_transform_hud_area"))
+        .fixed_pos(egui::pos2((width * 0.5 - 200.0).max(16.0), 102.0))
+        .order(egui::Order::Foreground)
+        .show(&ctx, |ui| {
+            egui::Frame::window(&ctx.style())
+                .fill(egui::Color32::from_rgba_premultiplied(24, 28, 36, 240))
+                .stroke(egui::Stroke::new(1.2_f32, egui::Color32::from_rgb(226, 179, 87)))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.selectable_value(&mut nt.mode, render_viewport::GizmoMode::Translate, "Move");
+                        ui.selectable_value(&mut nt.mode, render_viewport::GizmoMode::Rotate, "Rot°");
+                        ui.selectable_value(&mut nt.mode, render_viewport::GizmoMode::Scale, "Scale");
+                        ui.separator();
+                        for (lbl, ax) in [("All", None), ("X", Some(0)), ("Y", Some(1)), ("Z", Some(2))] {
+                            ui.selectable_value(&mut nt.axis, ax, lbl);
+                        }
+                        let te = ui.add(
+                            egui::TextEdit::singleline(&mut nt.buffer)
+                                .desired_width(64.0)
+                                .hint_text("value"),
+                        );
+                        te.request_focus();
+                        if ui.button("Apply").clicked() {
+                            commit = true;
+                        }
+                        if ui.button("Cancel").clicked() {
+                            cancel = true;
+                        }
+                    });
+                });
+        });
+
+    if cancel {
+        return;
+    }
+    if commit {
+        if let (Ok(val), Some(sel_id)) = (nt.buffer.trim().parse::<f32>(), state.selected_node) {
+            if val.is_finite() {
+                if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+                    let mask = match nt.axis {
+                        Some(0) => core_math::Vec3::X,
+                        Some(1) => core_math::Vec3::Y,
+                        Some(2) => core_math::Vec3::Z,
+                        _ => core_math::Vec3::ONE,
+                    };
+                    match nt.mode {
+                        render_viewport::GizmoMode::Translate => {
+                            node.local_transform.translation += mask * val;
+                        }
+                        render_viewport::GizmoMode::Rotate => {
+                            let rad = val.to_radians();
+                            let q = match nt.axis {
+                                Some(0) => core_math::Quat::from_rotation_x(rad),
+                                Some(1) => core_math::Quat::from_rotation_y(rad),
+                                _ => core_math::Quat::from_rotation_z(rad),
+                            };
+                            node.local_transform.rotation =
+                                (q * node.local_transform.rotation).normalize();
+                        }
+                        render_viewport::GizmoMode::Scale => {
+                            let s = match nt.axis {
+                                Some(0) => core_math::Vec3::new(val, 1.0, 1.0),
+                                Some(1) => core_math::Vec3::new(1.0, val, 1.0),
+                                Some(2) => core_math::Vec3::new(1.0, 1.0, val),
+                                _ => core_math::Vec3::splat(val),
+                            };
+                            node.local_transform.scale *= s;
+                        }
+                    }
+                    state.scene.mark_dirty(sel_id);
+                    state.sync_gpu_meshes();
+                    state.set_status_message(format!("Applied numeric transform ({})", val));
+                }
+            }
+        }
+        return;
+    }
+
+    state.numeric_transform = Some(nt);
 }

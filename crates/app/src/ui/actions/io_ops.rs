@@ -232,6 +232,70 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
         }
     }
 
+    if actions.export_step_assembly || actions.export_iges_assembly {
+        let mut combined = geo_kernel::Mesh::new();
+        let mut body_count = 0usize;
+        for (_, node) in &mut state.scene.nodes {
+            if !node.visible {
+                continue;
+            }
+            if let graph_engine::NodeData::Mesh {
+                base_mesh,
+                modifier_stack,
+                ..
+            } = &mut node.data
+            {
+                let eval = modifier_stack.evaluate(base_mesh).unwrap_or(base_mesh);
+                let mut vmap = std::collections::HashMap::with_capacity(eval.vertices.len());
+                for (vk, v) in &eval.vertices {
+                    let wp = node.world_matrix.transform_point3(v.position);
+                    vmap.insert(vk, combined.add_vertex(wp));
+                }
+                for fk in eval.faces.keys() {
+                    let fv: Vec<_> = eval
+                        .face_vertices(fk)
+                        .into_iter()
+                        .filter_map(|vk| vmap.get(&vk).copied())
+                        .collect();
+                    if fv.len() >= 3 {
+                        let _ = combined.add_face(&fv);
+                    }
+                }
+                body_count += 1;
+            }
+        }
+        if body_count > 0 {
+            combined.update_normals();
+            if actions.export_step_assembly {
+                if let Some(path) = rfd::FileDialog::new()
+                    .add_filter("CAD STEP Assembly (*.step, *.stp)", &["step", "stp"])
+                    .set_file_name("assembly.step")
+                    .save_file()
+                {
+                    if combined.export_step_file(&path).is_ok() {
+                        state.set_status_message(format!(
+                            "Exported Multi-Body STEP ({} bodies) to: {}",
+                            body_count,
+                            path.display()
+                        ));
+                    }
+                }
+            } else if let Some(path) = rfd::FileDialog::new()
+                .add_filter("CAD IGES Assembly (*.igs, *.iges)", &["igs", "iges"])
+                .set_file_name("assembly.igs")
+                .save_file()
+            {
+                if combined.export_iges_file(&path).is_ok() {
+                    state.set_status_message(format!(
+                        "Exported Multi-Body IGES ({} bodies) to: {}",
+                        body_count,
+                        path.display()
+                    ));
+                }
+            }
+        }
+    }
+
     // 9b. Handle SubD-to-NURBS STEP Export with native file dialog
     if actions.export_subd_nurbs_step {
         if let Some((name, mesh)) = get_active_mesh(state) {

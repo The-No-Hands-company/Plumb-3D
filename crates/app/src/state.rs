@@ -19,10 +19,24 @@ use std::sync::Arc;
 use std::time::Instant;
 use winit::window::Window;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SketchFeatureOp {
+    Extrude,
+    Revolve,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct SketchSolidLink {
     pub sketch_id: NodeId,
     pub depth: f32,
+    pub op: SketchFeatureOp,
+}
+
+#[derive(Debug, Clone)]
+pub struct NumericTransformState {
+    pub mode: render_viewport::GizmoMode,
+    pub axis: Option<usize>,
+    pub buffer: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -550,6 +564,8 @@ pub struct AppState {
     pub sketch_solid_links: HashMap<NodeId, SketchSolidLink>,
     /// Active modal viewport edit handle (Bevel / Inset / Solidify) with live preview.
     pub modal_edit: Option<ModalEditState>,
+    /// Active precision numeric transform input (`G/R/S` + axis + digits).
+    pub numeric_transform: Option<NumericTransformState>,
     pub dof: DofSettings,
     pub live_pathtracer_buffer: Option<render_pathtracer::RenderBuffer>,
     pub live_pathtracer_scene: Option<render_pathtracer::PathTracerScene>,
@@ -1304,6 +1320,7 @@ impl AppState {
             last_vdb_extract_time: Instant::now(),
             sketch_solid_links: HashMap::new(),
             modal_edit: None,
+            numeric_transform: None,
             dof: DofSettings::default(),
             live_pathtracer_buffer: None,
             live_pathtracer_scene: None,
@@ -1523,7 +1540,17 @@ impl AppState {
                 if let graph_engine::NodeData::Sketch { sketch, .. } = &n.data {
                     let mut solved = sketch.clone();
                     let _ = geo_kernel::solve_sketch(&mut solved, geo_kernel::SolverConfig::default());
-                    geo_kernel::extrude_sketch(&solved, link.depth).ok()
+                    match link.op {
+                        SketchFeatureOp::Extrude => geo_kernel::extrude_sketch(&solved, link.depth).ok(),
+                        SketchFeatureOp::Revolve => geo_kernel::revolve_sketch(
+                            &solved,
+                            core_math::Vec2::ZERO,
+                            core_math::Vec2::Y,
+                            link.depth.to_radians().clamp(0.1, std::f32::consts::TAU),
+                            32,
+                        )
+                        .ok(),
+                    }
                 } else {
                     None
                 }
