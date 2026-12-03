@@ -1,9 +1,84 @@
 //! Sculptor SubTools (Multi-Mesh Clay Objects) & Mask Shell Extraction.
 
+use app::commands::SculptStrokeCommand;
 use app::state::AppState;
 use core_math::Transform;
+use geo_kernel::openvdb::{mesh_to_level_set, vdb_csg_boolean, LevelSetConfig, VdbBooleanOp};
 use geo_kernel::{Mesh, Primitives};
 use graph_engine::{NodeData, NodeId, SceneNode};
+
+fn vdb_boolean_merge_visible(state: &mut AppState, op: VdbBooleanOp, label: &str) {
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+    let vs = state.vdb_voxel_size.clamp(0.04, 0.25);
+    let Some((sel_inv, old_mesh)) = state.scene.nodes.get(sel_id).and_then(|n| {
+        if let NodeData::Mesh { base_mesh, .. } = &n.data {
+            Some((n.world_matrix.inverse(), base_mesh.clone()))
+        } else {
+            None
+        }
+    }) else {
+        return;
+    };
+
+    let others: Vec<Mesh> = state
+        .scene
+        .nodes
+        .iter()
+        .filter_map(|(id, node)| {
+            if id == sel_id || !node.visible {
+                return None;
+            }
+            if let NodeData::Mesh { base_mesh, .. } = &node.data {
+                let rel_mat = sel_inv * node.world_matrix;
+                let mut m = base_mesh.clone();
+                for (_, v) in m.vertices.iter_mut() {
+                    v.position = rel_mat.transform_point3(v.position);
+                }
+                Some(m)
+            } else {
+                None
+            }
+        })
+        .collect();
+    if others.is_empty() {
+        state.set_status_message("No other visible SubTools to merge.");
+        return;
+    }
+
+    let cfg = LevelSetConfig {
+        voxel_size: vs,
+        half_width_voxels: 3.0,
+    };
+    let mut accum = state
+        .vdb_sculpt_grids
+        .get(&sel_id)
+        .cloned()
+        .unwrap_or_else(|| mesh_to_level_set(&old_mesh, cfg));
+    let blend = if matches!(op, VdbBooleanOp::SmoothUnion) {
+        (vs * 2.5).max(0.1)
+    } else {
+        0.0
+    };
+    for other_mesh in &others {
+        let other_vdb = mesh_to_level_set(other_mesh, cfg);
+        accum = vdb_csg_boolean(&accum, &other_vdb, op, blend);
+    }
+
+    let new_mesh = accum.extract_isosurface(0.0);
+    state.vdb_sculpt_grids.insert(sel_id, accum);
+    state.vdb_dirty = false;
+    let cmd = Box::new(SculptStrokeCommand {
+        node_id: sel_id,
+        brush_name: label.to_string(),
+        old_mesh,
+        new_mesh,
+    });
+    let _ = state.history.execute(cmd, &mut state.scene);
+    state.sync_gpu_meshes();
+    state.set_status_message(format!("Applied {} across {} SubTool(s)", label, others.len()));
+}
 
 fn append_subtool(state: &mut AppState, name: &str, mesh: Mesh) {
     let id = state
@@ -85,6 +160,7 @@ pub fn draw_subtools_panel(state: &mut AppState, ui: &mut egui::Ui) {
     }
     if let Some(id) = del_id {
         state.scene.remove_node(id);
+        state.vdb_sculpt_grids.remove(&id);
         if state.selected_node == Some(id) {
             state.selected_node = state
                 .scene
@@ -138,10 +214,28 @@ pub fn draw_subtools_panel(state: &mut AppState, ui: &mut egui::Ui) {
             state.set_status_message("Paint a sculpt mask first before extracting a shell.");
         }
     }
+
+    if total > 1 {
+        ui.add_space(4.0);
+        ui.label(egui::RichText::new("VDB Multi-SubTool Boolean").small().strong());
+        ui.horizontal_wrapped(|ui| {
+            if ui.small_button("VDB Smooth Union").clicked() {
+                vdb_boolean_merge_visible(state, VdbBooleanOp::SmoothUnion, "VDB Smooth Union");
+            }
+            if ui.small_button("VDB Union").clicked() {
+                vdb_boolean_merge_visible(state, VdbBooleanOp::Union, "VDB Union");
+            }
+            if ui.small_button("VDB Subtract").clicked() {
+                vdb_boolean_merge_visible(state, VdbBooleanOp::Difference, "VDB Subtract");
+            }
+        });
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use core_math::Vec3;
+    use geo_kernel::openvdb::{mesh_to_level_set, vdb_csg_boolean, LevelSetConfig, VdbBooleanOp};
     use geo_kernel::Primitives;
 
     #[test]
@@ -158,5 +252,20 @@ mod tests {
 
         let dec = sphere.decimate(0.5).expect("decimate succeeds");
         assert!(dec.faces.len() < orig_faces);
+
+        let mut offset_sphere = Primitives::create_clay_sphere(0.7, 2);
+        for (_, v) in offset_sphere.vertices.iter_mut() {
+            v.position += Vec3::new(0.8, 0.0, 0.0);
+        }
+        let cfg = LevelSetConfig {
+            voxel_size: 0.14,
+            half_width_voxels: 3.0,
+        };
+        let a = mesh_to_level_set(&sphere, cfg);
+        let b = mesh_to_level_set(&offset_sphere, cfg);
+        let merged = vdb_csg_boolean(&a, &b, VdbBooleanOp::SmoothUnion, 0.25);
+        assert!(!merged.extract_isosurface(0.0).faces.is_empty());
+        let subtracted = vdb_csg_boolean(&a, &b, VdbBooleanOp::Difference, 0.0);
+        assert!(!subtracted.extract_isosurface(0.0).faces.is_empty());
     }
 }

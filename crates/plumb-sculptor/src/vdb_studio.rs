@@ -5,8 +5,9 @@ use app::state::AppState;
 use core_math::Vec3;
 use geo_kernel::openvdb::{
     create_level_set_box, create_level_set_capsule, create_level_set_sphere,
-    create_level_set_torus, mesh_to_level_set, vdb_csg_boolean, vdb_dilate, vdb_erode,
-    vdb_hollow_shell, vdb_smooth_filter, vdb_symmetrize_x, LevelSetConfig, VdbBooleanOp, VdbGrid,
+    create_level_set_torus, mesh_to_level_set, vdb_close_gaps, vdb_csg_boolean, vdb_dilate,
+    vdb_erode, vdb_hollow_shell, vdb_open_despike, vdb_smooth_filter, vdb_symmetrize_x,
+    LevelSetConfig, VdbBooleanOp, VdbGrid,
 };
 use graph_engine::NodeData;
 
@@ -71,6 +72,13 @@ pub fn draw_vdb_studio(state: &mut AppState, ui: &mut egui::Ui) {
                 apply_vdb_op(state, "VDB Re-voxelize", |g| g.clone());
             }
         }
+        if ui.small_button("Step Finer").clicked() {
+            state.vdb_voxel_size = (state.vdb_voxel_size * 0.7).clamp(0.04, 0.25);
+            if let Some(sel_id) = state.selected_node {
+                state.vdb_sculpt_grids.remove(&sel_id);
+                apply_vdb_op(state, "VDB Step Finer", |g| g.clone());
+            }
+        }
     });
     if let Some(sel_id) = state.selected_node {
         if let Some(grid) = state.vdb_sculpt_grids.get(&sel_id) {
@@ -97,6 +105,12 @@ pub fn draw_vdb_studio(state: &mut AppState, ui: &mut egui::Ui) {
         }
         if ui.small_button("Erode -").clicked() {
             apply_vdb_op(state, "VDB Erode", |g| vdb_erode(g, vs * 0.5));
+        }
+        if ui.small_button("Close Gaps").clicked() {
+            apply_vdb_op(state, "VDB Close Gaps", |g| vdb_close_gaps(g, vs * 0.8));
+        }
+        if ui.small_button("Despike").clicked() {
+            apply_vdb_op(state, "VDB Despike", |g| vdb_open_despike(g, vs * 0.6));
         }
         if ui.small_button("Hollow Shell").clicked() {
             apply_vdb_op(state, "VDB Hollow Shell", |g| vdb_hollow_shell(g, (vs * 2.0).max(0.15)));
@@ -208,8 +222,8 @@ mod tests {
     use core_math::Vec3;
     use geo_kernel::openvdb::{
         create_level_set_box, create_level_set_capsule, create_level_set_sphere,
-        create_level_set_torus, vdb_csg_boolean, vdb_dilate, vdb_erode, vdb_hollow_shell,
-        vdb_smooth_filter, vdb_symmetrize_x, VdbBooleanOp,
+        create_level_set_torus, vdb_close_gaps, vdb_csg_boolean, vdb_dilate, vdb_erode,
+        vdb_hollow_shell, vdb_open_despike, vdb_smooth_filter, vdb_symmetrize_x, VdbBooleanOp,
     };
 
     #[test]
@@ -242,5 +256,11 @@ mod tests {
 
         let sym = vdb_symmetrize_x(&unioned, true);
         assert!(!sym.extract_isosurface(0.0).faces.is_empty());
+
+        let closed = vdb_close_gaps(&base, 0.1);
+        assert!(!closed.extract_isosurface(0.0).faces.is_empty());
+
+        let opened = vdb_open_despike(&base, 0.08);
+        assert!(!opened.extract_isosurface(0.0).faces.is_empty());
     }
 }

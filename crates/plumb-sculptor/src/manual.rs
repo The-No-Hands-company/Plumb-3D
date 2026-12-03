@@ -45,10 +45,10 @@ pub fn draw_sculptor_manual(state: &mut AppState) {
                 ui.separator();
 
                 ui.heading("VDB Volumetric Clay, DynTopo, Multires & SubTools");
-                ui.label("• VDB Clay (Top Bar / Studio -> DynTopo): Sculpts directly in a sparse 3D OpenVDB SDF grid with radial/mirror symmetry, Clay/Inflate/Fill/Terrace/Ridge/Rake/SnakeHook brushes, Smooth/Dilate/Erode/Hollow/Symmetrize filters & Sphere/Box/Capsule/Torus CSG stamps.");
+                ui.label("• VDB Clay (Top Bar / Studio -> DynTopo): Sculpts directly in a sparse 3D OpenVDB SDF grid with radial/mirror symmetry, Clay/Inflate/Fill/Terrace/Ridge/Rake/SnakeHook brushes, Smooth/Dilate/Erode/CloseGaps/Despike/Hollow/Symmetrize filters, Step Finer & CSG stamps.");
                 ui.label("• DynTopo (Studio -> DynTopo): Subdivides/collapses triangles live as you sculpt.");
                 ui.label("• Voxel Remesh, Decimate (50%/25%), Symmetrize, Mesh Repair & Multiresolution Subdivision: Undoable topology tools.");
-                ui.label("• Studio -> Clay (SubTools): Append clay primitives, toggle visibility, duplicate, or Extract Masked Shell into a new SubTool.");
+                ui.label("• Studio -> Clay (SubTools): Append clay primitives, toggle visibility, duplicate, Extract Masked Shell, or VDB Smooth Union / Subtract visible SubTools.");
                 ui.label("• Clay Tab / Top Bar: Switch MatCap Clay, Red Wax, Chrome, Studio, or PBR, and toggle optional WF (Wireframe).");
             });
         });

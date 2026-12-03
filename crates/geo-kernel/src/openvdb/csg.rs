@@ -170,3 +170,15 @@ pub fn vdb_symmetrize_x(grid: &VdbGrid, pos_to_neg: bool) -> VdbGrid {
 
     result
 }
+
+/// Morphological closing (dilate then erode) to seal pinholes and bridge small gaps.
+pub fn vdb_close_gaps(grid: &VdbGrid, offset_dist: f32) -> VdbGrid {
+    let dilated = vdb_dilate(grid, offset_dist);
+    vdb_erode(&dilated, offset_dist)
+}
+
+/// Morphological opening (erode then dilate) to remove thin floating spikes and artifacts.
+pub fn vdb_open_despike(grid: &VdbGrid, offset_dist: f32) -> VdbGrid {
+    let eroded = vdb_erode(grid, offset_dist);
+    vdb_dilate(&eroded, offset_dist)
+}
