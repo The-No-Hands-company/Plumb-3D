@@ -61,13 +61,25 @@ pub fn render(state: &mut AppState) {
                         egui::Color32::from_rgb(255, 95, 75)
                     } else {
                         match state.sculpt_settings.brush {
-                            geo_kernel::SculptBrush::Smooth => {
+                            geo_kernel::SculptBrush::Smooth
+                            | geo_kernel::SculptBrush::SlideRelax
+                            | geo_kernel::SculptBrush::Fairing => {
                                 egui::Color32::from_rgb(80, 200, 255)
                             }
-                            geo_kernel::SculptBrush::Mask => egui::Color32::from_rgb(230, 75, 75),
+                            geo_kernel::SculptBrush::Mask
+                            | geo_kernel::SculptBrush::GradientMask
+                            | geo_kernel::SculptBrush::FloodFillMask => {
+                                egui::Color32::from_rgb(230, 75, 75)
+                            }
                             geo_kernel::SculptBrush::Flatten
                             | geo_kernel::SculptBrush::Scrape
-                            | geo_kernel::SculptBrush::Polish => {
+                            | geo_kernel::SculptBrush::MultiPlaneScrape
+                            | geo_kernel::SculptBrush::Fill
+                            | geo_kernel::SculptBrush::TrimDynamic
+                            | geo_kernel::SculptBrush::TrimFlat
+                            | geo_kernel::SculptBrush::Polish
+                            | geo_kernel::SculptBrush::Chisel
+                            | geo_kernel::SculptBrush::Terrace => {
                                 egui::Color32::from_rgb(110, 190, 250)
                             }
                             _ => egui::Color32::from_rgb(226, 179, 87),
@@ -120,7 +132,16 @@ pub fn render(state: &mut AppState) {
                     egui::Stroke::new(1.75_f32, stroke_color),
                 );
                 if state.interaction_mode == InteractionMode::Sculpt {
-                    let inner_r = radius * state.sculpt_settings.strength.clamp(0.15, 0.90);
+                    let falloff_scale = match state.sculpt_settings.falloff {
+                        geo_kernel::BrushFalloff::Constant => 0.94,
+                        geo_kernel::BrushFalloff::Spherical => 0.86,
+                        geo_kernel::BrushFalloff::Smooth | geo_kernel::BrushFalloff::Linear => 0.50,
+                        geo_kernel::BrushFalloff::Gaussian => 0.39,
+                        geo_kernel::BrushFalloff::Root => 0.25,
+                        geo_kernel::BrushFalloff::Sharp => 0.21,
+                    };
+                    let str_t = (0.35 + 0.65 * state.sculpt_settings.strength).clamp(0.25, 1.0);
+                    let inner_r = radius * (falloff_scale * str_t).clamp(0.10, 0.95);
                     let inner_col = stroke_color.gamma_multiply(0.55);
                     draw_3d_tangent_ring(
                         &painter,
@@ -138,44 +159,27 @@ pub fn render(state: &mut AppState) {
                         stroke_color,
                     );
 
-                    // Mirror symmetry ghost cursor rings
+                    // Mirror & Radial symmetry ghost cursor rings
                     let sym_col = stroke_color.gamma_multiply(0.45);
                     let sym_stroke = egui::Stroke::new(1.1_f32, sym_col);
-                    if state.sculpt_symmetry_x {
-                        draw_3d_tangent_ring(
-                            &painter,
-                            &state.camera,
-                            Vec3::new(-hit_pos.x, hit_pos.y, hit_pos.z),
-                            Vec3::new(-hit_normal.x, hit_normal.y, hit_normal.z),
-                            radius,
-                            width,
-                            height,
-                            sym_stroke,
-                        );
+                    for (enabled, sign_v) in [
+                        (state.sculpt_symmetry_x, Vec3::new(-1.0, 1.0, 1.0)),
+                        (state.sculpt_symmetry_y, Vec3::new(1.0, -1.0, 1.0)),
+                        (state.sculpt_symmetry_z, Vec3::new(1.0, 1.0, -1.0)),
+                    ] {
+                        if enabled {
+                            draw_3d_tangent_ring(
+                                &painter, &state.camera, hit_pos * sign_v, hit_normal * sign_v,
+                                radius, width, height, sym_stroke,
+                            );
+                        }
                     }
-                    if state.sculpt_symmetry_y {
-                        draw_3d_tangent_ring(
-                            &painter,
-                            &state.camera,
-                            Vec3::new(hit_pos.x, -hit_pos.y, hit_pos.z),
-                            Vec3::new(hit_normal.x, -hit_normal.y, hit_normal.z),
-                            radius,
-                            width,
-                            height,
-                            sym_stroke,
-                        );
-                    }
-                    if state.sculpt_symmetry_z {
-                        draw_3d_tangent_ring(
-                            &painter,
-                            &state.camera,
-                            Vec3::new(hit_pos.x, hit_pos.y, -hit_pos.z),
-                            Vec3::new(hit_normal.x, hit_normal.y, -hit_normal.z),
-                            radius,
-                            width,
-                            height,
-                            sym_stroke,
-                        );
+                    if state.radial_symmetry.enabled && state.radial_symmetry.count > 1 {
+                        for (rp, rn) in state.radial_symmetry.transform_hit(hit_pos, hit_normal).into_iter().skip(1) {
+                            draw_3d_tangent_ring(
+                                &painter, &state.camera, rp, rn, radius, width, height, sym_stroke,
+                            );
+                        }
                     }
                 }
 

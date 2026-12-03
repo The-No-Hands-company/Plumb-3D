@@ -72,6 +72,10 @@ pub enum SculptBrush {
     Chisel,
     /// Builds raised sharp anatomical or stylized ridges with lateral pinch
     Ridge,
+    /// Quantizes height along the surface normal into stepped stylized terraces
+    Terrace,
+    /// Smoothly pulls vertices toward the brush hit point (or repels when inverted)
+    Magnet,
 }
 
 /// Falloff curves for sculpt brushes
@@ -299,7 +303,12 @@ impl Mesh {
     ) -> usize {
         if matches!(
             settings.brush,
-            SculptBrush::Fairing | SculptBrush::Vortex | SculptBrush::Chisel | SculptBrush::Ridge
+            SculptBrush::Fairing
+                | SculptBrush::Vortex
+                | SculptBrush::Chisel
+                | SculptBrush::Ridge
+                | SculptBrush::Terrace
+                | SculptBrush::Magnet
         ) {
             return self.apply_ext_brush_step(hit_point, hit_normal, settings, motion_delta);
         }
@@ -540,7 +549,9 @@ impl Mesh {
             | SculptBrush::Fairing
             | SculptBrush::Vortex
             | SculptBrush::Chisel
-            | SculptBrush::Ridge => unreachable!(),
+            | SculptBrush::Ridge
+            | SculptBrush::Terrace
+            | SculptBrush::Magnet => unreachable!(),
         }
 
         if settings.auto_smooth > 1e-4 && !matches!(settings.brush, SculptBrush::Smooth | SculptBrush::Mask) {
@@ -596,33 +607,5 @@ impl Mesh {
         if let Some(v) = self.vertices.get_mut(vk) {
             v.sculpt_mask = mask.clamp(0.0, 1.0);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_brush_alpha_textures() {
-        assert_eq!(BrushAlphaTexture::None.evaluate(0.5, 0.5), 1.0);
-        assert!((0.1..=1.0).contains(&BrushAlphaTexture::Tile.evaluate(0.2, 0.3)));
-        assert!((0.05..=1.0).contains(&BrushAlphaTexture::Scales.evaluate(0.1, 0.2)));
-        assert!((0.25..=1.0).contains(&BrushAlphaTexture::Noise.evaluate(0.4, 0.7)));
-        assert!((0.1..=1.0).contains(&BrushAlphaTexture::Bark.evaluate(0.3, 0.2)));
-        assert!((0.15..=1.0).contains(&BrushAlphaTexture::HexGrid.evaluate(0.3, 0.2)));
-    }
-
-    #[test]
-    fn test_lazy_mouse_stabilizer() {
-        let mut lazy = LazyMouse { enabled: true, radius: 0.5, elasticity: 0.5, current_pos: None };
-        let p0 = Vec3::ZERO;
-        let (pos0, dir0) = lazy.update(p0);
-        assert_eq!((pos0, dir0), (p0, Vec3::ZERO));
-        let (pos_inside, dir_inside) = lazy.update(core_math::vec3(0.2, 0.0, 0.0));
-        assert_eq!((pos_inside, dir_inside), (p0, Vec3::ZERO));
-        let (pos_drag, dir_drag) = lazy.update(core_math::vec3(1.5, 0.0, 0.0));
-        assert!(pos_drag.x > 0.0);
-        assert!((dir_drag.x - 1.0).abs() < 1e-5);
     }
 }

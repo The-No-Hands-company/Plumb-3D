@@ -76,6 +76,25 @@ impl Mesh {
                     }
                 }
             }
+            SculptBrush::Terrace => {
+                let step = (r * 0.22).max(0.02);
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let h = (v.position - hit_point).dot(hit_normal);
+                        let q = (h / step).round() * step;
+                        let alpha = (str_mag * weight).clamp(0.0, 0.9);
+                        v.position += hit_normal * ((q - h) * alpha * sign);
+                    }
+                }
+            }
+            SculptBrush::Magnet => {
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let pull = hit_point - v.position;
+                        v.position += pull * (str_mag * 0.28 * sign * weight).clamp(-0.5, 0.5);
+                    }
+                }
+            }
             _ => {}
         }
 
@@ -117,7 +136,7 @@ impl Mesh {
 mod tests {
     use super::*;
     use crate::primitives::Primitives;
-    use crate::sculpt::{BrushFalloff, SculptBrush, SculptSettings};
+    use crate::sculpt::{BrushAlphaTexture, BrushFalloff, LazyMouse, SculptBrush, SculptSettings};
 
     #[test]
     fn test_fairing_and_vortex_brushes() {
@@ -137,6 +156,36 @@ mod tests {
 
         let s_ridge = SculptSettings { brush: SculptBrush::Ridge, radius: 1.5, strength: 0.7, ..Default::default() };
         assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_ridge, None) > 0);
+    }
+
+    #[test]
+    fn test_terrace_and_magnet_brushes() {
+        let mut sphere = Primitives::create_uv_sphere(1.0, 12, 12);
+        let s_terrace = SculptSettings { brush: SculptBrush::Terrace, radius: 1.5, strength: 0.7, ..Default::default() };
+        assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_terrace, None) > 0);
+
+        let s_magnet = SculptSettings { brush: SculptBrush::Magnet, radius: 1.5, strength: 0.7, ..Default::default() };
+        assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_magnet, None) > 0);
+    }
+
+    #[test]
+    fn test_brush_alpha_textures() {
+        assert_eq!(BrushAlphaTexture::None.evaluate(0.5, 0.5), 1.0);
+        assert!((0.1..=1.0).contains(&BrushAlphaTexture::Tile.evaluate(0.2, 0.3)));
+        assert!((0.05..=1.0).contains(&BrushAlphaTexture::Scales.evaluate(0.1, 0.2)));
+        assert!((0.25..=1.0).contains(&BrushAlphaTexture::Noise.evaluate(0.4, 0.7)));
+        assert!((0.1..=1.0).contains(&BrushAlphaTexture::Bark.evaluate(0.3, 0.2)));
+        assert!((0.15..=1.0).contains(&BrushAlphaTexture::HexGrid.evaluate(0.3, 0.2)));
+    }
+
+    #[test]
+    fn test_lazy_mouse_stabilizer() {
+        let mut lazy = LazyMouse { enabled: true, radius: 0.5, elasticity: 0.5, current_pos: None };
+        let p0 = Vec3::ZERO;
+        assert_eq!(lazy.update(p0), (p0, Vec3::ZERO));
+        assert_eq!(lazy.update(core_math::vec3(0.2, 0.0, 0.0)), (p0, Vec3::ZERO));
+        let (pos_drag, dir_drag) = lazy.update(core_math::vec3(1.5, 0.0, 0.0));
+        assert!(pos_drag.x > 0.0 && (dir_drag.x - 1.0).abs() < 1e-5);
     }
 
     #[test]

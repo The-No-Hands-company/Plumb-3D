@@ -137,6 +137,8 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                         geo_kernel::SculptBrush::Vortex => "Vortex",
                                         geo_kernel::SculptBrush::Chisel => "Chisel",
                                         geo_kernel::SculptBrush::Ridge => "Ridge",
+                                        geo_kernel::SculptBrush::Terrace => "Terrace",
+                                        geo_kernel::SculptBrush::Magnet => "Magnet",
                                         geo_kernel::SculptBrush::Cloth => "Cloth",
                                         geo_kernel::SculptBrush::Mask => "Mask",
                                         geo_kernel::SculptBrush::TrimDynamic => "Trim Dyn",
@@ -174,6 +176,8 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Vortex, "Vortex Spiral");
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Chisel, "Chisel Groove");
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Ridge, "Ridge Crest");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Terrace, "Terrace");
+                                        ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Magnet, "Magnet Pull");
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Cloth, "Cloth");
                                         ui.selectable_value(&mut state.sculpt_settings.brush, geo_kernel::SculptBrush::Mask, "Mask [M]");
                                     });

@@ -198,6 +198,18 @@ pub fn render(state: &mut AppState) {
                                 "Ridge: Builds raised sharp stylized ridges",
                             ),
                             (
+                                SculptBrush::Terrace,
+                                "Terrace",
+                                "",
+                                "Terrace: Stepped height quantization along surface normal",
+                            ),
+                            (
+                                SculptBrush::Magnet,
+                                "Magnet",
+                                "",
+                                "Magnet: Smoothly pulls vertices toward the brush center",
+                            ),
+                            (
                                 SculptBrush::Cloth,
                                 "Cloth",
                                 "",
