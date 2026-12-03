@@ -123,6 +123,38 @@ impl Mesh {
                     }
                 }
             }
+            SculptBrush::PlanarFacet => {
+                let mut n_acc = Vec3::ZERO;
+                for &(vk, dist, _) in &affected {
+                    if dist <= r * 0.45 {
+                        if let Some(v) = self.vertices.get(vk) {
+                            n_acc += v.normal;
+                        }
+                    }
+                }
+                let facet_n = if n_acc.length_squared() > 1e-6 {
+                    n_acc.normalize()
+                } else {
+                    hit_normal.normalize_or_zero()
+                };
+                for &(vk, _, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let signed_dist = (v.position - hit_point).dot(facet_n);
+                        let alpha = (str_mag * 0.65 * weight).clamp(0.0, 0.95);
+                        v.position -= facet_n * (signed_dist * alpha * sign);
+                    }
+                }
+            }
+            SculptBrush::Wave => {
+                let n_dir = hit_normal.normalize_or_zero();
+                for &(vk, dist, weight) in &affected {
+                    if let Some(v) = self.vertices.get_mut(vk) {
+                        let phase = (dist / r) * std::f32::consts::PI * 3.0;
+                        let ripple = phase.sin();
+                        v.position += n_dir * (ripple * str_mag * sign * 0.08 * weight);
+                    }
+                }
+            }
             _ => {}
         }
 
@@ -204,6 +236,16 @@ mod tests {
 
         let s_crumple = SculptSettings { brush: SculptBrush::Crumple, radius: 1.5, strength: 0.7, ..Default::default() };
         assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_crumple, None) > 0);
+    }
+
+    #[test]
+    fn test_planar_facet_and_wave_brushes() {
+        let mut sphere = Primitives::create_uv_sphere(1.0, 14, 14);
+        let s_facet = SculptSettings { brush: SculptBrush::PlanarFacet, radius: 1.5, strength: 0.8, ..Default::default() };
+        assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_facet, None) > 0);
+
+        let s_wave = SculptSettings { brush: SculptBrush::Wave, radius: 1.5, strength: 0.8, ..Default::default() };
+        assert!(sphere.apply_sculpt_brush(Vec3::Y, Vec3::Y, &s_wave, None) > 0);
     }
 
     #[test]

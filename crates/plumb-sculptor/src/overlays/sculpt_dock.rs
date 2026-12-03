@@ -222,6 +222,18 @@ pub fn render(state: &mut AppState) {
                                 "Crumple: 3D organic foil/stone wrinkling",
                             ),
                             (
+                                SculptBrush::PlanarFacet,
+                                "Planar",
+                                "",
+                                "PlanarFacet: Adaptive local plane flattening for stylized facets",
+                            ),
+                            (
+                                SculptBrush::Wave,
+                                "Wave",
+                                "",
+                                "Wave: Concentric radial ripple along surface normal",
+                            ),
+                            (
                                 SculptBrush::Cloth,
                                 "Cloth",
                                 "",

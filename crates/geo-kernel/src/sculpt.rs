@@ -80,6 +80,10 @@ pub enum SculptBrush {
     Peaks,
     /// 3D directional organic crumpling for foil, paper, and weathered stone
     Crumple,
+    /// Projects affected geometry onto an adaptive local facet plane for crisp stylized planes
+    PlanarFacet,
+    /// Concentric radial wave/ripple displacement along the local surface normal
+    Wave,
 }
 
 /// Falloff curves for sculpt brushes
@@ -315,6 +319,8 @@ impl Mesh {
                 | SculptBrush::Magnet
                 | SculptBrush::Peaks
                 | SculptBrush::Crumple
+                | SculptBrush::PlanarFacet
+                | SculptBrush::Wave
         ) {
             return self.apply_ext_brush_step(hit_point, hit_normal, settings, motion_delta);
         }
@@ -559,7 +565,9 @@ impl Mesh {
             | SculptBrush::Terrace
             | SculptBrush::Magnet
             | SculptBrush::Peaks
-            | SculptBrush::Crumple => unreachable!(),
+            | SculptBrush::Crumple
+            | SculptBrush::PlanarFacet
+            | SculptBrush::Wave => unreachable!(),
         }
 
         if settings.auto_smooth > 1e-4 && !matches!(settings.brush, SculptBrush::Smooth | SculptBrush::Mask) {
