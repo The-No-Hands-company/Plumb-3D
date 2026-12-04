@@ -547,7 +547,9 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                         SnapTarget::ObjectCenter => "Object",
                                         SnapTarget::Grid => match state.grid_snap_size {
                                             s if (s - 0.001).abs() < 1e-4 => "1mm",
+                                            s if (s - 0.005).abs() < 1e-4 => "5mm",
                                             s if (s - 0.01).abs() < 1e-4 => "10mm",
+                                            s if (s - 0.0254).abs() < 1e-4 => "1in",
                                             s if (s - 0.1).abs() < 1e-4 => "10cm",
                                             s if (s - 1.0).abs() < 1e-4 => "1m",
                                             _ => "Grid",
@@ -594,6 +596,11 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                         if ui.selectable_label(state.snap_target == SnapTarget::Grid && (state.grid_snap_size - 0.01).abs() < 1e-4, "10mm (0.01m)").clicked() {
                                             state.snap_target = SnapTarget::Grid;
                                             state.grid_snap_size = 0.01;
+                                            state.snap_enabled = true;
+                                        }
+                                        if ui.selectable_label(state.snap_target == SnapTarget::Grid && (state.grid_snap_size - 0.0254).abs() < 1e-4, "1in (0.0254m)").clicked() {
+                                            state.snap_target = SnapTarget::Grid;
+                                            state.grid_snap_size = 0.0254;
                                             state.snap_enabled = true;
                                         }
                                         if ui.selectable_label(state.snap_target == SnapTarget::Grid && (state.grid_snap_size - 0.1).abs() < 1e-4, "10cm (0.1m)").clicked() {

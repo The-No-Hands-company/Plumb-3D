@@ -413,9 +413,19 @@ pub fn sweep_sketch_along_points(
         for (step, &center) in path.iter().enumerate() {
             let t = tangents[step];
             if step > 0 {
+                let prev_u = u_axis;
                 let q = core_math::Quat::from_rotation_arc(prev_t, t);
-                u_axis = (q * u_axis).normalize_or_zero();
-                v_axis = t.cross(u_axis).normalize_or_zero();
+                let cand_u = q * u_axis;
+                u_axis = if cand_u.is_finite() && cand_u.length_squared() > 1e-6 {
+                    cand_u.normalize()
+                } else {
+                    prev_u
+                };
+                let cand_v = t.cross(u_axis);
+                if cand_v.is_finite() && cand_v.length_squared() > 1e-6 {
+                    v_axis = cand_v.normalize();
+                    u_axis = v_axis.cross(t).normalize_or_zero();
+                }
                 prev_t = t;
             }
             let mut ring = Vec::with_capacity(m);
@@ -447,6 +457,19 @@ pub fn sweep_sketch_along_points(
     Ok(mesh)
 }
 
+fn signed_area_2d(pts: &[Vec2]) -> f32 {
+    if pts.len() < 3 {
+        return 0.0;
+    }
+    let mut area2 = 0.0_f32;
+    for i in 0..pts.len() {
+        let a = pts[i];
+        let b = pts[(i + 1) % pts.len()];
+        area2 += a.x * b.y - b.x * a.y;
+    }
+    area2 * 0.5
+}
+
 /// Lofts a manifold solid between two closed 2D sketch profiles on their respective workplanes.
 pub fn loft_sketches(sketch_a: &Sketch, sketch_b: &Sketch) -> Result<Mesh, String> {
     let loops_a = extract_closed_polygon_loops(sketch_a);
@@ -456,7 +479,10 @@ pub fn loft_sketches(sketch_a: &Sketch, sketch_b: &Sketch) -> Result<Mesh, Strin
     };
     let count = la.len().max(lb.len()).max(8);
     let pa = resample_loop_2d(la, count);
-    let pb = resample_loop_2d(lb, count);
+    let mut pb = resample_loop_2d(lb, count);
+    if signed_area_2d(&pa) * signed_area_2d(&pb) < 0.0 {
+        pb.reverse();
+    }
 
     let mut mesh = Mesh::new();
     let ring_a: Vec<_> = pa
@@ -543,5 +569,23 @@ mod tests {
         let partial = revolve_sketch(&sk, Vec2::ZERO, Vec2::Y, std::f32::consts::FRAC_PI_2, 8)
             .expect("Partial revolve succeeds");
         assert_eq!(partial.face_count(), 34);
+
+        // Opposite-winding loft should align loop winding without twisting
+        let mut s_ccw = Sketch::new("CCW", Workplane::xy());
+        s_ccw.add_rectangle(vec2(-1.0, -1.0), vec2(1.0, 1.0));
+        let mut s_cw = Sketch::new(
+            "CW",
+            Workplane::from_point_and_normal(vec3(0.0, 0.0, 2.0), vec3(0.0, 0.0, 1.0)),
+        );
+        let q0 = s_cw.add_point(vec2(-0.5, -0.5));
+        let q1 = s_cw.add_point(vec2(-0.5, 0.5));
+        let q2 = s_cw.add_point(vec2(0.5, 0.5));
+        let q3 = s_cw.add_point(vec2(0.5, -0.5));
+        s_cw.add_line(q0, q1);
+        s_cw.add_line(q1, q2);
+        s_cw.add_line(q2, q3);
+        s_cw.add_line(q3, q0);
+        let untwisted = loft_sketches(&s_ccw, &s_cw).expect("Opposite-winding loft succeeds");
+        assert_eq!(untwisted.face_count(), 10);
     }
 }
