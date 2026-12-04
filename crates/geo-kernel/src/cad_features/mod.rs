@@ -10,6 +10,7 @@ pub mod pneumatics_and_optics;
 pub mod power_transmission;
 pub mod ribs_and_heatsink;
 pub mod robotics_and_din;
+pub mod springs_and_cams;
 
 pub use couplers_and_tslots::*;
 pub use enclosures_and_mounts::*;
@@ -21,3 +22,4 @@ pub use pneumatics_and_optics::*;
 pub use power_transmission::*;
 pub use ribs_and_heatsink::*;
 pub use robotics_and_din::*;
+pub use springs_and_cams::*;

@@ -3,16 +3,17 @@
 use app::state::AppState;
 use geo_kernel::boolean::BooleanOp;
 use geo_kernel::cad_features::{
-    generate_alignment_key_solid, generate_bearing_solid, generate_bolted_flange_solid,
-    generate_din_rail, generate_enclosure_box, generate_enclosure_lid, generate_fastener_solid,
-    generate_flanged_bushing, generate_gusset_rib, generate_heatsink_solid, generate_helix_solid,
-    generate_hex_spacer, generate_hole_cutter, generate_keyed_shaft, generate_knurled_knob_solid,
-    generate_l_bracket, generate_mounting_boss, generate_nema_mount_plate, generate_oring_solid,
+    generate_alignment_key_solid, generate_bearing_solid, generate_belleville_washer,
+    generate_bolted_flange_solid, generate_cam_lobe, generate_din_rail, generate_enclosure_box,
+    generate_enclosure_lid, generate_fastener_solid, generate_flanged_bushing, generate_gusset_rib,
+    generate_heatsink_solid, generate_helix_solid, generate_hex_spacer, generate_hole_cutter,
+    generate_keyed_shaft, generate_knurled_knob_solid, generate_l_bracket,
+    generate_mounting_boss, generate_nema_mount_plate, generate_oring_solid,
     generate_parabolic_dish, generate_pipe_elbow, generate_pipe_saddle_clamp,
     generate_pulley_solid, generate_shaft_coupler, generate_snap_fit_hook,
-    generate_spur_gear_solid, generate_structural_beam, generate_tslot_rail, AlignmentKeyKind,
-    FastenerKind, HelixProfile, HoleType, HoleWizardParams, IsoMetricHolePreset, NemaFrameSize,
-    StructuralProfile,
+    generate_spur_gear_solid, generate_structural_beam, generate_tslot_rail,
+    generate_vent_grille_plate, AlignmentKeyKind, FastenerKind, HelixProfile, HoleType,
+    HoleWizardParams, IsoMetricHolePreset, NemaFrameSize, StructuralProfile,
 };
 
 use super::{selected_mesh_clone, spawn_cad_mesh, CadToolsState};
@@ -376,5 +377,36 @@ pub(super) fn draw_dish_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut 
     ui.add(egui::Slider::new(&mut tool.dish_params.wall_thickness, 0.02..=0.3).text("Thickness"));
     if ui.button("Spawn Parabolic Dish").clicked() {
         spawn_cad_mesh(state, "Parabolic_Dish", generate_parabolic_dish(&tool.dish_params), "Spawned parabolic reflector dish");
+    }
+}
+
+pub(super) fn draw_belleville_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.belleville_params.outer_radius, 0.1..=1.5).text("Outer R"));
+    ui.add(egui::Slider::new(&mut tool.belleville_params.bore_radius, 0.03..=1.0).text("Bore R"));
+    ui.add(egui::Slider::new(&mut tool.belleville_params.cone_height, 0.0..=0.4).text("Cone Height"));
+    ui.add(egui::Slider::new(&mut tool.belleville_params.thickness, 0.01..=0.2).text("Thickness"));
+    if ui.button("Spawn Belleville Spring").clicked() {
+        spawn_cad_mesh(state, "Belleville_Washer", generate_belleville_washer(&tool.belleville_params), "Spawned Belleville disc spring");
+    }
+}
+
+pub(super) fn draw_cam_lobe_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.cam_params.base_radius, 0.1..=1.5).text("Base R"));
+    ui.add(egui::Slider::new(&mut tool.cam_params.lift, 0.02..=1.0).text("Cam Lift"));
+    ui.add(egui::Slider::new(&mut tool.cam_params.thickness, 0.04..=0.8).text("Thickness"));
+    ui.add(egui::Slider::new(&mut tool.cam_params.bore_radius, 0.02..=0.8).text("Bore R"));
+    if ui.button("Spawn Rotary Cam Lobe").clicked() {
+        spawn_cad_mesh(state, "Cam_Lobe", generate_cam_lobe(&tool.cam_params), "Spawned rotary cam lobe");
+    }
+}
+
+pub(super) fn draw_vent_grille_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.grille_params.width, 0.4..=5.0).text("Width"));
+    ui.add(egui::Slider::new(&mut tool.grille_params.depth, 0.4..=5.0).text("Depth"));
+    ui.add(egui::Slider::new(&mut tool.grille_params.rows, 1..=6).text("Rows"));
+    ui.add(egui::Slider::new(&mut tool.grille_params.cols, 1..=6).text("Cols"));
+    ui.add(egui::Slider::new(&mut tool.grille_params.hole_radius, 0.02..=0.3).text("Hole R"));
+    if ui.button("Spawn Vent Grille Plate").clicked() {
+        spawn_cad_mesh(state, "Vent_Grille", generate_vent_grille_plate(&tool.grille_params), "Spawned perforated vent grille");
     }
 }

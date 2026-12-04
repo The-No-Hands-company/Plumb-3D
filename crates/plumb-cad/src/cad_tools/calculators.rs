@@ -5,8 +5,9 @@ use core_math::Vec3;
 use geo_kernel::cad_audit::config::MaterialDensity;
 use geo_kernel::cad_audit::mass_props::compute_mass_properties;
 use geo_kernel::cad_features::{
-    analyze_overhang_faces, compute_bolt_circle_coords, compute_bolt_torque, compute_filament_cost,
-    compute_iso_fit, compute_milling_feeds_speeds, compute_sheet_metal_bend, export_section_dxf,
+    analyze_overhang_faces, compute_bolt_circle_coords, compute_bolt_torque,
+    compute_cantilever_beam_deflection, compute_filament_cost, compute_iso_fit,
+    compute_milling_feeds_speeds, compute_sheet_metal_bend, export_section_dxf,
     extract_plane_section_segments, format_bom_csv, generate_bom_entries,
     iso_metric_tap_drill_table, BoltPropertyClass, FitCategory, IsoFitClass,
 };
@@ -200,6 +201,22 @@ pub(super) fn draw_bolt_torque_tab(ui: &mut egui::Ui, tool: &mut CadToolsState) 
     ui.separator();
     ui.strong(format!("Tightening Torque: {:.2} N·m  ({:.2} ft·lbf)", res.torque_nm, res.torque_ft_lbf));
     ui.label(format!("Target Clamp Preload: {:.2} kN", res.preload_kn));
+}
+
+pub(super) fn draw_beam_deflection_tab(ui: &mut egui::Ui, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.beam_len_mm, 10.0..=2000.0).text("Length (mm)"));
+    ui.add(egui::Slider::new(&mut tool.beam_load_n, 1.0..=10000.0).text("Tip Load (N)"));
+    ui.add(egui::Slider::new(&mut tool.beam_e_gpa, 1.0..=400.0).text("Modulus E (GPa)"));
+    ui.add(egui::Slider::new(&mut tool.beam_w_mm, 2.0..=200.0).text("Width b (mm)"));
+    ui.add(egui::Slider::new(&mut tool.beam_h_mm, 2.0..=200.0).text("Height h (mm)"));
+
+    let res = compute_cantilever_beam_deflection(
+        tool.beam_len_mm, tool.beam_load_n, tool.beam_e_gpa, tool.beam_w_mm, tool.beam_h_mm,
+    );
+    ui.separator();
+    ui.strong(format!("Max Tip Deflection: {:.3} mm", res.max_deflection_mm));
+    ui.strong(format!("Max Bending Stress: {:.2} MPa", res.max_bending_stress_mpa));
+    ui.label(format!("Moment of Inertia I: {:.1} mm⁴", res.moment_of_inertia_mm4));
 }
 
 pub(super) fn draw_mass_inertia_tab(ui: &mut egui::Ui, state: &AppState, tool: &mut CadToolsState) {

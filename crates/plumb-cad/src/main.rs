@@ -20,7 +20,7 @@ struct CadAppDelegate;
 
 impl StudioAppDelegate for CadAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb CAD v1.10.0 — Parametric CAD, Assemblies, Drafting & Simulation"
+        "Plumb CAD v1.11.0 — Parametric CAD, Assemblies, Drafting & Simulation"
     }
 
     fn profile(&self) -> AppProfile {
@@ -404,6 +404,18 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         open_cad_tool_tab(CadToolTab::ParabolicDish);
                         ui.close_menu();
                     }
+                    if ui.button("Belleville Disc Spring...").clicked() {
+                        open_cad_tool_tab(CadToolTab::BellevilleSpring);
+                        ui.close_menu();
+                    }
+                    if ui.button("Rotary Cam Lobe...").clicked() {
+                        open_cad_tool_tab(CadToolTab::CamLobe);
+                        ui.close_menu();
+                    }
+                    if ui.button("Perforated Vent Grille Plate...").clicked() {
+                        open_cad_tool_tab(CadToolTab::VentGrille);
+                        ui.close_menu();
+                    }
                     if ui.button("Structural Gusset Rib & Mounting Boss...").clicked() {
                         open_cad_tool_tab(CadToolTab::RibBoss);
                         ui.close_menu();
@@ -447,6 +459,10 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                     }
                     if ui.button("ISO Bolt Torque & Preload Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::BoltTorque);
+                        ui.close_menu();
+                    }
+                    if ui.button("Cantilever Beam Deflection Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::BeamDeflection);
                         ui.close_menu();
                     }
                     if ui.button("CNC Milling Feeds & Speeds Calculator...").clicked() {
