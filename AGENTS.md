@@ -1,0 +1,59 @@
+# Plumb 3D Studio — Agent Engineering & Release Standards
+
+All development across **every crate** in this workspace (`core-math`, `geo-kernel`, `graph-engine`, `geo-nodes`, `render-viewport`, `render-pathtracer`, `app`, `plumb-hub`, `plumb-modeler`, `plumb-cad`, `plumb-sculptor`, and all studio apps) **must** follow the **Zajfan Engineering Standard**:
+
+- Canonical reference: `/run/media/zajferx/Data2/dev/The-No-hands-Company/zajfan-standard/ZAJFAN_ENGINEERING_STANDARD.md`
+
+---
+
+## 1. Clear Separation of Concerns & Modular File Discipline
+- **No Monolithic Files:** Keep source files focused and single-responsibility. Do **not** let implementation files grow past ~500 lines (`< 500 LOC` target; split into a directory module with `mod.rs` re-exports as soon as a file grows beyond ~450–500 lines).
+- **Strict Layer Air-Gaps:**
+  - `geo-kernel` / `core-math` / `graph-engine` hold pure geometry, simulation, and engineering math — **never** import `egui`, `winit`, `rfd`, or UI state into kernel crates.
+  - UI crates (`app`, `plumb-cad`, `plumb-modeler`, `plumb-sculptor`, `plumb-hub`) handle layout, styling (`ThemeTokens`), and user interaction only — delegate math and mesh generation to `geo-kernel`.
+- **App Data Isolation:** Each standalone studio app (`plumb-modeler`, `plumb-cad`, `plumb-sculptor`, etc.) must keep its own domain data, menus, and tool state isolated (e.g., CAD-only UI state lives in `crates/plumb-cad/`, Sculptor-only state in `crates/plumb-sculptor/`). Visual styling and top-menu layout stay unified via `ThemeTokens`, without leaking domain data across apps.
+- **No Ambient Files:** Never leave loose scratch scripts or temporary files in the repository root.
+
+## 2. Lexical, Structural & Type Discipline
+- **Verb-Noun Grammar:** Functions start with unambiguous active verbs (`get_*`, `compute_*`, `generate_*`, `extract_*`, `export_*`, `format_*`, `validate_*`). Avoid vague names like `Utils`, `Manager`, `Helper`, `Processor`, or `Handler`.
+- **Guard Clause Standard (Max Indentation: 2 Levels):** Validate preconditions and fail fast at the top of functions using early returns (`if !valid { return ...; }`). Never nest happy paths inside deep `if-else` pyramids.
+- **Make Illegal States Unrepresentable:** Use exhaustive Rust `enum`s instead of "boolean soup" (`is_a`, `is_b`, `is_error`), and use strong newtypes across domain boundaries (`NodeId`, `FaceKey`, `EdgeKey`, `VertexKey`).
+- **Two-Tier Error Architecture:** Return `Result<T, E>` for expected domain/I/O failures, sanitize untrusted inputs (NaN/Inf coordinates, control characters, quotes, oversized counts), and never swallow errors silently in production paths.
+
+## 3. Systems, Allocation & DRY Discipline
+- **Allocation Discipline:** Avoid heap allocations inside per-frame UI/render loops and inner vertex/face loops (pre-allocate `Vec::with_capacity` / `String::with_capacity`, use `std::fmt::Write` instead of repeated `format!()` + `push_str()`).
+- **DRY Rule of Three:** Reuse existing kernel/app helpers (`merge_meshes`, `compute_mass_properties`, `bevel_edges_miter`, `split_into_halves`, `ThemeTokens`) rather than duplicating logic, while avoiding premature abstractions across distinct domain concepts.
+
+## 4. Tooling as Law (Zero-Warning Gate)
+Before committing or releasing **any** change, run and pass with **0 warnings** and **0 failures**:
+```bash
+cargo clippy -p geo-kernel -p render-viewport -p render-pathtracer -p app -p plumb-modeler -p plumb-cad -p plumb-sculptor -p plumb-hub -- -D warnings
+cargo test --workspace -- --quiet
+```
+- **Unit Test Naming:** Prefer descriptive condition/expectation names (`test_<fn>_when_<condition>_should_<expected_outcome>`) and keep all tests deterministic and self-contained.
+
+## 5. Versioning, Binary Install & GitHub Release Checklist
+When releasing any studio app (`plumb-modeler`, `plumb-cad`, `plumb-sculptor`, `plumb-hub`, etc.):
+1. **SemVer Sync:** Update the app's version consistently across:
+   - `crates/<app>/Cargo.toml`
+   - `crates/<app>/src/main.rs`
+   - `crates/plumb-hub/src/main.rs`
+   - `crates/app/src/lib.rs`
+   - `crates/app/src/ui/welcome_hub.rs`
+2. **Release Build & Safe Binary Install:** Always `rm -f` target binaries before copying to `~/.local/share/plumb3d/` to avoid `ETXTBSY` (`Text file busy`) on running processes:
+   ```bash
+   cargo build --release -p plumb-hub -p plumb-modeler -p plumb-cad -p plumb-sculptor
+   mkdir -p ~/.local/share/plumb3d
+   rm -f ~/.local/share/plumb3d/plumb3d ~/.local/share/plumb3d/plumb-modeler ~/.local/share/plumb3d/plumb-cad ~/.local/share/plumb3d/plumb-sculptor
+   cp /home/zajferx/.cache/cargo-target/release/plumb-hub ~/.local/share/plumb3d/plumb3d
+   cp /home/zajferx/.cache/cargo-target/release/plumb-modeler ~/.local/share/plumb3d/plumb-modeler
+   cp /home/zajferx/.cache/cargo-target/release/plumb-cad ~/.local/share/plumb3d/plumb-cad
+   cp /home/zajferx/.cache/cargo-target/release/plumb-sculptor ~/.local/share/plumb3d/plumb-sculptor
+   ```
+3. **Git Tag + GitHub Release (Always Both):**
+   Every pushed release tag (`<app>-vX.Y.Z`) **must** also have a GitHub Release created:
+   ```bash
+   git tag -a <app>-vX.Y.Z -m "<App Name> vX.Y.Z"
+   git push origin main <app>-vX.Y.Z
+   gh release create <app>-vX.Y.Z --title "<App Name> vX.Y.Z" --notes "<Release summary>"
+   ```
