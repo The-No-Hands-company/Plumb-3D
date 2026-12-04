@@ -844,6 +844,8 @@ impl AppState {
         let height = size.height.max(1);
 
         let instance = wgpu::Instance::default();
+        // SAFETY: `window` is a valid `winit::window::Window` handle held via `Arc<Window>`
+        // inside `AppState`, so the underlying native window handle remains valid while `surface` is used.
         let surface = unsafe {
             let target = wgpu::SurfaceTargetUnsafe::from_window(&window).unwrap();
             instance.create_surface_unsafe(target).unwrap()

@@ -348,15 +348,22 @@ impl PlumbPluginDescriptor {
         let process_fn = self.process_mesh.ok_or(PluginError::ExecutionFailed(-1))?;
 
         let mut buffer = PlumbMeshBuffer::from_mesh(mesh);
+        // SAFETY: `buffer` is a valid, stack-pinned `PlumbMeshBuffer` initialized by `from_mesh`,
+        // and `process_fn` was validated non-null above with matching `PLUMB_PLUGIN_API_VERSION`.
         let ret = unsafe { process_fn(&mut buffer as *mut PlumbMeshBuffer) };
         if ret != 0 {
+            // SAFETY: `buffer` was allocated by `from_mesh` (or updated by the plugin via the C-ABI
+            // allocator contract) and is freed exactly once before returning the error.
             unsafe {
                 buffer.free_buffer();
             }
             return Err(PluginError::ExecutionFailed(ret));
         }
 
+        // SAFETY: `process_fn` succeeded (`ret == 0`), so `buffer` holds valid aligned pointers and
+        // counts matching the `PlumbMeshBuffer` C-ABI layout.
         let new_mesh = unsafe { buffer.to_mesh() };
+        // SAFETY: `buffer` has already been copied into `new_mesh` and has not been freed yet.
         unsafe {
             buffer.free_buffer();
         }
@@ -460,10 +467,12 @@ mod tests {
         assert_eq!(buffer.face_count, 6);
         assert_eq!(buffer.total_indices, 24);
 
+        // SAFETY: `buffer` was just constructed from `&cube` by `PlumbMeshBuffer::from_mesh` and not yet freed.
         let restored = unsafe { buffer.to_mesh().expect("Valid roundtrip mesh") };
         assert_eq!(restored.vertices.len(), 8);
         assert_eq!(restored.faces.len(), 6);
 
+        // SAFETY: `buffer` owns the allocations from `from_mesh` and is freed once at test end.
         unsafe {
             buffer.free_buffer();
         }

@@ -79,3 +79,9 @@ field_reassign_with_default = "allow"
 useless_format = "allow"
 while_let_loop = "allow"
 large_enum_variant = "allow"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"

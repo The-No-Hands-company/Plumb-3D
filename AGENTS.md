@@ -3,11 +3,13 @@
 All development across **every crate** in this workspace (`core-math`, `geo-kernel`, `graph-engine`, `geo-nodes`, `render-viewport`, `render-pathtracer`, `app`, `plumb-hub`, `plumb-modeler`, `plumb-cad`, `plumb-sculptor`, and all studio apps) **must** follow the **Zajfan Engineering Standard**:
 
 - Canonical reference: `/run/media/zajferx/Data2/dev/The-No-hands-Company/zajfan-standard/ZAJFAN_ENGINEERING_STANDARD.md`
+- Rust Audit Sheet (v2.0.0): `/run/media/zajferx/Data2/dev/The-No-hands-Company/zajfan-standard/rubrics/rust_audit_sheet.md`
 
 ---
 
 ## 1. Clear Separation of Concerns & Modular File Discipline
-- **No Monolithic Files:** Keep source files focused and single-responsibility. Do **not** let implementation files grow past ~500 lines (`< 500 LOC` target; split into a directory module with `mod.rs` re-exports as soon as a file grows beyond ~450–500 lines).
+- **No Monolithic Files:** Keep source files focused and single-responsibility. Do **not** let implementation files grow past ~500 lines (`<= 500 LOC` hard target; split into a directory module with `mod.rs` re-exports as soon as a file grows beyond ~450–500 lines).
+- **Thin `mod.rs` Facades:** Keep `mod.rs` files strictly as module declarations and `pub use` re-exports (`<= 50` non-reexport logic LOC). Place implementation logic in focused submodules.
 - **Strict Layer Air-Gaps:**
   - `geo-kernel` / `core-math` / `graph-engine` hold pure geometry, simulation, and engineering math — **never** import `egui`, `winit`, `rfd`, or UI state into kernel crates.
   - UI crates (`app`, `plumb-cad`, `plumb-modeler`, `plumb-sculptor`, `plumb-hub`) handle layout, styling (`ThemeTokens`), and user interaction only — delegate math and mesh generation to `geo-kernel`.
@@ -17,8 +19,9 @@ All development across **every crate** in this workspace (`core-math`, `geo-kern
 ## 2. Lexical, Structural & Type Discipline
 - **Verb-Noun Grammar:** Functions start with unambiguous active verbs (`get_*`, `compute_*`, `generate_*`, `extract_*`, `export_*`, `format_*`, `validate_*`). Avoid vague names like `Utils`, `Manager`, `Helper`, `Processor`, or `Handler`.
 - **Guard Clause Standard (Max Indentation: 2 Levels):** Validate preconditions and fail fast at the top of functions using early returns (`if !valid { return ...; }`). Never nest happy paths inside deep `if-else` pyramids.
-- **Make Illegal States Unrepresentable:** Use exhaustive Rust `enum`s instead of "boolean soup" (`is_a`, `is_b`, `is_error`), and use strong newtypes across domain boundaries (`NodeId`, `FaceKey`, `EdgeKey`, `VertexKey`).
-- **Two-Tier Error Architecture:** Return `Result<T, E>` for expected domain/I/O failures, sanitize untrusted inputs (NaN/Inf coordinates, control characters, quotes, oversized counts), and never swallow errors silently in production paths.
+- **Make Illegal States Unrepresentable:** Use exhaustive Rust `enum`s instead of "boolean soup" (`is_a`, `is_b`, `is_error`), and use strong newtypes across domain boundaries (`NodeId`, `FaceKey`, `EdgeKey`, `VertexKey`). Add `#[must_use]` to pure constructors, validators, and query functions whose return values must not be silently dropped.
+- **Two-Tier Error Architecture & Zero Non-Test `.unwrap()`:** Return `Result<T, E>` (typed `thiserror` enums in library crates) for expected domain/I/O failures, sanitize untrusted inputs (NaN/Inf coordinates, control characters, quotes, oversized counts), and never swallow errors or call `.unwrap()` in non-test production paths. Use `#[serde(deny_unknown_fields)]` on external config/schema boundaries where appropriate.
+- **Unsafe & FFI Contract:** Keep `unsafe` confined to explicit FFI/GPU interop boundaries, and document **every** `unsafe` block with a `// SAFETY:` comment stating the exact upheld invariants.
 
 ## 3. Systems, Allocation & DRY Discipline
 - **Allocation Discipline:** Avoid heap allocations inside per-frame UI/render loops and inner vertex/face loops (pre-allocate `Vec::with_capacity` / `String::with_capacity`, use `std::fmt::Write` instead of repeated `format!()` + `push_str()`).
