@@ -130,6 +130,83 @@ fn draw_sculptor_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         actions.export_glb = true;
                         ui.close_menu();
                     }
+                    ui.separator();
+                    if ui.button("Send to Plumb Modeler...").clicked() {
+                        app::ui::actions::handoff_to_app(state, "plumb-modeler");
+                        ui.close_menu();
+                    }
+                    if ui.button("Send to Plumb CAD...").clicked() {
+                        app::ui::actions::handoff_to_app(state, "plumb-cad");
+                        ui.close_menu();
+                    }
+                });
+
+                ui.menu_button("Edit", |ui| {
+                    if ui.button("Undo (Ctrl+Z)").clicked() {
+                        actions.trigger_undo = true;
+                        ui.close_menu();
+                    }
+                    if ui.button("Redo (Ctrl+Y)").clicked() {
+                        actions.trigger_redo = true;
+                        ui.close_menu();
+                    }
+                    ui.separator();
+                    if ui.button("Preferences...").clicked() {
+                        state.preferences.show_dialog = true;
+                        ui.close_menu();
+                    }
+                });
+
+                ui.menu_button("Sculpt", |ui| {
+                    ui.checkbox(&mut state.dyntopo.enabled, "Dynamic Topology (DynTopo)");
+                    ui.checkbox(&mut state.stroke_mirror.mirror_x, "Mirror X Symmetry (X)");
+                    ui.checkbox(&mut state.stroke_mirror.mirror_y, "Mirror Y Symmetry");
+                    ui.checkbox(&mut state.stroke_mirror.mirror_z, "Mirror Z Symmetry");
+                    ui.separator();
+                    if ui.button("Voxel Remesh Clay").clicked() {
+                        actions.trigger_voxel_remesh = Some(state.vdb_voxel_size.clamp(0.02, 0.25));
+                        ui.close_menu();
+                    }
+                    if ui.button("Clear Sculpt Mask").clicked() {
+                        actions.trigger_clear_sculpt_mask = true;
+                        ui.close_menu();
+                    }
+                });
+
+                ui.menu_button("View", |ui| {
+                    if ui.button("MatCap Clay").clicked() {
+                        state.viewport_shading = ViewportShadingMode::MatCapClay;
+                        ui.close_menu();
+                    }
+                    if ui.button("Red Wax").clicked() {
+                        state.viewport_shading = ViewportShadingMode::MatCapRedWax;
+                        ui.close_menu();
+                    }
+                    if ui.button("Studio PBR").clicked() {
+                        state.viewport_shading = ViewportShadingMode::Studio;
+                        ui.close_menu();
+                    }
+                    ui.separator();
+                    ui.checkbox(&mut state.show_wireframe, "Wireframe Overlay");
+                    ui.checkbox(&mut state.show_cavity, "Cavity Shading");
+                    ui.checkbox(&mut state.show_grid, "Floor Grid");
+                });
+
+                ui.menu_button("Window", |ui| {
+                    ui.checkbox(&mut state.show_inspector, "Sculpt Studio Panel");
+                    ui.checkbox(&mut state.show_status_bar, "Telemetry Bar");
+                    if ui.button("Render Studio (F12)").clicked() {
+                        state.production_render.show_dialog = true;
+                        app::ui::render_dialog::start_production_render(state);
+                        ui.close_menu();
+                    }
+                });
+
+                ui.menu_button("Help", |ui| {
+                    if ui.button("Sculptor Quick Manual (F1)").clicked() {
+                        state.show_help_dialog = true;
+                        ui.close_menu();
+                    }
                 });
 
                 if ui.small_button("Undo").on_hover_text("Ctrl+Z").clicked() {

@@ -22,10 +22,14 @@ pub fn draw_modeler_frame(state: &mut AppState) {
         app::ui::timeline::draw_status_bar(state);
     }
 
+    if matches!(
+        state.interaction_mode,
+        app::types::InteractionMode::Sculpt | app::types::InteractionMode::Sketch
+    ) {
+        state.interaction_mode = app::types::InteractionMode::Object;
+    }
+
     if state.docking_state.is_enabled {
-        if state.interaction_mode == app::types::InteractionMode::Sculpt {
-            state.interaction_mode = app::types::InteractionMode::Object;
-        }
         app::ui::docking::draw_dock_area(state, &mut actions);
     } else {
         app::ui::timeline::draw_timeline(state, &mut actions);
@@ -39,7 +43,6 @@ pub fn draw_modeler_frame(state: &mut AppState) {
     align_dialog::draw_align_dialog(state, &mut actions);
     app::ui::render_dialog::draw_render_dialog(state);
     app::ui::bake_dialog::draw_bake_dialog(state);
-    app::ui::print_inspector::draw_print_inspector(state);
     collab_dialog::draw_collab_dialog(state);
     manual::draw_modeler_manual(state);
     context_menu::draw_modeler_context_menu(state, &mut actions);

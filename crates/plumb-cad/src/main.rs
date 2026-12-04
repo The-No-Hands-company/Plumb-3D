@@ -183,6 +183,63 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                     }
                 });
 
+                ui.menu_button("Edit", |ui| {
+                    if ui.button("Undo (Ctrl+Z)").clicked() {
+                        actions.trigger_undo = true;
+                        ui.close_menu();
+                    }
+                    if ui.button("Redo (Ctrl+Y)").clicked() {
+                        actions.trigger_redo = true;
+                        ui.close_menu();
+                    }
+                    ui.separator();
+                    if ui.button("Duplicate Selected (Shift+D)").clicked() {
+                        actions.trigger_duplicate_node = true;
+                        ui.close_menu();
+                    }
+                    if ui.button("Delete Selected (Del)").clicked() {
+                        actions.delete_selected = true;
+                        ui.close_menu();
+                    }
+                    ui.separator();
+                    if ui.button("Preferences...").clicked() {
+                        state.preferences.show_dialog = true;
+                        ui.close_menu();
+                    }
+                });
+
+                ui.menu_button("Add", |ui| {
+                    if ui.button("2D Parametric Sketch").clicked() {
+                        let mut sk = Sketch::new("CAD_Sketch", Workplane::xy());
+                        sk.add_rectangle(vec2(-1.0, -1.0), vec2(1.0, 1.0));
+                        let id = state.scene.add_node(SceneNode::new_sketch(
+                            "CAD_Sketch",
+                            Transform::IDENTITY,
+                            sk,
+                        ));
+                        state.selected_node = Some(id);
+                        state.interaction_mode = InteractionMode::Sketch;
+                        ui.close_menu();
+                    }
+                    if ui.button("3D Bezier Curve / Spline").clicked() {
+                        actions.spawn_curve = Some(0);
+                        ui.close_menu();
+                    }
+                    ui.separator();
+                    if ui.button("Box / Block").clicked() {
+                        actions.spawn_mesh = Some(("Cube", Primitives::create_cube(2.0)));
+                        ui.close_menu();
+                    }
+                    if ui.button("Cylinder").clicked() {
+                        actions.spawn_mesh = Some(("Cylinder", Primitives::create_cylinder(1.0, 2.5, 16)));
+                        ui.close_menu();
+                    }
+                    if ui.button("Sphere").clicked() {
+                        actions.spawn_mesh = Some(("Sphere", Primitives::create_uv_sphere(1.2, 16, 16)));
+                        ui.close_menu();
+                    }
+                });
+
                 ui.menu_button("CAD & Engineering", |ui| {
                     if ui.button("2D Parametric Sketcher (S)").clicked() {
                         state.interaction_mode = InteractionMode::Sketch;
@@ -266,6 +323,28 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                     }
                 });
 
+                ui.menu_button("View", |ui| {
+                    ui.checkbox(&mut state.show_wireframe, "Wireframe Overlay");
+                    ui.checkbox(&mut state.show_grid, "Engineering Grid");
+                    ui.separator();
+                    if ui.button("Front View").clicked() {
+                        state.camera.set_standard_view(render_viewport::StandardView::Front);
+                        ui.close_menu();
+                    }
+                    if ui.button("Top View").clicked() {
+                        state.camera.set_standard_view(render_viewport::StandardView::Top);
+                        ui.close_menu();
+                    }
+                    if ui.button("Right View").clicked() {
+                        state.camera.set_standard_view(render_viewport::StandardView::Right);
+                        ui.close_menu();
+                    }
+                    if ui.button("Perspective / Isometric").clicked() {
+                        state.camera.set_standard_view(render_viewport::StandardView::Isometric);
+                        ui.close_menu();
+                    }
+                });
+
                 ui.menu_button("Window", |ui| {
                     ui.checkbox(&mut state.show_outliner, "Outliner");
                     ui.checkbox(&mut state.show_inspector, "Engineering Inspector");
@@ -273,6 +352,13 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                     ui.checkbox(&mut state.show_left_toolbar, "Left Toolbar");
                     if ui.button("Preferences...").clicked() {
                         state.preferences.show_dialog = true;
+                        ui.close_menu();
+                    }
+                });
+
+                ui.menu_button("Help", |ui| {
+                    if ui.button("CAD Help & Shortcuts (F1)").clicked() {
+                        state.show_help_dialog = true;
                         ui.close_menu();
                     }
                 });

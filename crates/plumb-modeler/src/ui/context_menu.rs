@@ -35,8 +35,7 @@ pub fn draw_modeler_context_menu(state: &mut AppState, actions: &mut UiActions) 
                 let mode_tag = match state.interaction_mode {
                     InteractionMode::Object => "[Object Mode]",
                     InteractionMode::Edit => "[Edit Mode]",
-                    InteractionMode::Sketch => "[CAD Sketch]",
-                    InteractionMode::Sculpt => "[Sculpt]",
+                    InteractionMode::CurveEdit => "[Curve Mode]",
                     _ => "[Modeling]",
                 };
                 ui.label(
@@ -51,8 +50,8 @@ pub fn draw_modeler_context_menu(state: &mut AppState, actions: &mut UiActions) 
                         state.interaction_mode = InteractionMode::Edit;
                         close_menu = true;
                     }
-                    if ui.button("Enter CAD Sketch Mode (S)").clicked() {
-                        state.interaction_mode = InteractionMode::Sketch;
+                    if ui.button("Enter Curve Edit Mode").clicked() {
+                        state.interaction_mode = InteractionMode::CurveEdit;
                         close_menu = true;
                     }
                 } else if ui.button("Return to Object Mode (Tab)").clicked() {
@@ -114,12 +113,8 @@ pub fn draw_modeler_context_menu(state: &mut AppState, actions: &mut UiActions) 
                 }
 
                 ui.separator();
-                if ui.button("Toggle 2-Point Measure Tape").clicked() {
-                    state.measure_tool.active = !state.measure_tool.active;
-                    close_menu = true;
-                }
-                if ui.button("Toggle CAD Section Cut").clicked() {
-                    app::ui::overlays::measure_overlay::toggle_section_cut(state);
+                if ui.button("Export glTF 2.0 Binary (.glb)...").clicked() {
+                    actions.export_glb = true;
                     close_menu = true;
                 }
                 if ui.button("Export Multi-Body 3MF (.3mf)...").clicked() {
@@ -128,6 +123,10 @@ pub fn draw_modeler_context_menu(state: &mut AppState, actions: &mut UiActions) 
                 }
                 if ui.button("Send to Plumb Sculptor...").clicked() {
                     app::ui::actions::handoff_to_app(state, "plumb-sculptor");
+                    close_menu = true;
+                }
+                if ui.button("Send to Plumb CAD...").clicked() {
+                    app::ui::actions::handoff_to_app(state, "plumb-cad");
                     close_menu = true;
                 }
             });

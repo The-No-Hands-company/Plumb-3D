@@ -114,40 +114,42 @@ pub fn draw_file_menu(state: &mut AppState, actions: &mut UiActions, ui: &mut eg
             actions.export_ply = true;
             ui.close_menu();
         }
-        if ui
-            .button("Export Active Mesh as CAD STEP Solid (.step)")
-            .clicked()
-        {
-            actions.export_step = true;
-            ui.close_menu();
-        }
-        if ui
-            .button("Export Active Mesh as CAD IGES Solid (.igs, .iges)")
-            .clicked()
-        {
-            actions.export_iges = true;
-            ui.close_menu();
-        }
-        if ui
-            .button("Export Multi-Body Assembly as STEP (.step)")
-            .clicked()
-        {
-            actions.export_step_assembly = true;
-            ui.close_menu();
-        }
-        if ui
-            .button("Export Multi-Body Assembly as IGES (.igs)")
-            .clicked()
-        {
-            actions.export_iges_assembly = true;
-            ui.close_menu();
-        }
-        if ui
-            .button("Export SubD Limit Surface as Continuous NURBS CAD STEP (.step)")
-            .clicked()
-        {
-            actions.export_subd_nurbs_step = true;
-            ui.close_menu();
+        if matches!(state.app_profile, AppProfile::Cad | AppProfile::CompleteSuite) {
+            if ui
+                .button("Export Active Mesh as CAD STEP Solid (.step)")
+                .clicked()
+            {
+                actions.export_step = true;
+                ui.close_menu();
+            }
+            if ui
+                .button("Export Active Mesh as CAD IGES Solid (.igs, .iges)")
+                .clicked()
+            {
+                actions.export_iges = true;
+                ui.close_menu();
+            }
+            if ui
+                .button("Export Multi-Body Assembly as STEP (.step)")
+                .clicked()
+            {
+                actions.export_step_assembly = true;
+                ui.close_menu();
+            }
+            if ui
+                .button("Export Multi-Body Assembly as IGES (.igs)")
+                .clicked()
+            {
+                actions.export_iges_assembly = true;
+                ui.close_menu();
+            }
+            if ui
+                .button("Export SubD Limit Surface as Continuous NURBS CAD STEP (.step)")
+                .clicked()
+            {
+                actions.export_subd_nurbs_step = true;
+                ui.close_menu();
+            }
         }
         if ui
             .button("Export Full Scene as Pixar OpenUSD (.usda)")

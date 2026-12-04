@@ -22,23 +22,17 @@ pub fn draw_modeler_command_palette(state: &mut AppState, actions: &mut UiAction
         ("Modal Loop Cut (Interactive Multi-Cut)", "Edit", 13),
         ("Modal Edge Slide", "Edit", 14),
         ("Precision Numeric Transform (G/R/S)", "Object", 15),
-        ("Toggle 2-Point Measure Tape", "CAD", 16),
-        ("Toggle Live CAD Section Cut", "CAD", 17),
-        ("Spawn Starter: Flanged Bracket", "Starter", 18),
-        ("Spawn Starter: Hex Bolt Assembly", "Starter", 19),
-        ("Spawn Starter: Lofted Transition Duct", "Starter", 20),
         ("Add VDB Smooth Boolean Modifier", "Modifiers", 3),
         ("Open Align & Face-Mate Dialog", "Object", 4),
         ("Switch to Edit Mode", "Mode", 5),
         ("Switch to Object Mode", "Mode", 6),
-        ("Enter CAD Sketch Mode", "CAD", 7),
-        ("Open OpenVDB Volumetrics Inspector", "CAD", 8),
+        ("Open OpenVDB Volumetrics Inspector", "Modeling", 8),
         ("Open 2D UV Editor", "UV", 9),
+        ("Export glTF 2.0 Binary (.glb)", "Export", 16),
         ("Export Multi-Body 3MF (.3mf)", "Export", 10),
-        ("Export Multi-Body STEP Assembly (.step)", "Export", 21),
-        ("Export Multi-Body IGES Assembly (.igs)", "Export", 22),
         ("Export Binary STL (.stl)", "Export", 11),
         ("Send Active Model to Plumb Sculptor", "Handoff", 12),
+        ("Send Active Model to Plumb CAD", "Handoff", 17),
     ];
 
     egui::Window::new("Modeler Command Palette")
@@ -95,7 +89,6 @@ pub fn draw_modeler_command_palette(state: &mut AppState, actions: &mut UiAction
             4 => state.show_align_dialog = true,
             5 => state.interaction_mode = InteractionMode::Edit,
             6 => state.interaction_mode = InteractionMode::Object,
-            7 => state.interaction_mode = InteractionMode::Sketch,
             8 => {
                 state.inspector_tab = InspectorTab::OpenVdb;
                 state.show_inspector = true;
@@ -113,13 +106,8 @@ pub fn draw_modeler_command_palette(state: &mut AppState, actions: &mut UiAction
                     buffer: String::new(),
                 });
             }
-            16 => state.measure_tool.active = !state.measure_tool.active,
-            17 => app::ui::overlays::measure_overlay::toggle_section_cut(state),
-            18 => crate::ui::top_menu::menus_cad_tools::spawn_mechanical_starter(state, 0),
-            19 => crate::ui::top_menu::menus_cad_tools::spawn_mechanical_starter(state, 1),
-            20 => crate::ui::top_menu::menus_cad_tools::spawn_mechanical_starter(state, 2),
-            21 => actions.export_step_assembly = true,
-            22 => actions.export_iges_assembly = true,
+            16 => actions.export_glb = true,
+            17 => app::ui::actions::handoff_to_app(state, "plumb-cad"),
             _ => {}
         }
         close = true;
