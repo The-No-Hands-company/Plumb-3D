@@ -1,41 +1,45 @@
 use crate::mesh::{Mesh, MeshError, VertexKey};
 use core_math::{vec2, vec3, Vec2, Vec3};
 use std::collections::HashMap;
+use std::fmt::Write;
 
 impl Mesh {
     /// Export the Half-Edge Mesh into a standard Wavefront OBJ format string.
     /// Preserves arbitrary N-gons, quads, triangles, UVs, and vertex normals.
     pub fn to_obj(&self, object_name: &str) -> String {
-        let mut out = String::new();
-        out.push_str(&format!(
-            "# Plumb 3D DCC Suite OBJ Exporter\no {}\n",
-            object_name
-        ));
+        let mut out = String::with_capacity(self.vertices.len() * 96 + self.faces.len() * 32);
+        let safe_name = object_name.replace(['\n', '\r'], "_");
+        let _ = writeln!(out, "# Plumb 3D DCC Suite OBJ Exporter\no {}", safe_name);
 
         // 1. Write vertices (v) and map VertexKey -> 1-based OBJ index
-        let mut key_to_idx = HashMap::new();
-        let mut idx = 1;
+        let mut key_to_idx = HashMap::with_capacity(self.vertices.len());
+        let mut idx = 1usize;
 
         for (vk, v) in &self.vertices {
-            out.push_str(&format!(
-                "v {:.6} {:.6} {:.6}\n",
-                v.position.x, v.position.y, v.position.z
-            ));
+            let p = if v.position.is_finite() {
+                v.position
+            } else {
+                Vec3::ZERO
+            };
+            let _ = writeln!(out, "v {:.6} {:.6} {:.6}", p.x, p.y, p.z);
             key_to_idx.insert(vk, idx);
             idx += 1;
         }
 
         // 2. Write UV texture coordinates (vt)
         for (_, v) in &self.vertices {
-            out.push_str(&format!("vt {:.6} {:.6}\n", v.uv.x, v.uv.y));
+            let uv = if v.uv.is_finite() { v.uv } else { Vec2::ZERO };
+            let _ = writeln!(out, "vt {:.6} {:.6}", uv.x, uv.y);
         }
 
         // 3. Write vertex normals (vn)
         for (_, v) in &self.vertices {
-            out.push_str(&format!(
-                "vn {:.6} {:.6} {:.6}\n",
-                v.normal.x, v.normal.y, v.normal.z
-            ));
+            let n = if v.normal.is_finite() {
+                v.normal
+            } else {
+                Vec3::Y
+            };
+            let _ = writeln!(out, "vn {:.6} {:.6} {:.6}", n.x, n.y, n.z);
         }
 
         out.push_str("s 1\n");
@@ -48,8 +52,9 @@ impl Mesh {
             }
             out.push('f');
             for &vk in &v_keys {
-                let v_idx = key_to_idx[&vk];
-                out.push_str(&format!(" {}/{}/{}", v_idx, v_idx, v_idx));
+                if let Some(&v_idx) = key_to_idx.get(&vk) {
+                    let _ = write!(out, " {}/{}/{}", v_idx, v_idx, v_idx);
+                }
             }
             out.push('\n');
         }

@@ -17,13 +17,28 @@ impl Mesh {
         let mut uv_bytes = Vec::with_capacity(vert_count * 8);
 
         for v in &render_mesh.vertices {
+            let pos = if v.position.iter().all(|x| x.is_finite()) {
+                v.position
+            } else {
+                [0.0, 0.0, 0.0]
+            };
+            let norm = if v.normal.iter().all(|x| x.is_finite()) {
+                v.normal
+            } else {
+                [0.0, 1.0, 0.0]
+            };
+            let uv = if v.uv.iter().all(|x| x.is_finite()) {
+                v.uv
+            } else {
+                [0.0, 0.0]
+            };
             for i in 0..3 {
-                min_pos[i] = min_pos[i].min(v.position[i]);
-                max_pos[i] = max_pos[i].max(v.position[i]);
+                min_pos[i] = min_pos[i].min(pos[i]);
+                max_pos[i] = max_pos[i].max(pos[i]);
             }
-            pos_bytes.extend_from_slice(bytemuck::bytes_of(&v.position));
-            norm_bytes.extend_from_slice(bytemuck::bytes_of(&v.normal));
-            uv_bytes.extend_from_slice(bytemuck::bytes_of(&v.uv));
+            pos_bytes.extend_from_slice(bytemuck::bytes_of(&pos));
+            norm_bytes.extend_from_slice(bytemuck::bytes_of(&norm));
+            uv_bytes.extend_from_slice(bytemuck::bytes_of(&uv));
         }
 
         if vert_count == 0 {
@@ -37,7 +52,9 @@ impl Mesh {
         }
 
         // Combine buffers with 4-byte alignment
-        let mut combined_buffer = Vec::new();
+        let mut combined_buffer = Vec::with_capacity(
+            pos_bytes.len() + norm_bytes.len() + uv_bytes.len() + index_bytes.len(),
+        );
 
         let pos_offset = 0;
         let pos_len = pos_bytes.len();
@@ -160,7 +177,10 @@ impl Mesh {
     }}
   ]
 }}"#,
-            name = object_name,
+            name = object_name
+                .replace('\\', "\\\\")
+                .replace('"', "\\\"")
+                .replace(['\n', '\r'], " "),
             vert_count = vert_count,
             index_count = index_count,
             min_x = min_pos[0],
