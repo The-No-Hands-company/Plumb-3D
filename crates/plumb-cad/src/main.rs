@@ -20,7 +20,7 @@ struct CadAppDelegate;
 
 impl StudioAppDelegate for CadAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb CAD v1.6.1 — Parametric CAD, Assemblies, Drafting & Simulation"
+        "Plumb CAD v1.7.0 — Parametric CAD, Assemblies, Drafting & Simulation"
     }
 
     fn profile(&self) -> AppProfile {
@@ -356,6 +356,18 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         open_cad_tool_tab(CadToolTab::Heatsink);
                         ui.close_menu();
                     }
+                    if ui.button("Project Enclosure Box...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Enclosure);
+                        ui.close_menu();
+                    }
+                    if ui.button("Stepped Keyed Drive Shaft...").clicked() {
+                        open_cad_tool_tab(CadToolTab::KeyedShaft);
+                        ui.close_menu();
+                    }
+                    if ui.button("Mounting L-Bracket...").clicked() {
+                        open_cad_tool_tab(CadToolTab::LBracket);
+                        ui.close_menu();
+                    }
                     if ui.button("Structural Gusset Rib & Mounting Boss...").clicked() {
                         open_cad_tool_tab(CadToolTab::RibBoss);
                         ui.close_menu();
@@ -391,6 +403,10 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                     }
                     if ui.button("ISO Metric Tap-Drill Reference...").clicked() {
                         open_cad_tool_tab(CadToolTab::TapDrill);
+                        ui.close_menu();
+                    }
+                    if ui.button("Bolt-Circle (PCD) Coordinate Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::BoltCircle);
                         ui.close_menu();
                     }
                     if ui.button("CNC Milling Feeds & Speeds Calculator...").clicked() {

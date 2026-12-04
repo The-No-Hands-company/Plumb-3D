@@ -11,10 +11,11 @@ use core_math::{Transform, Vec3};
 use geo_kernel::boolean::BooleanOp;
 use geo_kernel::cad_audit::config::MaterialDensity;
 use geo_kernel::cad_features::{
-    AlignmentKeyParams, BearingParams, BoltedFlangeParams, FastenerParams, GussetRibParams,
-    HeatsinkParams, HelixParams, HoleType, IsoMetricHolePreset, KnurledKnobParams,
-    MillingCutParams, MountingBossParams, ORingParams, PipeElbowParams, PulleyParams,
-    SheetMetalBendParams, SnapFitParams, SpurGearParams, StructuralBeamParams,
+    AlignmentKeyParams, BearingParams, BoltedFlangeParams, EnclosureBoxParams, FastenerParams,
+    GussetRibParams, HeatsinkParams, HelixParams, HoleType, IsoMetricHolePreset, KeyedShaftParams,
+    KnurledKnobParams, LBracketParams, MillingCutParams, MountingBossParams, ORingParams,
+    PipeElbowParams, PulleyParams, SheetMetalBendParams, SnapFitParams, SpurGearParams,
+    StructuralBeamParams,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -45,10 +46,14 @@ pub enum CadToolTab {
     BoltedFlange,
     KnurledKnob,
     SplitKeys,
+    Enclosure,
+    KeyedShaft,
+    LBracket,
     Heatsink,
     SheetBend,
     IsoFits,
     TapDrill,
+    BoltCircle,
     FeedsSpeeds,
     MassInertia,
     SectionDxf,
@@ -56,7 +61,7 @@ pub enum CadToolTab {
 }
 
 impl CadToolTab {
-    const ALL: [Self; 31] = [
+    const ALL: [Self; 35] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -80,10 +85,14 @@ impl CadToolTab {
         Self::BoltedFlange,
         Self::KnurledKnob,
         Self::SplitKeys,
+        Self::Enclosure,
+        Self::KeyedShaft,
+        Self::LBracket,
         Self::Heatsink,
         Self::SheetBend,
         Self::IsoFits,
         Self::TapDrill,
+        Self::BoltCircle,
         Self::FeedsSpeeds,
         Self::MassInertia,
         Self::SectionDxf,
@@ -115,10 +124,14 @@ impl CadToolTab {
             Self::BoltedFlange => "Flange",
             Self::KnurledKnob => "Knob",
             Self::SplitKeys => "Split Keys",
+            Self::Enclosure => "Enclosure",
+            Self::KeyedShaft => "Keyed Shaft",
+            Self::LBracket => "L-Bracket",
             Self::Heatsink => "Heatsink",
             Self::SheetBend => "Sheet Bend",
             Self::IsoFits => "ISO Fits",
             Self::TapDrill => "Tap Drill",
+            Self::BoltCircle => "Bolt Circle",
             Self::FeedsSpeeds => "Feeds/RPM",
             Self::MassInertia => "Mass/Inertia",
             Self::SectionDxf => "Section DXF",
@@ -207,6 +220,12 @@ pub(super) struct CadToolsState {
     pub(super) bearing_params: BearingParams,
     pub(super) oring_params: ORingParams,
     pub(super) snap_params: SnapFitParams,
+    pub(super) enclosure_params: EnclosureBoxParams,
+    pub(super) shaft_params: KeyedShaftParams,
+    pub(super) bracket_params: LBracketParams,
+    pub(super) pcd_mm: f32,
+    pub(super) pcd_holes: usize,
+    pub(super) pcd_start_deg: f32,
     pub(super) bom_material: MaterialDensity,
 }
 
@@ -269,6 +288,12 @@ impl Default for CadToolsState {
             bearing_params: BearingParams::default(),
             oring_params: ORingParams::default(),
             snap_params: SnapFitParams::default(),
+            enclosure_params: EnclosureBoxParams::default(),
+            shaft_params: KeyedShaftParams::default(),
+            bracket_params: LBracketParams::default(),
+            pcd_mm: 100.0,
+            pcd_holes: 6,
+            pcd_start_deg: 0.0,
             bom_material: MaterialDensity::StructuralSteel,
         }
     }
@@ -367,10 +392,14 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
                     CadToolTab::BoltedFlange => parts_gen::draw_bolted_flange_tab(ui, state, &mut tool),
                     CadToolTab::KnurledKnob => parts_gen::draw_knurled_knob_tab(ui, state, &mut tool),
                     CadToolTab::SplitKeys => parts_gen::draw_split_keys_tab(ui, state, &mut tool),
+                    CadToolTab::Enclosure => parts_gen::draw_enclosure_tab(ui, state, &mut tool),
+                    CadToolTab::KeyedShaft => parts_gen::draw_keyed_shaft_tab(ui, state, &mut tool),
+                    CadToolTab::LBracket => parts_gen::draw_l_bracket_tab(ui, state, &mut tool),
                     CadToolTab::Heatsink => parts_gen::draw_heatsink_tab(ui, state, &mut tool),
                     CadToolTab::SheetBend => calculators::draw_sheet_bend_tab(ui, &mut tool),
                     CadToolTab::IsoFits => calculators::draw_iso_fits_tab(ui, &mut tool),
                     CadToolTab::TapDrill => calculators::draw_tap_drill_tab(ui),
+                    CadToolTab::BoltCircle => calculators::draw_bolt_circle_tab(ui, &mut tool),
                     CadToolTab::FeedsSpeeds => calculators::draw_feeds_speeds_tab(ui, &mut tool),
                     CadToolTab::MassInertia => calculators::draw_mass_inertia_tab(ui, state, &mut tool),
                     CadToolTab::SectionDxf => calculators::draw_section_dxf_tab(ui, state, &mut tool),

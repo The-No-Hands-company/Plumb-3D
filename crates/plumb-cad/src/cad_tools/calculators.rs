@@ -5,9 +5,9 @@ use core_math::Vec3;
 use geo_kernel::cad_audit::config::MaterialDensity;
 use geo_kernel::cad_audit::mass_props::compute_mass_properties;
 use geo_kernel::cad_features::{
-    compute_iso_fit, compute_milling_feeds_speeds, compute_sheet_metal_bend, export_section_dxf,
-    extract_plane_section_segments, format_bom_csv, generate_bom_entries,
-    iso_metric_tap_drill_table, FitCategory, IsoFitClass,
+    compute_bolt_circle_coords, compute_iso_fit, compute_milling_feeds_speeds,
+    compute_sheet_metal_bend, export_section_dxf, extract_plane_section_segments, format_bom_csv,
+    generate_bom_entries, iso_metric_tap_drill_table, FitCategory, IsoFitClass,
 };
 use geo_kernel::Mesh;
 use graph_engine::NodeData;
@@ -122,6 +122,31 @@ pub(super) fn draw_feeds_speeds_tab(ui: &mut egui::Ui, tool: &mut CadToolsState)
     ui.strong(format!("Spindle Speed: {:.0} RPM", res.spindle_rpm));
     ui.strong(format!("Feed Rate: {:.0} mm/min", res.feed_rate_mm_min));
     ui.label(format!("Material Removal Rate: {:.2} cm³/min", res.mrr_cm3_min));
+}
+
+pub(super) fn draw_bolt_circle_tab(ui: &mut egui::Ui, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.pcd_mm, 5.0..=1000.0).text("Pitch Circle Ø (mm)"));
+    ui.add(egui::Slider::new(&mut tool.pcd_holes, 2..=36).text("Hole Count"));
+    ui.add(egui::Slider::new(&mut tool.pcd_start_deg, 0.0..=360.0).text("Start Angle°"));
+
+    let pts = compute_bolt_circle_coords(tool.pcd_mm, tool.pcd_holes, tool.pcd_start_deg, 0.0, 0.0);
+    ui.separator();
+    egui::ScrollArea::vertical().max_height(200.0).show(ui, |ui| {
+        egui::Grid::new("cad_bolt_circle_grid").striped(true).show(ui, |ui| {
+            ui.strong("#");
+            ui.strong("Angle°");
+            ui.strong("X (mm)");
+            ui.strong("Y (mm)");
+            ui.end_row();
+            for p in &pts {
+                ui.label(format!("{}", p.index));
+                ui.label(format!("{:.1}°", p.angle_deg));
+                ui.label(format!("{:.3}", p.x_mm));
+                ui.label(format!("{:.3}", p.y_mm));
+                ui.end_row();
+            }
+        });
+    });
 }
 
 pub(super) fn draw_mass_inertia_tab(ui: &mut egui::Ui, state: &AppState, tool: &mut CadToolsState) {

@@ -4,11 +4,12 @@ use app::state::AppState;
 use geo_kernel::boolean::BooleanOp;
 use geo_kernel::cad_features::{
     generate_alignment_key_solid, generate_bearing_solid, generate_bolted_flange_solid,
-    generate_fastener_solid, generate_gusset_rib, generate_heatsink_solid, generate_helix_solid,
-    generate_hole_cutter, generate_knurled_knob_solid, generate_mounting_boss,
-    generate_oring_solid, generate_pipe_elbow, generate_pulley_solid, generate_snap_fit_hook,
-    generate_spur_gear_solid, generate_structural_beam, AlignmentKeyKind, FastenerKind,
-    HelixProfile, HoleType, HoleWizardParams, IsoMetricHolePreset, StructuralProfile,
+    generate_enclosure_box, generate_fastener_solid, generate_gusset_rib, generate_heatsink_solid,
+    generate_helix_solid, generate_hole_cutter, generate_keyed_shaft, generate_knurled_knob_solid,
+    generate_l_bracket, generate_mounting_boss, generate_oring_solid, generate_pipe_elbow,
+    generate_pulley_solid, generate_snap_fit_hook, generate_spur_gear_solid,
+    generate_structural_beam, AlignmentKeyKind, FastenerKind, HelixProfile, HoleType,
+    HoleWizardParams, IsoMetricHolePreset, StructuralProfile,
 };
 
 use super::{selected_mesh_clone, spawn_cad_mesh, CadToolsState};
@@ -246,5 +247,38 @@ pub(super) fn draw_heatsink_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &
     ui.add(egui::Slider::new(&mut tool.heatsink_params.fin_thickness, 0.01..=0.2).text("Fin Thick"));
     if ui.button("Spawn Finned Heatsink").clicked() {
         spawn_cad_mesh(state, "Finned_Heatsink", generate_heatsink_solid(&tool.heatsink_params), "Spawned finned heatsink");
+    }
+}
+
+pub(super) fn draw_enclosure_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.enclosure_params.width, 0.3..=6.0).text("Width"));
+    ui.add(egui::Slider::new(&mut tool.enclosure_params.depth, 0.3..=6.0).text("Depth"));
+    ui.add(egui::Slider::new(&mut tool.enclosure_params.height, 0.2..=4.0).text("Height"));
+    ui.add(egui::Slider::new(&mut tool.enclosure_params.wall_thickness, 0.02..=0.4).text("Wall"));
+    ui.checkbox(&mut tool.enclosure_params.corner_standoffs, "Corner PCB Standoffs");
+    if ui.button("Spawn Project Enclosure").clicked() {
+        spawn_cad_mesh(state, "Project_Enclosure", generate_enclosure_box(&tool.enclosure_params), "Spawned project enclosure box");
+    }
+}
+
+pub(super) fn draw_keyed_shaft_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.shaft_params.main_radius, 0.08..=1.5).text("Main R"));
+    ui.add(egui::Slider::new(&mut tool.shaft_params.main_length, 0.2..=6.0).text("Main Length"));
+    ui.add(egui::Slider::new(&mut tool.shaft_params.journal_radius, 0.04..=1.2).text("Journal R"));
+    ui.add(egui::Slider::new(&mut tool.shaft_params.journal_length, 0.1..=3.0).text("Journal Length"));
+    ui.add(egui::Slider::new(&mut tool.shaft_params.key_width, 0.02..=0.4).text("Key Width"));
+    if ui.button("Spawn Keyed Drive Shaft").clicked() {
+        spawn_cad_mesh(state, "Keyed_Drive_Shaft", generate_keyed_shaft(&tool.shaft_params), "Spawned stepped keyed drive shaft");
+    }
+}
+
+pub(super) fn draw_l_bracket_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.bracket_params.leg_a, 0.3..=4.0).text("Leg A"));
+    ui.add(egui::Slider::new(&mut tool.bracket_params.leg_b, 0.3..=4.0).text("Leg B"));
+    ui.add(egui::Slider::new(&mut tool.bracket_params.width, 0.2..=3.0).text("Width"));
+    ui.add(egui::Slider::new(&mut tool.bracket_params.thickness, 0.03..=0.5).text("Thickness"));
+    ui.add(egui::Slider::new(&mut tool.bracket_params.hole_radius, 0.02..=0.4).text("Hole R"));
+    if ui.button("Spawn L-Bracket").clicked() {
+        spawn_cad_mesh(state, "Mounting_LBracket", generate_l_bracket(&tool.bracket_params), "Spawned L-shaped mounting bracket");
     }
 }
