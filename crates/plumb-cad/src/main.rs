@@ -1,5 +1,8 @@
 //! Plumb CAD — Standalone Parametric CAD, Assemblies, Drafting, FEA, CAM & Mold App.
 
+mod cad_tools;
+
+use cad_tools::{draw_cad_tools_window, is_cad_tools_open, open_cad_tool_tab, toggle_cad_tools_open, CadToolTab};
 use std::path::PathBuf;
 
 use app::state::{AppState, SketchFeatureOp, SketchSolidLink};
@@ -17,7 +20,7 @@ struct CadAppDelegate;
 
 impl StudioAppDelegate for CadAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb CAD v1.0.1 — Parametric CAD, Assemblies, Drafting & Simulation"
+        "Plumb CAD v1.1.0 — Parametric CAD, Assemblies, Drafting & Simulation"
     }
 
     fn profile(&self) -> AppProfile {
@@ -279,6 +282,43 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                     }
                 });
 
+                ui.menu_button("Solid Features", |ui| {
+                    if ui.button("CSG Boolean (Union / Subtract / Intersect)...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Boolean);
+                        ui.close_menu();
+                    }
+                    if ui.button("Linear & Circular Pattern...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Pattern);
+                        ui.close_menu();
+                    }
+                    if ui.button("Mirror Body Across Plane...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Mirror);
+                        ui.close_menu();
+                    }
+                    if ui.button("Shell / Hollow Solid...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Shell);
+                        ui.close_menu();
+                    }
+                    ui.separator();
+                    if ui.button("Hole Wizard (ISO Counterbore / Countersink)...").clicked() {
+                        open_cad_tool_tab(CadToolTab::HoleWizard);
+                        ui.close_menu();
+                    }
+                    if ui.button("Helical Coil / ISO Screw Thread...").clicked() {
+                        open_cad_tool_tab(CadToolTab::HelixThread);
+                        ui.close_menu();
+                    }
+                    if ui.button("Structural Weldment & Pipe Beams...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Weldment);
+                        ui.close_menu();
+                    }
+                    ui.separator();
+                    if ui.button("Bill of Materials (BOM) & CSV Export...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Bom);
+                        ui.close_menu();
+                    }
+                });
+
                 ui.menu_button("CAD & Engineering", |ui| {
                     if ui.button("2D Parametric Sketcher (S)").clicked() {
                         state.interaction_mode = InteractionMode::Sketch;
@@ -473,6 +513,9 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                     }
                     ui.toggle_value(&mut state.show_wireframe, "Wire");
                     ui.toggle_value(&mut state.show_grid, "Grid");
+                    if ui.selectable_label(is_cad_tools_open(), "Solid Features").clicked() {
+                        toggle_cad_tools_open();
+                    }
                 });
             });
         });
@@ -499,6 +542,7 @@ fn draw_cad_frame(state: &mut AppState) {
     app::ui::history_panel::draw_history_window(state);
     app::ui::welcome_hub::draw_welcome_hub(state, &mut actions);
     app::ui::preferences::draw_preferences_dialog(state);
+    draw_cad_tools_window(state);
 
     execute_ui_actions(state, actions);
     app::ui::overlays::draw_overlays(state);

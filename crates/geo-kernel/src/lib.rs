@@ -16,6 +16,7 @@ pub mod analysis;
 pub mod assembly;
 pub mod boolean;
 pub mod cad_audit;
+pub mod cad_features;
 pub mod cam;
 pub mod corner_table;
 pub mod cage_deform;
