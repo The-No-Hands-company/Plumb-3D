@@ -127,6 +127,9 @@ fn render_measure_tool(state: &mut AppState) {
                     });
                 });
         });
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        active = false;
+    }
     state.measure_tool.active = active;
 }
 

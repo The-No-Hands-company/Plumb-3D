@@ -100,13 +100,15 @@ impl Mesh {
         for (vk, v) in &self.vertices {
             let cp_id = next_id();
             // Scale meters to millimeters for standard CAD conventions
-            let x = v.position.x * 1000.0;
-            let y = v.position.y * 1000.0;
-            let z = v.position.z * 1000.0;
+            let pos = if v.position.is_finite() {
+                v.position * 1000.0
+            } else {
+                Vec3::ZERO
+            };
             writeln!(
                 w,
                 "#{}=CARTESIAN_POINT('',({:.6},{:.6},{:.6}));",
-                cp_id, x, y, z
+                cp_id, pos.x, pos.y, pos.z
             )?;
             let vp_id = next_id();
             writeln!(w, "#{}=VERTEX_POINT('',#{});", vp_id, cp_id)?;
@@ -122,7 +124,12 @@ impl Mesh {
             }
 
             // Normal and Origin
-            let centroid = self.face_centroid(fk) * 1000.0;
+            let raw_centroid = self.face_centroid(fk) * 1000.0;
+            let centroid = if raw_centroid.is_finite() {
+                raw_centroid
+            } else {
+                Vec3::ZERO
+            };
             let norm = if face.normal.is_finite() && face.normal.length_squared() > 1e-10 {
                 face.normal.normalize()
             } else {
@@ -172,9 +179,22 @@ impl Mesh {
                 let (_, vp_start) = vert_pt_ids[&v_start];
                 let (_, vp_end) = vert_pt_ids[&v_end];
 
-                let p_start = self.vertices[v_start].position * 1000.0;
-                let p_end = self.vertices[v_end].position * 1000.0;
-                let edge_vec = (p_end - p_start).normalize_or_zero();
+                let p_start = if self.vertices[v_start].position.is_finite() {
+                    self.vertices[v_start].position * 1000.0
+                } else {
+                    Vec3::ZERO
+                };
+                let p_end = if self.vertices[v_end].position.is_finite() {
+                    self.vertices[v_end].position * 1000.0
+                } else {
+                    Vec3::ZERO
+                };
+                let raw_edge = p_end - p_start;
+                let edge_vec = if raw_edge.is_finite() && raw_edge.length_squared() > 1e-12 {
+                    raw_edge.normalize()
+                } else {
+                    Vec3::X
+                };
 
                 let line_dir_id = next_id();
                 writeln!(
