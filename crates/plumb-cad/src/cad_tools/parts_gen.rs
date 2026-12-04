@@ -1,0 +1,250 @@
+//! Standard CAD Part & Mechanical Hardware Generators UI.
+
+use app::state::AppState;
+use geo_kernel::boolean::BooleanOp;
+use geo_kernel::cad_features::{
+    generate_alignment_key_solid, generate_bearing_solid, generate_bolted_flange_solid,
+    generate_fastener_solid, generate_gusset_rib, generate_heatsink_solid, generate_helix_solid,
+    generate_hole_cutter, generate_knurled_knob_solid, generate_mounting_boss,
+    generate_oring_solid, generate_pipe_elbow, generate_pulley_solid, generate_snap_fit_hook,
+    generate_spur_gear_solid, generate_structural_beam, AlignmentKeyKind, FastenerKind,
+    HelixProfile, HoleType, HoleWizardParams, IsoMetricHolePreset, StructuralProfile,
+};
+
+use super::{selected_mesh_clone, spawn_cad_mesh, CadToolsState};
+
+pub(super) fn draw_hole_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    egui::ComboBox::from_label("ISO Fastener Size")
+        .selected_text(tool.hole_preset.label())
+        .show_ui(ui, |ui| {
+            for p in [
+                IsoMetricHolePreset::M3, IsoMetricHolePreset::M4, IsoMetricHolePreset::M5,
+                IsoMetricHolePreset::M6, IsoMetricHolePreset::M8, IsoMetricHolePreset::M10,
+                IsoMetricHolePreset::M12,
+            ] {
+                ui.selectable_value(&mut tool.hole_preset, p, p.label());
+            }
+        });
+
+    ui.horizontal(|ui| {
+        ui.label("Style:");
+        ui.selectable_value(&mut tool.hole_type, HoleType::Simple, "Simple");
+        ui.selectable_value(&mut tool.hole_type, HoleType::Counterbore, "Counterbore");
+        ui.selectable_value(&mut tool.hole_type, HoleType::Countersink, "Countersink");
+    });
+    ui.add(egui::Slider::new(&mut tool.hole_unit_scale, 1.0..=200.0).text("Scale Factor"));
+
+    let params = HoleWizardParams::from_iso_preset(tool.hole_preset, tool.hole_type, tool.hole_unit_scale);
+    ui.horizontal(|ui| {
+        if ui.button("Spawn Hole Cutter").clicked() {
+            let cutter = generate_hole_cutter(&params);
+            spawn_cad_mesh(state, format!("HoleCutter_{:?}", tool.hole_preset), cutter, "Spawned ISO Hole Wizard cutter solid");
+        }
+        if ui.button("Cut From Selected Solid").clicked() {
+            if let Some((_, name, mesh)) = selected_mesh_clone(state) {
+                let cutter = generate_hole_cutter(&params);
+                match mesh.boolean(&cutter, BooleanOp::Difference) {
+                    Ok(res) => spawn_cad_mesh(state, format!("{}_Hole", name), res, "Cut ISO fastener hole from solid"),
+                    Err(err) => state.set_status_message(format!("Hole cut failed: {:?}", err)),
+                }
+            } else {
+                state.set_status_message("Select a target solid first");
+            }
+        }
+    });
+}
+
+pub(super) fn draw_fasteners_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    egui::ComboBox::from_label("Hardware Type")
+        .selected_text(tool.fastener_params.kind.label())
+        .show_ui(ui, |ui| {
+            for k in [FastenerKind::HexBolt, FastenerKind::SocketCapScrew, FastenerKind::HexNut, FastenerKind::FlatWasher] {
+                ui.selectable_value(&mut tool.fastener_params.kind, k, k.label());
+            }
+        });
+    egui::ComboBox::from_label("ISO Size")
+        .selected_text(tool.fastener_params.size.label())
+        .show_ui(ui, |ui| {
+            for p in [
+                IsoMetricHolePreset::M3, IsoMetricHolePreset::M4, IsoMetricHolePreset::M5,
+                IsoMetricHolePreset::M6, IsoMetricHolePreset::M8, IsoMetricHolePreset::M10,
+                IsoMetricHolePreset::M12,
+            ] {
+                ui.selectable_value(&mut tool.fastener_params.size, p, p.label());
+            }
+        });
+    ui.add(egui::Slider::new(&mut tool.fastener_params.shank_length_mm, 5.0..=120.0).text("Length (mm)"));
+    ui.add(egui::Slider::new(&mut tool.fastener_params.scale_factor, 1.0..=200.0).text("Display Scale"));
+
+    if ui.button("Spawn ISO Fastener").clicked() {
+        let hw = generate_fastener_solid(&tool.fastener_params);
+        spawn_cad_mesh(state, format!("{:?}_{:?}", tool.fastener_params.size, tool.fastener_params.kind), hw, "Spawned ISO metric fastener");
+    }
+}
+
+pub(super) fn draw_spur_gear_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.gear_params.num_teeth, 8..=64).text("Teeth (Z)"));
+    ui.add(egui::Slider::new(&mut tool.gear_params.module_size, 0.01..=0.25).text("Module (m)"));
+    ui.add(egui::Slider::new(&mut tool.gear_params.thickness, 0.02..=1.0).text("Face Width"));
+    ui.add(egui::Slider::new(&mut tool.gear_params.bore_radius, 0.01..=1.0).text("Bore Radius"));
+    if ui.button("Spawn Spur Gear").clicked() {
+        let gear = generate_spur_gear_solid(&tool.gear_params);
+        spawn_cad_mesh(state, format!("SpurGear_Z{}", tool.gear_params.num_teeth), gear, "Spawned parametric spur gear");
+    }
+}
+
+pub(super) fn draw_pulley_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.pulley_params.pitch_radius, 0.1..=2.0).text("Pitch R"));
+    ui.add(egui::Slider::new(&mut tool.pulley_params.bore_radius, 0.02..=1.0).text("Bore R"));
+    ui.add(egui::Slider::new(&mut tool.pulley_params.belt_width, 0.05..=1.0).text("Belt Width"));
+    ui.add(egui::Slider::new(&mut tool.pulley_params.tooth_count, 8..=64).text("Teeth"));
+    if ui.button("Spawn Timing Pulley").clicked() {
+        spawn_cad_mesh(state, "Timing_Pulley", generate_pulley_solid(&tool.pulley_params), "Spawned flanged timing pulley");
+    }
+}
+
+pub(super) fn draw_bearing_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.bearing_params.outer_radius, 0.15..=2.5).text("Outer R"));
+    ui.add(egui::Slider::new(&mut tool.bearing_params.bore_radius, 0.04..=1.5).text("Bore R"));
+    ui.add(egui::Slider::new(&mut tool.bearing_params.width, 0.05..=1.0).text("Width"));
+    ui.add(egui::Slider::new(&mut tool.bearing_params.ball_count, 4..=20).text("Balls"));
+    if ui.button("Spawn Ball Bearing").clicked() {
+        spawn_cad_mesh(state, "Ball_Bearing", generate_bearing_solid(&tool.bearing_params), "Spawned deep-groove ball bearing");
+    }
+}
+
+pub(super) fn draw_oring_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.oring_params.major_radius, 0.05..=2.5).text("Major R"));
+    ui.add(egui::Slider::new(&mut tool.oring_params.cord_radius, 0.01..=0.4).text("Cord R"));
+    if ui.button("Spawn O-Ring Seal").clicked() {
+        spawn_cad_mesh(state, "ORing_Seal", generate_oring_solid(&tool.oring_params), "Spawned toroidal O-ring seal");
+    }
+}
+
+pub(super) fn draw_snap_fit_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.snap_params.arm_length, 0.1..=2.5).text("Arm Length"));
+    ui.add(egui::Slider::new(&mut tool.snap_params.arm_thickness, 0.02..=0.4).text("Thickness"));
+    ui.add(egui::Slider::new(&mut tool.snap_params.arm_width, 0.05..=1.0).text("Width"));
+    ui.add(egui::Slider::new(&mut tool.snap_params.hook_overhang, 0.02..=0.4).text("Hook Overhang"));
+    if ui.button("Spawn Snap-Fit Hook").clicked() {
+        spawn_cad_mesh(state, "SnapFit_Clip", generate_snap_fit_hook(&tool.snap_params), "Spawned cantilever snap-fit hook");
+    }
+}
+
+pub(super) fn draw_rib_boss_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.strong("Structural Gusset / Rib");
+    ui.add(egui::Slider::new(&mut tool.rib_params.length, 0.05..=3.0).text("Length"));
+    ui.add(egui::Slider::new(&mut tool.rib_params.height, 0.05..=3.0).text("Height"));
+    ui.add(egui::Slider::new(&mut tool.rib_params.thickness, 0.01..=0.5).text("Thickness"));
+    ui.add(egui::Slider::new(&mut tool.rib_params.tip_flat, 0.0..=0.3).text("Tip Flat"));
+    if ui.button("Spawn Gusset Rib").clicked() {
+        spawn_cad_mesh(state, "Gusset_Rib", generate_gusset_rib(&tool.rib_params), "Spawned structural gusset rib");
+    }
+    ui.separator();
+    ui.strong("Screw Mounting Boss");
+    ui.add(egui::Slider::new(&mut tool.boss_params.outer_radius, 0.05..=1.5).text("Outer R"));
+    ui.add(egui::Slider::new(&mut tool.boss_params.inner_radius, 0.01..=1.0).text("Bore R"));
+    ui.add(egui::Slider::new(&mut tool.boss_params.height, 0.05..=2.0).text("Height"));
+    ui.add(egui::Slider::new(&mut tool.boss_params.num_ribs, 0..=8).text("Radial Ribs"));
+    if ui.button("Spawn Mounting Boss").clicked() {
+        spawn_cad_mesh(state, "Mounting_Boss", generate_mounting_boss(&tool.boss_params), "Spawned mounting boss");
+    }
+}
+
+pub(super) fn draw_helix_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.horizontal(|ui| {
+        ui.label("Profile:");
+        ui.selectable_value(&mut tool.helix_params.profile, HelixProfile::CircularCoil, "Coil Spring");
+        ui.selectable_value(&mut tool.helix_params.profile, HelixProfile::MetricVThread, "ISO V-Thread");
+        ui.selectable_value(&mut tool.helix_params.profile, HelixProfile::SquareThread, "Square Thread");
+    });
+    ui.add(egui::Slider::new(&mut tool.helix_params.major_radius, 0.05..=3.0).text("Major Radius"));
+    ui.add(egui::Slider::new(&mut tool.helix_params.section_radius, 0.01..=0.5).text("Wire/Thread R"));
+    ui.add(egui::Slider::new(&mut tool.helix_params.pitch, 0.05..=2.0).text("Pitch"));
+    ui.add(egui::Slider::new(&mut tool.helix_params.turns, 0.5..=20.0).text("Turns"));
+    ui.checkbox(&mut tool.helix_params.left_handed, "Left-Handed Helix");
+    if ui.button("Generate Helix / Thread Solid").clicked() {
+        let solid = generate_helix_solid(&tool.helix_params);
+        spawn_cad_mesh(state, format!("Helix_{:?}", tool.helix_params.profile), solid, "Generated 3D helical coil / thread solid");
+    }
+}
+
+pub(super) fn draw_weldment_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    egui::ComboBox::from_label("Structural Profile")
+        .selected_text(format!("{:?}", tool.beam_params.profile))
+        .show_ui(ui, |ui| {
+            for p in [
+                StructuralProfile::IBeam, StructuralProfile::CircularPipe, StructuralProfile::SquareTube,
+                StructuralProfile::RectTube, StructuralProfile::LBeamAngle, StructuralProfile::CChannel,
+            ] {
+                ui.selectable_value(&mut tool.beam_params.profile, p, format!("{:?}", p));
+            }
+        });
+    ui.add(egui::Slider::new(&mut tool.beam_params.width, 0.04..=2.0).text("Width / OD"));
+    ui.add(egui::Slider::new(&mut tool.beam_params.height, 0.04..=2.0).text("Height"));
+    ui.add(egui::Slider::new(&mut tool.beam_params.wall_thickness, 0.005..=0.25).text("Wall / Web"));
+    ui.add(egui::Slider::new(&mut tool.beam_params.length, 0.1..=10.0).text("Length"));
+    if ui.button("Generate Structural Beam / Pipe").clicked() {
+        let beam = generate_structural_beam(&tool.beam_params);
+        spawn_cad_mesh(state, format!("Beam_{:?}", tool.beam_params.profile), beam, "Generated structural weldment beam");
+    }
+}
+
+pub(super) fn draw_pipe_elbow_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.elbow_params.outer_radius, 0.04..=1.0).text("Outer R"));
+    ui.add(egui::Slider::new(&mut tool.elbow_params.wall_thickness, 0.005..=0.2).text("Wall"));
+    ui.add(egui::Slider::new(&mut tool.elbow_params.bend_radius, 0.1..=3.0).text("Bend R"));
+    ui.add(egui::Slider::new(&mut tool.elbow_params.bend_angle_deg, 15.0..=180.0).text("Bend°"));
+    if ui.button("Generate Pipe Elbow").clicked() {
+        spawn_cad_mesh(state, "Pipe_Elbow", generate_pipe_elbow(&tool.elbow_params), "Generated hollow pipe elbow");
+    }
+}
+
+pub(super) fn draw_bolted_flange_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.flange_params.outer_radius, 0.2..=3.0).text("Outer R"));
+    ui.add(egui::Slider::new(&mut tool.flange_params.bore_radius, 0.05..=2.0).text("Bore R"));
+    ui.add(egui::Slider::new(&mut tool.flange_params.thickness, 0.04..=0.8).text("Thickness"));
+    ui.add(egui::Slider::new(&mut tool.flange_params.bolt_circle_radius, 0.1..=2.8).text("Bolt Circle R"));
+    ui.add(egui::Slider::new(&mut tool.flange_params.bolt_hole_radius, 0.02..=0.4).text("Bolt Hole R"));
+    ui.add(egui::Slider::new(&mut tool.flange_params.bolt_count, 3..=16).text("Bolt Count"));
+    if ui.button("Spawn Bolted Flange").clicked() {
+        spawn_cad_mesh(state, "Bolted_Flange", generate_bolted_flange_solid(&tool.flange_params), "Spawned bolted pipe flange");
+    }
+}
+
+pub(super) fn draw_knurled_knob_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.knob_params.outer_radius, 0.1..=2.0).text("Outer R"));
+    ui.add(egui::Slider::new(&mut tool.knob_params.height, 0.08..=2.0).text("Height"));
+    ui.add(egui::Slider::new(&mut tool.knob_params.knurl_count, 8..=48).text("Knurls"));
+    ui.add(egui::Slider::new(&mut tool.knob_params.knurl_depth, 0.005..=0.15).text("Knurl Depth"));
+    ui.add(egui::Slider::new(&mut tool.knob_params.bore_radius, 0.02..=1.0).text("Bore R"));
+    if ui.button("Spawn Knurled Knob").clicked() {
+        spawn_cad_mesh(state, "Knurled_Knob", generate_knurled_knob_solid(&tool.knob_params), "Spawned knurled control knob");
+    }
+}
+
+pub(super) fn draw_split_keys_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.horizontal(|ui| {
+        ui.label("Key Style:");
+        ui.selectable_value(&mut tool.key_params.kind, AlignmentKeyKind::DovetailKey, "Dovetail Key");
+        ui.selectable_value(&mut tool.key_params.kind, AlignmentKeyKind::TaperedPin, "Tapered Pin");
+    });
+    ui.add(egui::Slider::new(&mut tool.key_params.width, 0.05..=1.5).text("Width / Dia"));
+    ui.add(egui::Slider::new(&mut tool.key_params.height, 0.04..=1.0).text("Height"));
+    ui.add(egui::Slider::new(&mut tool.key_params.length, 0.05..=2.0).text("Length"));
+    ui.add(egui::Slider::new(&mut tool.key_params.clearance, 0.0..=0.05).text("Print Clearance"));
+    if ui.button("Spawn Alignment Key / Pin").clicked() {
+        spawn_cad_mesh(state, "Split_Alignment_Key", generate_alignment_key_solid(&tool.key_params), "Spawned 3D-print alignment key");
+    }
+}
+
+pub(super) fn draw_heatsink_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.heatsink_params.base_width, 0.3..=4.0).text("Width"));
+    ui.add(egui::Slider::new(&mut tool.heatsink_params.base_depth, 0.3..=4.0).text("Depth"));
+    ui.add(egui::Slider::new(&mut tool.heatsink_params.fin_count, 3..=24).text("Fins"));
+    ui.add(egui::Slider::new(&mut tool.heatsink_params.fin_height, 0.1..=2.0).text("Fin Height"));
+    ui.add(egui::Slider::new(&mut tool.heatsink_params.fin_thickness, 0.01..=0.2).text("Fin Thick"));
+    if ui.button("Spawn Finned Heatsink").clicked() {
+        spawn_cad_mesh(state, "Finned_Heatsink", generate_heatsink_solid(&tool.heatsink_params), "Spawned finned heatsink");
+    }
+}

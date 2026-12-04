@@ -1,0 +1,385 @@
+//! Plumb CAD Solid Features, Part Generators & Engineering Calculators UI.
+
+mod calculators;
+mod parts_gen;
+mod solid_ops;
+
+use std::cell::RefCell;
+
+use app::state::AppState;
+use core_math::{Transform, Vec3};
+use geo_kernel::boolean::BooleanOp;
+use geo_kernel::cad_audit::config::MaterialDensity;
+use geo_kernel::cad_features::{
+    AlignmentKeyParams, BearingParams, BoltedFlangeParams, FastenerParams, GussetRibParams,
+    HeatsinkParams, HelixParams, HoleType, IsoMetricHolePreset, KnurledKnobParams,
+    MillingCutParams, MountingBossParams, ORingParams, PipeElbowParams, PulleyParams,
+    SheetMetalBendParams, SnapFitParams, SpurGearParams, StructuralBeamParams,
+};
+use geo_kernel::operators::shell::ShellDirection;
+use geo_kernel::Mesh;
+use graph_engine::{NodeData, NodeId, SceneNode};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CadToolTab {
+    Boolean,
+    ChamferFillet,
+    SplitBody,
+    DraftExtrude,
+    Revolve,
+    SweepSketch,
+    Pattern,
+    Mirror,
+    Shell,
+    HoleWizard,
+    Fasteners,
+    SpurGear,
+    Pulley,
+    Bearing,
+    ORing,
+    SnapFit,
+    RibBoss,
+    HelixThread,
+    Weldment,
+    PipeElbow,
+    BoltedFlange,
+    KnurledKnob,
+    SplitKeys,
+    Heatsink,
+    SheetBend,
+    IsoFits,
+    TapDrill,
+    FeedsSpeeds,
+    MassInertia,
+    SectionDxf,
+    Bom,
+}
+
+impl CadToolTab {
+    const ALL: [Self; 31] = [
+        Self::Boolean,
+        Self::ChamferFillet,
+        Self::SplitBody,
+        Self::DraftExtrude,
+        Self::Revolve,
+        Self::SweepSketch,
+        Self::Pattern,
+        Self::Mirror,
+        Self::Shell,
+        Self::HoleWizard,
+        Self::Fasteners,
+        Self::SpurGear,
+        Self::Pulley,
+        Self::Bearing,
+        Self::ORing,
+        Self::SnapFit,
+        Self::RibBoss,
+        Self::HelixThread,
+        Self::Weldment,
+        Self::PipeElbow,
+        Self::BoltedFlange,
+        Self::KnurledKnob,
+        Self::SplitKeys,
+        Self::Heatsink,
+        Self::SheetBend,
+        Self::IsoFits,
+        Self::TapDrill,
+        Self::FeedsSpeeds,
+        Self::MassInertia,
+        Self::SectionDxf,
+        Self::Bom,
+    ];
+
+    fn label(&self) -> &'static str {
+        match self {
+            Self::Boolean => "Boolean",
+            Self::ChamferFillet => "Chamfer/Fillet",
+            Self::SplitBody => "Split Body",
+            Self::DraftExtrude => "Draft Extrude",
+            Self::Revolve => "Revolve",
+            Self::SweepSketch => "Sweep",
+            Self::Pattern => "Pattern",
+            Self::Mirror => "Mirror",
+            Self::Shell => "Shell",
+            Self::HoleWizard => "Hole Wizard",
+            Self::Fasteners => "Fasteners",
+            Self::SpurGear => "Spur Gear",
+            Self::Pulley => "Pulley",
+            Self::Bearing => "Bearing",
+            Self::ORing => "O-Ring",
+            Self::SnapFit => "Snap-Fit",
+            Self::RibBoss => "Rib & Boss",
+            Self::HelixThread => "Helix/Thread",
+            Self::Weldment => "Weldment",
+            Self::PipeElbow => "Pipe Elbow",
+            Self::BoltedFlange => "Flange",
+            Self::KnurledKnob => "Knob",
+            Self::SplitKeys => "Split Keys",
+            Self::Heatsink => "Heatsink",
+            Self::SheetBend => "Sheet Bend",
+            Self::IsoFits => "ISO Fits",
+            Self::TapDrill => "Tap Drill",
+            Self::FeedsSpeeds => "Feeds/RPM",
+            Self::MassInertia => "Mass/Inertia",
+            Self::SectionDxf => "Section DXF",
+            Self::Bom => "BOM",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PatternMode {
+    Linear,
+    Circular,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum AxisChoice {
+    X,
+    Y,
+    Z,
+}
+
+impl AxisChoice {
+    pub(super) fn vec(&self) -> Vec3 {
+        match self {
+            Self::X => Vec3::X,
+            Self::Y => Vec3::Y,
+            Self::Z => Vec3::Z,
+        }
+    }
+}
+
+pub(super) struct CadToolsState {
+    pub(super) open: bool,
+    pub(super) tab: CadToolTab,
+    pub(super) boolean_op: BooleanOp,
+    pub(super) boolean_target: Option<NodeId>,
+    pub(super) boolean_tool: Option<NodeId>,
+    pub(super) pattern_mode: PatternMode,
+    pub(super) lin_count_x: usize,
+    pub(super) lin_spacing_x: f32,
+    pub(super) lin_count_y: usize,
+    pub(super) lin_spacing_y: f32,
+    pub(super) circ_count: usize,
+    pub(super) circ_angle_deg: f32,
+    pub(super) circ_axis: AxisChoice,
+    pub(super) circ_rotate_instances: bool,
+    pub(super) mirror_axis: AxisChoice,
+    pub(super) mirror_offset: f32,
+    pub(super) mirror_keep_original: bool,
+    pub(super) shell_thickness: f32,
+    pub(super) shell_direction: ShellDirection,
+    pub(super) shell_miter: bool,
+    pub(super) hole_preset: IsoMetricHolePreset,
+    pub(super) hole_type: HoleType,
+    pub(super) hole_unit_scale: f32,
+    pub(super) helix_params: HelixParams,
+    pub(super) beam_params: StructuralBeamParams,
+    pub(super) bevel_width: f32,
+    pub(super) bevel_segments: usize,
+    pub(super) bevel_min_angle: f32,
+    pub(super) split_axis: AxisChoice,
+    pub(super) split_offset: f32,
+    pub(super) split_fill_cap: bool,
+    pub(super) rib_params: GussetRibParams,
+    pub(super) boss_params: MountingBossParams,
+    pub(super) fit_nominal_mm: f32,
+    pub(super) fit_class: geo_kernel::cad_features::IsoFitClass,
+    pub(super) revolve_angle_deg: f32,
+    pub(super) revolve_segments: usize,
+    pub(super) revolve_axis_y: bool,
+    pub(super) fastener_params: FastenerParams,
+    pub(super) elbow_params: PipeElbowParams,
+    pub(super) dxf_axis: AxisChoice,
+    pub(super) dxf_offset: f32,
+    pub(super) draft_depth: f32,
+    pub(super) draft_angle_deg: f32,
+    pub(super) sweep_curve_id: Option<NodeId>,
+    pub(super) gear_params: SpurGearParams,
+    pub(super) heatsink_params: HeatsinkParams,
+    pub(super) sheet_bend_params: SheetMetalBendParams,
+    pub(super) key_params: AlignmentKeyParams,
+    pub(super) knob_params: KnurledKnobParams,
+    pub(super) flange_params: BoltedFlangeParams,
+    pub(super) milling_params: MillingCutParams,
+    pub(super) pulley_params: PulleyParams,
+    pub(super) bearing_params: BearingParams,
+    pub(super) oring_params: ORingParams,
+    pub(super) snap_params: SnapFitParams,
+    pub(super) bom_material: MaterialDensity,
+}
+
+impl Default for CadToolsState {
+    fn default() -> Self {
+        Self {
+            open: false,
+            tab: CadToolTab::Boolean,
+            boolean_op: BooleanOp::Difference,
+            boolean_target: None,
+            boolean_tool: None,
+            pattern_mode: PatternMode::Linear,
+            lin_count_x: 3,
+            lin_spacing_x: 1.5,
+            lin_count_y: 1,
+            lin_spacing_y: 1.5,
+            circ_count: 6,
+            circ_angle_deg: 360.0,
+            circ_axis: AxisChoice::Y,
+            circ_rotate_instances: true,
+            mirror_axis: AxisChoice::X,
+            mirror_offset: 0.0,
+            mirror_keep_original: true,
+            shell_thickness: 0.08,
+            shell_direction: ShellDirection::Inward,
+            shell_miter: true,
+            hole_preset: IsoMetricHolePreset::M6,
+            hole_type: HoleType::Counterbore,
+            hole_unit_scale: 40.0,
+            helix_params: HelixParams::default(),
+            beam_params: StructuralBeamParams::default(),
+            bevel_width: 0.08,
+            bevel_segments: 1,
+            bevel_min_angle: 35.0,
+            split_axis: AxisChoice::Y,
+            split_offset: 0.0,
+            split_fill_cap: true,
+            rib_params: GussetRibParams::default(),
+            boss_params: MountingBossParams::default(),
+            fit_nominal_mm: 20.0,
+            fit_class: geo_kernel::cad_features::IsoFitClass::H7g6,
+            revolve_angle_deg: 360.0,
+            revolve_segments: 32,
+            revolve_axis_y: true,
+            fastener_params: FastenerParams::default(),
+            elbow_params: PipeElbowParams::default(),
+            dxf_axis: AxisChoice::Y,
+            dxf_offset: 0.0,
+            draft_depth: 1.0,
+            draft_angle_deg: 7.0,
+            sweep_curve_id: None,
+            gear_params: SpurGearParams::default(),
+            heatsink_params: HeatsinkParams::default(),
+            sheet_bend_params: SheetMetalBendParams::default(),
+            key_params: AlignmentKeyParams::default(),
+            knob_params: KnurledKnobParams::default(),
+            flange_params: BoltedFlangeParams::default(),
+            milling_params: MillingCutParams::default(),
+            pulley_params: PulleyParams::default(),
+            bearing_params: BearingParams::default(),
+            oring_params: ORingParams::default(),
+            snap_params: SnapFitParams::default(),
+            bom_material: MaterialDensity::StructuralSteel,
+        }
+    }
+}
+
+thread_local! {
+    static CAD_TOOLS: RefCell<CadToolsState> = RefCell::new(CadToolsState::default());
+}
+
+pub fn open_cad_tool_tab(tab: CadToolTab) {
+    CAD_TOOLS.with(|cell| {
+        let mut s = cell.borrow_mut();
+        s.open = true;
+        s.tab = tab;
+    });
+}
+
+pub fn is_cad_tools_open() -> bool {
+    CAD_TOOLS.with(|cell| cell.borrow().open)
+}
+
+pub fn toggle_cad_tools_open() {
+    CAD_TOOLS.with(|cell| {
+        let mut s = cell.borrow_mut();
+        s.open = !s.open;
+    });
+}
+
+pub(super) fn spawn_cad_mesh(state: &mut AppState, name: impl Into<String>, mesh: Mesh, msg: &str) {
+    let name_s = name.into();
+    let id = state
+        .scene
+        .add_node(SceneNode::new_mesh(&name_s, Transform::IDENTITY, mesh));
+    state.selected_node = Some(id);
+    state.sync_gpu_meshes();
+    state.set_status_message(msg);
+}
+
+pub(super) fn selected_mesh_clone(state: &AppState) -> Option<(NodeId, String, Mesh)> {
+    let id = state.selected_node?;
+    let node = state.scene.nodes.get(id)?;
+    if let NodeData::Mesh { base_mesh, .. } = &node.data {
+        Some((id, node.name.clone(), base_mesh.clone()))
+    } else {
+        None
+    }
+}
+
+pub fn draw_cad_tools_window(state: &mut AppState) {
+    let is_open = CAD_TOOLS.with(|cell| cell.borrow().open);
+    if !is_open {
+        return;
+    }
+
+    let ctx = state.egui_ctx.clone();
+    let tokens = app::ui::theme::ThemeTokens::from_preset(state.current_theme);
+    let mut keep_open = true;
+
+    egui::Window::new("CAD Solid Features & BOM")
+        .open(&mut keep_open)
+        .default_width(370.0)
+        .resizable(true)
+        .frame(tokens.floating_frame(&ctx, egui::Margin::same(8.0)))
+        .show(&ctx, |ui| {
+            CAD_TOOLS.with(|cell| {
+                let mut tool = cell.borrow_mut();
+
+                ui.horizontal_wrapped(|ui| {
+                    for t in CadToolTab::ALL {
+                        ui.selectable_value(&mut tool.tab, t, t.label());
+                    }
+                });
+                ui.separator();
+
+                match tool.tab {
+                    CadToolTab::Boolean => solid_ops::draw_boolean_tab(ui, state, &mut tool),
+                    CadToolTab::ChamferFillet => solid_ops::draw_chamfer_fillet_tab(ui, state, &mut tool),
+                    CadToolTab::SplitBody => solid_ops::draw_split_body_tab(ui, state, &mut tool),
+                    CadToolTab::DraftExtrude => solid_ops::draw_draft_extrude_tab(ui, state, &mut tool),
+                    CadToolTab::Revolve => solid_ops::draw_revolve_tab(ui, state, &mut tool),
+                    CadToolTab::SweepSketch => solid_ops::draw_sweep_sketch_tab(ui, state, &mut tool),
+                    CadToolTab::Pattern => solid_ops::draw_pattern_tab(ui, state, &mut tool),
+                    CadToolTab::Mirror => solid_ops::draw_mirror_tab(ui, state, &mut tool),
+                    CadToolTab::Shell => solid_ops::draw_shell_tab(ui, state, &mut tool),
+                    CadToolTab::HoleWizard => parts_gen::draw_hole_tab(ui, state, &mut tool),
+                    CadToolTab::Fasteners => parts_gen::draw_fasteners_tab(ui, state, &mut tool),
+                    CadToolTab::SpurGear => parts_gen::draw_spur_gear_tab(ui, state, &mut tool),
+                    CadToolTab::Pulley => parts_gen::draw_pulley_tab(ui, state, &mut tool),
+                    CadToolTab::Bearing => parts_gen::draw_bearing_tab(ui, state, &mut tool),
+                    CadToolTab::ORing => parts_gen::draw_oring_tab(ui, state, &mut tool),
+                    CadToolTab::SnapFit => parts_gen::draw_snap_fit_tab(ui, state, &mut tool),
+                    CadToolTab::RibBoss => parts_gen::draw_rib_boss_tab(ui, state, &mut tool),
+                    CadToolTab::HelixThread => parts_gen::draw_helix_tab(ui, state, &mut tool),
+                    CadToolTab::Weldment => parts_gen::draw_weldment_tab(ui, state, &mut tool),
+                    CadToolTab::PipeElbow => parts_gen::draw_pipe_elbow_tab(ui, state, &mut tool),
+                    CadToolTab::BoltedFlange => parts_gen::draw_bolted_flange_tab(ui, state, &mut tool),
+                    CadToolTab::KnurledKnob => parts_gen::draw_knurled_knob_tab(ui, state, &mut tool),
+                    CadToolTab::SplitKeys => parts_gen::draw_split_keys_tab(ui, state, &mut tool),
+                    CadToolTab::Heatsink => parts_gen::draw_heatsink_tab(ui, state, &mut tool),
+                    CadToolTab::SheetBend => calculators::draw_sheet_bend_tab(ui, &mut tool),
+                    CadToolTab::IsoFits => calculators::draw_iso_fits_tab(ui, &mut tool),
+                    CadToolTab::TapDrill => calculators::draw_tap_drill_tab(ui),
+                    CadToolTab::FeedsSpeeds => calculators::draw_feeds_speeds_tab(ui, &mut tool),
+                    CadToolTab::MassInertia => calculators::draw_mass_inertia_tab(ui, state, &mut tool),
+                    CadToolTab::SectionDxf => calculators::draw_section_dxf_tab(ui, state, &mut tool),
+                    CadToolTab::Bom => calculators::draw_bom_tab(ui, state, &mut tool),
+                }
+            });
+        });
+
+    if !keep_open {
+        CAD_TOOLS.with(|cell| cell.borrow_mut().open = false);
+    }
+}
