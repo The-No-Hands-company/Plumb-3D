@@ -10,11 +10,12 @@ use geo_kernel::cad_features::{
     generate_keyed_shaft, generate_knurled_knob_solid, generate_l_bracket,
     generate_mounting_boss, generate_nema_mount_plate, generate_oring_solid,
     generate_parabolic_dish, generate_pipe_elbow, generate_pipe_saddle_clamp,
-    generate_pulley_solid, generate_shaft_coupler, generate_snap_fit_hook,
-    generate_spur_gear_solid, generate_structural_beam, generate_tslot_rail,
-    generate_bevel_gear_blank, generate_rack, generate_vent_grille_plate, generate_worm,
-    AlignmentKeyKind, FastenerKind, HelixProfile, HoleType,
-    HoleWizardParams, IsoMetricHolePreset, NemaFrameSize, StructuralProfile,
+    generate_pulley_solid, generate_shaft_collar, generate_shaft_coupler,
+    generate_snap_fit_hook, generate_spur_gear_solid, generate_structural_beam,
+    generate_tapered_funnel, generate_tslot_rail, generate_bevel_gear_blank, generate_geneva_wheel,
+    generate_rack, generate_vent_grille_plate, generate_worm, AlignmentKeyKind, FastenerKind,
+    HelixProfile, HoleType, HoleWizardParams, IsoMetricHolePreset, NemaFrameSize,
+    StructuralProfile,
 };
 
 use super::{selected_mesh_clone, spawn_cad_mesh, CadToolsState};
@@ -409,6 +410,36 @@ pub(super) fn draw_vent_grille_tab(ui: &mut egui::Ui, state: &mut AppState, tool
     ui.add(egui::Slider::new(&mut tool.grille_params.hole_radius, 0.02..=0.3).text("Hole R"));
     if ui.button("Spawn Vent Grille Plate").clicked() {
         spawn_cad_mesh(state, "Vent_Grille", generate_vent_grille_plate(&tool.grille_params), "Spawned perforated vent grille");
+    }
+}
+
+pub(super) fn draw_shaft_collar_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.collar_params.outer_radius, 0.1..=1.5).text("Outer R"));
+    ui.add(egui::Slider::new(&mut tool.collar_params.bore_radius, 0.03..=1.0).text("Bore R"));
+    ui.add(egui::Slider::new(&mut tool.collar_params.width, 0.06..=1.0).text("Width"));
+    ui.add(egui::Slider::new(&mut tool.collar_params.set_screw_radius, 0.01..=0.2).text("Set Screw R"));
+    if ui.button("Spawn Shaft Collar").clicked() {
+        spawn_cad_mesh(state, "Shaft_Collar", generate_shaft_collar(&tool.collar_params), "Spawned shaft collar");
+    }
+}
+
+pub(super) fn draw_geneva_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.geneva_params.outer_radius, 0.2..=2.0).text("Outer R"));
+    ui.add(egui::Slider::new(&mut tool.geneva_params.bore_radius, 0.03..=0.8).text("Bore R"));
+    ui.add(egui::Slider::new(&mut tool.geneva_params.thickness, 0.04..=0.8).text("Thickness"));
+    ui.add(egui::Slider::new(&mut tool.geneva_params.slot_count, 3..=12).text("Slots"));
+    if ui.button("Spawn Geneva Wheel").clicked() {
+        spawn_cad_mesh(state, "Geneva_Wheel", generate_geneva_wheel(&tool.geneva_params), "Spawned Geneva indexing wheel");
+    }
+}
+
+pub(super) fn draw_funnel_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.funnel_params.top_radius, 0.1..=3.0).text("Top R"));
+    ui.add(egui::Slider::new(&mut tool.funnel_params.bottom_radius, 0.05..=2.0).text("Bottom R"));
+    ui.add(egui::Slider::new(&mut tool.funnel_params.height, 0.1..=4.0).text("Height"));
+    ui.add(egui::Slider::new(&mut tool.funnel_params.wall_thickness, 0.01..=0.3).text("Wall"));
+    if ui.button("Spawn Tapered Funnel").clicked() {
+        spawn_cad_mesh(state, "Tapered_Funnel", generate_tapered_funnel(&tool.funnel_params), "Spawned tapered funnel");
     }
 }
 

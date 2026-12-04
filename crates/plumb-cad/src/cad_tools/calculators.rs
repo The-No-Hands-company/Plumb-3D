@@ -5,12 +5,11 @@ use core_math::Vec3;
 use geo_kernel::cad_audit::config::MaterialDensity;
 use geo_kernel::cad_audit::mass_props::compute_mass_properties;
 use geo_kernel::cad_features::{
-    analyze_overhang_faces, compute_bolt_circle_coords, compute_bolt_torque,
-    compute_cantilever_beam_deflection, compute_filament_cost, compute_iso_fit,
-    compute_milling_feeds_speeds, compute_sheet_metal_bend, export_section_dxf,
+    analyze_overhang_faces, compute_belt_drive, compute_bolt_circle_coords, compute_bolt_torque,
+    compute_cantilever_beam_deflection, compute_filament_cost, compute_gear_train_ratio,
+    compute_iso_fit, compute_milling_feeds_speeds, compute_sheet_metal_bend, export_section_dxf,
     extract_plane_section_segments, format_bom_csv, generate_bom_entries,
-    compute_gear_train_ratio, iso_metric_tap_drill_table, BoltPropertyClass, FitCategory,
-    IsoFitClass,
+    iso_metric_tap_drill_table, BoltPropertyClass, FitCategory, IsoFitClass,
 };
 use geo_kernel::Mesh;
 use graph_engine::NodeData;
@@ -365,4 +364,17 @@ pub(super) fn draw_gear_train_tab(ui: &mut egui::Ui, tool: &mut CadToolsState) {
         ui.strong(format!("Output speed:   {:.1} RPM", res.output_rpm));
         ui.strong(format!("Torque factor:  {:.4}×", res.torque_factor));
     }
+}
+
+pub(super) fn draw_belt_drive_tab(ui: &mut egui::Ui, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.belt_d1_mm, 10.0..=500.0).text("Driver Ø (mm)"));
+    ui.add(egui::Slider::new(&mut tool.belt_d2_mm, 10.0..=500.0).text("Driven Ø (mm)"));
+    ui.add(egui::Slider::new(&mut tool.belt_cd_mm, 20.0..=1500.0).text("Center Dist (mm)"));
+    ui.add(egui::Slider::new(&mut tool.belt_rpm, 10.0..=10000.0).text("Driver RPM"));
+
+    let res = compute_belt_drive(tool.belt_d1_mm, tool.belt_d2_mm, tool.belt_cd_mm, tool.belt_rpm);
+    ui.separator();
+    ui.strong(format!("Open Belt Length: {:.2} mm", res.belt_length_mm));
+    ui.label(format!("Ratio: {:.2}:1  |  Small Wrap: {:.1}°", res.ratio, res.small_wrap_deg));
+    ui.strong(format!("Driven Speed: {:.1} RPM", res.driven_rpm));
 }

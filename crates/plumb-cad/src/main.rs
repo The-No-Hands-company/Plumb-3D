@@ -20,7 +20,7 @@ struct CadAppDelegate;
 
 impl StudioAppDelegate for CadAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb CAD v1.11.0 — Parametric CAD, Assemblies, Drafting & Simulation"
+        "Plumb CAD v1.12.0 — Parametric CAD, Assemblies, Drafting & Simulation"
     }
 
     fn profile(&self) -> AppProfile {
@@ -416,6 +416,18 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         open_cad_tool_tab(CadToolTab::VentGrille);
                         ui.close_menu();
                     }
+                    if ui.button("Shaft Collar (Set Screw)...").clicked() {
+                        open_cad_tool_tab(CadToolTab::ShaftCollar);
+                        ui.close_menu();
+                    }
+                    if ui.button("Geneva Indexing Wheel...").clicked() {
+                        open_cad_tool_tab(CadToolTab::GenevaWheel);
+                        ui.close_menu();
+                    }
+                    if ui.button("Tapered Funnel / Reducer...").clicked() {
+                        open_cad_tool_tab(CadToolTab::TaperedFunnel);
+                        ui.close_menu();
+                    }
                     if ui.button("Structural Gusset Rib & Mounting Boss...").clicked() {
                         open_cad_tool_tab(CadToolTab::RibBoss);
                         ui.close_menu();
@@ -463,6 +475,10 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                     }
                     if ui.button("Cantilever Beam Deflection Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::BeamDeflection);
+                        ui.close_menu();
+                    }
+                    if ui.button("Open Belt Drive & Length Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::BeltDrive);
                         ui.close_menu();
                     }
                     if ui.button("CNC Milling Feeds & Speeds Calculator...").clicked() {
