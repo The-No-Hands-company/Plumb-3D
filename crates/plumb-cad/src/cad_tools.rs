@@ -7,16 +7,18 @@ use core_math::{Transform, Vec2, Vec3};
 use geo_kernel::boolean::BooleanOp;
 use geo_kernel::cad_audit::config::MaterialDensity;
 use geo_kernel::cad_features::{
-    chamfer_or_fillet_sharp_edges, circular_pattern_mesh, compute_iso_fit, export_section_dxf,
+    chamfer_or_fillet_sharp_edges, circular_pattern_mesh, compute_iso_fit,
+    compute_sheet_metal_bend, export_section_dxf, extrude_sketch_with_draft,
     extract_plane_section_segments, format_bom_csv, generate_bom_entries, generate_fastener_solid,
-    generate_gusset_rib, generate_helix_solid, generate_hole_cutter, generate_mounting_boss,
-    generate_pipe_elbow, generate_structural_beam, linear_pattern_mesh, mirror_mesh_plane,
-    FastenerKind, FastenerParams, FitCategory, GussetRibParams, HelixParams, HelixProfile,
+    generate_gusset_rib, generate_heatsink_solid, generate_helix_solid, generate_hole_cutter,
+    generate_mounting_boss, generate_pipe_elbow, generate_spur_gear_solid,
+    generate_structural_beam, linear_pattern_mesh, mirror_mesh_plane, FastenerKind,
+    FastenerParams, FitCategory, GussetRibParams, HeatsinkParams, HelixParams, HelixProfile,
     HoleType, HoleWizardParams, IsoFitClass, IsoMetricHolePreset, MountingBossParams,
-    PipeElbowParams, StructuralBeamParams, StructuralProfile,
+    PipeElbowParams, SheetMetalBendParams, SpurGearParams, StructuralBeamParams, StructuralProfile,
 };
 use geo_kernel::operators::shell::{ShellDirection, ShellSettings};
-use geo_kernel::{revolve_sketch, Mesh};
+use geo_kernel::{revolve_sketch, sweep_sketch_along_points, Mesh};
 use graph_engine::{NodeData, NodeId, SceneNode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,36 +26,46 @@ pub enum CadToolTab {
     Boolean,
     ChamferFillet,
     SplitBody,
+    DraftExtrude,
     Revolve,
+    SweepSketch,
     Pattern,
     Mirror,
     Shell,
     HoleWizard,
     Fasteners,
+    SpurGear,
     RibBoss,
     HelixThread,
     Weldment,
     PipeElbow,
+    Heatsink,
+    SheetBend,
     IsoFits,
     SectionDxf,
     Bom,
 }
 
 impl CadToolTab {
-    const ALL: [Self; 16] = [
+    const ALL: [Self; 21] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
+        Self::DraftExtrude,
         Self::Revolve,
+        Self::SweepSketch,
         Self::Pattern,
         Self::Mirror,
         Self::Shell,
         Self::HoleWizard,
         Self::Fasteners,
+        Self::SpurGear,
         Self::RibBoss,
         Self::HelixThread,
         Self::Weldment,
         Self::PipeElbow,
+        Self::Heatsink,
+        Self::SheetBend,
         Self::IsoFits,
         Self::SectionDxf,
         Self::Bom,
@@ -64,16 +76,21 @@ impl CadToolTab {
             Self::Boolean => "Boolean",
             Self::ChamferFillet => "Chamfer/Fillet",
             Self::SplitBody => "Split Body",
+            Self::DraftExtrude => "Draft Extrude",
             Self::Revolve => "Revolve",
+            Self::SweepSketch => "Sweep",
             Self::Pattern => "Pattern",
             Self::Mirror => "Mirror",
             Self::Shell => "Shell",
             Self::HoleWizard => "Hole Wizard",
             Self::Fasteners => "Fasteners",
+            Self::SpurGear => "Spur Gear",
             Self::RibBoss => "Rib & Boss",
             Self::HelixThread => "Helix/Thread",
             Self::Weldment => "Weldment",
             Self::PipeElbow => "Pipe Elbow",
+            Self::Heatsink => "Heatsink",
+            Self::SheetBend => "Sheet Bend",
             Self::IsoFits => "ISO Fits",
             Self::SectionDxf => "Section DXF",
             Self::Bom => "BOM",
@@ -162,6 +179,16 @@ struct CadToolsState {
     // Section DXF
     dxf_axis: AxisChoice,
     dxf_offset: f32,
+    // Draft Extrude & Sweep
+    draft_depth: f32,
+    draft_angle_deg: f32,
+    sweep_curve_id: Option<NodeId>,
+    // Spur Gear
+    gear_params: SpurGearParams,
+    // Heatsink
+    heatsink_params: HeatsinkParams,
+    // Sheet Metal Bend
+    sheet_bend_params: SheetMetalBendParams,
     // BOM
     bom_material: MaterialDensity,
 }
@@ -211,6 +238,12 @@ impl Default for CadToolsState {
             elbow_params: PipeElbowParams::default(),
             dxf_axis: AxisChoice::Y,
             dxf_offset: 0.0,
+            draft_depth: 1.0,
+            draft_angle_deg: 7.0,
+            sweep_curve_id: None,
+            gear_params: SpurGearParams::default(),
+            heatsink_params: HeatsinkParams::default(),
+            sheet_bend_params: SheetMetalBendParams::default(),
             bom_material: MaterialDensity::StructuralSteel,
         }
     }
@@ -289,16 +322,21 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
                     CadToolTab::Boolean => draw_boolean_tab(ui, state, &mut tool),
                     CadToolTab::ChamferFillet => draw_chamfer_fillet_tab(ui, state, &mut tool),
                     CadToolTab::SplitBody => draw_split_body_tab(ui, state, &mut tool),
+                    CadToolTab::DraftExtrude => draw_draft_extrude_tab(ui, state, &mut tool),
                     CadToolTab::Revolve => draw_revolve_tab(ui, state, &mut tool),
+                    CadToolTab::SweepSketch => draw_sweep_sketch_tab(ui, state, &mut tool),
                     CadToolTab::Pattern => draw_pattern_tab(ui, state, &mut tool),
                     CadToolTab::Mirror => draw_mirror_tab(ui, state, &mut tool),
                     CadToolTab::Shell => draw_shell_tab(ui, state, &mut tool),
                     CadToolTab::HoleWizard => draw_hole_tab(ui, state, &mut tool),
                     CadToolTab::Fasteners => draw_fasteners_tab(ui, state, &mut tool),
+                    CadToolTab::SpurGear => draw_spur_gear_tab(ui, state, &mut tool),
                     CadToolTab::RibBoss => draw_rib_boss_tab(ui, state, &mut tool),
                     CadToolTab::HelixThread => draw_helix_tab(ui, state, &mut tool),
                     CadToolTab::Weldment => draw_weldment_tab(ui, state, &mut tool),
                     CadToolTab::PipeElbow => draw_pipe_elbow_tab(ui, state, &mut tool),
+                    CadToolTab::Heatsink => draw_heatsink_tab(ui, state, &mut tool),
+                    CadToolTab::SheetBend => draw_sheet_bend_tab(ui, &mut tool),
                     CadToolTab::IsoFits => draw_iso_fits_tab(ui, &mut tool),
                     CadToolTab::SectionDxf => draw_section_dxf_tab(ui, state, &mut tool),
                     CadToolTab::Bom => draw_bom_tab(ui, state, &mut tool),
@@ -1002,4 +1040,136 @@ fn draw_section_dxf_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadT
     } else {
         ui.label("Select a solid mesh to extract a 2D DXF cross-section.");
     }
+}
+
+fn draw_draft_extrude_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.label("Extrude Selected 2D Sketch with Casting/Mold Draft Angle:");
+    ui.add(egui::Slider::new(&mut tool.draft_depth, 0.05..=5.0).text("Depth"));
+    ui.add(egui::Slider::new(&mut tool.draft_angle_deg, -35.0..=35.0).text("Draft Angle°"));
+    if ui.button("Extrude With Draft").clicked() {
+        let sk_opt = state.selected_node.and_then(|id| {
+            state.scene.nodes.get(id).and_then(|n| match &n.data {
+                NodeData::Sketch { sketch, .. } => Some((n.name.clone(), sketch.clone())),
+                _ => None,
+            })
+        });
+        if let Some((name, sk)) = sk_opt {
+            match extrude_sketch_with_draft(&sk, tool.draft_depth, tool.draft_angle_deg) {
+                Ok(mesh) => spawn_cad_mesh(
+                    state,
+                    format!("{}_DraftExtrude", name),
+                    mesh,
+                    "Extruded 2D Sketch with draft angle",
+                ),
+                Err(err) => state.set_status_message(format!("Draft extrude failed: {}", err)),
+            }
+        } else {
+            state.set_status_message("Select a 2D Sketch node first");
+        }
+    }
+}
+
+fn draw_sweep_sketch_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.label("Sweep Selected 2D Sketch Along 3D Curve (or Default S-Bend):");
+    let curves: Vec<(NodeId, String)> = state
+        .scene
+        .nodes
+        .iter()
+        .filter(|&(_, n)| matches!(n.data, NodeData::Curve { .. }))
+        .map(|(id, n)| (id, n.name.clone()))
+        .collect();
+    let curve_label = tool
+        .sweep_curve_id
+        .and_then(|id| state.scene.nodes.get(id))
+        .map(|n| n.name.as_str())
+        .unwrap_or("Default S-Bend Path");
+    egui::ComboBox::from_label("Sweep Path")
+        .selected_text(curve_label)
+        .show_ui(ui, |ui| {
+            ui.selectable_value(&mut tool.sweep_curve_id, None, "Default S-Bend Path");
+            for (id, name) in &curves {
+                ui.selectable_value(&mut tool.sweep_curve_id, Some(*id), name);
+            }
+        });
+
+    if ui.button("Sweep Selected Sketch").clicked() {
+        let sk_opt = state.selected_node.and_then(|id| {
+            state.scene.nodes.get(id).and_then(|n| match &n.data {
+                NodeData::Sketch { sketch, .. } => Some((n.name.clone(), sketch.clone())),
+                _ => None,
+            })
+        });
+        if let Some((name, sk)) = sk_opt {
+            let path: Vec<Vec3> = tool
+                .sweep_curve_id
+                .and_then(|cid| state.scene.nodes.get(cid))
+                .and_then(|n| match &n.data {
+                    NodeData::Curve { spline, .. } => Some(spline.sample(16)),
+                    _ => None,
+                })
+                .unwrap_or_else(|| {
+                    vec![
+                        Vec3::new(0.0, 0.0, 0.0),
+                        Vec3::new(0.0, 1.0, 0.3),
+                        Vec3::new(0.0, 2.0, -0.3),
+                        Vec3::new(0.0, 3.0, 0.0),
+                    ]
+                });
+            match sweep_sketch_along_points(&sk, &path) {
+                Ok(mesh) => spawn_cad_mesh(
+                    state,
+                    format!("{}_Sweep", name),
+                    mesh,
+                    "Swept 2D Sketch along 3D path",
+                ),
+                Err(err) => state.set_status_message(format!("Sweep failed: {}", err)),
+            }
+        } else {
+            state.set_status_message("Select a 2D Sketch node first");
+        }
+    }
+}
+
+fn draw_spur_gear_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.gear_params.num_teeth, 8..=64).text("Teeth (Z)"));
+    ui.add(egui::Slider::new(&mut tool.gear_params.module_size, 0.01..=0.25).text("Module (m)"));
+    ui.add(egui::Slider::new(&mut tool.gear_params.thickness, 0.02..=1.0).text("Face Width"));
+    ui.add(egui::Slider::new(&mut tool.gear_params.bore_radius, 0.01..=1.0).text("Bore Radius"));
+    if ui.button("Spawn Spur Gear").clicked() {
+        let gear = generate_spur_gear_solid(&tool.gear_params);
+        spawn_cad_mesh(
+            state,
+            format!("SpurGear_Z{}", tool.gear_params.num_teeth),
+            gear,
+            "Spawned parametric spur gear",
+        );
+    }
+}
+
+fn draw_heatsink_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.heatsink_params.base_width, 0.3..=4.0).text("Width"));
+    ui.add(egui::Slider::new(&mut tool.heatsink_params.base_depth, 0.3..=4.0).text("Depth"));
+    ui.add(egui::Slider::new(&mut tool.heatsink_params.fin_count, 3..=24).text("Fins"));
+    ui.add(egui::Slider::new(&mut tool.heatsink_params.fin_height, 0.1..=2.0).text("Fin Height"));
+    ui.add(egui::Slider::new(&mut tool.heatsink_params.fin_thickness, 0.01..=0.2).text("Fin Thick"));
+    if ui.button("Spawn Finned Heatsink").clicked() {
+        let hs = generate_heatsink_solid(&tool.heatsink_params);
+        spawn_cad_mesh(state, "Finned_Heatsink", hs, "Spawned finned heatsink");
+    }
+}
+
+fn draw_sheet_bend_tab(ui: &mut egui::Ui, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.sheet_bend_params.thickness_mm, 0.3..=12.0).text("Thickness (mm)"));
+    ui.add(egui::Slider::new(&mut tool.sheet_bend_params.inside_radius_mm, 0.2..=20.0).text("Inside R (mm)"));
+    ui.add(egui::Slider::new(&mut tool.sheet_bend_params.bend_angle_deg, 5.0..=175.0).text("Bend Angle°"));
+    ui.add(egui::Slider::new(&mut tool.sheet_bend_params.k_factor, 0.2..=0.55).text("K-Factor"));
+    ui.add(egui::Slider::new(&mut tool.sheet_bend_params.flange_a_mm, 5.0..=300.0).text("Flange A (mm)"));
+    ui.add(egui::Slider::new(&mut tool.sheet_bend_params.flange_b_mm, 5.0..=300.0).text("Flange B (mm)"));
+
+    let res = compute_sheet_metal_bend(&tool.sheet_bend_params);
+    ui.separator();
+    ui.label(format!("Bend Allowance (BA): {:.3} mm", res.bend_allowance_mm));
+    ui.label(format!("Outside Setback (OSSB): {:.3} mm", res.outside_setback_mm));
+    ui.label(format!("Bend Deduction (BD): {:.3} mm", res.bend_deduction_mm));
+    ui.strong(format!("Flat Pattern Length: {:.3} mm", res.flat_pattern_length_mm));
 }

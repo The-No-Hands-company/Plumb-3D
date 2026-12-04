@@ -7,6 +7,7 @@ use crate::cad_audit::config::MaterialDensity;
 use crate::cad_audit::mass_props::compute_mass_properties;
 use crate::loose_parts::merge_meshes;
 use crate::mesh::{EdgeKey, FaceKey, Mesh, MeshError};
+use crate::sketch::Sketch;
 use core_math::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -1205,6 +1206,246 @@ pub fn export_section_dxf(segments: &[([f32; 2], [f32; 2])], scale_to_mm: f32) -
     out
 }
 
+/// Extrudes a 2D `Sketch` along its workplane normal by `depth` and applies a
+/// casting/molding draft angle (`draft_angle_deg`: positive tapers inward, negative flares outward).
+pub fn extrude_sketch_with_draft(
+    sketch: &Sketch,
+    depth: f32,
+    draft_angle_deg: f32,
+) -> Result<Mesh, String> {
+    let mut mesh = crate::extrude_sketch(sketch, depth)?;
+    if draft_angle_deg.abs() < 1e-3 {
+        return Ok(mesh);
+    }
+
+    let n = sketch.workplane.normal.normalize_or_zero();
+    if n == Vec3::ZERO {
+        return Ok(mesh);
+    }
+    let orig = sketch.workplane.origin;
+    let half_d = depth * 0.5;
+    let mut top_vks = Vec::new();
+    let mut top_centroid = Vec3::ZERO;
+    for (vk, v) in &mesh.vertices {
+        let proj = (v.position - orig).dot(n);
+        if (depth >= 0.0 && proj > half_d) || (depth < 0.0 && proj < half_d) {
+            top_vks.push(vk);
+            top_centroid += v.position;
+        }
+    }
+    if !top_vks.is_empty() {
+        top_centroid /= top_vks.len() as f32;
+        let mut avg_r = 0.0f32;
+        for &vk in &top_vks {
+            let radial = mesh.vertices[vk].position - top_centroid;
+            let planar = radial - n * radial.dot(n);
+            avg_r += planar.length();
+        }
+        avg_r = (avg_r / top_vks.len() as f32).max(1e-4);
+        let inset = depth.abs() * draft_angle_deg.clamp(-45.0, 45.0).to_radians().tan();
+        let scale = ((avg_r - inset) / avg_r).clamp(0.05, 4.0);
+        for vk in top_vks {
+            let p = mesh.vertices[vk].position;
+            let rel = p - top_centroid;
+            let axial = n * rel.dot(n);
+            let planar = rel - axial;
+            mesh.vertices[vk].position = top_centroid + axial + planar * scale;
+        }
+        mesh.update_face_weighted_normals(true);
+    }
+    Ok(mesh)
+}
+
+/// Parameters for generating a parametric spur gear solid with central bore.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SpurGearParams {
+    pub num_teeth: usize,
+    pub module_size: f32,
+    pub thickness: f32,
+    pub bore_radius: f32,
+}
+
+impl Default for SpurGearParams {
+    fn default() -> Self {
+        Self {
+            num_teeth: 20,
+            module_size: 0.05,
+            thickness: 0.16,
+            bore_radius: 0.14,
+        }
+    }
+}
+
+/// Generates a watertight spur gear solid with involute-approximated trapezoidal teeth and a central bore.
+pub fn generate_spur_gear_solid(params: &SpurGearParams) -> Mesh {
+    let z = params.num_teeth.clamp(6, 96);
+    let m = params.module_size.clamp(0.005, 1.0);
+    let pitch_r = 0.5 * m * z as f32;
+    let addendum = m;
+    let dedendum = 1.25 * m;
+    let r_out = pitch_r + addendum;
+    let r_root = (pitch_r - dedendum).max(0.01);
+    let r_bore = params.bore_radius.clamp(0.004, r_root * 0.85);
+    let half_t = (params.thickness * 0.5).max(0.005);
+
+    let pts_per_tooth = 4;
+    let total_pts = z * pts_per_tooth;
+    let mut outer = Vec::with_capacity(total_pts);
+    let mut inner = Vec::with_capacity(total_pts);
+
+    for i in 0..z {
+        let base_a = std::f32::consts::TAU * i as f32 / z as f32;
+        let tooth_step = std::f32::consts::TAU / z as f32;
+        let angles_radii = [
+            (base_a + tooth_step * 0.00, r_root),
+            (base_a + tooth_step * 0.22, r_root),
+            (base_a + tooth_step * 0.34, r_out),
+            (base_a + tooth_step * 0.66, r_out),
+        ];
+        for (a, r) in angles_radii {
+            outer.push((a.cos() * r, a.sin() * r));
+        }
+        // Replace with 4 matching bore points per tooth for clean 1-to-1 annulus stitching
+        for k in 0..4 {
+            let a = base_a + tooth_step * (k as f32 * 0.25);
+            inner.push((a.cos() * r_bore, a.sin() * r_bore));
+        }
+    }
+
+    build_hollow_tube_rings(&outer, &inner, half_t)
+}
+
+/// Parameters for generating a finned thermal heatsink solid.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HeatsinkParams {
+    pub base_width: f32,
+    pub base_depth: f32,
+    pub base_height: f32,
+    pub fin_count: usize,
+    pub fin_height: f32,
+    pub fin_thickness: f32,
+}
+
+impl Default for HeatsinkParams {
+    fn default() -> Self {
+        Self {
+            base_width: 1.6,
+            base_depth: 1.2,
+            base_height: 0.14,
+            fin_count: 9,
+            fin_height: 0.45,
+            fin_thickness: 0.04,
+        }
+    }
+}
+
+/// Generates a watertight extruded finned heatsink solid.
+pub fn generate_heatsink_solid(params: &HeatsinkParams) -> Mesh {
+    let w = params.base_width.max(0.1);
+    let d = params.base_depth.max(0.1);
+    let bh = params.base_height.max(0.02);
+    let n_fins = params.fin_count.clamp(2, 32);
+    let fh = params.fin_height.max(0.02);
+    let max_ft = (w / (n_fins as f32 * 1.35)).max(0.004);
+    let ft = params.fin_thickness.clamp(0.004, max_ft);
+
+    let hw = w * 0.5;
+    let mut poly = vec![(-hw, 0.0), (hw, 0.0), (hw, bh)];
+    let span = (w - ft).max(0.01);
+    for i in (0..n_fins).rev() {
+        let cx = if n_fins <= 1 {
+            0.0
+        } else {
+            -span * 0.5 + span * (i as f32 / (n_fins - 1) as f32)
+        };
+        let x_right = (cx + ft * 0.5).min(hw);
+        let x_left = (cx - ft * 0.5).max(-hw);
+        poly.push((x_right, bh));
+        poly.push((x_right, bh + fh));
+        poly.push((x_left, bh + fh));
+        poly.push((x_left, bh));
+    }
+    poly.push((-hw, bh));
+
+    // Extrude in Z symmetrically around origin
+    let half_d = d * 0.5;
+    let mut mesh = Mesh::new();
+    let front: Vec<_> = poly
+        .iter()
+        .map(|&(x, y)| mesh.add_vertex(Vec3::new(x, y, half_d)))
+        .collect();
+    let back: Vec<_> = poly
+        .iter()
+        .map(|&(x, y)| mesh.add_vertex(Vec3::new(x, y, -half_d)))
+        .collect();
+    let n = poly.len();
+    for i in 0..n {
+        let j = (i + 1) % n;
+        let _ = mesh.add_face(&[front[j], front[i], back[i], back[j]]);
+    }
+    let _ = mesh.add_face(&front);
+    let mut back_cap = back;
+    back_cap.reverse();
+    let _ = mesh.add_face(&back_cap);
+    mesh.update_face_weighted_normals(true);
+    mesh
+}
+
+/// Parameters for Sheet Metal Bend Allowance, Bend Deduction, and Flat Pattern calculation.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SheetMetalBendParams {
+    pub thickness_mm: f32,
+    pub inside_radius_mm: f32,
+    pub bend_angle_deg: f32,
+    pub k_factor: f32,
+    pub flange_a_mm: f32,
+    pub flange_b_mm: f32,
+}
+
+impl Default for SheetMetalBendParams {
+    fn default() -> Self {
+        Self {
+            thickness_mm: 2.0,
+            inside_radius_mm: 2.0,
+            bend_angle_deg: 90.0,
+            k_factor: 0.44,
+            flange_a_mm: 40.0,
+            flange_b_mm: 30.0,
+        }
+    }
+}
+
+/// Computed sheet metal bend engineering values in millimeters (mm).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SheetMetalBendResult {
+    pub bend_allowance_mm: f32,
+    pub outside_setback_mm: f32,
+    pub bend_deduction_mm: f32,
+    pub flat_pattern_length_mm: f32,
+}
+
+/// Computes Sheet Metal Bend Allowance (BA), Outside Setback (OSSB), Bend Deduction (BD),
+/// and total Flat Pattern Length from flange outer dimensions `flange_a_mm` and `flange_b_mm`.
+pub fn compute_sheet_metal_bend(params: &SheetMetalBendParams) -> SheetMetalBendResult {
+    let t = params.thickness_mm.max(0.1);
+    let r = params.inside_radius_mm.max(0.05);
+    let angle_deg = params.bend_angle_deg.clamp(1.0, 179.0);
+    let angle_rad = angle_deg.to_radians();
+    let k = params.k_factor.clamp(0.1, 0.9);
+
+    let ba = angle_rad * (r + k * t);
+    let ossb = (angle_rad * 0.5).tan() * (r + t);
+    let bd = 2.0 * ossb - ba;
+    let flat = (params.flange_a_mm.max(0.0) + params.flange_b_mm.max(0.0) - bd).max(0.0);
+
+    SheetMetalBendResult {
+        bend_allowance_mm: ba,
+        outside_setback_mm: ossb,
+        bend_deduction_mm: bd,
+        flat_pattern_length_mm: flat,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1319,5 +1560,25 @@ mod tests {
         assert!(dxf.contains("SECTION"));
         assert!(dxf.contains("LINE"));
         assert!(dxf.contains("EOF"));
+    }
+
+    #[test]
+    fn test_draft_extrude_gear_heatsink_and_sheet_bend() {
+        let mut sk = Sketch::new("Square", crate::Workplane::xy());
+        sk.add_rectangle(core_math::vec2(-1.0, -1.0), core_math::vec2(1.0, 1.0));
+        let drafted = extrude_sketch_with_draft(&sk, 1.0, 15.0).expect("drafted extrude");
+        assert!(drafted.face_count() >= 6);
+        let (bmin, bmax) = drafted.bounding_box();
+        assert!((bmax.x - bmin.x) <= 2.01);
+
+        let gear = generate_spur_gear_solid(&SpurGearParams::default());
+        assert!(gear.face_count() > 80);
+
+        let hs = generate_heatsink_solid(&HeatsinkParams::default());
+        assert!(hs.face_count() > 20);
+
+        let bend = compute_sheet_metal_bend(&SheetMetalBendParams::default());
+        assert!(bend.bend_allowance_mm > 4.0);
+        assert!(bend.flat_pattern_length_mm > 65.0 && bend.flat_pattern_length_mm < 70.0);
     }
 }

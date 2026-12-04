@@ -20,7 +20,7 @@ struct CadAppDelegate;
 
 impl StudioAppDelegate for CadAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb CAD v1.3.0 — Parametric CAD, Assemblies, Drafting & Simulation"
+        "Plumb CAD v1.4.0 — Parametric CAD, Assemblies, Drafting & Simulation"
     }
 
     fn profile(&self) -> AppProfile {
@@ -295,8 +295,16 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         open_cad_tool_tab(CadToolTab::SplitBody);
                         ui.close_menu();
                     }
+                    if ui.button("Extrude 2D Sketch with Draft Angle...").clicked() {
+                        open_cad_tool_tab(CadToolTab::DraftExtrude);
+                        ui.close_menu();
+                    }
                     if ui.button("Revolve 2D Sketch...").clicked() {
                         open_cad_tool_tab(CadToolTab::Revolve);
+                        ui.close_menu();
+                    }
+                    if ui.button("Sweep 2D Sketch Along Path...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SweepSketch);
                         ui.close_menu();
                     }
                     if ui.button("Linear & Circular Pattern...").clicked() {
@@ -320,6 +328,14 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         open_cad_tool_tab(CadToolTab::Fasteners);
                         ui.close_menu();
                     }
+                    if ui.button("Parametric Spur Gear...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SpurGear);
+                        ui.close_menu();
+                    }
+                    if ui.button("Finned Thermal Heatsink...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Heatsink);
+                        ui.close_menu();
+                    }
                     if ui.button("Structural Gusset Rib & Mounting Boss...").clicked() {
                         open_cad_tool_tab(CadToolTab::RibBoss);
                         ui.close_menu();
@@ -337,6 +353,10 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         ui.close_menu();
                     }
                     ui.separator();
+                    if ui.button("Sheet Metal Bend & K-Factor Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SheetBend);
+                        ui.close_menu();
+                    }
                     if ui.button("ISO 286 Limits & Fits Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::IsoFits);
                         ui.close_menu();
