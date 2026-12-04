@@ -18,6 +18,7 @@ use geo_kernel::cad_features::{
     ShaftCollarParams, ShaftCouplerParams, SheetMetalBendParams, SnapFitParams, SpurGearParams,
     StructuralBeamParams, BevelGearBlankParams, GearTrainResult, RackParams, TSlotRailParams,
     TaperedFunnelParams, VentGrilleParams, WormParams,
+    CompressionSpringParams, RetainingRingParams, SplineShaftParams, SpringRateInput,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -146,6 +147,10 @@ pub(crate) struct CadToolsState {
     pub(crate) gear_train_input_rpm: f32,
     pub(crate) gear_train_stages: Vec<(usize, usize)>,
     pub(crate) gear_train_result: Option<GearTrainResult>,
+    pub(crate) compression_spring_params: CompressionSpringParams,
+    pub(crate) retaining_ring_params: RetainingRingParams,
+    pub(crate) spline_shaft_params: SplineShaftParams,
+    pub(crate) spring_rate_input: SpringRateInput,
 }
 
 impl Default for CadToolsState {
@@ -250,6 +255,10 @@ impl Default for CadToolsState {
             gear_train_input_rpm: 1000.0,
             gear_train_stages: vec![(20, 40), (15, 60)],
             gear_train_result: None,
+            compression_spring_params: CompressionSpringParams::default(),
+            retaining_ring_params: RetainingRingParams::default(),
+            spline_shaft_params: SplineShaftParams::default(),
+            spring_rate_input: SpringRateInput::default(),
         }
     }
 }

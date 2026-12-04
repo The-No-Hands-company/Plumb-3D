@@ -1,7 +1,7 @@
 //! Floating window layout and tab dispatch for Plumb CAD Solid Features & BOM.
 
 use app::state::AppState;
-use super::{calculators, parts_gen, solid_ops, CadToolTab};
+use super::{calculators, parts_gen, solid_ops, springs_splines_ui, CadToolTab};
 use super::state::CAD_TOOLS;
 
 pub fn draw_cad_tools_window(state: &mut AppState) {
@@ -76,6 +76,10 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
                     CadToolTab::Rack => parts_gen::draw_rack_tab(ui, state, &mut tool),
                     CadToolTab::Worm => parts_gen::draw_worm_tab(ui, state, &mut tool),
                     CadToolTab::BevelBlank => parts_gen::draw_bevel_blank_tab(ui, state, &mut tool),
+                    CadToolTab::CompressionSpring => springs_splines_ui::draw_compression_spring_tab(ui, state, &mut tool),
+                    CadToolTab::RetainingRing => springs_splines_ui::draw_retaining_ring_tab(ui, state, &mut tool),
+                    CadToolTab::SplineShaft => springs_splines_ui::draw_spline_shaft_tab(ui, state, &mut tool),
+                    CadToolTab::SpringRate => springs_splines_ui::draw_spring_rate_tab(ui, &mut tool),
                     CadToolTab::GearTrain => calculators::draw_gear_train_tab(ui, &mut tool),
                     CadToolTab::BeltDrive => calculators::draw_belt_drive_tab(ui, &mut tool),
                     CadToolTab::SheetBend => calculators::draw_sheet_bend_tab(ui, &mut tool),

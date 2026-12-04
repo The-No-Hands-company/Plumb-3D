@@ -3,6 +3,7 @@
 mod calculators;
 mod parts_gen;
 mod solid_ops;
+mod springs_splines_ui;
 mod state;
 mod tabs;
 mod window;

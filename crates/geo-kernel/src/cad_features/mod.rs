@@ -13,6 +13,7 @@ pub mod power_transmission;
 pub mod ribs_and_heatsink;
 pub mod robotics_and_din;
 pub mod springs_and_cams;
+pub mod springs_and_splines;
 
 pub use couplers_and_tslots::*;
 pub use gear_drives::*;
@@ -27,3 +28,4 @@ pub use power_transmission::*;
 pub use ribs_and_heatsink::*;
 pub use robotics_and_din::*;
 pub use springs_and_cams::*;
+pub use springs_and_splines::*;

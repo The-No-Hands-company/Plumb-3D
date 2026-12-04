@@ -122,7 +122,7 @@ impl ApplicationHandler for App {
                         "Plumb Modeler v1.79.15 — Polygon, SubD & Hard-Surface Modeling"
                     }
                     AppProfile::Cad => {
-                        "Plumb CAD v1.12.0 — Parametric CAD, Assemblies, Drafting & Simulation"
+                        "Plumb CAD v1.13.0 — Parametric CAD, Assemblies, Drafting & Simulation"
                     }
                     AppProfile::Sculptor => {
                         "Plumb Sculptor v2.73.0 — Digital Clay & Dynamic Topology"

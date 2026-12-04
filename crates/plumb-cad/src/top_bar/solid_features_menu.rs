@@ -178,6 +178,22 @@ pub(super) fn draw_solid_features_menu(ui: &mut egui::Ui) {
                         open_cad_tool_tab(CadToolTab::SheetBend);
                         ui.close_menu();
                     }
+                    if ui.button("Helical Compression Spring...").clicked() {
+                        open_cad_tool_tab(CadToolTab::CompressionSpring);
+                        ui.close_menu();
+                    }
+                    if ui.button("Snap Retaining Ring (Circlip)...").clicked() {
+                        open_cad_tool_tab(CadToolTab::RetainingRing);
+                        ui.close_menu();
+                    }
+                    if ui.button("Involute Splined Drive Shaft...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SplineShaft);
+                        ui.close_menu();
+                    }
+                    if ui.button("Spring Rate & Wahl Stress Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SpringRate);
+                        ui.close_menu();
+                    }
                     if ui.button("ISO 286 Limits & Fits Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::IsoFits);
                         ui.close_menu();

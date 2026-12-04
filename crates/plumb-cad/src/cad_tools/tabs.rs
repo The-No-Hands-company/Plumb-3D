@@ -47,6 +47,10 @@ pub enum CadToolTab {
     Rack,
     Worm,
     BevelBlank,
+    CompressionSpring,
+    RetainingRing,
+    SplineShaft,
+    SpringRate,
     GearTrain,
     BeltDrive,
     SheetBend,
@@ -64,7 +68,7 @@ pub enum CadToolTab {
 }
 
 impl CadToolTab {
-    pub const ALL: [Self; 59] = [
+    pub const ALL: [Self; 63] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -110,6 +114,10 @@ impl CadToolTab {
         Self::Rack,
         Self::Worm,
         Self::BevelBlank,
+        Self::CompressionSpring,
+        Self::RetainingRing,
+        Self::SplineShaft,
+        Self::SpringRate,
         Self::GearTrain,
         Self::BeltDrive,
         Self::SheetBend,
@@ -173,6 +181,10 @@ impl CadToolTab {
             Self::Rack => "Gear Rack",
             Self::Worm => "Worm",
             Self::BevelBlank => "Bevel Blank",
+            Self::CompressionSpring => "Spring",
+            Self::RetainingRing => "Circlip",
+            Self::SplineShaft => "Spline Shaft",
+            Self::SpringRate => "Spring Calc",
             Self::GearTrain => "Gear Train",
             Self::BeltDrive => "Belt Drive",
             Self::SheetBend => "Sheet Bend",
