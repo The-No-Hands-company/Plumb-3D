@@ -151,12 +151,8 @@ impl Mesh {
 
         // 7. Connections
         out.push_str("Connections:  {\n");
-        out.push_str(&format!(
-            "    ; Model to Geometry\n    C: \"OO\",1000000,2000000\n"
-        ));
-        out.push_str(&format!(
-            "    ; Model to Scene Root\n    C: \"OO\",2000000,0\n"
-        ));
+        out.push_str("    ; Model to Geometry\n    C: \"OO\",1000000,2000000\n");
+        out.push_str("    ; Model to Scene Root\n    C: \"OO\",2000000,0\n");
         out.push_str("}\n");
 
         out

@@ -134,7 +134,14 @@ impl ApplicationHandler for App {
                 .with_title(title)
                 .with_inner_size(winit::dpi::LogicalSize::new(1280, 800));
 
-            let window = Arc::new(event_loop.create_window(window_attributes).unwrap());
+            let window = match event_loop.create_window(window_attributes) {
+                Ok(w) => Arc::new(w),
+                Err(err) => {
+                    log::error!("Failed to create application window: {err}");
+                    event_loop.exit();
+                    return;
+                }
+            };
             let mut app_state = AppState::new(window);
             app_state.app_profile = self.profile;
 

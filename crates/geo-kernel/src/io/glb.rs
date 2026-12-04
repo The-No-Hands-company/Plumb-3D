@@ -421,14 +421,18 @@ impl Mesh {
             ));
         }
 
-        let magic = u32::from_le_bytes(glb_bytes[0..4].try_into().unwrap());
+        let le_u32 = |o: usize| {
+            u32::from_le_bytes([glb_bytes[o], glb_bytes[o + 1], glb_bytes[o + 2], glb_bytes[o + 3]])
+        };
+
+        let magic = le_u32(0);
         if magic != 0x4654_6C67 {
             return Err(MeshError::InvariantFailed(
                 "Invalid glTF 2.0 magic number in GLB header".into(),
             ));
         }
 
-        let version = u32::from_le_bytes(glb_bytes[4..8].try_into().unwrap());
+        let version = le_u32(4);
         if version != 2 {
             return Err(MeshError::InvariantFailed(format!(
                 "Unsupported glTF version: {}",
@@ -436,7 +440,7 @@ impl Mesh {
             )));
         }
 
-        let total_length = u32::from_le_bytes(glb_bytes[8..12].try_into().unwrap()) as usize;
+        let total_length = le_u32(8) as usize;
         if glb_bytes.len() < total_length {
             return Err(MeshError::InvariantFailed(
                 "Truncated glTF 2.0 binary file".into(),
@@ -450,8 +454,8 @@ impl Mesh {
             ));
         }
 
-        let json_chunk_len = u32::from_le_bytes(glb_bytes[12..16].try_into().unwrap()) as usize;
-        let json_chunk_type = u32::from_le_bytes(glb_bytes[16..20].try_into().unwrap());
+        let json_chunk_len = le_u32(12) as usize;
+        let json_chunk_type = le_u32(16);
         if json_chunk_type != 0x4E4F_534A {
             return Err(MeshError::InvariantFailed(
                 "First chunk in GLB container must be JSON".into(),
@@ -473,10 +477,8 @@ impl Mesh {
 
         // Chunk 1: BIN Chunk (optional per glTF spec, but required for mesh geometry)
         let bin_bytes = if glb_bytes.len() >= json_end + 8 {
-            let bin_chunk_len =
-                u32::from_le_bytes(glb_bytes[json_end..json_end + 4].try_into().unwrap()) as usize;
-            let bin_chunk_type =
-                u32::from_le_bytes(glb_bytes[json_end + 4..json_end + 8].try_into().unwrap());
+            let bin_chunk_len = le_u32(json_end) as usize;
+            let bin_chunk_type = le_u32(json_end + 4);
             if bin_chunk_type == 0x004E_4942 {
                 let bin_start = json_end + 8;
                 let bin_end = (bin_start + bin_chunk_len).min(glb_bytes.len());

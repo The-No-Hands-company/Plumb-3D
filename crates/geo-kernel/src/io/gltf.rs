@@ -272,14 +272,32 @@ pub(crate) fn parse_gltf_payload(
     let pos_acc_offset = pos_acc["byteOffset"].as_u64().unwrap_or(0) as usize;
     let pos_start = pos_bv_offset + pos_acc_offset;
 
+    let le_f32 = |o: usize| {
+        f32::from_le_bytes([
+            buffer_bytes[o],
+            buffer_bytes[o + 1],
+            buffer_bytes[o + 2],
+            buffer_bytes[o + 3],
+        ])
+    };
+    let le_u16 = |o: usize| u16::from_le_bytes([buffer_bytes[o], buffer_bytes[o + 1]]);
+    let le_u32 = |o: usize| {
+        u32::from_le_bytes([
+            buffer_bytes[o],
+            buffer_bytes[o + 1],
+            buffer_bytes[o + 2],
+            buffer_bytes[o + 3],
+        ])
+    };
+
     // Read positions
     let mut positions = Vec::with_capacity(pos_count);
     for i in 0..pos_count {
         let offset = pos_start + i * 12;
         if offset + 12 <= buffer_bytes.len() {
-            let x = f32::from_le_bytes(buffer_bytes[offset..offset + 4].try_into().unwrap());
-            let y = f32::from_le_bytes(buffer_bytes[offset + 4..offset + 8].try_into().unwrap());
-            let z = f32::from_le_bytes(buffer_bytes[offset + 8..offset + 12].try_into().unwrap());
+            let x = le_f32(offset);
+            let y = le_f32(offset + 4);
+            let z = le_f32(offset + 8);
             positions.push(vec3(x, y, z));
         }
     }
@@ -296,9 +314,8 @@ pub(crate) fn parse_gltf_payload(
         for i in 0..count.min(pos_count) {
             let offset = uv_start + i * 8;
             if offset + 8 <= buffer_bytes.len() {
-                let u = f32::from_le_bytes(buffer_bytes[offset..offset + 4].try_into().unwrap());
-                let v =
-                    f32::from_le_bytes(buffer_bytes[offset + 4..offset + 8].try_into().unwrap());
+                let u = le_f32(offset);
+                let v = le_f32(offset + 4);
                 uvs[i] = core_math::vec2(u, v);
             }
         }
@@ -327,18 +344,12 @@ pub(crate) fn parse_gltf_payload(
             if comp_type == 5123 {
                 let offset = idx_start + i * 2;
                 if offset + 2 <= buffer_bytes.len() {
-                    let idx =
-                        u16::from_le_bytes(buffer_bytes[offset..offset + 2].try_into().unwrap())
-                            as usize;
-                    indices.push(idx);
+                    indices.push(le_u16(offset) as usize);
                 }
             } else {
                 let offset = idx_start + i * 4;
                 if offset + 4 <= buffer_bytes.len() {
-                    let idx =
-                        u32::from_le_bytes(buffer_bytes[offset..offset + 4].try_into().unwrap())
-                            as usize;
-                    indices.push(idx);
+                    indices.push(le_u32(offset) as usize);
                 }
             }
         }

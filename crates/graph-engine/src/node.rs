@@ -10,6 +10,7 @@ new_key_type! {
 
 /// Type of entity represented in the scene DAG
 #[derive(Debug)]
+#[allow(clippy::large_enum_variant)]
 pub enum NodeData {
     Transform,
     Mesh {

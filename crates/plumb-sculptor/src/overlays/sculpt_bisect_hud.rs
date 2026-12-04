@@ -161,7 +161,7 @@ fn execute_op(state: &mut AppState, op: BisectHudOp) {
             let fill = state.bisect_fill_cap;
             let keep_pos = state.bisect_keep_positive;
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected for bisect"));
+                state.set_status_message("No mesh selected for bisect".to_string());
                 return;
             };
             let settings = BisectSettings {
@@ -181,7 +181,7 @@ fn execute_op(state: &mut AppState, op: BisectHudOp) {
             let fill = state.bisect_fill_cap;
             let keep_pos = state.bisect_keep_positive;
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected for bisect"));
+                state.set_status_message("No mesh selected for bisect".to_string());
                 return;
             };
             let settings = BisectSettings {
@@ -200,7 +200,7 @@ fn execute_op(state: &mut AppState, op: BisectHudOp) {
         BisectHudOp::AutoSmoothGroups => {
             let angle = state.smooth_group_angle;
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected for smoothing groups"));
+                state.set_status_message("No mesh selected for smoothing groups".to_string());
                 return;
             };
             let mut sg = SmoothingGroups::new();
@@ -213,7 +213,7 @@ fn execute_op(state: &mut AppState, op: BisectHudOp) {
         BisectHudOp::FlattenHardEdges => {
             let angle = state.smooth_group_angle;
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected"));
+                state.set_status_message("No mesh selected".to_string());
                 return;
             };
             let mut sg = SmoothingGroups::new();
@@ -227,7 +227,7 @@ fn execute_op(state: &mut AppState, op: BisectHudOp) {
             let threshold = state.proximity_weld_threshold;
             let preserve = state.weld_preserve_seams;
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected for weld"));
+                state.set_status_message("No mesh selected for weld".to_string());
                 return;
             };
             let settings = ProximityWeldSettings {

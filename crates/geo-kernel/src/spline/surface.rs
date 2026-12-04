@@ -44,7 +44,7 @@ impl Spline {
         }
 
         // 2. Generate quad faces between adjacent slices
-        let num_slice_quads = if is_full_circle { segs } else { segs };
+        let num_slice_quads = segs;
         for s in 0..num_slice_quads {
             let s_next = (s + 1) % slice_count;
             for p in 0..(n_profile - 1) {

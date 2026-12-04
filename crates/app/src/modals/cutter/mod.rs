@@ -72,8 +72,7 @@ pub fn start(state: &mut AppState) {
     } else if let Some(sel_id) = state.selected_node {
         if let Some(node) = state.scene.nodes.get(sel_id) {
             if let NodeData::Mesh { base_mesh, .. } = &node.data {
-                if !state.selected_faces.is_empty() {
-                    let &fk = state.selected_faces.iter().next().unwrap();
+                if let Some(&fk) = state.selected_faces.iter().next() {
                     let world_mat = node.local_transform.to_matrix();
                     let pos = world_mat.transform_point3(base_mesh.face_centroid(fk));
                     let n = (node.local_transform.rotation * base_mesh.faces[fk].normal)

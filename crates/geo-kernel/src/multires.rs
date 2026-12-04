@@ -172,7 +172,9 @@ impl MultiresMesh {
         let size = width * height;
         let mut vdm = vec![[0.0, 0.0, 0.0, 1.0]; size];
 
-        let high_level = self.levels.last().unwrap();
+        let Some(high_level) = self.levels.last() else {
+            return vdm;
+        };
         let tw = width as f32;
         let th = height as f32;
 
@@ -210,7 +212,9 @@ impl MultiresMesh {
         let size = width * height;
         let mut normal_map = vec![[128, 128, 255, 255]; size]; // Neutral tangent normal (0, 0, 1)
 
-        let high_level = self.levels.last().unwrap();
+        let Some(high_level) = self.levels.last() else {
+            return normal_map;
+        };
         let tw = width as f32;
         let th = height as f32;
 

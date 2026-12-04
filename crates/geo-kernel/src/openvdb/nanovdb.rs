@@ -178,31 +178,48 @@ impl NanoGridBuffer {
 
     /// Deserializes a contiguous NanoVDB byte stream into a `NanoGridBuffer`.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
-        if bytes.len() < 48 {
+        if bytes.len() < 56 {
             return Err("Byte slice too short for NanoVDB header".to_string());
         }
 
-        let magic = u32::from_le_bytes(bytes[0..4].try_into().unwrap());
+        let le_u16 = |o: usize| u16::from_le_bytes([bytes[o], bytes[o + 1]]);
+        let le_u32 = |o: usize| u32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]);
+        let le_i32 = |o: usize| i32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]);
+        let le_f32 = |o: usize| f32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]);
+        let le_u64 = |o: usize| {
+            u64::from_le_bytes([
+                bytes[o],
+                bytes[o + 1],
+                bytes[o + 2],
+                bytes[o + 3],
+                bytes[o + 4],
+                bytes[o + 5],
+                bytes[o + 6],
+                bytes[o + 7],
+            ])
+        };
+
+        let magic = le_u32(0);
         if magic != NANOVDB_MAGIC {
             return Err(format!("Invalid NanoVDB magic: 0x{:08x}", magic));
         }
 
-        let version_major = u16::from_le_bytes(bytes[4..6].try_into().unwrap());
-        let version_minor = u16::from_le_bytes(bytes[6..8].try_into().unwrap());
-        let grid_type = u32::from_le_bytes(bytes[8..12].try_into().unwrap());
-        let voxel_size = f32::from_le_bytes(bytes[12..16].try_into().unwrap());
-        let background_value = f32::from_le_bytes(bytes[16..20].try_into().unwrap());
+        let version_major = le_u16(4);
+        let version_minor = le_u16(6);
+        let grid_type = le_u32(8);
+        let voxel_size = le_f32(12);
+        let background_value = le_f32(16);
 
-        let min_x = f32::from_le_bytes(bytes[20..24].try_into().unwrap());
-        let min_y = f32::from_le_bytes(bytes[24..28].try_into().unwrap());
-        let min_z = f32::from_le_bytes(bytes[28..32].try_into().unwrap());
+        let min_x = le_f32(20);
+        let min_y = le_f32(24);
+        let min_z = le_f32(28);
 
-        let max_x = f32::from_le_bytes(bytes[32..36].try_into().unwrap());
-        let max_y = f32::from_le_bytes(bytes[36..40].try_into().unwrap());
-        let max_z = f32::from_le_bytes(bytes[40..44].try_into().unwrap());
+        let max_x = le_f32(32);
+        let max_y = le_f32(36);
+        let max_z = le_f32(40);
 
-        let brick_count = u32::from_le_bytes(bytes[44..48].try_into().unwrap());
-        let total_byte_size = u64::from_le_bytes(bytes[48..56].try_into().unwrap());
+        let brick_count = le_u32(44);
+        let total_byte_size = le_u64(48);
 
         let header = NanoGridHeader {
             magic,
@@ -225,14 +242,14 @@ impl NanoGridBuffer {
             if offset + brick_byte_len > bytes.len() {
                 break;
             }
-            let bx = i32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
-            let by = i32::from_le_bytes(bytes[offset + 4..offset + 8].try_into().unwrap());
-            let bz = i32::from_le_bytes(bytes[offset + 8..offset + 12].try_into().unwrap());
+            let bx = le_i32(offset);
+            let by = le_i32(offset + 4);
+            let bz = le_i32(offset + 8);
             offset += 12;
 
             let mut values = [0.0f32; BRICK_SIZE];
             for item in &mut values {
-                *item = f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
+                *item = le_f32(offset);
                 offset += 4;
             }
 

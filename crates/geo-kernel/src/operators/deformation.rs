@@ -92,23 +92,25 @@ impl Mesh {
                     && transverse.length_squared() > 1e-4
                 {
                     if t >= 0.0 {
-                        *rail_neighbors
+                        rail_neighbors
                             .iter()
-                            .max_by(|&&a, &&b| {
+                            .copied()
+                            .max_by(|&a, &b| {
                                 let da = (self.vertices[a].position - v.position).dot(transverse);
                                 let db = (self.vertices[b].position - v.position).dot(transverse);
-                                da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+                                da.total_cmp(&db)
                             })
-                            .unwrap()
+                            .unwrap_or(rail_neighbors[0])
                     } else {
-                        *rail_neighbors
+                        rail_neighbors
                             .iter()
-                            .min_by(|&&a, &&b| {
+                            .copied()
+                            .min_by(|&a, &b| {
                                 let da = (self.vertices[a].position - v.position).dot(transverse);
                                 let db = (self.vertices[b].position - v.position).dot(transverse);
-                                da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+                                da.total_cmp(&db)
                             })
-                            .unwrap()
+                            .unwrap_or(rail_neighbors[0])
                     }
                 } else if rail_neighbors.len() >= 2 {
                     if t >= 0.0 {

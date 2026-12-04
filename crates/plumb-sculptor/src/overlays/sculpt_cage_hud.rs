@@ -210,7 +210,7 @@ fn execute_op(state: &mut AppState, op: CageHudOp) {
         CageHudOp::BindCage => {
             let strength = state.cage_deform_strength;
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected for cage bind"));
+                state.set_status_message("No mesh selected for cage bind".to_string());
                 return;
             };
             let cage = geo_kernel::Primitives::create_cube(1.5);
@@ -222,7 +222,7 @@ fn execute_op(state: &mut AppState, op: CageHudOp) {
         CageHudOp::ApplyCage => {
             let strength = state.cage_deform_strength;
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected for cage apply"));
+                state.set_status_message("No mesh selected for cage apply".to_string());
                 return;
             };
             // Demonstrate: bind to a slightly deformed cage and apply.
@@ -243,7 +243,7 @@ fn execute_op(state: &mut AppState, op: CageHudOp) {
             let depth = state.decal_depth;
             let segs = state.decal_segments;
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected for decal"));
+                state.set_status_message("No mesh selected for decal".to_string());
                 return;
             };
             let (_, bb_max) = mesh.bounding_box();
@@ -266,11 +266,11 @@ fn execute_op(state: &mut AppState, op: CageHudOp) {
         CageHudOp::EvenSpace => {
             let strength = state.edge_flow_strength;
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected for edge flow"));
+                state.set_status_message("No mesh selected for edge flow".to_string());
                 return;
             };
             let Some(hek) = mesh.half_edges.keys().next() else {
-                state.set_status_message(format!("No edges found"));
+                state.set_status_message("No edges found".to_string());
                 return;
             };
             let settings = EdgeFlowSettings { strength, relax_iterations: 1 };
@@ -281,11 +281,11 @@ fn execute_op(state: &mut AppState, op: CageHudOp) {
         CageHudOp::Straighten => {
             let strength = state.edge_flow_strength;
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected"));
+                state.set_status_message("No mesh selected".to_string());
                 return;
             };
             let Some(hek) = mesh.half_edges.keys().next() else {
-                state.set_status_message(format!("No edges found"));
+                state.set_status_message("No edges found".to_string());
                 return;
             };
             let settings = EdgeFlowSettings { strength, relax_iterations: 1 };
@@ -297,11 +297,11 @@ fn execute_op(state: &mut AppState, op: CageHudOp) {
             let strength = state.edge_flow_strength;
             let iters = state.edge_flow_relax_iters;
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected"));
+                state.set_status_message("No mesh selected".to_string());
                 return;
             };
             let Some(hek) = mesh.half_edges.keys().next() else {
-                state.set_status_message(format!("No edges found"));
+                state.set_status_message("No edges found".to_string());
                 return;
             };
             let settings = EdgeFlowSettings { strength, relax_iterations: iters };
@@ -312,11 +312,11 @@ fn execute_op(state: &mut AppState, op: CageHudOp) {
         CageHudOp::SlideLoop => {
             let strength = state.edge_flow_strength;
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected"));
+                state.set_status_message("No mesh selected".to_string());
                 return;
             };
             let Some(hek) = mesh.half_edges.keys().next() else {
-                state.set_status_message(format!("No edges found"));
+                state.set_status_message("No edges found".to_string());
                 return;
             };
             let settings = EdgeFlowSettings { strength, relax_iterations: 1 };

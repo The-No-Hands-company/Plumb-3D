@@ -215,7 +215,7 @@ impl Mesh {
     /// Returns a new Mesh. Higher resolution = more detail but slower; 32 is a good default.
     /// (Distinct from the modifier-stack `voxel_remesh` on `operators/remesh.rs`.)
     pub fn sculpt_voxel_remesh(&self, resolution: u32) -> Mesh {
-        let res = (resolution as usize).max(4).min(128);
+        let res = (resolution as usize).clamp(4, 128);
 
         // 1. Compute AABB with 10% padding.
         let mut mn = Vec3::splat(f32::MAX);

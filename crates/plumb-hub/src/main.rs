@@ -9,10 +9,18 @@ use winit::window::{Window, WindowId};
 
 fn main() {
     env_logger::init();
-    let event_loop = EventLoop::new().unwrap();
+    let event_loop = match EventLoop::new() {
+        Ok(el) => el,
+        Err(err) => {
+            eprintln!("Failed to create event loop: {err}");
+            return;
+        }
+    };
     event_loop.set_control_flow(ControlFlow::Wait);
     let mut hub = HubApp::default();
-    event_loop.run_app(&mut hub).unwrap();
+    if let Err(err) = event_loop.run_app(&mut hub) {
+        eprintln!("Event loop error: {err}");
+    }
 }
 
 #[derive(Default)]
@@ -36,16 +44,18 @@ struct HubState {
 }
 
 impl HubState {
-    fn new(window: Arc<Window>) -> Self {
+    fn new(window: Arc<Window>) -> Result<Self, String> {
         let size = window.inner_size();
         let instance = wgpu::Instance::default();
-        let surface = instance.create_surface(window.clone()).unwrap();
+        let surface = instance
+            .create_surface(window.clone())
+            .map_err(|e| format!("Failed to create wgpu surface: {e}"))?;
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::LowPower,
             compatible_surface: Some(&surface),
             force_fallback_adapter: false,
         }))
-        .unwrap();
+        .ok_or_else(|| "Failed to find suitable GPU adapter".to_string())?;
         let (device, queue) = pollster::block_on(adapter.request_device(
             &wgpu::DeviceDescriptor {
                 label: Some("plumb_hub_device"),
@@ -55,7 +65,7 @@ impl HubState {
             },
             None,
         ))
-        .unwrap();
+        .map_err(|e| format!("Failed to request GPU device: {e}"))?;
 
         let caps = surface.get_capabilities(&adapter);
         let format = caps
@@ -89,7 +99,7 @@ impl HubState {
         let projects = scan_plmb_projects();
         let selected_project = projects.first().cloned();
 
-        Self {
+        Ok(Self {
             window,
             device,
             queue,
@@ -102,7 +112,7 @@ impl HubState {
             selected_project,
             new_project_name: "MyScene".to_string(),
             status_message: "Ready. Click any studio button or project below to launch.".to_string(),
-        }
+        })
     }
 
     fn resize(&mut self, new_size: winit::dpi::PhysicalSize<u32>) {
@@ -628,9 +638,22 @@ impl ApplicationHandler for HubApp {
             let window_attributes = Window::default_attributes()
                 .with_title(concat!("Plumb Studio Hub v", env!("CARGO_PKG_VERSION")))
                 .with_inner_size(winit::dpi::LogicalSize::new(920, 720));
-            let window = Arc::new(event_loop.create_window(window_attributes).unwrap());
+            let window = match event_loop.create_window(window_attributes) {
+                Ok(w) => Arc::new(w),
+                Err(err) => {
+                    eprintln!("Failed to create hub window: {err}");
+                    event_loop.exit();
+                    return;
+                }
+            };
             window.request_redraw();
-            self.state = Some(HubState::new(window));
+            match HubState::new(window) {
+                Ok(state) => self.state = Some(state),
+                Err(err) => {
+                    eprintln!("Failed to initialize Plumb Hub: {err}");
+                    event_loop.exit();
+                }
+            }
         }
     }
 

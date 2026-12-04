@@ -38,8 +38,16 @@ impl StudioAppDelegate for ModelerAppDelegate {
 
 fn main() {
     env_logger::init();
-    let event_loop = EventLoop::new().unwrap();
+    let event_loop = match EventLoop::new() {
+        Ok(el) => el,
+        Err(err) => {
+            eprintln!("Failed to create event loop: {err}");
+            return;
+        }
+    };
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut application = App::with_delegate(Box::new(ModelerAppDelegate), parse_open_arg());
-    event_loop.run_app(&mut application).unwrap();
+    if let Err(err) = event_loop.run_app(&mut application) {
+        eprintln!("Event loop error: {err}");
+    }
 }

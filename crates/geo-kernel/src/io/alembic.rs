@@ -130,28 +130,28 @@ impl AlembicCache {
 
         let mut offset = 16;
         let read_u32 = |offset: &mut usize| -> Result<u32, String> {
-            if *offset + 4 > data.len() {
-                return Err("Unexpected EOF reading u32".to_string());
-            }
-            let val = u32::from_le_bytes(data[*offset..*offset + 4].try_into().unwrap());
+            let slice = data
+                .get(*offset..*offset + 4)
+                .ok_or_else(|| "Unexpected EOF reading u32".to_string())?;
+            let val = u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]);
             *offset += 4;
             Ok(val)
         };
 
         let read_i32 = |offset: &mut usize| -> Result<i32, String> {
-            if *offset + 4 > data.len() {
-                return Err("Unexpected EOF reading i32".to_string());
-            }
-            let val = i32::from_le_bytes(data[*offset..*offset + 4].try_into().unwrap());
+            let slice = data
+                .get(*offset..*offset + 4)
+                .ok_or_else(|| "Unexpected EOF reading i32".to_string())?;
+            let val = i32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]);
             *offset += 4;
             Ok(val)
         };
 
         let read_f32 = |offset: &mut usize| -> Result<f32, String> {
-            if *offset + 4 > data.len() {
-                return Err("Unexpected EOF reading f32".to_string());
-            }
-            let val = f32::from_le_bytes(data[*offset..*offset + 4].try_into().unwrap());
+            let slice = data
+                .get(*offset..*offset + 4)
+                .ok_or_else(|| "Unexpected EOF reading f32".to_string())?;
+            let val = f32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]);
             *offset += 4;
             Ok(val)
         };

@@ -1,0 +1,100 @@
+//! Floating window layout and tab dispatch for Plumb CAD Solid Features & BOM.
+
+use app::state::AppState;
+use super::{calculators, parts_gen, solid_ops, CadToolTab};
+use super::state::CAD_TOOLS;
+
+pub fn draw_cad_tools_window(state: &mut AppState) {
+    let is_open = CAD_TOOLS.with(|cell| cell.borrow().open);
+    if !is_open {
+        return;
+    }
+
+    let ctx = state.egui_ctx.clone();
+    let tokens = app::ui::theme::ThemeTokens::from_preset(state.current_theme);
+    let mut keep_open = true;
+
+    egui::Window::new("CAD Solid Features & BOM")
+        .open(&mut keep_open)
+        .default_width(370.0)
+        .resizable(true)
+        .frame(tokens.floating_frame(&ctx, egui::Margin::same(8.0)))
+        .show(&ctx, |ui| {
+            CAD_TOOLS.with(|cell| {
+                let mut tool = cell.borrow_mut();
+
+                ui.horizontal_wrapped(|ui| {
+                    for t in CadToolTab::ALL {
+                        ui.selectable_value(&mut tool.tab, t, t.label());
+                    }
+                });
+                ui.separator();
+
+                match tool.tab {
+                    CadToolTab::Boolean => solid_ops::draw_boolean_tab(ui, state, &mut tool),
+                    CadToolTab::ChamferFillet => solid_ops::draw_chamfer_fillet_tab(ui, state, &mut tool),
+                    CadToolTab::SplitBody => solid_ops::draw_split_body_tab(ui, state, &mut tool),
+                    CadToolTab::DraftExtrude => solid_ops::draw_draft_extrude_tab(ui, state, &mut tool),
+                    CadToolTab::Revolve => solid_ops::draw_revolve_tab(ui, state, &mut tool),
+                    CadToolTab::SweepSketch => solid_ops::draw_sweep_sketch_tab(ui, state, &mut tool),
+                    CadToolTab::Pattern => solid_ops::draw_pattern_tab(ui, state, &mut tool),
+                    CadToolTab::Mirror => solid_ops::draw_mirror_tab(ui, state, &mut tool),
+                    CadToolTab::Shell => solid_ops::draw_shell_tab(ui, state, &mut tool),
+                    CadToolTab::HoleWizard => parts_gen::draw_hole_tab(ui, state, &mut tool),
+                    CadToolTab::Fasteners => parts_gen::draw_fasteners_tab(ui, state, &mut tool),
+                    CadToolTab::SpurGear => parts_gen::draw_spur_gear_tab(ui, state, &mut tool),
+                    CadToolTab::Pulley => parts_gen::draw_pulley_tab(ui, state, &mut tool),
+                    CadToolTab::Bearing => parts_gen::draw_bearing_tab(ui, state, &mut tool),
+                    CadToolTab::ORing => parts_gen::draw_oring_tab(ui, state, &mut tool),
+                    CadToolTab::SnapFit => parts_gen::draw_snap_fit_tab(ui, state, &mut tool),
+                    CadToolTab::RibBoss => parts_gen::draw_rib_boss_tab(ui, state, &mut tool),
+                    CadToolTab::HelixThread => parts_gen::draw_helix_tab(ui, state, &mut tool),
+                    CadToolTab::Weldment => parts_gen::draw_weldment_tab(ui, state, &mut tool),
+                    CadToolTab::PipeElbow => parts_gen::draw_pipe_elbow_tab(ui, state, &mut tool),
+                    CadToolTab::BoltedFlange => parts_gen::draw_bolted_flange_tab(ui, state, &mut tool),
+                    CadToolTab::KnurledKnob => parts_gen::draw_knurled_knob_tab(ui, state, &mut tool),
+                    CadToolTab::SplitKeys => parts_gen::draw_split_keys_tab(ui, state, &mut tool),
+                    CadToolTab::Enclosure => parts_gen::draw_enclosure_tab(ui, state, &mut tool),
+                    CadToolTab::EnclosureLid => parts_gen::draw_enclosure_lid_tab(ui, state, &mut tool),
+                    CadToolTab::KeyedShaft => parts_gen::draw_keyed_shaft_tab(ui, state, &mut tool),
+                    CadToolTab::ShaftCoupler => parts_gen::draw_shaft_coupler_tab(ui, state, &mut tool),
+                    CadToolTab::LBracket => parts_gen::draw_l_bracket_tab(ui, state, &mut tool),
+                    CadToolTab::TSlotRail => parts_gen::draw_tslot_rail_tab(ui, state, &mut tool),
+                    CadToolTab::NemaMount => parts_gen::draw_nema_mount_tab(ui, state, &mut tool),
+                    CadToolTab::SaddleClamp => parts_gen::draw_saddle_clamp_tab(ui, state, &mut tool),
+                    CadToolTab::HexSpacer => parts_gen::draw_hex_spacer_tab(ui, state, &mut tool),
+                    CadToolTab::DinRail => parts_gen::draw_din_rail_tab(ui, state, &mut tool),
+                    CadToolTab::FlangedBushing => parts_gen::draw_bushing_tab(ui, state, &mut tool),
+                    CadToolTab::ParabolicDish => parts_gen::draw_dish_tab(ui, state, &mut tool),
+                    CadToolTab::BellevilleSpring => parts_gen::draw_belleville_tab(ui, state, &mut tool),
+                    CadToolTab::CamLobe => parts_gen::draw_cam_lobe_tab(ui, state, &mut tool),
+                    CadToolTab::VentGrille => parts_gen::draw_vent_grille_tab(ui, state, &mut tool),
+                    CadToolTab::ShaftCollar => parts_gen::draw_shaft_collar_tab(ui, state, &mut tool),
+                    CadToolTab::GenevaWheel => parts_gen::draw_geneva_tab(ui, state, &mut tool),
+                    CadToolTab::TaperedFunnel => parts_gen::draw_funnel_tab(ui, state, &mut tool),
+                    CadToolTab::Heatsink => parts_gen::draw_heatsink_tab(ui, state, &mut tool),
+                    CadToolTab::Rack => parts_gen::draw_rack_tab(ui, state, &mut tool),
+                    CadToolTab::Worm => parts_gen::draw_worm_tab(ui, state, &mut tool),
+                    CadToolTab::BevelBlank => parts_gen::draw_bevel_blank_tab(ui, state, &mut tool),
+                    CadToolTab::GearTrain => calculators::draw_gear_train_tab(ui, &mut tool),
+                    CadToolTab::BeltDrive => calculators::draw_belt_drive_tab(ui, &mut tool),
+                    CadToolTab::SheetBend => calculators::draw_sheet_bend_tab(ui, &mut tool),
+                    CadToolTab::IsoFits => calculators::draw_iso_fits_tab(ui, &mut tool),
+                    CadToolTab::TapDrill => calculators::draw_tap_drill_tab(ui),
+                    CadToolTab::BoltCircle => calculators::draw_bolt_circle_tab(ui, &mut tool),
+                    CadToolTab::BoltTorque => calculators::draw_bolt_torque_tab(ui, &mut tool),
+                    CadToolTab::BeamDeflection => calculators::draw_beam_deflection_tab(ui, &mut tool),
+                    CadToolTab::FeedsSpeeds => calculators::draw_feeds_speeds_tab(ui, &mut tool),
+                    CadToolTab::MassInertia => calculators::draw_mass_inertia_tab(ui, state, &mut tool),
+                    CadToolTab::OverhangCheck => calculators::draw_overhang_tab(ui, state, &mut tool),
+                    CadToolTab::PrintCost => calculators::draw_print_cost_tab(ui, state, &mut tool),
+                    CadToolTab::SectionDxf => calculators::draw_section_dxf_tab(ui, state, &mut tool),
+                    CadToolTab::Bom => calculators::draw_bom_tab(ui, state, &mut tool),
+                }
+            });
+        });
+
+    if !keep_open {
+        CAD_TOOLS.with(|cell| cell.borrow_mut().open = false);
+    }
+}

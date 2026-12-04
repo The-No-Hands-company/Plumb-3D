@@ -145,7 +145,9 @@ fn grow_strand(mesh: &mut Mesh, root: Vec3, normal: Vec3, s: &FiberMeshSettings,
         dir = dir * cc + right * sc;
         let d_len2 = dir.length();
         dir = if d_len2 > 1e-9 { dir / d_len2 } else { normal };
-        spine.push(*spine.last().unwrap() + dir * seg_len);
+        if let Some(&prev) = spine.last() {
+            spine.push(prev + dir * seg_len);
+        }
     }
 
     // Build quad ribbon along spine (two parallel edge strips).

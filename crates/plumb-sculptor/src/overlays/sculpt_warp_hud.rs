@@ -227,7 +227,7 @@ fn execute_op(state: &mut AppState, op: WarpHudOp) {
             let mask_thresh = state.warp_mask_threshold;
             let radius = state.warp_radius;
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected for Mesh Warp"));
+                state.set_status_message("No mesh selected for Mesh Warp".to_string());
                 return;
             };
             let mut settings = MeshWarpSettings::new(strength, mask_thresh);
@@ -235,8 +235,9 @@ fn execute_op(state: &mut AppState, op: WarpHudOp) {
             let (_, bb_max) = mesh.bounding_box();
             settings.add_point(bb_max, bb_max + core_math::Vec3::Y * 0.1, radius);
             mesh.apply_mesh_warp(&settings);
-            let n = state.scene.nodes.get_mut(state.selected_node.unwrap()).unwrap();
-            n.is_dirty = true;
+            if let Some(n) = state.selected_node.and_then(|id| state.scene.nodes.get_mut(id)) {
+                n.is_dirty = true;
+            }
             state.sync_gpu_meshes();
             state.window.request_redraw();
             state.set_status_message(format!("Mesh Warp applied (strength={strength:.2})"));
@@ -246,7 +247,7 @@ fn execute_op(state: &mut AppState, op: WarpHudOp) {
             let strength = state.warp_strength;
             let mask_thresh = state.warp_mask_threshold;
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected for Bbox Warp"));
+                state.set_status_message("No mesh selected for Bbox Warp".to_string());
                 return;
             };
             let disp = core_math::Vec3::Y * 0.05;
@@ -254,8 +255,9 @@ fn execute_op(state: &mut AppState, op: WarpHudOp) {
             let mut settings = MeshWarpSettings::new(strength, mask_thresh);
             settings.points = pts;
             mesh.apply_mesh_warp(&settings);
-            let n = state.scene.nodes.get_mut(state.selected_node.unwrap()).unwrap();
-            n.is_dirty = true;
+            if let Some(n) = state.selected_node.and_then(|id| state.scene.nodes.get_mut(id)) {
+                n.is_dirty = true;
+            }
             state.sync_gpu_meshes();
             state.window.request_redraw();
             state.set_status_message(format!("BBox warp points applied ({} pts)", 8));
@@ -265,7 +267,7 @@ fn execute_op(state: &mut AppState, op: WarpHudOp) {
             let allow_rotation = state.atlas_allow_rotation;
             let res = state.atlas_resolution;
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected for Atlas Pack"));
+                state.set_status_message("No mesh selected for Atlas Pack".to_string());
                 return;
             };
             let settings = AtlasPackSettings { padding, allow_rotation, resolution: res };
@@ -274,8 +276,9 @@ fn execute_op(state: &mut AppState, op: WarpHudOp) {
             let result = mesh.pack_uv_atlas(&islands, &settings);
             let utilisation = result.utilisation;
             mesh.apply_atlas_placement(&islands, &result);
-            let n = state.scene.nodes.get_mut(state.selected_node.unwrap()).unwrap();
-            n.is_dirty = true;
+            if let Some(n) = state.selected_node.and_then(|id| state.scene.nodes.get_mut(id)) {
+                n.is_dirty = true;
+            }
             state.sync_gpu_meshes();
             state.window.request_redraw();
             state.set_status_message(format!(
@@ -285,7 +288,7 @@ fn execute_op(state: &mut AppState, op: WarpHudOp) {
         }
         WarpHudOp::ShowIslandCount => {
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected"));
+                state.set_status_message("No mesh selected".to_string());
                 return;
             };
             let islands = mesh.extract_uv_islands();
@@ -301,18 +304,19 @@ fn execute_op(state: &mut AppState, op: WarpHudOp) {
             let radius_deg = state.psd_radius_deg;
             let drive_count = state.psd_drive_pose_count;
             if drive_count == 0 {
-                state.set_status_message(format!("No drive poses recorded — use Record Pose first"));
+                state.set_status_message("No drive poses recorded — use Record Pose first".to_string());
                 return;
             }
             let Some(mesh) = get_mesh_mut(state) else {
-                state.set_status_message(format!("No mesh selected for PSD"));
+                state.set_status_message("No mesh selected for PSD".to_string());
                 return;
             };
             let solver = PsdSolver::new(strength);
             let test_pose = [JointPose::new("elbow_l", 90.0, 0.0, 0.0)];
             mesh.apply_psd(&solver, &test_pose);
-            let n = state.scene.nodes.get_mut(state.selected_node.unwrap()).unwrap();
-            n.is_dirty = true;
+            if let Some(n) = state.selected_node.and_then(|id| state.scene.nodes.get_mut(id)) {
+                n.is_dirty = true;
+            }
             state.sync_gpu_meshes();
             state.window.request_redraw();
             state.set_status_message(format!(

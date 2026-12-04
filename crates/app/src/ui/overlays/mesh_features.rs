@@ -303,8 +303,7 @@ pub fn render(state: &mut AppState) {
             if let Some(node) = state.scene.nodes.get(sel_id) {
                 if let NodeData::Mesh { base_mesh, .. } = &node.data {
                     let mut iter = state.selected_vertices.iter();
-                    let v0 = *iter.next().unwrap();
-                    let v1 = *iter.next().unwrap();
+                    if let (Some(&v0), Some(&v1)) = (iter.next(), iter.next()) {
                     if let (Some(vert0), Some(vert1)) =
                         (base_mesh.vertices.get(v0), base_mesh.vertices.get(v1))
                     {
@@ -359,6 +358,7 @@ pub fn render(state: &mut AppState) {
                             painter.galley(badge_rect.min + pad * 0.5_f32, text_galley, text_color);
                         }
                     }
+                    }
                 }
             }
         }
@@ -370,15 +370,14 @@ pub fn render(state: &mut AppState) {
             if let Some(node) = state.scene.nodes.get(sel_id) {
                 if let NodeData::Mesh { base_mesh, .. } = &node.data {
                     let mut iter = state.selected_vertices.iter();
-                    let v0 = *iter.next().unwrap();
-                    let v1 = *iter.next().unwrap();
-                    let v2 = *iter.next().unwrap();
-
-                    if let (Some(vert0), Some(vert1), Some(vert2)) = (
-                        base_mesh.vertices.get(v0),
-                        base_mesh.vertices.get(v1),
-                        base_mesh.vertices.get(v2),
-                    ) {
+                    if let (Some(&v0), Some(&v1), Some(&v2)) =
+                        (iter.next(), iter.next(), iter.next())
+                    {
+                        if let (Some(vert0), Some(vert1), Some(vert2)) = (
+                            base_mesh.vertices.get(v0),
+                            base_mesh.vertices.get(v1),
+                            base_mesh.vertices.get(v2),
+                        ) {
                         let w0 = node.world_matrix.transform_point3(vert0.position);
                         let w1 = node.world_matrix.transform_point3(vert1.position);
                         let w2 = node.world_matrix.transform_point3(vert2.position);
@@ -455,6 +454,7 @@ pub fn render(state: &mut AppState) {
                                 egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(250, 204, 21)),
                             );
                             painter.galley(badge_rect.min + pad * 0.5_f32, text_galley, text_color);
+                        }
                         }
                     }
                 }

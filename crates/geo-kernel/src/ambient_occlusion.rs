@@ -120,8 +120,7 @@ impl Mesh {
             let Some(he0) = he0 else { continue };
             let Some(v0) = self.vertices.get(he0.origin).map(|v| v.position) else { continue };
             let mut hek = he0.next;
-            loop {
-                let Some(he) = self.half_edges.get(hek) else { break };
+            while let Some(he) = self.half_edges.get(hek) {
                 let Some(v1) = self.vertices.get(he.origin).map(|v| v.position) else { break };
                 let Some(v2) = self.vertices.get(he.target).map(|v| v.position) else { break };
                 if v1 != v0 && v2 != v0 { tris.push((v0, v1, v2)); }

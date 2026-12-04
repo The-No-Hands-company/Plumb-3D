@@ -75,7 +75,7 @@ impl Mesh {
     /// along the given `axis` (the axis is treated as the height direction).
     /// Returns a normalised [0, 1] height map.
     pub fn to_height_map(&self, axis: Axis3D, resolution: usize) -> HeightMapData {
-        let res = resolution.max(2).min(1024);
+        let res = resolution.clamp(2, 1024);
         let total = res * res;
         let mut grid_max = vec![f32::NEG_INFINITY; total];
         let mut grid_min_u = f32::MAX;

@@ -48,7 +48,9 @@ impl Mesh {
         for i in 1..positions.len() {
             arc[i] = arc[i - 1] + (positions[i] - positions[i - 1]).length();
         }
-        let total = *arc.last().unwrap();
+        let Some(&total) = arc.last() else {
+            return 0;
+        };
         if total < 1e-9 { return 0; }
 
         let count = positions.len();
@@ -73,8 +75,9 @@ impl Mesh {
             .filter_map(|&vk| self.vertices.get(vk).map(|v| v.position))
             .collect();
 
-        let first = positions[0];
-        let last = *positions.last().unwrap();
+        let (Some(&first), Some(&last)) = (positions.first(), positions.last()) else {
+            return 0;
+        };
         let line_dir = last - first;
         let line_len = line_dir.length();
         if line_len < 1e-9 { return 0; }
@@ -203,7 +206,9 @@ fn collect_edge_loop_halfedges(mesh: &Mesh, start: HalfEdgeKey) -> Vec<HalfEdgeK
 }
 
 fn sample_arc(positions: &[Vec3], arc: &[f32], t: f32) -> Vec3 {
-    let total = *arc.last().unwrap();
+    let Some(&total) = arc.last() else {
+        return positions.first().copied().unwrap_or(Vec3::ZERO);
+    };
     let t = t.clamp(0.0, total);
     for i in 1..arc.len() {
         if arc[i] >= t {

@@ -147,7 +147,9 @@ impl Spline {
         }
 
         if !self.is_closed {
-            sampled.push(self.points.last().unwrap().position);
+            if let Some(last_pt) = self.points.last() {
+                sampled.push(last_pt.position);
+            }
         }
 
         sampled
@@ -365,7 +367,7 @@ impl Spline {
             accumulated += seg_len;
         }
 
-        let last = *sampled.last().unwrap();
+        let last = sampled.last().copied().unwrap_or(Vec3::ZERO);
         let prev = sampled[sampled.len() - 2];
         (last, (last - prev).normalize_or_zero())
     }

@@ -70,18 +70,10 @@ pub fn evaluate_coons_patch(
     let p_d1 = sample_curve(d1, v_c);
 
     // Corner points
-    let p00 = if !c0.is_empty() { c0[0] } else { Vec3::ZERO };
-    let p10 = if !c0.is_empty() {
-        *c0.last().unwrap()
-    } else {
-        Vec3::ZERO
-    };
-    let p01 = if !c1.is_empty() { c1[0] } else { Vec3::ZERO };
-    let p11 = if !c1.is_empty() {
-        *c1.last().unwrap()
-    } else {
-        Vec3::ZERO
-    };
+    let p00 = c0.first().copied().unwrap_or(Vec3::ZERO);
+    let p10 = c0.last().copied().unwrap_or(Vec3::ZERO);
+    let p01 = c1.first().copied().unwrap_or(Vec3::ZERO);
+    let p11 = c1.last().copied().unwrap_or(Vec3::ZERO);
 
     // Ruled surfaces
     let ruled_v = p_c0 * beta0 + p_c1 * beta1;

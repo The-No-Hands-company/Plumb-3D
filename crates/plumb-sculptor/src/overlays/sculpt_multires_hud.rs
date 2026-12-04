@@ -39,7 +39,9 @@ pub fn multires_subdivide(state: &mut AppState) {
         state.sculpt_multires_levels[cur_idx] = base_mesh.clone();
     }
 
-    let highest = state.sculpt_multires_levels.last().unwrap();
+    let Some(highest) = state.sculpt_multires_levels.last() else {
+        return;
+    };
     match geo_kernel::subdivision::CatmullClarkModifier::subdivide_once(highest) {
         Ok(next_mesh) => {
             state.sculpt_multires_levels.push(next_mesh.clone());

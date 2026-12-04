@@ -275,18 +275,19 @@ impl PhysicsWorld {
                         node.local_transform.translation.y += penetration;
                         scene.mark_dirty(node_id);
 
-                        let body = self.bodies.get_mut(&node_id).unwrap();
-                        if body.velocity.y < 0.0 {
-                            body.velocity.y = -body.velocity.y * restitution;
-                            // Tangential friction
-                            let fric_damping = (1.0 - friction * 0.5).clamp(0.0, 1.0);
-                            body.velocity.x *= fric_damping;
-                            body.velocity.z *= fric_damping;
-                            body.angular_velocity *= fric_damping;
+                        if let Some(body) = self.bodies.get_mut(&node_id) {
+                            if body.velocity.y < 0.0 {
+                                body.velocity.y = -body.velocity.y * restitution;
+                                // Tangential friction
+                                let fric_damping = (1.0 - friction * 0.5).clamp(0.0, 1.0);
+                                body.velocity.x *= fric_damping;
+                                body.velocity.z *= fric_damping;
+                                body.angular_velocity *= fric_damping;
 
-                            // Clamp resting jitter
-                            if body.velocity.y.abs() < 0.05 {
-                                body.velocity.y = 0.0;
+                                // Clamp resting jitter
+                                if body.velocity.y.abs() < 0.05 {
+                                    body.velocity.y = 0.0;
+                                }
                             }
                         }
                     }

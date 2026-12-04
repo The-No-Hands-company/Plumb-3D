@@ -397,7 +397,7 @@ impl SimpOptimizer {
         let mut p_vec = z.clone();
         let mut rz_old: f32 = r.iter().zip(&z).map(|(&ri, &zi)| ri * zi).sum();
 
-        let max_cg_iters = (num_dofs.min(600)).max(50);
+        let max_cg_iters = num_dofs.clamp(50, 600);
 
         for _ in 0..max_cg_iters {
             if rz_old < 1e-12 {

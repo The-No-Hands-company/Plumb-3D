@@ -113,8 +113,12 @@ impl VariableEnvironment {
 
                     for dep in &refs {
                         if all_names.contains(dep) {
-                            dep_graph.get_mut(dep).unwrap().insert(name.clone());
-                            *in_degree.get_mut(name).unwrap() += 1;
+                            if let Some(set) = dep_graph.get_mut(dep) {
+                                set.insert(name.clone());
+                            }
+                            if let Some(deg) = in_degree.get_mut(name) {
+                                *deg += 1;
+                            }
                         }
                     }
                     parsed_exprs.insert(name.clone(), ast);
@@ -139,10 +143,11 @@ impl VariableEnvironment {
 
             if let Some(neighbors) = dep_graph.get(&u) {
                 for v in neighbors {
-                    let deg = in_degree.get_mut(v).unwrap();
-                    *deg -= 1;
-                    if *deg == 0 {
-                        queue.push_back(v.clone());
+                    if let Some(deg) = in_degree.get_mut(v) {
+                        *deg -= 1;
+                        if *deg == 0 {
+                            queue.push_back(v.clone());
+                        }
                     }
                 }
             }
@@ -164,8 +169,7 @@ impl VariableEnvironment {
         // 3. Evaluate in topological order
         let mut symbol_table: HashMap<String, f64> = HashMap::new();
         for name in sorted_order {
-            if let Some(ast) = parsed_exprs.get(&name) {
-                let var = self.variables.get_mut(&name).unwrap();
+            if let (Some(ast), Some(var)) = (parsed_exprs.get(&name), self.variables.get_mut(&name)) {
                 match ast.evaluate(&symbol_table) {
                     Ok(val) => {
                         var.evaluated_value = val;

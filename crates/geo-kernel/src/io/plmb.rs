@@ -25,13 +25,15 @@ impl PlmbVersion {
         patch: PLMB_VERSION_PATCH,
     };
 
-    pub fn to_string(&self) -> String {
-        format!("{}.{}.{}", self.major, self.minor, self.patch)
-    }
-
     pub fn is_compatible_with(&self, target: &PlmbVersion) -> bool {
         // Semantic versioning: same major version guarantees backward compatibility
         self.major == target.major && self.minor <= target.minor
+    }
+}
+
+impl std::fmt::Display for PlmbVersion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -241,8 +243,8 @@ impl Mesh {
         if major > PLMB_VERSION_MAJOR {
             return Err(format!(
                 "Cannot open file: created with newer Plumb 3D version v{} (current engine is v{}). Please update Plumb 3D.",
-                file_version.to_string(),
-                PlmbVersion::CURRENT.to_string()
+                file_version,
+                PlmbVersion::CURRENT
             ));
         }
 

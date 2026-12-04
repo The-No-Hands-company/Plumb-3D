@@ -1,0 +1,230 @@
+//! Solid Features dropdown menu for Plumb CAD.
+
+use crate::cad_tools::{open_cad_tool_tab, CadToolTab};
+
+pub(super) fn draw_solid_features_menu(ui: &mut egui::Ui) {
+                ui.menu_button("Solid Features", |ui| {
+                    if ui.button("CSG Boolean (Union / Subtract / Intersect)...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Boolean);
+                        ui.close_menu();
+                    }
+                    if ui.button("Chamfer & Fillet Sharp Edges...").clicked() {
+                        open_cad_tool_tab(CadToolTab::ChamferFillet);
+                        ui.close_menu();
+                    }
+                    if ui.button("Split Body by Plane...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SplitBody);
+                        ui.close_menu();
+                    }
+                    if ui.button("3D-Print Alignment Keys & Pins...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SplitKeys);
+                        ui.close_menu();
+                    }
+                    if ui.button("Extrude 2D Sketch with Draft Angle...").clicked() {
+                        open_cad_tool_tab(CadToolTab::DraftExtrude);
+                        ui.close_menu();
+                    }
+                    if ui.button("Revolve 2D Sketch...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Revolve);
+                        ui.close_menu();
+                    }
+                    if ui.button("Sweep 2D Sketch Along Path...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SweepSketch);
+                        ui.close_menu();
+                    }
+                    if ui.button("Linear & Circular Pattern...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Pattern);
+                        ui.close_menu();
+                    }
+                    if ui.button("Mirror Body Across Plane...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Mirror);
+                        ui.close_menu();
+                    }
+                    if ui.button("Shell / Hollow Solid...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Shell);
+                        ui.close_menu();
+                    }
+                    ui.separator();
+                    if ui.button("Hole Wizard (ISO Counterbore / Countersink)...").clicked() {
+                        open_cad_tool_tab(CadToolTab::HoleWizard);
+                        ui.close_menu();
+                    }
+                    if ui.button("ISO Standard Fasteners (Bolt / Nut / Washer)...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Fasteners);
+                        ui.close_menu();
+                    }
+                    if ui.button("Parametric Spur Gear...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SpurGear);
+                        ui.close_menu();
+                    }
+                    if ui.button("Flanged Timing Pulley...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Pulley);
+                        ui.close_menu();
+                    }
+                    if ui.button("ISO Deep-Groove Ball Bearing...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Bearing);
+                        ui.close_menu();
+                    }
+                    if ui.button("Toroidal O-Ring / Gasket Seal...").clicked() {
+                        open_cad_tool_tab(CadToolTab::ORing);
+                        ui.close_menu();
+                    }
+                    if ui.button("Cantilever Snap-Fit Hook...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SnapFit);
+                        ui.close_menu();
+                    }
+                    if ui.button("Finned Thermal Heatsink...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Heatsink);
+                        ui.close_menu();
+                    }
+                    if ui.button("Project Enclosure Box...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Enclosure);
+                        ui.close_menu();
+                    }
+                    if ui.button("Lipped Enclosure Lid...").clicked() {
+                        open_cad_tool_tab(CadToolTab::EnclosureLid);
+                        ui.close_menu();
+                    }
+                    if ui.button("Stepped Keyed Drive Shaft...").clicked() {
+                        open_cad_tool_tab(CadToolTab::KeyedShaft);
+                        ui.close_menu();
+                    }
+                    if ui.button("Rigid Shaft Coupler...").clicked() {
+                        open_cad_tool_tab(CadToolTab::ShaftCoupler);
+                        ui.close_menu();
+                    }
+                    if ui.button("Mounting L-Bracket...").clicked() {
+                        open_cad_tool_tab(CadToolTab::LBracket);
+                        ui.close_menu();
+                    }
+                    if ui.button("Aluminum T-Slot Extrusion Rail...").clicked() {
+                        open_cad_tool_tab(CadToolTab::TSlotRail);
+                        ui.close_menu();
+                    }
+                    if ui.button("NEMA Stepper Motor Mount...").clicked() {
+                        open_cad_tool_tab(CadToolTab::NemaMount);
+                        ui.close_menu();
+                    }
+                    if ui.button("Pipe / Conduit Saddle Clamp...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SaddleClamp);
+                        ui.close_menu();
+                    }
+                    if ui.button("Hex Standoff Spacer...").clicked() {
+                        open_cad_tool_tab(CadToolTab::HexSpacer);
+                        ui.close_menu();
+                    }
+                    if ui.button("DIN-35 Top-Hat Rail...").clicked() {
+                        open_cad_tool_tab(CadToolTab::DinRail);
+                        ui.close_menu();
+                    }
+                    if ui.button("Flanged Sleeve Bushing...").clicked() {
+                        open_cad_tool_tab(CadToolTab::FlangedBushing);
+                        ui.close_menu();
+                    }
+                    if ui.button("Parabolic Reflector Dish...").clicked() {
+                        open_cad_tool_tab(CadToolTab::ParabolicDish);
+                        ui.close_menu();
+                    }
+                    if ui.button("Belleville Disc Spring...").clicked() {
+                        open_cad_tool_tab(CadToolTab::BellevilleSpring);
+                        ui.close_menu();
+                    }
+                    if ui.button("Rotary Cam Lobe...").clicked() {
+                        open_cad_tool_tab(CadToolTab::CamLobe);
+                        ui.close_menu();
+                    }
+                    if ui.button("Perforated Vent Grille Plate...").clicked() {
+                        open_cad_tool_tab(CadToolTab::VentGrille);
+                        ui.close_menu();
+                    }
+                    if ui.button("Shaft Collar (Set Screw)...").clicked() {
+                        open_cad_tool_tab(CadToolTab::ShaftCollar);
+                        ui.close_menu();
+                    }
+                    if ui.button("Geneva Indexing Wheel...").clicked() {
+                        open_cad_tool_tab(CadToolTab::GenevaWheel);
+                        ui.close_menu();
+                    }
+                    if ui.button("Tapered Funnel / Reducer...").clicked() {
+                        open_cad_tool_tab(CadToolTab::TaperedFunnel);
+                        ui.close_menu();
+                    }
+                    if ui.button("Structural Gusset Rib & Mounting Boss...").clicked() {
+                        open_cad_tool_tab(CadToolTab::RibBoss);
+                        ui.close_menu();
+                    }
+                    if ui.button("Helical Coil / ISO Screw Thread...").clicked() {
+                        open_cad_tool_tab(CadToolTab::HelixThread);
+                        ui.close_menu();
+                    }
+                    if ui.button("Structural Weldment & Pipe Beams...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Weldment);
+                        ui.close_menu();
+                    }
+                    if ui.button("Curved Pipe Elbow / Bend...").clicked() {
+                        open_cad_tool_tab(CadToolTab::PipeElbow);
+                        ui.close_menu();
+                    }
+                    if ui.button("Bolted Pipe Flange...").clicked() {
+                        open_cad_tool_tab(CadToolTab::BoltedFlange);
+                        ui.close_menu();
+                    }
+                    if ui.button("Knurled Control Knob...").clicked() {
+                        open_cad_tool_tab(CadToolTab::KnurledKnob);
+                        ui.close_menu();
+                    }
+                    ui.separator();
+                    if ui.button("Sheet Metal Bend & K-Factor Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SheetBend);
+                        ui.close_menu();
+                    }
+                    if ui.button("ISO 286 Limits & Fits Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::IsoFits);
+                        ui.close_menu();
+                    }
+                    if ui.button("ISO Metric Tap-Drill Reference...").clicked() {
+                        open_cad_tool_tab(CadToolTab::TapDrill);
+                        ui.close_menu();
+                    }
+                    if ui.button("Bolt-Circle (PCD) Coordinate Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::BoltCircle);
+                        ui.close_menu();
+                    }
+                    if ui.button("ISO Bolt Torque & Preload Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::BoltTorque);
+                        ui.close_menu();
+                    }
+                    if ui.button("Cantilever Beam Deflection Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::BeamDeflection);
+                        ui.close_menu();
+                    }
+                    if ui.button("Open Belt Drive & Length Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::BeltDrive);
+                        ui.close_menu();
+                    }
+                    if ui.button("CNC Milling Feeds & Speeds Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::FeedsSpeeds);
+                        ui.close_menu();
+                    }
+                    if ui.button("Mass, Volume & Inertia Properties...").clicked() {
+                        open_cad_tool_tab(CadToolTab::MassInertia);
+                        ui.close_menu();
+                    }
+                    if ui.button("3D-Print Overhang Analyzer...").clicked() {
+                        open_cad_tool_tab(CadToolTab::OverhangCheck);
+                        ui.close_menu();
+                    }
+                    if ui.button("3D-Print Filament & Cost Estimator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::PrintCost);
+                        ui.close_menu();
+                    }
+                    if ui.button("2D Cross-Section DXF Export...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SectionDxf);
+                        ui.close_menu();
+                    }
+                    if ui.button("Bill of Materials (BOM) & CSV Export...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Bom);
+                        ui.close_menu();
+                    }
+                });
+}

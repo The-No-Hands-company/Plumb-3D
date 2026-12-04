@@ -281,10 +281,7 @@ impl BspNode {
             return;
         }
 
-        if self.plane.is_none() {
-            self.plane = Some(polygons[0].plane);
-        }
-        let plane = self.plane.unwrap();
+        let plane = *self.plane.get_or_insert(polygons[0].plane);
 
         let mut cp_f = Vec::new();
         let mut cp_b = Vec::new();
@@ -299,16 +296,14 @@ impl BspNode {
         self.polygons.extend(cp_b);
 
         if !f.is_empty() {
-            if self.front.is_none() {
-                self.front = Some(Box::new(BspNode::new()));
-            }
-            self.front.as_mut().unwrap().build(f);
+            self.front
+                .get_or_insert_with(|| Box::new(BspNode::new()))
+                .build(f);
         }
         if !b.is_empty() {
-            if self.back.is_none() {
-                self.back = Some(Box::new(BspNode::new()));
-            }
-            self.back.as_mut().unwrap().build(b);
+            self.back
+                .get_or_insert_with(|| Box::new(BspNode::new()))
+                .build(b);
         }
     }
 }
@@ -430,7 +425,7 @@ impl Mesh {
                     let vk = *pos_map
                         .entry(key)
                         .or_insert_with(|| mesh.add_vertex_with_uv(v.pos, v.uv));
-                    if vks.is_empty() || *vks.last().unwrap() != vk {
+                    if vks.last().copied() != Some(vk) {
                         vks.push(vk);
                     }
                 }
@@ -463,7 +458,7 @@ impl Mesh {
                     let vk = *pos_map
                         .entry(key)
                         .or_insert_with(|| mesh.add_vertex_with_uv(v.pos, v.uv));
-                    if tri_keys.is_empty() || *tri_keys.last().unwrap() != vk {
+                    if tri_keys.last().copied() != Some(vk) {
                         tri_keys.push(vk);
                     }
                 }

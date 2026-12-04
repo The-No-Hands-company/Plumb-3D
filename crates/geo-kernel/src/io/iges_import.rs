@@ -195,7 +195,9 @@ fn stitch_line_segments_into_mesh(lines: &[(Vec3, Vec3)], mesh: &mut Mesh) {
             continue;
         }
 
-        let tail = *current_loop.last().unwrap();
+        let Some(&tail) = current_loop.last() else {
+            continue;
+        };
         let head = current_loop[0];
 
         // Check if loop is closed

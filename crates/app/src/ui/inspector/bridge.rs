@@ -68,7 +68,9 @@ pub fn draw_bridge_panel(
         return;
     }
 
-    let node_id = sel_id.unwrap();
+    let Some(node_id) = sel_id else {
+        return;
+    };
 
     // 1. Conversion Selector Group
     ui.group(|ui| {

@@ -648,7 +648,11 @@ impl Command for GroupNodesCommand {
         self.created_group_id = Some(group_id);
 
         scene.update_transforms();
-        let inv_group_world = scene.nodes.get(group_id).unwrap().world_matrix.inverse();
+        let inv_group_world = scene
+            .nodes
+            .get(group_id)
+            .map(|n| n.world_matrix.inverse())
+            .unwrap_or(core_math::Mat4::IDENTITY);
 
         for &id in &self.node_ids {
             if let Some(node) = scene.nodes.get_mut(id) {

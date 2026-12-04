@@ -138,7 +138,9 @@ impl CcdIkSolver {
             return false;
         }
 
-        let tip_id = *chain.last().unwrap();
+        let Some(&tip_id) = chain.last() else {
+            return false;
+        };
 
         for _ in 0..self.max_iterations {
             scene.update_transforms();

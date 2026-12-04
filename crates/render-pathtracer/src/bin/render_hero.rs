@@ -146,7 +146,7 @@ fn main() {
                 target_samples,
                 ((s + 1) as f32 / target_samples as f32) * 100.0
             );
-            std::io::Write::flush(&mut std::io::stdout()).unwrap();
+            let _ = std::io::Write::flush(&mut std::io::stdout());
         }
     }
     println!();

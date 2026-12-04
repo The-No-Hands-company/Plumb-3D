@@ -6,10 +6,9 @@ use crate::commands::PushPullCommand;
 use crate::state::AppState;
 
 pub fn start(state: &mut AppState, mouse_pos: (f64, f64)) {
-    if state.selected_faces.is_empty() {
+    let Some(&face) = state.selected_faces.iter().next() else {
         return;
-    }
-    let face = *state.selected_faces.iter().next().unwrap();
+    };
     state.push_pull_modal_active = true;
     state.push_pull_modal_face = Some(face);
     state.push_pull_modal_start_mouse = mouse_pos;

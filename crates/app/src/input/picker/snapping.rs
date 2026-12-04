@@ -22,7 +22,7 @@ impl AppState {
                     }
                     let w_v = wmat.transform_point3(v.position);
                     let d = (w_v - world_pos).length();
-                    if d < max_dist && (best.is_none() || d < best.as_ref().unwrap().1) {
+                    if d < max_dist && best.is_none_or(|(_, bd)| d < bd) {
                         best = Some((w_v, d));
                     }
                 }
@@ -45,7 +45,7 @@ impl AppState {
                             let mid = 0.5 * (v1.position + v2.position);
                             let w_mid = wmat.transform_point3(mid);
                             let d = (w_mid - world_pos).length();
-                            if d < max_dist && (best.is_none() || d < best.as_ref().unwrap().1) {
+                            if d < max_dist && best.is_none_or(|(_, bd)| d < bd) {
                                 best = Some((w_mid, d));
                             }
                         }
@@ -65,7 +65,7 @@ impl AppState {
                     let center = base_mesh.face_centroid(face_key);
                     let w_center = wmat.transform_point3(center);
                     let d = (w_center - world_pos).length();
-                    if d < max_dist && (best.is_none() || d < best.as_ref().unwrap().1) {
+                    if d < max_dist && best.is_none_or(|(_, bd)| d < bd) {
                         best = Some((w_center, d));
                     }
                 }
@@ -94,7 +94,7 @@ impl AppState {
                                 let t = ((world_pos - p0).dot(v) / v_len_sq).clamp(0.0, 1.0);
                                 let proj = p0 + v * t;
                                 let d = (proj - world_pos).length();
-                                if d < max_dist && (best.is_none() || d < best.as_ref().unwrap().1)
+                                if d < max_dist && best.is_none_or(|(_, bd)| d < bd)
                                 {
                                     best = Some((proj, d));
                                 }
@@ -121,7 +121,7 @@ impl AppState {
                 _ => node.world_matrix.transform_point3(Vec3::ZERO),
             };
             let d = (center - world_pos).length();
-            if d < max_dist && (best.is_none() || d < best.as_ref().unwrap().1) {
+            if d < max_dist && best.is_none_or(|(_, bd)| d < bd) {
                 best = Some((center, d));
             }
         }
@@ -142,7 +142,7 @@ impl AppState {
                 let to_query = (world_pos - world_pt).normalize_or_zero();
                 let dot = to_query.dot(world_tan).abs();
                 let d = (world_pt - world_pos).length();
-                if d < max_dist && dot < 0.35 && (best.is_none() || d < best.as_ref().unwrap().1) {
+                if d < max_dist && dot < 0.35 && best.is_none_or(|(_, bd)| d < bd) {
                     best = Some((world_pt, d));
                 }
             }

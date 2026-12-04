@@ -58,7 +58,7 @@ impl GeoNodeOp for DistributePointsOnFacesNode {
             }
 
             let target_point_count = (face_area * density).round() as usize;
-            let count = target_point_count.max(1).min(50);
+            let count = target_point_count.clamp(1, 50);
 
             for _ in 0..count {
                 // Sample point on face using random jitter around centroid

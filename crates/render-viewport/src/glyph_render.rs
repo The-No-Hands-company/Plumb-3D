@@ -493,20 +493,22 @@ impl ViewportRenderer {
                     });
                 }
                 if *is_closed && sampled_path.len() > 2 {
-                    let p0 = world_matrix.transform_point3(*sampled_path.last().unwrap());
-                    let p1 = world_matrix.transform_point3(sampled_path[0]);
-                    glyph_vertices.push(GpuVertex {
-                        position: p0.to_array(),
-                        normal: [0.0; 3],
-                        uv: [0.0; 2],
-                        color: curve_color,
-                    });
-                    glyph_vertices.push(GpuVertex {
-                        position: p1.to_array(),
-                        normal: [0.0; 3],
-                        uv: [0.0; 2],
-                        color: curve_color,
-                    });
+                    if let (Some(&last), Some(&first)) = (sampled_path.last(), sampled_path.first()) {
+                        let p0 = world_matrix.transform_point3(last);
+                        let p1 = world_matrix.transform_point3(first);
+                        glyph_vertices.push(GpuVertex {
+                            position: p0.to_array(),
+                            normal: [0.0; 3],
+                            uv: [0.0; 2],
+                            color: curve_color,
+                        });
+                        glyph_vertices.push(GpuVertex {
+                            position: p1.to_array(),
+                            normal: [0.0; 3],
+                            uv: [0.0; 2],
+                            color: curve_color,
+                        });
+                    }
                 }
             }
 

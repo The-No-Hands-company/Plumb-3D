@@ -86,7 +86,7 @@ impl Mesh {
             let mut mapped_verts = Vec::with_capacity(original_verts.len());
             for vk in original_verts {
                 let new_v = old_to_new_v[&vk];
-                if mapped_verts.is_empty() || *mapped_verts.last().unwrap() != new_v {
+                if mapped_verts.last().copied() != Some(new_v) {
                     mapped_verts.push(new_v);
                 }
             }
@@ -185,7 +185,7 @@ impl Mesh {
             let mut mapped_verts = Vec::with_capacity(original_verts.len());
             for vk in original_verts {
                 let new_v = old_to_new_v[&vk];
-                if mapped_verts.is_empty() || *mapped_verts.last().unwrap() != new_v {
+                if mapped_verts.last().copied() != Some(new_v) {
                     mapped_verts.push(new_v);
                 }
             }
@@ -242,9 +242,7 @@ impl Mesh {
             for vk in &vks {
                 unique_vks.insert(*vk);
             }
-            if unique_vks.len() < 3 {
-                degenerate_faces.insert(fk);
-            } else if self.face_area(fk) < min_area {
+            if unique_vks.len() < 3 || self.face_area(fk) < min_area {
                 degenerate_faces.insert(fk);
             }
         }

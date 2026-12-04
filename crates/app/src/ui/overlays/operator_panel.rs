@@ -15,7 +15,9 @@ pub fn render(state: &mut AppState) {
     let panel_x = vp.min.x + left_offset;
     let panel_y = vp.max.y - 36.0;
 
-    let op = state.last_operator.as_ref().unwrap().clone();
+    let Some(op) = state.last_operator.clone() else {
+        return;
+    };
     let op_title = match &op {
         LastOperatorInfo::Inset { .. } => "Inset Faces",
         LastOperatorInfo::Extrude { .. } => "Extrude Faces",

@@ -103,10 +103,12 @@ pub fn render(state: &mut AppState) {
                 }
             }
             if screen_pts.len() >= 3 {
-                painter.line_segment(
-                    [*screen_pts.last().unwrap(), screen_pts[0]],
-                    egui::Stroke::new(1.2_f32, egui::Color32::from_rgb(80, 235, 255).gamma_multiply(0.6)),
-                );
+                if let (Some(&last), Some(&first)) = (screen_pts.last(), screen_pts.first()) {
+                    painter.line_segment(
+                        [last, first],
+                        egui::Stroke::new(1.2_f32, egui::Color32::from_rgb(80, 235, 255).gamma_multiply(0.6)),
+                    );
+                }
             }
         }
     }

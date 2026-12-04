@@ -1,0 +1,260 @@
+//! Spacebar / Right-Click Quick Radial HUD for Digital Sculpting
+//!
+//! Provides an instantaneous floating radial control palette directly under the artist's stylus,
+//! allowing rapid switching of Brushes, Radius, Strength, Alpha Stencils, Symmetry, and LazyMouse
+//! without leaving the 3D clay canvas.
+
+use geo_kernel::{BrushAlphaTexture, SculptBrush};
+
+use app::state::AppState;
+
+pub fn render(state: &mut AppState) {
+    if !state.sculpt_radial_hud_active {
+        return;
+    }
+
+    let screen_w = state.surface_config.width as f32;
+    let screen_h = state.surface_config.height as f32;
+
+    let center_x = (state.sculpt_radial_hud_pos.0 as f32).clamp(160.0, screen_w - 160.0);
+    let center_y = (state.sculpt_radial_hud_pos.1 as f32).clamp(180.0, screen_h - 180.0);
+    let hud_pos = egui::pos2(center_x - 150.0, center_y - 140.0);
+
+    let mut close_hud = false;
+    let ctx = state.egui_ctx.clone();
+
+    egui::Area::new(egui::Id::new("sculpt_quick_radial_hud"))
+        .fixed_pos(hud_pos)
+        .order(egui::Order::Tooltip)
+        .show(&ctx, |ui| {
+            egui::Frame::none()
+                .fill(egui::Color32::from_rgba_premultiplied(16, 18, 24, 245))
+                .stroke(egui::Stroke::new(
+                    1.5_f32,
+                    egui::Color32::from_rgba_premultiplied(226, 115, 60, 220),
+                ))
+                .rounding(egui::Rounding::same(10.0))
+                .inner_margin(egui::Margin::symmetric(12.0, 10.0))
+                .show(ui, |ui| {
+                    ui.set_width(300.0);
+                    ui.vertical(|ui| {
+                        // 1. Header with title and close button
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                egui::RichText::new("⚡ SCULPT QUICK HUD")
+                                    .size(11.0)
+                                    .strong()
+                                    .color(egui::Color32::from_rgb(226, 115, 60)),
+                            );
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui
+                                    .add(
+                                        egui::Button::new(
+                                            egui::RichText::new("✕")
+                                                .size(10.0)
+                                                .color(egui::Color32::GRAY),
+                                        )
+                                        .frame(false),
+                                    )
+                                    .on_hover_text("Close HUD (Space / Esc)")
+                                    .clicked()
+                                {
+                                    close_hud = true;
+                                }
+                            });
+                        });
+
+                        ui.add_space(4.0);
+                        ui.separator();
+                        ui.add_space(4.0);
+
+                        // 2. Primary Brushes Grid (2 rows of 6)
+                        ui.label(egui::RichText::new("BRUSH PALETTE").size(9.0).weak());
+                        let brushes_row1 = [
+                            (SculptBrush::Draw, "Draw", "D"),
+                            (SculptBrush::Clay, "Clay", "C"),
+                            (SculptBrush::ClayBuildup, "Buildup", "B"),
+                            (SculptBrush::Smooth, "Smooth", "Shift"),
+                            (SculptBrush::Inflate, "Inflate", "I"),
+                            (SculptBrush::Flatten, "Flatten", "F"),
+                        ];
+                        let brushes_row2 = [
+                            (SculptBrush::Scrape, "Scrape", "S"),
+                            (SculptBrush::Polish, "Polish", "P"),
+                            (SculptBrush::Grab, "Grab", "G"),
+                            (SculptBrush::Pinch, "Pinch", ""),
+                            (SculptBrush::SnakeHook, "Snake", "K"),
+                            (SculptBrush::Mask, "Mask", "M"),
+                        ];
+
+                        ui.horizontal_wrapped(|ui| {
+                            for (b, name, key) in brushes_row1 {
+                                let is_active = state.sculpt_settings.brush == b;
+                                let btn = egui::Button::new(
+                                    egui::RichText::new(name)
+                                        .size(10.0)
+                                        .color(if is_active {
+                                            egui::Color32::WHITE
+                                        } else {
+                                            egui::Color32::from_rgb(190, 195, 205)
+                                        }),
+                                )
+                                .fill(if is_active {
+                                    egui::Color32::from_rgb(226, 115, 60)
+                                } else {
+                                    egui::Color32::from_rgba_premultiplied(35, 38, 48, 200)
+                                })
+                                .rounding(egui::Rounding::same(4.0))
+                                .min_size(egui::vec2(44.0, 20.0));
+
+                                let tooltip = if key.is_empty() {
+                                    name.to_string()
+                                } else {
+                                    format!("{} [{}]", name, key)
+                                };
+                                if ui.add(btn).on_hover_text(tooltip).clicked() {
+                                    state.sculpt_settings.brush = b;
+                                    state.window.request_redraw();
+                                }
+                            }
+                        });
+
+                        ui.add_space(2.0);
+                        ui.horizontal_wrapped(|ui| {
+                            for (b, name, key) in brushes_row2 {
+                                let is_active = state.sculpt_settings.brush == b;
+                                let btn = egui::Button::new(
+                                    egui::RichText::new(name)
+                                        .size(10.0)
+                                        .color(if is_active {
+                                            egui::Color32::WHITE
+                                        } else {
+                                            egui::Color32::from_rgb(190, 195, 205)
+                                        }),
+                                )
+                                .fill(if is_active {
+                                    egui::Color32::from_rgb(226, 115, 60)
+                                } else {
+                                    egui::Color32::from_rgba_premultiplied(35, 38, 48, 200)
+                                })
+                                .rounding(egui::Rounding::same(4.0))
+                                .min_size(egui::vec2(44.0, 20.0));
+
+                                let tooltip = if key.is_empty() {
+                                    name.to_string()
+                                } else {
+                                    format!("{} [{}]", name, key)
+                                };
+                                if ui.add(btn).on_hover_text(tooltip).clicked() {
+                                    state.sculpt_settings.brush = b;
+                                    state.window.request_redraw();
+                                }
+                            }
+                        });
+
+                        ui.add_space(6.0);
+
+                        // 3. Tactile Radius and Strength Sliders
+                        ui.horizontal(|ui| {
+                            ui.label(egui::RichText::new("Radius").size(10.0));
+                            ui.add(
+                                egui::Slider::new(&mut state.sculpt_settings.radius, 0.05..=2.0)
+                                    .step_by(0.01)
+                                    .show_value(true),
+                            );
+                        });
+
+                        ui.horizontal(|ui| {
+                            ui.label(egui::RichText::new("Strength").size(10.0));
+                            ui.add(
+                                egui::Slider::new(&mut state.sculpt_settings.strength, 0.01..=1.0)
+                                    .step_by(0.01)
+                                    .show_value(true),
+                            );
+                        });
+
+                        ui.add_space(6.0);
+
+                        // 4. Alpha Stencil Picker
+                        ui.label(egui::RichText::new("ALPHA STENCIL").size(9.0).weak());
+                        ui.horizontal_wrapped(|ui| {
+                            let alphas = [
+                                (BrushAlphaTexture::None, "None"),
+                                (BrushAlphaTexture::Leather, "Leather"),
+                                (BrushAlphaTexture::ChippedStone, "Stone"),
+                                (BrushAlphaTexture::Knurl, "Knurl"),
+                                (BrushAlphaTexture::Pores, "Pores"),
+                                (BrushAlphaTexture::Noise, "Noise"),
+                                (BrushAlphaTexture::Scales, "Scales"),
+                            ];
+                            for (alpha, label) in alphas {
+                                let is_active = state.sculpt_settings.alpha == alpha;
+                                let btn = egui::Button::new(
+                                    egui::RichText::new(label)
+                                        .size(9.5)
+                                        .color(if is_active {
+                                            egui::Color32::WHITE
+                                        } else {
+                                            egui::Color32::from_rgb(175, 180, 195)
+                                        }),
+                                )
+                                .fill(if is_active {
+                                    egui::Color32::from_rgb(190, 80, 45)
+                                } else {
+                                    egui::Color32::from_rgba_premultiplied(30, 33, 42, 180)
+                                })
+                                .rounding(egui::Rounding::same(3.0))
+                                .min_size(egui::vec2(36.0, 18.0));
+
+                                if ui.add(btn).clicked() {
+                                    state.sculpt_settings.alpha = alpha;
+                                    state.window.request_redraw();
+                                }
+                            }
+                        });
+
+                        ui.add_space(6.0);
+
+                        super::toggles_primary::draw_primary_toggles(ui, state);
+                        ui.add_space(3.0);
+                        ui.horizontal(|ui| {
+                            super::toggles_extended_a::draw_extended_toggles_a(ui, state);
+                            super::toggles_extended_b::draw_extended_toggles_b(ui, state);
+                        });
+                    });
+                });
+        });
+
+    if close_hud {
+        state.sculpt_radial_hud_active = false;
+        state.window.request_redraw();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use geo_kernel::SculptSettings;
+
+    #[test]
+    fn test_radial_hud_brush_and_alpha_defaults() {
+        let mut settings = SculptSettings::default();
+        assert_eq!(settings.brush, SculptBrush::Draw);
+        assert_eq!(settings.alpha, BrushAlphaTexture::None);
+
+        settings.brush = SculptBrush::ClayBuildup;
+        settings.alpha = BrushAlphaTexture::ChippedStone;
+        assert_eq!(settings.brush, SculptBrush::ClayBuildup);
+        assert_eq!(settings.alpha, BrushAlphaTexture::ChippedStone);
+    }
+
+    #[test]
+    fn test_radial_hud_bounds_clamping() {
+        let (screen_w, screen_h) = (1920.0_f32, 1080.0_f32);
+        let raw_pos = (50.0_f64, 50.0_f64);
+        let center_x = (raw_pos.0 as f32).clamp(160.0, screen_w - 160.0);
+        let center_y = (raw_pos.1 as f32).clamp(180.0, screen_h - 180.0);
+        assert_eq!(center_x, 160.0);
+        assert_eq!(center_y, 180.0);
+    }
+}

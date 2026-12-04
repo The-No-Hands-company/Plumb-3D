@@ -139,7 +139,10 @@ impl Mesh {
             ));
         }
 
-        let num_triangles = u32::from_le_bytes(bytes[80..84].try_into().unwrap()) as usize;
+        let le_u32 = |o: usize| u32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]);
+        let le_f32 = |o: usize| f32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]);
+
+        let num_triangles = le_u32(80) as usize;
         let expected_size = 84 + num_triangles * 50;
         if bytes.len() < expected_size {
             return Err(MeshError::InvariantFailed(format!(
@@ -156,19 +159,19 @@ impl Mesh {
             // Skip 12-byte normal vector at offset..offset+12
             offset += 12;
 
-            let p0_x = f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
-            let p0_y = f32::from_le_bytes(bytes[offset + 4..offset + 8].try_into().unwrap());
-            let p0_z = f32::from_le_bytes(bytes[offset + 8..offset + 12].try_into().unwrap());
+            let p0_x = le_f32(offset);
+            let p0_y = le_f32(offset + 4);
+            let p0_z = le_f32(offset + 8);
             offset += 12;
 
-            let p1_x = f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
-            let p1_y = f32::from_le_bytes(bytes[offset + 4..offset + 8].try_into().unwrap());
-            let p1_z = f32::from_le_bytes(bytes[offset + 8..offset + 12].try_into().unwrap());
+            let p1_x = le_f32(offset);
+            let p1_y = le_f32(offset + 4);
+            let p1_z = le_f32(offset + 8);
             offset += 12;
 
-            let p2_x = f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
-            let p2_y = f32::from_le_bytes(bytes[offset + 4..offset + 8].try_into().unwrap());
-            let p2_z = f32::from_le_bytes(bytes[offset + 8..offset + 12].try_into().unwrap());
+            let p2_x = le_f32(offset);
+            let p2_y = le_f32(offset + 4);
+            let p2_z = le_f32(offset + 8);
             offset += 12;
 
             // Skip 2-byte attribute byte count

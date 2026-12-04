@@ -46,17 +46,13 @@ impl Mesh {
         let mut created_faces = Vec::new();
 
         // Collect ordered polyline vertices from the edge chain
-        let mut path_pts = Vec::new();
+        let mut path_pts: Vec<Vec3> = Vec::new();
         for &ek in edge_keys {
             if let Some(edge) = self.edges.get(ek) {
                 let he = &self.half_edges[edge.half_edge];
                 let p0 = self.vertices[he.origin].position;
                 let p1 = self.vertices[he.target].position;
-                if path_pts.is_empty() {
-                    path_pts.push(p0);
-                    path_pts.push(p1);
-                } else {
-                    let last = *path_pts.last().unwrap();
+                if let Some(&last) = path_pts.last() {
                     if (p0 - last).length_squared() < 1e-6 {
                         path_pts.push(p1);
                     } else if (p1 - last).length_squared() < 1e-6 {
@@ -65,6 +61,9 @@ impl Mesh {
                         path_pts.push(p0);
                         path_pts.push(p1);
                     }
+                } else {
+                    path_pts.push(p0);
+                    path_pts.push(p1);
                 }
             }
         }

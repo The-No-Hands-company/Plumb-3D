@@ -62,9 +62,9 @@ impl Mesh {
         let origin = min_b - Vec3::splat(pad);
         let extent = (max_b + Vec3::splat(pad)) - origin;
 
-        let nx = ((extent.x / vs).ceil() as usize).max(4).min(96);
-        let ny = ((extent.y / vs).ceil() as usize).max(4).min(96);
-        let nz = ((extent.z / vs).ceil() as usize).max(4).min(96);
+        let nx = ((extent.x / vs).ceil() as usize).clamp(4, 96);
+        let ny = ((extent.y / vs).ceil() as usize).clamp(4, 96);
+        let nz = ((extent.z / vs).ceil() as usize).clamp(4, 96);
 
         let hx = extent.x / (nx - 1) as f32;
         let hy = extent.y / (ny - 1) as f32;

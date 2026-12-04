@@ -351,10 +351,11 @@ pub fn create_capsule(
         }
     }
 
-    let last_ring = all_rings.last().unwrap();
-    for s in 0..segs {
-        let next_s = (s + 1) % segs;
-        let _ = mesh.add_face(&[bottom_pole, last_ring[next_s], last_ring[s]]);
+    if let Some(last_ring) = all_rings.last() {
+        for s in 0..segs {
+            let next_s = (s + 1) % segs;
+            let _ = mesh.add_face(&[bottom_pole, last_ring[next_s], last_ring[s]]);
+        }
     }
 
     mesh.update_normals();

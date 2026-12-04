@@ -102,7 +102,7 @@ impl StrokePath {
         if self.points.len() < 4 || spacing <= 0.0 { return Vec::new(); }
         let n_segs = (self.points.len() - 1) / 3;
         let total_len = self.arc_length.max(1e-6);
-        let steps = ((total_len / spacing).ceil() as usize).max(2).min(4096);
+        let steps = ((total_len / spacing).ceil() as usize).clamp(2, 4096);
         let mut samples = Vec::with_capacity(steps);
 
         for i in 0..=steps {

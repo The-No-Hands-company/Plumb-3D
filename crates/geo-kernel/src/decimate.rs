@@ -85,14 +85,14 @@ impl Eq for CandidateCollapse {}
 
 impl PartialOrd for CandidateCollapse {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        // Min-heap ordering (smallest cost has highest priority)
-        other.cost.partial_cmp(&self.cost)
+        Some(self.cmp(other))
     }
 }
 
 impl Ord for CandidateCollapse {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.partial_cmp(other).unwrap_or(Ordering::Equal)
+        // Min-heap ordering (smallest cost has highest priority)
+        other.cost.total_cmp(&self.cost)
     }
 }
 
@@ -216,8 +216,10 @@ pub fn decimate_mesh(input: &Mesh, ratio: f32) -> Result<Mesh, MeshError> {
     let mut current_triangle_count = triangles.len();
 
     // 4. Iteratively collapse edges
-    while current_triangle_count > target_triangle_count && !heap.is_empty() {
-        let cand = heap.pop().unwrap();
+    while current_triangle_count > target_triangle_count {
+        let Some(cand) = heap.pop() else {
+            break;
+        };
         let root0 = find(&mut parent, cand.v0);
         let root1 = find(&mut parent, cand.v1);
 

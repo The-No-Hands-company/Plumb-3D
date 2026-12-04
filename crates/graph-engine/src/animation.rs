@@ -95,8 +95,10 @@ impl AnimationTrack<Vec3> {
         if self.keyframes.len() == 1 || frame <= self.keyframes[0].frame {
             return Some(self.keyframes[0].value);
         }
-        if frame >= self.keyframes.last().unwrap().frame {
-            return Some(self.keyframes.last().unwrap().value);
+        if let Some(last) = self.keyframes.last() {
+            if frame >= last.frame {
+                return Some(last.value);
+            }
         }
 
         // Binary search for interval [k0, k1]
@@ -131,8 +133,10 @@ impl AnimationTrack<Quat> {
         if self.keyframes.len() == 1 || frame <= self.keyframes[0].frame {
             return Some(self.keyframes[0].value);
         }
-        if frame >= self.keyframes.last().unwrap().frame {
-            return Some(self.keyframes.last().unwrap().value);
+        if let Some(last) = self.keyframes.last() {
+            if frame >= last.frame {
+                return Some(last.value);
+            }
         }
 
         let idx = self.keyframes.partition_point(|k| k.frame <= frame);
@@ -166,8 +170,10 @@ impl AnimationTrack<f32> {
         if self.keyframes.len() == 1 || frame <= self.keyframes[0].frame {
             return Some(self.keyframes[0].value);
         }
-        if frame >= self.keyframes.last().unwrap().frame {
-            return Some(self.keyframes.last().unwrap().value);
+        if let Some(last) = self.keyframes.last() {
+            if frame >= last.frame {
+                return Some(last.value);
+            }
         }
 
         let idx = self.keyframes.partition_point(|k| k.frame <= frame);
@@ -238,7 +244,7 @@ impl TransformTrack {
         for k in &self.scale.keyframes {
             frames.push(k.frame);
         }
-        frames.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        frames.sort_by(|a, b| a.total_cmp(b));
         frames.dedup_by(|a, b| (*a - *b).abs() < 1e-3);
         frames
     }

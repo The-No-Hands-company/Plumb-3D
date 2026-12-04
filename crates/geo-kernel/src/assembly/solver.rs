@@ -138,7 +138,10 @@ impl AssemblySolver {
                 let second_solved = solved_bodies.contains(&mate.second_body);
 
                 if first_solved && !second_solved {
-                    let first_body_tf = self.get_body(mate.first_body).unwrap().transform;
+                    let Some(first_body) = self.get_body(mate.first_body) else {
+                        continue;
+                    };
+                    let first_body_tf = first_body.transform;
                     let mate_copy = mate.clone();
                     let new_tf = Self::compute_child_transform(
                         &first_body_tf,

@@ -41,13 +41,15 @@ pub fn render_selection_overlay(state: &AppState) {
             );
         }
         if pts.len() >= 3 {
-            painter.line_segment(
-                [*pts.last().unwrap(), pts[0]],
-                egui::Stroke::new(
-                    1.0_f32,
-                    egui::Color32::from_rgba_premultiplied(80, 170, 255, 120),
-                ),
-            );
+            if let (Some(&last), Some(&first)) = (pts.last(), pts.first()) {
+                painter.line_segment(
+                    [last, first],
+                    egui::Stroke::new(
+                        1.0_f32,
+                        egui::Color32::from_rgba_premultiplied(80, 170, 255, 120),
+                    ),
+                );
+            }
         }
     } else if state.is_box_selecting && state.selection_tool_mode == SelectionToolMode::CirclePaint
     {

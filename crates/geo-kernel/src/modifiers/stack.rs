@@ -165,20 +165,20 @@ impl ModifierStack {
 
     /// Evaluate the stack sequentially from base mesh to final deformed mesh.
     pub fn evaluate(&mut self, base_mesh: &Mesh) -> Result<&Mesh, MeshError> {
-        if !self.dirty && self.cached_output.is_some() {
-            return Ok(self.cached_output.as_ref().unwrap());
-        }
-
-        let mut current_mesh = base_mesh.clone();
-        for modifier in &self.modifiers {
-            if modifier.is_enabled() {
-                current_mesh = modifier.apply(&current_mesh)?;
+        if self.dirty || self.cached_output.is_none() {
+            let mut current_mesh = base_mesh.clone();
+            for modifier in &self.modifiers {
+                if modifier.is_enabled() {
+                    current_mesh = modifier.apply(&current_mesh)?;
+                }
             }
+            self.cached_output = Some(current_mesh);
+            self.dirty = false;
         }
 
-        self.cached_output = Some(current_mesh);
-        self.dirty = false;
-        Ok(self.cached_output.as_ref().unwrap())
+        self.cached_output
+            .as_ref()
+            .ok_or_else(|| MeshError::InvariantFailed("Modifier stack cache empty".into()))
     }
 }
 

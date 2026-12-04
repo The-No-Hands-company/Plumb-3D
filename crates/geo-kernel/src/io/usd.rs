@@ -18,65 +18,60 @@ impl Mesh {
         let mut out = String::with_capacity(32 * 1024);
 
         // 1. Stage Header and Metadata
-        writeln!(&mut out, "#usda 1.0").unwrap();
-        writeln!(&mut out, "(").unwrap();
-        writeln!(&mut out, "    defaultPrim = \"World\"").unwrap();
-        writeln!(&mut out, "    doc = \"Exported by Plumb 3D Studio\"").unwrap();
-        writeln!(&mut out, "    metersPerUnit = 1.0").unwrap();
-        writeln!(&mut out, "    upAxis = \"Y\"").unwrap();
-        writeln!(&mut out, ")").unwrap();
-        writeln!(&mut out).unwrap();
+        let _ = writeln!(&mut out, "#usda 1.0");
+        let _ = writeln!(&mut out, "(");
+        let _ = writeln!(&mut out, "    defaultPrim = \"World\"");
+        let _ = writeln!(&mut out, "    doc = \"Exported by Plumb 3D Studio\"");
+        let _ = writeln!(&mut out, "    metersPerUnit = 1.0");
+        let _ = writeln!(&mut out, "    upAxis = \"Y\"");
+        let _ = writeln!(&mut out, ")");
+        let _ = writeln!(&mut out);
 
         // 2. World Root Prim
-        writeln!(&mut out, "def Xform \"World\"").unwrap();
-        writeln!(&mut out, "{{").unwrap();
+        let _ = writeln!(&mut out, "def Xform \"World\"");
+        let _ = writeln!(&mut out, "{{");
 
         // 3. Materials Scope (UsdPreviewSurface / MaterialX specification)
-        writeln!(&mut out, "    def Scope \"Materials\"").unwrap();
-        writeln!(&mut out, "    {{").unwrap();
-        writeln!(&mut out, "        def Material \"DefaultMaterial\"").unwrap();
-        writeln!(&mut out, "        {{").unwrap();
-        writeln!(&mut out, "            def Shader \"PBRPreviewShader\"").unwrap();
-        writeln!(&mut out, "            {{").unwrap();
-        writeln!(
+        let _ = writeln!(&mut out, "    def Scope \"Materials\"");
+        let _ = writeln!(&mut out, "    {{");
+        let _ = writeln!(&mut out, "        def Material \"DefaultMaterial\"");
+        let _ = writeln!(&mut out, "        {{");
+        let _ = writeln!(&mut out, "            def Shader \"PBRPreviewShader\"");
+        let _ = writeln!(&mut out, "            {{");
+        let _ = writeln!(
             &mut out,
             "                uniform token info:id = \"UsdPreviewSurface\""
-        )
-        .unwrap();
-        writeln!(
+        );
+        let _ = writeln!(
             &mut out,
             "                color3f inputs:diffuseColor = (0.72, 0.73, 0.75)"
-        )
-        .unwrap();
-        writeln!(&mut out, "                float inputs:metallic = 0.0").unwrap();
-        writeln!(&mut out, "                float inputs:roughness = 0.5").unwrap();
-        writeln!(&mut out, "                float inputs:opacity = 1.0").unwrap();
-        writeln!(&mut out, "                token outputs:surface").unwrap();
-        writeln!(&mut out, "            }}").unwrap();
-        writeln!(&mut out, "            token outputs:surface.connect = </World/Materials/DefaultMaterial/PBRPreviewShader.outputs:surface>").unwrap();
-        writeln!(&mut out, "        }}").unwrap();
-        writeln!(&mut out, "    }}").unwrap();
-        writeln!(&mut out).unwrap();
+        );
+        let _ = writeln!(&mut out, "                float inputs:metallic = 0.0");
+        let _ = writeln!(&mut out, "                float inputs:roughness = 0.5");
+        let _ = writeln!(&mut out, "                float inputs:opacity = 1.0");
+        let _ = writeln!(&mut out, "                token outputs:surface");
+        let _ = writeln!(&mut out, "            }}");
+        let _ = writeln!(&mut out, "            token outputs:surface.connect = </World/Materials/DefaultMaterial/PBRPreviewShader.outputs:surface>");
+        let _ = writeln!(&mut out, "        }}");
+        let _ = writeln!(&mut out, "    }}");
+        let _ = writeln!(&mut out);
 
         // 4. Mesh Prim
-        writeln!(&mut out, "    def Mesh \"{}\" (", clean_name).unwrap();
-        writeln!(
+        let _ = writeln!(&mut out, "    def Mesh \"{}\" (", clean_name);
+        let _ = writeln!(
             &mut out,
             "        prepend apiSchemas = [\"MaterialBindingAPI\"]"
-        )
-        .unwrap();
-        writeln!(&mut out, "    )").unwrap();
-        writeln!(&mut out, "    {{").unwrap();
-        writeln!(
+        );
+        let _ = writeln!(&mut out, "    )");
+        let _ = writeln!(&mut out, "    {{");
+        let _ = writeln!(
             &mut out,
             "        rel material:binding = </World/Materials/DefaultMaterial>"
-        )
-        .unwrap();
-        writeln!(
+        );
+        let _ = writeln!(
             &mut out,
             "        uniform token subdivisionScheme = \"none\""
-        )
-        .unwrap();
+        );
 
         // Vertex Index Mapping
         let mut key_to_idx = HashMap::new();
@@ -88,7 +83,7 @@ impl Mesh {
 
         // Bounding Box Extent
         let aabb = self.compute_aabb();
-        writeln!(
+        let _ = writeln!(
             &mut out,
             "        float3[] extent = [({}, {}, {}), ({}, {}, {})]",
             format_f32(aabb.min.x),
@@ -97,24 +92,22 @@ impl Mesh {
             format_f32(aabb.max.x),
             format_f32(aabb.max.y),
             format_f32(aabb.max.z)
-        )
-        .unwrap();
+        );
 
         // Points
-        writeln!(&mut out, "        point3f[] points = [").unwrap();
+        let _ = writeln!(&mut out, "        point3f[] points = [");
         for (i, p) in points.iter().enumerate() {
             let comma = if i + 1 < points.len() { "," } else { "" };
-            writeln!(
+            let _ = writeln!(
                 &mut out,
                 "            ({}, {}, {}){}",
                 format_f32(p.x),
                 format_f32(p.y),
                 format_f32(p.z),
                 comma
-            )
-            .unwrap();
+            );
         }
-        writeln!(&mut out, "        ]").unwrap();
+        let _ = writeln!(&mut out, "        ]");
 
         // Face Vertex Counts and Indices
         let mut face_counts = Vec::with_capacity(self.faces.len());
@@ -136,75 +129,71 @@ impl Mesh {
         }
 
         // Output faceVertexCounts
-        write!(&mut out, "        int[] faceVertexCounts = [").unwrap();
+        let _ = write!(&mut out, "        int[] faceVertexCounts = [");
         for (i, count) in face_counts.iter().enumerate() {
             if i % 20 == 0 {
-                write!(&mut out, "\n            ").unwrap();
+                let _ = write!(&mut out, "\n            ");
             }
-            write!(
+            let _ = write!(
                 &mut out,
                 "{}{}",
                 count,
                 if i + 1 < face_counts.len() { ", " } else { "" }
-            )
-            .unwrap();
+            );
         }
-        writeln!(&mut out, "\n        ]").unwrap();
+        let _ = writeln!(&mut out, "\n        ]");
 
         // Output faceVertexIndices
-        write!(&mut out, "        int[] faceVertexIndices = [").unwrap();
+        let _ = write!(&mut out, "        int[] faceVertexIndices = [");
         for (i, idx) in face_indices.iter().enumerate() {
             if i % 20 == 0 {
-                write!(&mut out, "\n            ").unwrap();
+                let _ = write!(&mut out, "\n            ");
             }
-            write!(
+            let _ = write!(
                 &mut out,
                 "{}{}",
                 idx,
                 if i + 1 < face_indices.len() { ", " } else { "" }
-            )
-            .unwrap();
+            );
         }
-        writeln!(&mut out, "\n        ]").unwrap();
+        let _ = writeln!(&mut out, "\n        ]");
 
         // Output primvars:normals (faceVarying)
-        writeln!(&mut out, "        normal3f[] primvars:normals = [").unwrap();
+        let _ = writeln!(&mut out, "        normal3f[] primvars:normals = [");
         for (i, n) in face_normals.iter().enumerate() {
             let comma = if i + 1 < face_normals.len() { "," } else { "" };
-            writeln!(
+            let _ = writeln!(
                 &mut out,
                 "            ({}, {}, {}){}",
                 format_f32(n.x),
                 format_f32(n.y),
                 format_f32(n.z),
                 comma
-            )
-            .unwrap();
+            );
         }
-        writeln!(&mut out, "        ] (").unwrap();
-        writeln!(&mut out, "            interpolation = \"faceVarying\"").unwrap();
-        writeln!(&mut out, "        )").unwrap();
+        let _ = writeln!(&mut out, "        ] (");
+        let _ = writeln!(&mut out, "            interpolation = \"faceVarying\"");
+        let _ = writeln!(&mut out, "        )");
 
         // Output primvars:st (UV texture coordinates)
-        writeln!(&mut out, "        texCoord2f[] primvars:st = [").unwrap();
+        let _ = writeln!(&mut out, "        texCoord2f[] primvars:st = [");
         for (i, uv) in face_uvs.iter().enumerate() {
             let comma = if i + 1 < face_uvs.len() { "," } else { "" };
-            writeln!(
+            let _ = writeln!(
                 &mut out,
                 "            ({}, {}){}",
                 format_f32(uv.x),
                 format_f32(uv.y),
                 comma
-            )
-            .unwrap();
+            );
         }
-        writeln!(&mut out, "        ] (").unwrap();
-        writeln!(&mut out, "            interpolation = \"faceVarying\"").unwrap();
-        writeln!(&mut out, "        )").unwrap();
+        let _ = writeln!(&mut out, "        ] (");
+        let _ = writeln!(&mut out, "            interpolation = \"faceVarying\"");
+        let _ = writeln!(&mut out, "        )");
 
         // Close prims
-        writeln!(&mut out, "    }}").unwrap();
-        writeln!(&mut out, "}}").unwrap();
+        let _ = writeln!(&mut out, "    }}");
+        let _ = writeln!(&mut out, "}}");
 
         out
     }

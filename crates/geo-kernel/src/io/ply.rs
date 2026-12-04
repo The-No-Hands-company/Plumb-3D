@@ -245,12 +245,15 @@ impl Mesh {
         let mut v_keys = Vec::with_capacity(num_verts);
         let mut offset = header_end;
 
+        let le_f32 = |o: usize| f32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]);
+        let le_i32 = |o: usize| i32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]]);
+
         let vert_stride = 28;
         for _ in 0..num_verts {
             if offset + 12 <= bytes.len() {
-                let x = f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
-                let y = f32::from_le_bytes(bytes[offset + 4..offset + 8].try_into().unwrap());
-                let z = f32::from_le_bytes(bytes[offset + 8..offset + 12].try_into().unwrap());
+                let x = le_f32(offset);
+                let y = le_f32(offset + 4);
+                let z = le_f32(offset + 8);
                 let vk = mesh.add_vertex(vec3(x, y, z));
                 v_keys.push(vk);
             }
@@ -264,8 +267,7 @@ impl Mesh {
                 let mut face_vks = Vec::with_capacity(count);
                 for _ in 0..count {
                     if offset + 4 <= bytes.len() {
-                        let idx = i32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
-                            as usize;
+                        let idx = le_i32(offset) as usize;
                         offset += 4;
                         if idx < v_keys.len() {
                             face_vks.push(v_keys[idx]);

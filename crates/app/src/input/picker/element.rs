@@ -86,12 +86,13 @@ impl AppState {
                                 ) {
                                     if self.ctrl_pressed && self.selected_vertices.len() == 1 {
                                         // Blender Ctrl+Click: Topological shortest path
-                                        let start = *self.selected_vertices.iter().next().unwrap();
-                                        if let Some(path) = base_mesh.shortest_path(start, vk) {
-                                            for p in path {
-                                                self.selected_vertices.insert(p);
+                                        if let Some(&start) = self.selected_vertices.iter().next() {
+                                            if let Some(path) = base_mesh.shortest_path(start, vk) {
+                                                for p in path {
+                                                    self.selected_vertices.insert(p);
+                                                }
+                                                return;
                                             }
-                                            return;
                                         }
                                     }
                                     if self.shift_pressed {
@@ -197,7 +198,7 @@ impl AppState {
             match &node.data {
                 NodeData::Mesh { base_mesh, .. } => {
                     if let Some(hit) = base_mesh.raycast(&ray, &node.world_matrix) {
-                        if closest_hit.is_none() || hit.distance < closest_hit.unwrap().2 {
+                        if closest_hit.is_none_or(|(_, _, dist)| hit.distance < dist) {
                             closest_hit = Some((node_id, Some(hit.face_key), hit.distance));
                         }
                     }
@@ -209,7 +210,7 @@ impl AppState {
                     if proj > 0.0 {
                         let perp_dist_sq = to_pos.length_squared() - proj * proj;
                         if perp_dist_sq <= 0.45 * 0.45
-                            && (closest_hit.is_none() || proj < closest_hit.unwrap().2)
+                            && closest_hit.is_none_or(|(_, _, dist)| proj < dist)
                         {
                             closest_hit = Some((node_id, None, proj));
                         }
@@ -228,7 +229,7 @@ impl AppState {
                             let perp_dist_sq = to_pt.length_squared() - proj * proj;
                             let threshold = (radius * 1.5).max(0.25);
                             if perp_dist_sq <= threshold * threshold
-                                && (closest_hit.is_none() || proj < closest_hit.unwrap().2)
+                                && closest_hit.is_none_or(|(_, _, dist)| proj < dist)
                             {
                                 closest_hit = Some((node_id, None, proj));
                             }
@@ -243,7 +244,7 @@ impl AppState {
                         if proj > 0.0 {
                             let perp_dist_sq = to_pt.length_squared() - proj * proj;
                             if perp_dist_sq <= 0.3 * 0.3
-                                && (closest_hit.is_none() || proj < closest_hit.unwrap().2)
+                                && closest_hit.is_none_or(|(_, _, dist)| proj < dist)
                             {
                                 closest_hit = Some((node_id, None, proj));
                             }

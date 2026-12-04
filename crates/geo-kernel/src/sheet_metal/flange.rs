@@ -147,8 +147,14 @@ impl SheetMetalBuilder {
         }
 
         // Add planar flange extension from end of arc
-        let last_in = *arc_pts_inner.last().unwrap();
-        let last_out = *arc_pts_outer.last().unwrap();
+        let last_in = arc_pts_inner
+            .last()
+            .copied()
+            .unwrap_or((flange_edge_x, center_z));
+        let last_out = arc_pts_outer
+            .last()
+            .copied()
+            .unwrap_or((flange_edge_x, center_z + t));
         let flange_rot = Quat::from_rotation_y(angle_rad);
         let flange_dir = flange_rot * Vec3::Z;
 

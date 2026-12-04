@@ -70,7 +70,9 @@ pub fn draw_differential_panel(
         return;
     }
 
-    let node_id = sel_id.unwrap();
+    let Some(node_id) = sel_id else {
+        return;
+    };
 
     // 1. Geodesic Heat Method Group
     ui.group(|ui| {

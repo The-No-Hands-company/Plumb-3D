@@ -22,11 +22,7 @@ impl Mesh {
              faces_to_split: &mut Vec<(FaceKey, EdgeKey)>,
              visited_faces: &mut HashSet<FaceKey>| {
                 let mut curr_he = start_he;
-                loop {
-                    let f_key = match self.half_edges[curr_he].face {
-                        Some(fk) => fk,
-                        None => break,
-                    };
+                while let Some(f_key) = self.half_edges[curr_he].face {
 
                     if visited_faces.contains(&f_key) {
                         break;
@@ -132,11 +128,7 @@ impl Mesh {
 
         let mut explore_direction = |start_he: HalfEdgeKey| {
             let mut curr_he = start_he;
-            loop {
-                let f_key = match self.half_edges[curr_he].face {
-                    Some(fk) => fk,
-                    None => break,
-                };
+            while let Some(f_key) = self.half_edges[curr_he].face {
 
                 if visited_faces.contains(&f_key) {
                     break;
