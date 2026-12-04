@@ -357,11 +357,12 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                 .set_file_name(format!("{}_nurbs.step", name))
                 .save_file()
             {
-                if mesh.export_subd_nurbs_step_file(&path).is_ok() {
-                    state.set_status_message(format!(
+                match mesh.export_subd_nurbs_step_file(&path) {
+                    Ok(()) => state.set_status_message(format!(
                         "Exported Continuous SubD-to-NURBS STEP Solid to: {}",
                         path.display()
-                    ));
+                    )),
+                    Err(e) => state.set_status_message(format!("SubD NURBS STEP export failed: {:?}", e)),
                 }
             }
         }
@@ -374,11 +375,12 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
             .set_file_name("scene.usda")
             .save_file()
         {
-            if graph_engine::export_scene_to_usda_file(&state.scene, &path).is_ok() {
-                state.set_status_message(format!(
+            match graph_engine::export_scene_to_usda_file(&state.scene, &path) {
+                Ok(()) => state.set_status_message(format!(
                     "Exported Pixar OpenUSD Scene to: {}",
                     path.display()
-                ));
+                )),
+                Err(e) => state.set_status_message(format!("OpenUSD export failed: {}", e)),
             }
         }
     }
@@ -417,11 +419,12 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                 .save_file()
             {
                 let settings = geo_kernel::SlicerSettings::default();
-                if mesh.export_gcode_file(&path, &settings).is_ok() {
-                    state.set_status_message(format!(
+                match mesh.export_gcode_file(&path, &settings) {
+                    Ok(()) => state.set_status_message(format!(
                         "Exported 3D Print G-code to: {}",
                         path.display()
-                    ));
+                    )),
+                    Err(e) => state.set_status_message(format!("G-code export failed: {}", e)),
                 }
             }
         }
@@ -435,8 +438,9 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                 .set_file_name(format!("{}.fbx", name))
                 .save_file()
             {
-                if mesh.save_fbx(&path, &name).is_ok() {
-                    state.set_status_message(format!("Exported FBX to: {}", path.display()));
+                match mesh.save_fbx(&path, &name) {
+                    Ok(()) => state.set_status_message(format!("Exported FBX to: {}", path.display())),
+                    Err(e) => state.set_status_message(format!("FBX export failed: {}", e)),
                 }
             }
         }
@@ -478,11 +482,12 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                     24.0,
                     vec![mesh.vertices.values().map(|v| v.position).collect()],
                 );
-                if cache.save(&path).is_ok() {
-                    state.set_status_message(format!(
+                match cache.save(&path) {
+                    Ok(()) => state.set_status_message(format!(
                         "Exported Alembic Point Cache to: {}",
                         path.display()
-                    ));
+                    )),
+                    Err(e) => state.set_status_message(format!("Alembic export failed: {}", e)),
                 }
             }
         }

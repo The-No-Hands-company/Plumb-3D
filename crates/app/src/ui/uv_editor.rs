@@ -335,15 +335,17 @@ pub fn draw_uv_editor_inner(state: &mut AppState, actions: &mut UiActions, ui: &
 
     if export_pbr_set {
         if let Some(sel_id) = state.selected_node {
-            if let Some((name, mesh)) = state.scene.nodes.get(sel_id).and_then(|n| {
-                if let NodeData::Mesh { base_mesh, .. } = &n.data {
-                    Some((n.name.clone(), base_mesh.clone()))
-                } else {
-                    None
-                }
-            }) {
-                if let Some(folder) = rfd::FileDialog::new().pick_folder() {
-                    let res = state.bake_state.resolution.max(256);
+            if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                let res = state.bake_state.resolution.max(256);
+                let mut saved = 0usize;
+                let mut last_err: Option<String> = None;
+                if let Some((name, mesh)) = state.scene.nodes.get(sel_id).and_then(|n| {
+                    if let NodeData::Mesh { base_mesh, .. } = &n.data {
+                        Some((n.name.as_str(), base_mesh))
+                    } else {
+                        None
+                    }
+                }) {
                     for (suffix, map_type) in [
                         ("normal", render_pathtracer::BakeMapType::TangentNormal),
                         ("ao", render_pathtracer::BakeMapType::AmbientOcclusion),
@@ -357,11 +359,22 @@ pub fn draw_uv_editor_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                             cage_distance: state.bake_state.cage_distance,
                             ao_samples: state.bake_state.ao_samples,
                         };
-                        let img = render_pathtracer::bake_texture(&mesh, &mesh, &settings);
-                        let _ = img.save(folder.join(format!("{}_{}.png", name, suffix)));
+                        let img = render_pathtracer::bake_texture(mesh, mesh, &settings);
+                        match img.save(folder.join(format!("{}_{}.png", name, suffix))) {
+                            Ok(()) => saved += 1,
+                            Err(e) => last_err = Some(e.to_string()),
+                        }
                     }
+                }
+                if let Some(err) = last_err {
                     state.set_status_message(format!(
-                        "Exported PBR map set ({}x{}) to {}",
+                        "PBR bake partial ({}/4 saved): {}",
+                        saved, err
+                    ));
+                } else if saved > 0 {
+                    state.set_status_message(format!(
+                        "Exported {}/4 PBR maps ({}x{}) to {}",
+                        saved,
                         res,
                         res,
                         folder.display()
