@@ -93,6 +93,7 @@ impl Mesh {
     ///
     /// Subdivides the N-sided region into N quad patches meeting at a central star point,
     /// generating clean all-quad topology suitable for Catmull-Clark subdivision and CAD export.
+    #[must_use = "handle or propagate the result"]
     pub fn fill_nsided_hole_coons(
         &mut self,
         boundary_verts: &[VertexKey],

@@ -61,6 +61,7 @@ impl Mesh {
     ///
     /// Long edges are subdivided and short edges are collapsed to maintain optimal triangle density
     /// under the brush stroke without requiring manual remeshing.
+    #[must_use = "handle or propagate the result"]
     pub fn apply_dyntopo(
         &mut self,
         center: Vec3,
@@ -218,6 +219,7 @@ impl Mesh {
     }
 
     /// Performs an integrated Dynamic Topology sculpt stroke (Refine + Deform in a single atomic pass).
+    #[must_use = "handle or propagate the result"]
     pub fn apply_dyntopo_sculpt(
         &mut self,
         hit_point: Vec3,

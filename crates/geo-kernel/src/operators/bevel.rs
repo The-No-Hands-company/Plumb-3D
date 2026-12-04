@@ -23,6 +23,7 @@ impl Default for BevelProfile {
 }
 
 impl Mesh {
+    #[must_use = "handle or propagate the result"]
     pub fn bevel_face(
         &mut self,
         face_key: FaceKey,
@@ -89,6 +90,7 @@ impl Mesh {
     /// Split a quad face into two quads by inserting a cut between opposite edges at ratio `t` (0.0 to 1.0).
     /// Core primitive for Loop Cut and edge ring insertion.
 
+    #[must_use = "handle or propagate the result"]
     pub fn bevel_edge(&mut self, edge_key: EdgeKey, width: f32) -> Result<FaceKey, MeshError> {
         let faces = self.bevel_edge_with_segments(edge_key, width, 1)?;
         faces
@@ -98,6 +100,7 @@ impl Mesh {
     }
 
     /// Bevel / Chamfer an edge with multiple round segments, creating smooth curved fillets.
+    #[must_use = "handle or propagate the result"]
     pub fn bevel_edge_with_segments(
         &mut self,
         edge_key: EdgeKey,
@@ -108,6 +111,7 @@ impl Mesh {
     }
 
     /// Bevel an edge with parametric profiles (Round with tension, Stepped, Concave).
+    #[must_use = "handle or propagate the result"]
     pub fn bevel_edge_with_profile(
         &mut self,
         edge_key: EdgeKey,
@@ -246,6 +250,7 @@ impl Mesh {
     /// Weld / Merge vertices that are closer to each other than `threshold` (Blender Merge by Distance).
     /// Discards collapsed edges and degenerate faces, returning a clean 2-manifold welded mesh.
 
+    #[must_use = "handle or propagate the result"]
     pub fn bevel_vertices(
         &mut self,
         vertices_to_bevel: &[VertexKey],
@@ -395,6 +400,7 @@ impl Mesh {
 
     /// Bevel multiple edges simultaneously with multi-edge corner miter patches.
     /// Perfectly seals 2-way and 3-way corner junctions, eliminating overlapping non-manifold slivers.
+    #[must_use = "handle or propagate the result"]
     pub fn bevel_edges_miter(
         &mut self,
         edges_to_bevel: &[EdgeKey],
@@ -405,6 +411,7 @@ impl Mesh {
     }
 
     /// Bevel multiple edges simultaneously with custom profiles and multi-edge corner miter patches.
+    #[must_use = "handle or propagate the result"]
     pub fn bevel_edges_miter_profile(
         &mut self,
         edges_to_bevel: &[EdgeKey],

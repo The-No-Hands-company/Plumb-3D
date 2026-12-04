@@ -61,6 +61,7 @@ pub struct BrushPresetCatalog {
 
 impl BrushPresetCatalog {
     /// Look up a preset by name (case-insensitive). Returns the index if found.
+    #[must_use]
     pub fn find(&self, name: &str) -> Option<usize> {
         let lower = name.to_lowercase();
         self.presets.iter().position(|p| p.name.to_lowercase() == lower)

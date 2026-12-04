@@ -228,7 +228,7 @@ fn test_cloth_simulation_modifier() {
     cloth.gravity = vec3(0.0, -9.81, 0.0);
     cloth.initialize(&mesh);
 
-    assert!(cloth.is_initialized);
+    assert!(cloth.is_initialized());
     assert_eq!(cloth.particles.len(), mesh.vertices.len());
     assert!(!cloth.constraints.is_empty());
 

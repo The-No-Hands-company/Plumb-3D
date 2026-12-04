@@ -3,6 +3,7 @@ use std::collections::HashMap;
 
 impl Mesh {
     /// Collapses and dissolves a chamfer or bevel quad strip, reconstructing the original crisp sharp edge (MeshMachine / HardOps Alt+Shift+B).
+    #[must_use = "handle or propagate the result"]
     pub fn un_bevel_faces(&mut self, bevel_faces: &[FaceKey]) -> Result<usize, MeshError> {
         if bevel_faces.is_empty() {
             return Ok(0);

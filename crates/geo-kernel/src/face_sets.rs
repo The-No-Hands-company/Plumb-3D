@@ -117,6 +117,7 @@ impl FaceSetRegistry {
     }
 
     /// Returns the FaceSet ID assigned to a face, if any.
+    #[must_use]
     pub fn get_face_set(&self, face: FaceKey) -> Option<u32> {
         self.assignments.get(&face).copied()
     }

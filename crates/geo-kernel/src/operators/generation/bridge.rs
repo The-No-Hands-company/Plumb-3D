@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 
 impl Mesh {
     /// Bridges two closed or open vertex loops with quad faces.
+    #[must_use = "handle or propagate the result"]
     pub fn bridge_edge_loops(
         &mut self,
         loop_a: &[VertexKey],
@@ -12,6 +13,7 @@ impl Mesh {
     }
 
     /// Advanced bridge operator supporting rotational twist and intermediate subdivision cuts.
+    #[must_use = "handle or propagate the result"]
     pub fn bridge_edge_loops_advanced(
         &mut self,
         loop_a: &[VertexKey],
@@ -204,6 +206,7 @@ impl Mesh {
     }
 
     /// Automatically bridges two detected edge loops from selected edges.
+    #[must_use = "handle or propagate the result"]
     pub fn bridge_selected_edges(
         &mut self,
         selected_edges: &[EdgeKey],

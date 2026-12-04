@@ -116,7 +116,7 @@ impl Command for RemeshCornerTableCommand {
         let mut i = 0;
         while i < ct.corner_count() {
             if ct.edge_length(i) > max_len {
-                ct.split_edge(i);
+                let _ = ct.split_edge(i);
             }
             i += 1;
         }

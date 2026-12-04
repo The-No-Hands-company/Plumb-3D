@@ -10,6 +10,7 @@ use crate::mesh::{FaceKey, Mesh, MeshError, VertexKey};
 
 /// Splits `face` using a closed `loop_3d` projected onto the face's plane.
 /// Returns `(inner_face, surrounding_ring_faces)`.
+#[must_use = "handle or propagate the result"]
 pub fn split_face_with_planar_loop(
     mesh: &mut Mesh,
     face: FaceKey,
@@ -100,6 +101,7 @@ pub fn split_face_with_planar_loop(
 }
 
 /// Splits `face` with an axis-aligned rectangle in the face's local frame.
+#[must_use = "handle or propagate the result"]
 pub fn split_face_with_rect(
     mesh: &mut Mesh,
     face: FaceKey,
@@ -136,6 +138,7 @@ pub fn split_face_with_rect(
 }
 
 /// Splits `face` with an N-gon circle in the face's local frame.
+#[must_use = "handle or propagate the result"]
 pub fn split_face_with_circle(
     mesh: &mut Mesh,
     face: FaceKey,

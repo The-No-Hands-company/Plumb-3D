@@ -120,6 +120,7 @@ pub fn mirror_mesh_plane(mesh: &Mesh, plane_point: Vec3, plane_normal: Vec3) -> 
 
 /// Automatically detects sharp CAD edges (dihedral angle >= `min_dihedral_deg`)
 /// and applies a mitered chamfer (`segments = 1`) or rounded fillet (`segments >= 2`).
+#[must_use = "handle or propagate the result"]
 pub fn chamfer_or_fillet_sharp_edges(
     mesh: &Mesh,
     min_dihedral_deg: f32,
@@ -148,6 +149,7 @@ pub fn chamfer_or_fillet_sharp_edges(
 
 /// Extrudes a 2D `Sketch` along its workplane normal by `depth` and applies a
 /// casting/molding draft angle (`draft_angle_deg`: positive tapers inward, negative flares outward).
+#[must_use = "handle or propagate the result"]
 pub fn extrude_sketch_with_draft(
     sketch: &Sketch,
     depth: f32,

@@ -116,9 +116,6 @@ impl Modifier for SubdivideModifier {
         self.enabled = enabled;
     }
 
-    fn as_subdivide_mut(&mut self) -> Option<&mut SubdivideModifier> {
-        Some(self)
-    }
 
     fn apply(&self, input: &Mesh) -> Result<Mesh, MeshError> {
         let mut result = input.clone();

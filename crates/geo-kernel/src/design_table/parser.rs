@@ -105,6 +105,7 @@ impl Parser {
     }
 
     /// Parses a raw expression string into an AST.
+    #[must_use = "handle or propagate the result"]
     pub fn parse_str(input: &str) -> Result<Expr, ExpressionError> {
         let mut lexer = Lexer::new(input);
         let tokens = lexer.tokenize()?;
@@ -141,6 +142,7 @@ impl Parser {
     }
 
     /// Entry point: parse lowest precedence addition and subtraction.
+    #[must_use = "handle or propagate the result"]
     pub fn parse_expression(&mut self) -> Result<Expr, ExpressionError> {
         self.parse_additive()
     }
@@ -254,6 +256,7 @@ impl Parser {
 
 impl Expr {
     /// Evaluates the expression with the given variable symbol table.
+    #[must_use = "handle or propagate the result"]
     pub fn evaluate(&self, symbols: &HashMap<String, f64>) -> Result<f64, ExpressionError> {
         match self {
             Expr::Literal(val) => Ok(*val),

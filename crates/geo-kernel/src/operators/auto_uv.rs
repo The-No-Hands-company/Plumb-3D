@@ -14,6 +14,7 @@ impl Mesh {
     /// 2. Segregates faces into boundary-delimited UV chart islands.
     /// 3. Unfolds each island using planar projection.
     /// 4. Packs all islands into $[0, 1] \times [0, 1]$ with heuristic bin packing and `margin`.
+    #[must_use = "handle or propagate the result"]
     pub fn auto_unwrap_and_pack(
         &mut self,
         angle_threshold_degrees: f32,

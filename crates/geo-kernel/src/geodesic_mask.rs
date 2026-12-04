@@ -133,6 +133,7 @@ impl Mesh {
 
     /// Find the vertex closest (by Euclidean distance) to `world_pos`.
     /// Used to pick a geodesic seed from a mouse click.
+    #[must_use]
     pub fn nearest_vertex(&self, world_pos: core_math::Vec3) -> Option<VertexKey> {
         self.vertices
             .iter()

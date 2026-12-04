@@ -7,6 +7,7 @@ use core_math::Vec3;
 use std::collections::HashMap;
 
 /// Parses an ISO 10303-21 STEP ASCII solid CAD file and reconstructs the BMesh solid.
+#[must_use = "handle or propagate the result"]
 pub fn import_step_str(content: &str) -> Result<Mesh, MeshError> {
     let mut mesh = Mesh::new();
 

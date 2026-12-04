@@ -4,6 +4,7 @@ use core_math::Vec3;
 impl CornerTable {
     /// Subdivides the edge opposite to corner c by inserting a new vertex at its midpoint.
     /// Replaces the triangle(s) incident to the edge with new sub-triangles in O(1).
+    #[must_use]
     pub fn split_edge(&mut self, c: usize) -> Option<u32> {
         if c >= self.corner_count() || !self.active_triangles[c / 3] {
             return None;

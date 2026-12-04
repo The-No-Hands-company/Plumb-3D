@@ -27,6 +27,7 @@ pub struct MoldSplitResult {
 }
 
 /// Generate Cavity and Core mold block plates from a molded part mesh
+#[must_use = "handle or propagate the result"]
 pub fn generate_mold_plates(
     mesh: &Mesh,
     config: &MoldToolingConfig,

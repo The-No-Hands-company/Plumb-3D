@@ -18,6 +18,7 @@ struct SimpTri {
 impl Mesh {
     /// Voxel Remesh (DynaMesh): Converts the input mesh into a clean, uniform manifold quad/triangle mesh
     /// by sampling an exact Signed Distance Field (SDF) and extracting the zero-level isosurface via Marching Cubes.
+    #[must_use = "handle or propagate the result"]
     pub fn voxel_remesh(&self, voxel_size: f32) -> Result<Mesh, MeshError> {
         if self.vertices.is_empty() || self.faces.is_empty() {
             return Ok(self.clone());

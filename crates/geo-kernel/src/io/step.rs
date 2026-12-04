@@ -10,6 +10,7 @@ use std::path::Path;
 
 impl Mesh {
     /// Imports a mesh from a standard ISO 10303-21 STEP CAD string.
+    #[must_use = "handle or propagate the result"]
     pub fn from_step_str(step_content: &str) -> Result<Self, crate::mesh::MeshError> {
         super::step_import::import_step_str(step_content)
     }

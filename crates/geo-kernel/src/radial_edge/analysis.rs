@@ -91,7 +91,8 @@ impl RadialEdgeMesh {
                 }
             }
             if face_verts.len() >= 3 {
-                builder.add_face(&face_verts);
+                // Skip degenerate faces during mesh-to-radial-edge conversion.
+                let _ = builder.add_face(&face_verts);
             }
         }
 
@@ -101,6 +102,7 @@ impl RadialEdgeMesh {
     /// Converts this `RadialEdgeMesh` into a 2-manifold `Mesh`.
     ///
     /// Fails with an informative error if the mesh contains non-manifold edges ($N > 2$ faces).
+    #[must_use = "handle or propagate the result"]
     pub fn to_mesh(&self) -> Result<Mesh, String> {
         let audit = self.audit_topology();
         if !audit.is_2_manifold {

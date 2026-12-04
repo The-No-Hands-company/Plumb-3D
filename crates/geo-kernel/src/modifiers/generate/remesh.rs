@@ -45,7 +45,4 @@ impl Modifier for RemeshModifier {
         input.voxel_remesh(self.voxel_size)
     }
 
-    fn as_remesh_mut(&mut self) -> Option<&mut RemeshModifier> {
-        Some(self)
-    }
 }

@@ -118,6 +118,7 @@ impl Mesh {
     }
 
     /// Computes centroid of faces sharing `material_id` (useful for polygroup queries).
+    #[must_use]
     pub fn polygroup_centroid(&self, group_id: u32) -> Option<Vec3> {
         let mut sum = Vec3::ZERO;
         let mut cnt = 0usize;

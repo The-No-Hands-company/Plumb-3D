@@ -73,6 +73,7 @@ impl CornerTable {
 
     /// Opposite corner across the edge opposite to corner c: o(c)
     #[inline]
+    #[must_use]
     pub fn opposite(&self, c: usize) -> Option<usize> {
         if c < self.o.len() {
             let opp = self.o[c];
@@ -87,6 +88,7 @@ impl CornerTable {
     }
 
     /// Swing corner around vertex v(c) clockwise: s(c) = p(o(p(c)))
+    #[must_use]
     pub fn swing_cw(&self, c: usize) -> Option<usize> {
         let p = Self::prev(c);
         let opp = self.opposite(p)?;
@@ -94,6 +96,7 @@ impl CornerTable {
     }
 
     /// Swing corner around vertex v(c) counter-clockwise: s_ccw(c) = n(o(n(c)))
+    #[must_use]
     pub fn swing_ccw(&self, c: usize) -> Option<usize> {
         let n = Self::next(c);
         let opp = self.opposite(n)?;

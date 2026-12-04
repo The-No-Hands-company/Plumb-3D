@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 impl Mesh {
     /// Extrude a single polygon face outward along its normal by `distance`.
     /// Preserves half-edge 2-manifold topology and Euler characteristic.
+    #[must_use = "handle or propagate the result"]
     pub fn extrude_face(&mut self, face_key: FaceKey, distance: f32) -> Result<FaceKey, MeshError> {
         let res = self.extrude_faces(&[face_key], distance, true, None)?;
         res.first().copied().ok_or(MeshError::InvalidFace(face_key))
@@ -12,6 +13,7 @@ impl Mesh {
 
     /// Extrudes multiple polygon faces with support for unified contiguous region extrusion
     /// or individual face extrusion, with optional directional axis locking (Blender / Maya 'E' operator).
+    #[must_use = "handle or propagate the result"]
     pub fn extrude_faces(
         &mut self,
         face_keys: &[FaceKey],
@@ -181,6 +183,7 @@ impl Mesh {
     }
 
     /// Scale a single face inward or outward relative to its center (Inset Face operator).
+    #[must_use = "handle or propagate the result"]
     pub fn inset_face(&mut self, face_key: FaceKey, factor: f32) -> Result<FaceKey, MeshError> {
         let faces = self.inset_faces(&[face_key], factor, false)?;
         faces
@@ -192,6 +195,7 @@ impl Mesh {
     /// Inset multiple faces with support for individual faces or contiguous shared perimeter boundaries (Blender 'I' operator).
     /// When `individual` is true, each face is inset independently towards its own centroid.
     /// When `individual` is false, contiguous adjacent face groups share their inset and skirts are only generated on outer borders.
+    #[must_use = "handle or propagate the result"]
     pub fn inset_faces(
         &mut self,
         face_keys: &[FaceKey],

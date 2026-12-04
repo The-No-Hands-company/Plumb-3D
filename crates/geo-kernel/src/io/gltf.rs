@@ -204,6 +204,7 @@ impl Mesh {
 
     /// Import a glTF 2.0 JSON string (.gltf) into a 2-manifold Half-Edge Mesh.
     /// Supports embedded base64 data URIs, POSITION, NORMAL, TEXCOORD_0, and indices.
+    #[must_use = "handle or propagate the result"]
     pub fn from_gltf(gltf_str: &str) -> Result<Self, MeshError> {
         let root: serde_json::Value = serde_json::from_str(gltf_str)
             .map_err(|e| MeshError::InvariantFailed(format!("Invalid glTF JSON: {}", e)))?;

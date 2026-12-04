@@ -126,6 +126,7 @@ impl GaussianCloud {
 
     /// Evaluates 3D-to-2D Jacobian and covariance projection for splat index
     /// Returns 2D screen center (cx, cy) and conic coefficients (conic_x, conic_y, conic_z, opacity)
+    #[must_use]
     pub fn evaluate_splat_projection(
         &self,
         splat_idx: usize,
@@ -192,6 +193,7 @@ impl GaussianCloud {
     }
 
     /// Parses Gaussian Splats from standard PLY format
+    #[must_use = "handle or propagate the result"]
     pub fn from_ply(ply_text: &str) -> Result<Self, String> {
         let mut in_header = true;
         let mut splats = Vec::new();
@@ -252,6 +254,7 @@ impl GaussianCloud {
     }
 
     /// Parses a standard 3DGS PLY header and records splat count
+    #[must_use]
     pub fn parse_ply_header(header_text: &str) -> Option<usize> {
         for line in header_text.lines() {
             let tokens: Vec<&str> = line.split_whitespace().collect();

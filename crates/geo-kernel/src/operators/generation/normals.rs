@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 
 impl Mesh {
     /// Inverts the vertex winding order and face normals of the specified faces (or entire mesh if empty).
+    #[must_use = "handle or propagate the result"]
     pub fn flip_face_normals(&mut self, faces_to_flip: &[FaceKey]) -> Result<(), MeshError> {
         let flip_set: HashSet<FaceKey> = if faces_to_flip.is_empty() {
             self.faces.keys().collect()

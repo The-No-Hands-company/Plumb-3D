@@ -15,6 +15,7 @@ impl Mesh {
     /// - Preserves strict 2-manifold BMesh topology and Euler characteristic (χ = V - E + F).
     ///
     /// Returns the new cap/floor face key and the side wall face keys.
+    #[must_use = "handle or propagate the result"]
     pub fn push_pull_face(
         &mut self,
         face_key: FaceKey,

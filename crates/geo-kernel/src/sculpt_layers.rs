@@ -146,6 +146,7 @@ impl SculptLayerStack {
     }
 
     /// Retrieves the ID of the currently active sculpt layer.
+    #[must_use]
     pub fn active_layer_id(&self) -> Option<u64> {
         self.active_id
     }
@@ -161,12 +162,14 @@ impl SculptLayerStack {
     }
 
     /// Returns a reference to the active layer if one exists.
+    #[must_use]
     pub fn active_layer(&self) -> Option<&SculptLayer> {
         self.active_id
             .and_then(|id| self.layers.iter().find(|l| l.id == id))
     }
 
     /// Returns a mutable reference to the active layer.
+    #[must_use]
     pub fn active_layer_mut(&mut self) -> Option<&mut SculptLayer> {
         if let Some(id) = self.active_id {
             self.layers.iter_mut().find(|l| l.id == id)

@@ -50,6 +50,7 @@ impl FlatPattern {
     }
 
     /// Unfold an arbitrary sheet metal mesh by analyzing its planar sections and bends.
+    #[must_use = "handle or propagate the result"]
     pub fn unfold_mesh(mesh: &Mesh, params: &SheetMetalParams) -> Result<Self, String> {
         let (min, max) = mesh.bounding_box();
         let dx = (max.x - min.x).max(1.0);

@@ -107,6 +107,7 @@ pub struct GeodesicHeatSolver;
 
 impl GeodesicHeatSolver {
     /// Compute exact surface geodesic distances from a set of source vertices on the mesh
+    #[must_use = "handle or propagate the result"]
     pub fn compute_distances(
         mesh: &Mesh,
         source_keys: &[VertexKey],

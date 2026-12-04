@@ -2,6 +2,7 @@ use super::types::{FaceKey, Mesh, MeshError};
 
 impl Mesh {
     /// Set the material slot index for a face.
+    #[must_use = "handle or propagate the result"]
     pub fn set_face_material(&mut self, face: FaceKey, mat_id: u32) -> Result<(), MeshError> {
         let f = self
             .faces
@@ -12,6 +13,7 @@ impl Mesh {
     }
 
     /// Get the material slot index assigned to a face.
+    #[must_use = "handle or propagate the result"]
     pub fn get_face_material(&self, face: FaceKey) -> Result<u32, MeshError> {
         let f = self.faces.get(face).ok_or(MeshError::InvalidFace(face))?;
         Ok(f.material_id)

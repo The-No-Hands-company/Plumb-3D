@@ -74,11 +74,13 @@ impl AssemblySolver {
     }
 
     /// Find body by index
+    #[must_use]
     pub fn get_body(&self, id: usize) -> Option<&AssemblyBody> {
         self.bodies.iter().find(|b| b.id == id)
     }
 
     /// Find body by index mutably
+    #[must_use]
     pub fn get_body_mut(&mut self, id: usize) -> Option<&mut AssemblyBody> {
         self.bodies.iter_mut().find(|b| b.id == id)
     }

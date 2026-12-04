@@ -28,6 +28,7 @@ pub enum MathOp {
     Cos,
 }
 
+impl crate::nodes::traits::sealed::Sealed for MathNode {}
 impl GeoNodeOp for MathNode {
     fn name(&self) -> &str {
         match self.operation {
@@ -109,6 +110,7 @@ pub enum VectorMathOp {
     Length,
 }
 
+impl crate::nodes::traits::sealed::Sealed for VectorMathNode {}
 impl GeoNodeOp for VectorMathNode {
     fn name(&self) -> &str {
         match self.operation {
@@ -168,6 +170,7 @@ impl GeoNodeOp for VectorMathNode {
 #[derive(Debug, Clone)]
 pub struct CombineXyzNode;
 
+impl crate::nodes::traits::sealed::Sealed for CombineXyzNode {}
 impl GeoNodeOp for CombineXyzNode {
     fn name(&self) -> &str {
         "Combine XYZ"
@@ -204,6 +207,7 @@ impl GeoNodeOp for CombineXyzNode {
 #[derive(Debug, Clone)]
 pub struct SeparateXyzNode;
 
+impl crate::nodes::traits::sealed::Sealed for SeparateXyzNode {}
 impl GeoNodeOp for SeparateXyzNode {
     fn name(&self) -> &str {
         "Separate XYZ"

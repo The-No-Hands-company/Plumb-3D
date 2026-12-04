@@ -32,6 +32,7 @@ impl WeldStyle {
 
 impl Mesh {
     /// Generates a procedural seam pipe or welded bead along an edge chain.
+    #[must_use = "handle or propagate the result"]
     pub fn generate_weld_bead(
         &mut self,
         edge_keys: &[EdgeKey],

@@ -17,6 +17,7 @@ impl Default for CaptureAttributeNode {
     }
 }
 
+impl crate::nodes::traits::sealed::Sealed for CaptureAttributeNode {}
 impl GeoNodeOp for CaptureAttributeNode {
     fn name(&self) -> &str {
         "Capture Attribute"
@@ -81,6 +82,7 @@ pub struct TransferAttributeNode {
     pub attribute_name: String,
 }
 
+impl crate::nodes::traits::sealed::Sealed for TransferAttributeNode {}
 impl GeoNodeOp for TransferAttributeNode {
     fn name(&self) -> &str {
         "Transfer Attribute"

@@ -1,0 +1,428 @@
+//! GPU render passes (3D scene, actor glyphs, edit-mode overlay, gizmo, egui UI).
+
+use core_math::{Mat4, Vec3};
+use egui_wgpu::ScreenDescriptor;
+use graph_engine::{NodeData, NodeId};
+use crate::render_frame;
+use crate::state::AppState;
+use crate::types::{InteractionMode, SubElementLevel};
+
+pub(super) type CurveGlyphData = (
+    Mat4,
+    Vec<Vec3>,
+    Vec<(Vec3, Vec3, Vec3)>,
+    bool,
+    bool,
+);
+
+pub(super) struct FrameRenderBatch {
+    pub output: wgpu::SurfaceTexture,
+    pub view: wgpu::TextureView,
+    pub meshlets_to_render: Vec<(NodeId, Mat4, [f32; 4], [f32; 4])>,
+    pub light_glyphs: Vec<(Vec3, Vec3, [f32; 4], u32, bool)>,
+    pub camera_glyphs: Vec<(Mat4, f32, f32, bool)>,
+    pub joint_glyphs: Vec<(Mat4, f32, f32, bool)>,
+    pub curve_glyphs: Vec<CurveGlyphData>,
+    pub gizmo_pos: Option<Vec3>,
+}
+
+pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
+    let FrameRenderBatch {
+        output,
+        view,
+        meshlets_to_render,
+        light_glyphs,
+        camera_glyphs,
+        joint_glyphs,
+        curve_glyphs,
+        gizmo_pos,
+    } = batch;
+
+    // 1. Viewport 3D Geometry Pass
+    if state.enable_meshlet_pipeline {
+        if let Some(pipeline) = &state.meshlet_pipeline {
+            let mut tel = render_viewport::MeshletTelemetry::default();
+            for &(m_id, m_mat, m_col, m_pbr) in &meshlets_to_render {
+                if let Some(meshlet) = state.meshlet_cache.get(&m_id) {
+                    let active_meshlet = if let Some(dag) = state.meshlet_dag_cache.get(&m_id) {
+                        let view_params = geo_kernel::MeshletViewParams {
+                            eye_pos: state.camera.eye_position(),
+                            fov_y_rad: state.camera.fov_y,
+                            viewport_height_px: state.surface_config.height as f32,
+                            target_error_px: state.meshlet_target_error_px,
+                        };
+                        let cut =
+                            geo_kernel::MeshletDagCutEvaluator::evaluate_cut(dag, &view_params);
+                        if let Some(node) = state.scene.nodes.get(m_id) {
+                            if let NodeData::Mesh { base_mesh, .. } = &node.data {
+                                let render_mesh =
+                                    base_mesh.to_render_mesh(geo_kernel::ShadingMode::Flat);
+                                Some(render_viewport::GpuMeshletMesh::from_dag_cut(
+                                    &state.renderer.device,
+                                    &render_mesh,
+                                    dag,
+                                    &cut,
+                                ))
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    };
+
+                    let meshlet_ref = active_meshlet.as_ref().unwrap_or(meshlet);
+                    let color_mode = if state.meshlet_color_mode > 0 {
+                        state.meshlet_color_mode
+                    } else if state.meshlet_visualize_clusters {
+                        1
+                    } else {
+                        0
+                    };
+
+                    let sub_tel = state.renderer.render_meshlets(
+                        &view,
+                        &state.depth_view,
+                        &state.camera,
+                        pipeline,
+                        meshlet_ref,
+                        m_mat,
+                        m_col,
+                        m_pbr,
+                        state.meshlet_frustum_culling,
+                        state.meshlet_cone_culling,
+                        color_mode,
+                    );
+                    tel.total_clusters += sub_tel.total_clusters;
+                    tel.visible_clusters += sub_tel.visible_clusters;
+                    tel.frustum_culled += sub_tel.frustum_culled;
+                    tel.cone_culled += sub_tel.cone_culled;
+                    tel.active_triangles += sub_tel.active_triangles;
+                    tel.base_triangles += sub_tel.base_triangles;
+                    tel.active_dag_levels = tel.active_dag_levels.max(sub_tel.active_dag_levels);
+                }
+            }
+            if tel.total_clusters > 0 {
+                let culled = tel.total_clusters.saturating_sub(tel.visible_clusters);
+                tel.culling_rate = (culled as f32 / tel.total_clusters as f32) * 100.0;
+            }
+            if tel.base_triangles > 0 {
+                let saved = tel.base_triangles.saturating_sub(tel.active_triangles);
+                tel.triangle_reduction_rate = (saved as f32 / tel.base_triangles as f32) * 100.0;
+            }
+            state.meshlet_telemetry = tel;
+        }
+    }
+
+    // 2. Scene Actor Glyphs Pass (Lights, Cameras, Bones, Curves)
+    state.renderer.render_actor_glyphs(
+        &view,
+        &state.depth_view,
+        &light_glyphs,
+        &camera_glyphs,
+        &joint_glyphs,
+        &curve_glyphs,
+    );
+
+    // 3. Sub-Element Selection Overlay Pass (Edit Mode)
+    if state.interaction_mode == InteractionMode::Edit {
+        if let Some(sel_id) = state.selected_node {
+            if let Some(node) = state.scene.nodes.get(sel_id) {
+                if let NodeData::Mesh { base_mesh, .. } = &node.data {
+                    let mut all_verts = Vec::new();
+                    if state.sub_element_level == SubElementLevel::Vertex {
+                        for v in base_mesh.vertices.values() {
+                            all_verts.push(node.world_matrix.transform_point3(v.position));
+                        }
+                    }
+
+                    let sel_v_positions: Vec<Vec3> = state
+                        .selected_vertices
+                        .iter()
+                        .filter_map(|&vk| {
+                            base_mesh
+                                .vertices
+                                .get(vk)
+                                .map(|v| node.world_matrix.transform_point3(v.position))
+                        })
+                        .collect();
+
+                    let sel_edges_endpoints: Vec<(Vec3, Vec3)> = state
+                        .selected_edges
+                        .iter()
+                        .filter_map(|&ek| {
+                            let e = base_mesh.edges.get(ek)?;
+                            let h1 = &base_mesh.half_edges[e.half_edge];
+                            let p0 = base_mesh.vertices.get(h1.origin)?.position;
+                            let p1 = base_mesh.vertices.get(h1.target)?.position;
+                            Some((
+                                node.world_matrix.transform_point3(p0),
+                                node.world_matrix.transform_point3(p1),
+                            ))
+                        })
+                        .collect();
+
+                    let sel_face_loops: Vec<Vec<Vec3>> = state
+                        .selected_faces
+                        .iter()
+                        .map(|&fk| {
+                            base_mesh
+                                .face_vertices(fk)
+                                .into_iter()
+                                .filter_map(|vk| {
+                                    base_mesh
+                                        .vertices
+                                        .get(vk)
+                                        .map(|v| node.world_matrix.transform_point3(v.position))
+                                })
+                                .collect()
+                        })
+                        .collect();
+
+                    let creased_edges_endpoints: Vec<(Vec3, Vec3)> = base_mesh
+                        .edges
+                        .values()
+                        .filter(|e| e.crease_weight > 0.0)
+                        .filter_map(|e| {
+                            let h1 = &base_mesh.half_edges[e.half_edge];
+                            let p0 = base_mesh.vertices.get(h1.origin)?.position;
+                            let p1 = base_mesh.vertices.get(h1.target)?.position;
+                            Some((
+                                node.world_matrix.transform_point3(p0),
+                                node.world_matrix.transform_point3(p1),
+                            ))
+                        })
+                        .collect();
+
+                    let soft_selection = if state.proportional_editing {
+                        gizmo_pos.map(|pos| (pos, state.proportional_radius))
+                    } else {
+                        None
+                    };
+
+                    state.renderer.render_sub_elements(
+                        &view,
+                        &state.depth_view,
+                        &all_verts,
+                        &sel_v_positions,
+                        &sel_edges_endpoints,
+                        &sel_face_loops,
+                        &creased_edges_endpoints,
+                        soft_selection,
+                    );
+                }
+            }
+        }
+    } else if state.interaction_mode == InteractionMode::Object {
+        if let Some(sel_id) = state.selected_node {
+            if let Some(node) = state.scene.nodes.get(sel_id) {
+                if let NodeData::Mesh { base_mesh, .. } = &node.data {
+                    let mesh_edges: Vec<(Vec3, Vec3)> = base_mesh
+                        .edges
+                        .values()
+                        .filter_map(|e| {
+                            let h1 = &base_mesh.half_edges[e.half_edge];
+                            let p0 = base_mesh.vertices.get(h1.origin)?.position;
+                            let p1 = base_mesh.vertices.get(h1.target)?.position;
+                            Some((p0, p1))
+                        })
+                        .collect();
+                    let (b_min, b_max) = base_mesh.bounding_box();
+                    state.renderer.render_object_selection_highlight(
+                        &view,
+                        &state.depth_view,
+                        &mesh_edges,
+                        node.world_matrix,
+                        b_min,
+                        b_max,
+                        true,
+                    );
+                }
+            }
+        }
+    }
+
+    // 4. 3D Transform Gizmo Pass (Rendered at object or sub-element origin)
+    if let Some(pos) = gizmo_pos {
+        let gizmo_orient = state.get_gizmo_orientation();
+        let active_axis = state.active_gizmo_axis.or(state.hovered_gizmo_axis);
+        state.renderer.render_gizmo(
+            &view,
+            &state.depth_view,
+            &state.camera,
+            pos,
+            gizmo_orient,
+            state.gizmo.mode,
+            active_axis,
+        );
+    }
+
+    // 5. Egui GUI Overlay Pass
+    let raw_input = state.egui_state.take_egui_input(&state.window);
+    state.egui_ctx.begin_pass(raw_input);
+
+    (state.ui_drawer)(state);
+
+    let full_output = state.egui_ctx.end_pass();
+    state
+        .egui_state
+        .handle_platform_output(&state.window, full_output.platform_output);
+
+    let tris = state
+        .egui_ctx
+        .tessellate(full_output.shapes, state.egui_ctx.pixels_per_point());
+
+    let screen_descriptor = ScreenDescriptor {
+        size_in_pixels: [state.surface_config.width, state.surface_config.height],
+        pixels_per_point: state.egui_ctx.pixels_per_point(),
+    };
+
+    for (id, delta) in &full_output.textures_delta.set {
+        state
+            .egui_renderer
+            .update_texture(&state.device, &state.queue, *id, delta);
+    }
+
+    let mut encoder = state
+        .device
+        .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("Egui Render Encoder"),
+        });
+
+    state.egui_renderer.update_buffers(
+        &state.device,
+        &state.queue,
+        &mut encoder,
+        &tris,
+        &screen_descriptor,
+    );
+
+    {
+        let mut pass = encoder
+            .begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("Egui Render Pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                occlusion_query_set: None,
+                timestamp_writes: None,
+            })
+            .forget_lifetime();
+
+        state
+            .egui_renderer
+            .render(&mut pass, &tris, &screen_descriptor);
+    }
+
+    state.queue.submit(std::iter::once(encoder.finish()));
+    output.present();
+
+    for id in &full_output.textures_delta.free {
+        state.egui_renderer.free_texture(id);
+    }
+
+    if state.animation.is_playing {
+        state.window.request_redraw();
+    }
+}
+
+impl AppState {
+    pub fn create_depth_texture(
+        device: &wgpu::Device,
+        config: &wgpu::SurfaceConfiguration,
+    ) -> (wgpu::Texture, wgpu::TextureView) {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Depth Texture"),
+            size: wgpu::Extent3d {
+                width: config.width,
+                height: config.height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Depth32Float,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        (texture, view)
+    }
+
+    pub fn resize(&mut self, new_size: winit::dpi::PhysicalSize<u32>) {
+        if new_size.width > 0 && new_size.height > 0 {
+            self.surface_config.width = new_size.width;
+            self.surface_config.height = new_size.height;
+            self.surface.configure(&self.device, &self.surface_config);
+
+            let (d_tex, d_view) = Self::create_depth_texture(&self.device, &self.surface_config);
+            self.depth_view = d_view;
+            self.depth_texture = d_tex;
+
+            self.camera.aspect = new_size.width as f32 / new_size.height as f32;
+        }
+    }
+
+    pub fn sync_gpu_meshes(&mut self) {
+        self.scene.update_transforms();
+        self.scene.sync_skeletons();
+        self.scene.sync_curves();
+        self.scene.sync_booleans();
+        self.scene.sync_shrinkwraps();
+        let node_ids: Vec<NodeId> = self.scene.nodes.keys().collect();
+
+        for node_id in node_ids {
+            let needs_upload = {
+                if let Some(node) = self.scene.nodes.get(node_id) {
+                    match &node.data {
+                        NodeData::Mesh {
+                            cached_render_mesh, ..
+                        }
+                        | NodeData::Curve {
+                            cached_render_mesh, ..
+                        } => {
+                            cached_render_mesh.is_none()
+                                || !self.gpu_mesh_cache.contains_key(&node_id)
+                        }
+                        _ => false,
+                    }
+                } else {
+                    false
+                }
+            };
+
+            let weight_group = if self.interaction_mode == InteractionMode::WeightPaint
+                && Some(node_id) == self.selected_node
+            {
+                self.active_vertex_group.as_deref()
+            } else {
+                None
+            };
+
+            if needs_upload {
+                if let Some(render_mesh) =
+                    self.scene.evaluate_mesh_with_weights(node_id, weight_group)
+                {
+                    let gpu_mesh = self.renderer.upload_mesh(render_mesh);
+                    self.gpu_mesh_cache.insert(node_id, gpu_mesh);
+                } else {
+                    self.gpu_mesh_cache.remove(&node_id);
+                }
+            }
+        }
+        self.gpu_mesh_cache
+            .retain(|id, _| self.scene.nodes.contains_key(*id));
+    }
+
+    pub fn render(&mut self) {
+        render_frame(self);
+    }
+}

@@ -7,6 +7,7 @@ use geo_kernel::Mesh;
 #[derive(Debug, Clone)]
 pub struct DistributePointsOnFacesNode;
 
+impl crate::nodes::traits::sealed::Sealed for DistributePointsOnFacesNode {}
 impl GeoNodeOp for DistributePointsOnFacesNode {
     fn name(&self) -> &str {
         "Distribute Points on Faces"
@@ -90,6 +91,7 @@ impl GeoNodeOp for DistributePointsOnFacesNode {
 #[derive(Debug, Clone)]
 pub struct InstanceOnPointsNode;
 
+impl crate::nodes::traits::sealed::Sealed for InstanceOnPointsNode {}
 impl GeoNodeOp for InstanceOnPointsNode {
     fn name(&self) -> &str {
         "Instance on Points"

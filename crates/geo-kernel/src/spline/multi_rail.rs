@@ -139,6 +139,7 @@ impl Spline {
     /// - `samples_v`: Number of longitudinal station slices along the rails (>= 2).
     /// - `continuity`: G0 (Linear), G1 (Tangent continuous), or G2 (Curvature continuous).
     /// - `is_closed_v`: Whether the loft loops back from the end to the start station.
+    #[must_use = "handle or propagate the result"]
     pub fn multi_rail_loft(
         rails: &[Vec<Vec3>],
         samples_u: usize,
@@ -224,6 +225,7 @@ impl Spline {
     }
 
     /// Multi-rail loft from high-level Spline objects.
+    #[must_use = "handle or propagate the result"]
     pub fn multi_rail_loft_splines(
         rails: &[Spline],
         samples_u: usize,

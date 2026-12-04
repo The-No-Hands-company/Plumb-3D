@@ -4,6 +4,7 @@ use crate::types::*;
 #[derive(Debug, Clone)]
 pub struct GroupOutputNode;
 
+impl crate::nodes::traits::sealed::Sealed for GroupOutputNode {}
 impl GeoNodeOp for GroupOutputNode {
     fn name(&self) -> &str {
         "Group Output"

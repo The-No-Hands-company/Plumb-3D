@@ -98,6 +98,7 @@ impl Ord for CandidateCollapse {
 
 /// Simplify a polygonal mesh using Quadric Error Metric (QEM) edge collapses.
 /// `ratio` is in (0.0, 1.0], where 1.0 preserves original complexity and 0.5 targets 50% faces.
+#[must_use = "handle or propagate the result"]
 pub fn decimate_mesh(input: &Mesh, ratio: f32) -> Result<Mesh, MeshError> {
     if ratio >= 1.0 || input.face_count() == 0 {
         return Ok(input.clone());
@@ -380,7 +381,4 @@ impl Modifier for DecimateModifier {
         decimate_mesh(input, self.ratio)
     }
 
-    fn as_decimate_mut(&mut self) -> Option<&mut DecimateModifier> {
-        Some(self)
-    }
 }

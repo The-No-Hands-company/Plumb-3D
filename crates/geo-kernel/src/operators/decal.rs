@@ -14,6 +14,7 @@ impl Mesh {
     ///    offset by `offset` distance (default $0.5\text{ mm}$).
     /// 2. Performs **Normal Stamping**: boundary vertices receive the target hull's exact
     ///    surface normal, creating seamless visual blending with no edge seams.
+    #[must_use = "handle or propagate the result"]
     pub fn project_floating_decal(
         &mut self,
         target_hull: &Mesh,

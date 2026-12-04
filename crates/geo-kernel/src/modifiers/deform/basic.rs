@@ -190,9 +190,6 @@ impl Modifier for SmoothModifier {
         self.enabled = enabled;
     }
 
-    fn as_smooth_mut(&mut self) -> Option<&mut SmoothModifier> {
-        Some(self)
-    }
 
     fn apply(&self, input: &Mesh) -> Result<Mesh, MeshError> {
         if !self.enabled || self.factor <= 0.0 || self.iterations == 0 || input.vertices.is_empty()

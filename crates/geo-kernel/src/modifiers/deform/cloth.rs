@@ -37,7 +37,7 @@ pub struct ClothModifier {
     pub pin_group: Option<String>,
     pub time_step: f32,
 
-    pub is_initialized: bool,
+    pub lifecycle: crate::xpbd_cloth::SimulationLifecycle,
     pub particles: Vec<ClothParticle>,
     pub vertex_map: Vec<VertexKey>,
     pub constraints: Vec<DistanceConstraint>,
@@ -66,12 +66,17 @@ impl ClothModifier {
             pin_group: None,
             time_step: 1.0 / 60.0,
 
-            is_initialized: false,
+            lifecycle: crate::xpbd_cloth::SimulationLifecycle::Uninitialized,
             particles: Vec::new(),
             vertex_map: Vec::new(),
             constraints: Vec::new(),
             current_time: 0.0,
         }
+    }
+
+    #[must_use]
+    pub fn is_initialized(&self) -> bool {
+        self.lifecycle == crate::xpbd_cloth::SimulationLifecycle::Initialized
     }
 
     /// Initializes simulation particles and topology constraints from input mesh
@@ -157,12 +162,12 @@ impl ClothModifier {
             }
         }
 
-        self.is_initialized = true;
+        self.lifecycle = crate::xpbd_cloth::SimulationLifecycle::Initialized;
     }
 
     /// Advances the cloth simulation by one discrete time step `dt` using Verlet integration
     pub fn step(&mut self, dt: f32) {
-        if !self.is_initialized || self.particles.is_empty() {
+        if !self.is_initialized() || self.particles.is_empty() {
             return;
         }
 
@@ -242,12 +247,9 @@ impl Modifier for ClothModifier {
         self.enabled = enabled;
     }
 
-    fn as_cloth_mut(&mut self) -> Option<&mut ClothModifier> {
-        Some(self)
-    }
 
     fn apply(&self, input: &Mesh) -> Result<Mesh, MeshError> {
-        if !self.is_initialized || self.particles.len() != input.vertices.len() {
+        if !self.is_initialized() || self.particles.len() != input.vertices.len() {
             // Return resting state when uninitialized
             return Ok(input.clone());
         }

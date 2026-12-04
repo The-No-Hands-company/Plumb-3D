@@ -8,6 +8,7 @@ use crate::spline::{BezierPoint, Spline};
 use core_math::Vec2;
 
 /// Extrudes a closed 2D polygon profile from a sketch along the workplane normal into a 2-manifold BMesh.
+#[must_use = "handle or propagate the result"]
 pub fn extrude_sketch(sketch: &Sketch, depth: f32) -> Result<Mesh, String> {
     if !depth.is_finite() || depth.abs() <= 1e-6 {
         return Err("Extrude depth must be finite and non-zero".into());
@@ -79,6 +80,7 @@ pub fn extrude_sketch(sketch: &Sketch, depth: f32) -> Result<Mesh, String> {
 }
 
 /// Revolves a 2D sketch profile around an axis on the workplane by `angle_rad`.
+#[must_use = "handle or propagate the result"]
 pub fn revolve_sketch(
     sketch: &Sketch,
     axis_origin: Vec2,
@@ -360,6 +362,7 @@ fn resample_loop_2d(loop_pts: &[Vec2], target_count: usize) -> Vec<Vec2> {
 }
 
 /// Sweeps closed 2D sketch profile(s) along a 3D polyline/spline path into a manifold solid.
+#[must_use = "handle or propagate the result"]
 pub fn sweep_sketch_along_points(
     sketch: &Sketch,
     path: &[core_math::Vec3],
@@ -471,6 +474,7 @@ fn signed_area_2d(pts: &[Vec2]) -> f32 {
 }
 
 /// Lofts a manifold solid between two closed 2D sketch profiles on their respective workplanes.
+#[must_use = "handle or propagate the result"]
 pub fn loft_sketches(sketch_a: &Sketch, sketch_b: &Sketch) -> Result<Mesh, String> {
     let loops_a = extract_closed_polygon_loops(sketch_a);
     let loops_b = extract_closed_polygon_loops(sketch_b);

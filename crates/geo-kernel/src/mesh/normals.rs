@@ -217,6 +217,7 @@ impl Mesh {
     }
 
     /// Simplify the mesh using Quadric Error Metric (QEM) decimation.
+    #[must_use = "handle or propagate the result"]
     pub fn decimate(&self, ratio: f32) -> Result<Mesh, MeshError> {
         crate::decimate::decimate_mesh(self, ratio)
     }
@@ -236,6 +237,7 @@ impl Mesh {
     /// Recalculates face winding consistently across the mesh.
     /// If `inside` is false (standard Blender Shift+N), face normals point outward from the centroid;
     /// if `inside` is true (Shift+Ctrl+N), face normals point inward toward the centroid.
+    #[must_use = "handle or propagate the result"]
     pub fn recalculate_face_normals(&mut self, inside: bool) -> Result<(), MeshError> {
         let center = self.mesh_centroid();
         let mut faces_to_flip = Vec::new();

@@ -3,6 +3,7 @@ use core_math::Vec3;
 use std::collections::{HashMap, HashSet};
 
 impl Mesh {
+    #[must_use = "handle or propagate the result"]
     pub fn slide_edges(&mut self, edges: &[EdgeKey], factor: f32) -> Result<(), MeshError> {
         let edge_set: HashSet<EdgeKey> = edges.iter().copied().collect();
         if edge_set.is_empty() || factor.abs() < 1e-5 {
@@ -24,6 +25,7 @@ impl Mesh {
     }
 
     /// Slides selected vertices along their incident edges by `factor` in [-1.0, 1.0].
+    #[must_use = "handle or propagate the result"]
     pub fn slide_vertices(&mut self, vertices: &[VertexKey], factor: f32) -> Result<(), MeshError> {
         let empty_edge_set = HashSet::new();
         self.slide_vertices_internal(vertices, &empty_edge_set, factor)
@@ -143,6 +145,7 @@ impl Mesh {
     }
 
     /// Displaces vertices along their computed vertex normals by `offset` (Blender Alt+S Shrink/Fatten).
+    #[must_use = "handle or propagate the result"]
     pub fn shrink_fatten(&mut self, vertices: &[VertexKey], offset: f32) -> Result<(), MeshError> {
         if offset.abs() < 1e-7 || vertices.is_empty() {
             return Ok(());
@@ -164,6 +167,7 @@ impl Mesh {
     /// Applies Laplacian umbrella relaxation/smoothing on selected vertices (Laplacian Relax).
     /// `factor`: blend factor towards the centroid of 1-ring neighbors (typically 0.1 - 0.5).
     /// `iterations`: number of smoothing passes.
+    #[must_use = "handle or propagate the result"]
     pub fn relax_vertices(
         &mut self,
         vertices: &[VertexKey],

@@ -39,6 +39,7 @@ impl VolumetricBoundaryExtractor {
     }
 
     /// Extracts an individual polyhedral cell into an isolated 2-manifold BMesh
+    #[must_use]
     pub fn extract_cell_bmesh(vol_mesh: &HalfFaceMesh, cell: CellHandle) -> Option<Mesh> {
         let c = vol_mesh.cells.get(cell.0 as usize)?;
         let mut bmesh = Mesh::new();

@@ -185,7 +185,7 @@ pub fn draw_modifiers_panel(
                                         });
                                     });
 
-                                    if let Some(curve_mod) = modifier.as_curve_mut() {
+                                    if let Some(curve_mod) = modifier.downcast_mut::<geo_kernel::modifiers::deform::CurveModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Target Curve:");
                                             let cur_target = curve_mod.target_curve.as_deref().unwrap_or("None");
@@ -201,7 +201,7 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
-                                    if let Some(skin_mod) = modifier.as_skin_mut() {
+                                    if let Some(skin_mod) = modifier.downcast_mut::<geo_kernel::modifiers::deform::SkinModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label(format!("Bound Bones: {}", skin_mod.bones.len()));
                                             ui.separator();
@@ -215,7 +215,7 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
-                                    if let Some(bool_mod) = modifier.as_boolean_mut() {
+                                    if let Some(bool_mod) = modifier.downcast_mut::<geo_kernel::modifiers::topology::BooleanModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Cutter Target:");
                                             let cur_target = bool_mod.target_node_name.as_deref().unwrap_or("None");
@@ -232,7 +232,7 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
-                                    if let Some(vdb_bool) = modifier.as_vdb_boolean_mut() {
+                                    if let Some(vdb_bool) = modifier.downcast_mut::<geo_kernel::modifiers::topology::VdbBooleanModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Operand:");
                                             let cur_target = vdb_bool.target_node_name.as_deref().unwrap_or("Default Sphere");
@@ -263,7 +263,7 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
-                                    if let Some(bev_mod) = modifier.as_bevel_mut() {
+                                    if let Some(bev_mod) = modifier.downcast_mut::<geo_kernel::modifiers::generate::BevelModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Width:");
                                             ui.add(egui::DragValue::new(&mut bev_mod.width).speed(0.01).range(0.001..=5.0));
@@ -275,14 +275,14 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
-                                    if let Some(sub_mod) = modifier.as_subdivide_mut() {
+                                    if let Some(sub_mod) = modifier.downcast_mut::<geo_kernel::modifiers::generate::SubdivideModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Iterations:");
                                             ui.add(egui::DragValue::new(&mut sub_mod.iterations).speed(0.1).range(1..=6));
                                         });
                                     }
 
-                                    if let Some(solidify_mod) = modifier.as_solidify_mut() {
+                                    if let Some(solidify_mod) = modifier.downcast_mut::<geo_kernel::modifiers::generate::SolidifyModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Thickness:");
                                             ui.add(egui::DragValue::new(&mut solidify_mod.thickness).speed(0.01));
@@ -292,7 +292,7 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
-                                    if let Some(array_mod) = modifier.as_array_mut() {
+                                    if let Some(array_mod) = modifier.downcast_mut::<geo_kernel::modifiers::generate::ArrayModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Mode:");
                                             ui.selectable_value(&mut array_mod.mode, geo_kernel::ArrayMode::Linear, "Linear");
@@ -344,7 +344,7 @@ pub fn draw_modifiers_panel(
                                         }
                                     }
 
-                                    if let Some(smooth_mod) = modifier.as_smooth_mut() {
+                                    if let Some(smooth_mod) = modifier.downcast_mut::<geo_kernel::modifiers::deform::SmoothModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Factor:");
                                             ui.add(egui::Slider::new(&mut smooth_mod.factor, 0.0..=1.0));
@@ -353,7 +353,7 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
-                                    if let Some(shrink_mod) = modifier.as_shrinkwrap_mut() {
+                                    if let Some(shrink_mod) = modifier.downcast_mut::<geo_kernel::modifiers::deform::ShrinkwrapModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Target Mesh:");
                                             let cur_target = shrink_mod.target_node_name.as_deref().unwrap_or("None");
@@ -384,7 +384,7 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
-                                    if let Some(deform_mod) = modifier.as_simple_deform_mut() {
+                                    if let Some(deform_mod) = modifier.downcast_mut::<geo_kernel::modifiers::deform::SimpleDeformModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Method:");
                                             egui::ComboBox::from_id_salt(format!("deform_mod_method_{}", i))
@@ -423,7 +423,7 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
-                                    if let Some(screw_mod) = modifier.as_screw_mut() {
+                                    if let Some(screw_mod) = modifier.downcast_mut::<geo_kernel::modifiers::generate::ScrewModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Axis:");
                                             egui::ComboBox::from_id_salt(format!("screw_mod_axis_{}", i))
@@ -450,7 +450,7 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
-                                    if let Some(tri_mod) = modifier.as_triangulate_mut() {
+                                    if let Some(tri_mod) = modifier.downcast_mut::<geo_kernel::modifiers::generate::TriangulateModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Quad:");
                                             egui::ComboBox::from_id_salt(format!("tri_mod_quad_{}", i))
@@ -475,14 +475,14 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
-                                    if let Some(wire_mod) = modifier.as_wireframe_mut() {
+                                    if let Some(wire_mod) = modifier.downcast_mut::<geo_kernel::modifiers::generate::WireframeModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Thickness:");
                                             ui.add(egui::Slider::new(&mut wire_mod.thickness, 0.01..=0.5));
                                         });
                                     }
 
-                                    if let Some(skin_env) = modifier.as_skin_envelope_mut() {
+                                    if let Some(skin_env) = modifier.downcast_mut::<geo_kernel::modifiers::generate::SkinEnvelopeModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Radius (m):");
                                             ui.add(egui::DragValue::new(&mut skin_env.default_radius).speed(0.01).range(0.01..=5.0));
@@ -494,7 +494,7 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
-                                    if let Some(remesh_mod) = modifier.as_remesh_mut() {
+                                    if let Some(remesh_mod) = modifier.downcast_mut::<geo_kernel::modifiers::generate::RemeshModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Voxel Size (m):");
                                             ui.add(egui::DragValue::new(&mut remesh_mod.voxel_size).speed(0.005).range(0.02..=1.0));
@@ -502,14 +502,14 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
-                                    if let Some(dec_mod) = modifier.as_decimate_mut() {
+                                    if let Some(dec_mod) = modifier.downcast_mut::<geo_kernel::decimate::DecimateModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Ratio (QEM):");
                                             ui.add(egui::Slider::new(&mut dec_mod.ratio, 0.01..=1.0).text("Target Face %"));
                                         });
                                     }
 
-                                    if let Some(cloth_mod) = modifier.as_cloth_mut() {
+                                    if let Some(cloth_mod) = modifier.downcast_mut::<geo_kernel::modifiers::deform::ClothModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Stiffness:");
                                             ui.add(egui::Slider::new(&mut cloth_mod.stiffness, 0.1..=1.0));
@@ -529,7 +529,7 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
-                                    if let Some(particle_mod) = modifier.as_particle_system_mut() {
+                                    if let Some(particle_mod) = modifier.downcast_mut::<geo_kernel::modifiers::generate::ParticleSystemModifier>() {
                                         ui.label(format!("Active Particles: {}", particle_mod.particles.len()));
                                         ui.horizontal(|ui| {
                                             ui.label("Rate (p/s):");
@@ -578,7 +578,7 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
-                                    if let Some(wn_mod) = modifier.as_weighted_normal_mut() {
+                                    if let Some(wn_mod) = modifier.downcast_mut::<geo_kernel::modifiers::topology::WeightedNormalModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Weighting:");
                                             egui::ComboBox::from_id_salt(format!("wn_mode_{}", i))
@@ -600,7 +600,7 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
-                                    if let Some(morph_mod) = modifier.as_morpher_mut() {
+                                    if let Some(morph_mod) = modifier.downcast_mut::<geo_kernel::modifiers::deform::MorpherModifier>() {
                                         let mut target_to_remove = None;
                                         ui.label(format!("Morph Targets ({} channels):", morph_mod.targets.len()));
 

@@ -100,9 +100,6 @@ impl Modifier for SkinModifier {
         }
     }
 
-    fn as_skin_mut(&mut self) -> Option<&mut SkinModifier> {
-        Some(self)
-    }
 
     fn is_enabled(&self) -> bool {
         self.enabled

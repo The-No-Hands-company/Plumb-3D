@@ -271,6 +271,7 @@ impl GCodePostProcessor {
     }
 
     /// Validates a generated G-code text string for basic structural sanity.
+    #[must_use = "handle or propagate the result"]
     pub fn validate(gcode: &str) -> Result<usize, String> {
         let lines: Vec<&str> = gcode.lines().collect();
         if lines.is_empty() {

@@ -42,7 +42,4 @@ impl Modifier for WireframeModifier {
         input.create_wireframe(self.thickness)
     }
 
-    fn as_wireframe_mut(&mut self) -> Option<&mut WireframeModifier> {
-        Some(self)
-    }
 }

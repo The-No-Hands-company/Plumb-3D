@@ -31,6 +31,7 @@ impl CatmullClarkModifier {
     }
 
     /// Single pass of true Catmull-Clark subdivision
+    #[must_use = "handle or propagate the result"]
     pub fn subdivide_once(mesh: &Mesh) -> Result<Mesh, MeshError> {
         let mut sub = Mesh::new();
 

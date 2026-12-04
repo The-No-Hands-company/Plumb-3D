@@ -64,6 +64,7 @@ impl Mesh {
 
     /// Import a Wavefront OBJ string into a topological Half-Edge Mesh.
     /// Correctly parses N-gon, quad, and triangle faces with vertex positions, UVs, and normals.
+    #[must_use = "handle or propagate the result"]
     pub fn from_obj(obj_str: &str) -> Result<Self, MeshError> {
         let mut mesh = Mesh::new();
         let mut positions: Vec<Vec3> = Vec::new();

@@ -127,6 +127,7 @@ pub struct CotangentWeights {
 
 impl CotangentWeights {
     /// Compute Cotangent weights and lumped mass matrix on a polygonal Mesh (triangulating faces on the fly)
+    #[must_use = "handle or propagate the result"]
     pub fn build(mesh: &Mesh) -> Result<Self, String> {
         let n_verts = mesh.vertices.len();
         if n_verts < 3 {

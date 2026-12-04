@@ -36,9 +36,6 @@ impl Modifier for SolidifyModifier {
         self.enabled = enabled;
     }
 
-    fn as_solidify_mut(&mut self) -> Option<&mut SolidifyModifier> {
-        Some(self)
-    }
 
     fn apply(&self, input: &Mesh) -> Result<Mesh, MeshError> {
         if !self.enabled || self.thickness.abs() < 1e-6 || input.vertices.is_empty() {

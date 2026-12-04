@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 impl Mesh {
     /// Pokes a polygon face outward by creating a central apex vertex connected to all boundary vertices by a triangle fan.
+    #[must_use = "handle or propagate the result"]
     pub fn poke_face(&mut self, face_key: FaceKey, offset: f32) -> Result<Vec<FaceKey>, MeshError> {
         let v_keys = self.face_vertices(face_key);
         let n = v_keys.len();
@@ -52,6 +53,7 @@ impl Mesh {
     }
 
     /// Dissolve an edge shared by two faces, merging them into a single polygon (Blender Dissolve Edge).
+    #[must_use = "handle or propagate the result"]
     pub fn dissolve_edge(&mut self, edge_key: EdgeKey) -> Result<FaceKey, MeshError> {
         let edge = self
             .edges
@@ -170,6 +172,7 @@ impl Mesh {
     }
 
     /// Rips / separates vertices along adjacent faces, creating open seams (Blender Rip operator V key).
+    #[must_use = "handle or propagate the result"]
     pub fn rip_vertices(&mut self, vertices: &[VertexKey]) -> Result<Vec<VertexKey>, MeshError> {
         if vertices.is_empty() {
             return Ok(Vec::new());
@@ -242,6 +245,7 @@ impl Mesh {
     }
 
     /// Dissolve a contiguous set of adjacent faces into a single merged polygon (Blender Dissolve Faces).
+    #[must_use = "handle or propagate the result"]
     pub fn dissolve_faces(&mut self, faces: &[FaceKey]) -> Result<FaceKey, MeshError> {
         if faces.is_empty() {
             return Err(MeshError::InvariantFailed("No faces to dissolve".into()));

@@ -155,6 +155,7 @@ impl Mesh {
     }
 
     /// Automatically fixes common 3D printing defects (seals open boundary holes, cleans degenerates, recalculates normals).
+    #[must_use = "handle or propagate the result"]
     pub fn auto_fix_for_3d_printing(&mut self) -> Result<usize, MeshError> {
         let mut fixed_items = 0;
         let deg = self.clean_degenerate_geometry(1e-6, 1e-5).unwrap_or(0);

@@ -159,6 +159,7 @@ impl Mesh {
     }
 
     /// Parses an Autodesk FBX ASCII formatted string into a topological half-edge BMesh.
+    #[must_use = "handle or propagate the result"]
     pub fn import_fbx_ascii(fbx_str: &str) -> Result<Self, String> {
         let mut mesh = Mesh::new();
 
@@ -245,6 +246,7 @@ impl Mesh {
     }
 
     /// Loads a mesh from an Autodesk FBX ASCII file on disk.
+    #[must_use = "handle or propagate the result"]
     pub fn load_fbx(path: impl AsRef<Path>) -> Result<Self, String> {
         let mut file = File::open(path).map_err(|e| format!("Failed to open FBX file: {}", e))?;
         let mut content = String::new();

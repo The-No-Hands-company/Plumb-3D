@@ -9,6 +9,7 @@ use std::path::Path;
 
 impl Mesh {
     /// Imports a mesh from an ANSI/USAF IGES 5.3 CAD string.
+    #[must_use = "handle or propagate the result"]
     pub fn from_iges_str(iges_content: &str) -> Result<Self, crate::mesh::MeshError> {
         super::iges_import::import_iges_str(iges_content)
     }

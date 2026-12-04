@@ -96,6 +96,7 @@ impl MeshletDag {
     }
 
     /// Returns a reference to a DAG node by ID if it exists
+    #[must_use]
     pub fn get_node(&self, id: u32) -> Option<&MeshletDagNode> {
         self.nodes.get(id as usize)
     }

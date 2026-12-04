@@ -414,6 +414,7 @@ impl Mesh {
     }
 
     /// Import a binary glTF 2.0 (.glb) container into a 2-manifold Half-Edge Mesh.
+    #[must_use = "handle or propagate the result"]
     pub fn from_glb(glb_bytes: &[u8]) -> Result<Self, MeshError> {
         if glb_bytes.len() < 12 {
             return Err(MeshError::InvariantFailed(

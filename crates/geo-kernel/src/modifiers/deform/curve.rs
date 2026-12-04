@@ -31,9 +31,6 @@ impl Modifier for CurveModifier {
         "Curve (Spline Deform)"
     }
 
-    fn as_curve_mut(&mut self) -> Option<&mut CurveModifier> {
-        Some(self)
-    }
 
     fn is_enabled(&self) -> bool {
         self.enabled

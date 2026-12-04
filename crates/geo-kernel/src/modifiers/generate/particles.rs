@@ -48,7 +48,7 @@ pub struct ParticleSystemModifier {
     pub seed: u64,
 
     // Runtime simulation state
-    pub is_initialized: bool,
+    pub lifecycle: crate::xpbd_cloth::SimulationLifecycle,
     pub particles: Vec<Particle>,
     pub spawn_accumulator: f32,
     pub current_time: f32,
@@ -83,7 +83,7 @@ impl ParticleSystemModifier {
             emit_only: false,
             seed: 42,
 
-            is_initialized: false,
+            lifecycle: crate::xpbd_cloth::SimulationLifecycle::Uninitialized,
             particles: Vec::new(),
             spawn_accumulator: 0.0,
             current_time: 0.0,
@@ -106,7 +106,12 @@ impl ParticleSystemModifier {
         self.spawn_accumulator = 0.0;
         self.current_time = 0.0;
         self.rng_state = self.seed;
-        self.is_initialized = true;
+        self.lifecycle = crate::xpbd_cloth::SimulationLifecycle::Initialized;
+    }
+
+    #[must_use]
+    pub fn is_initialized(&self) -> bool {
+        self.lifecycle == crate::xpbd_cloth::SimulationLifecycle::Initialized
     }
 
     /// Step simulation forward by dt seconds
@@ -115,7 +120,7 @@ impl ParticleSystemModifier {
             return;
         }
 
-        if !self.is_initialized {
+        if !self.is_initialized() {
             self.reset();
         }
 
@@ -292,9 +297,6 @@ impl Modifier for ParticleSystemModifier {
         self.enabled = enabled;
     }
 
-    fn as_particle_system_mut(&mut self) -> Option<&mut ParticleSystemModifier> {
-        Some(self)
-    }
 
     fn apply(&self, input: &Mesh) -> Result<Mesh, MeshError> {
         if !self.enabled || self.particles.is_empty() {

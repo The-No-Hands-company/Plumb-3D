@@ -6,6 +6,7 @@ use core_math::Vec3;
 #[derive(Debug, Clone)]
 pub struct NoiseTextureNode;
 
+impl crate::nodes::traits::sealed::Sealed for NoiseTextureNode {}
 impl GeoNodeOp for NoiseTextureNode {
     fn name(&self) -> &str {
         "Noise Texture"
@@ -67,6 +68,7 @@ impl GeoNodeOp for NoiseTextureNode {
 #[derive(Debug, Clone)]
 pub struct DisplaceGeometryNode;
 
+impl crate::nodes::traits::sealed::Sealed for DisplaceGeometryNode {}
 impl GeoNodeOp for DisplaceGeometryNode {
     fn name(&self) -> &str {
         "Displace Geometry"
@@ -119,6 +121,7 @@ pub struct GroupInputNode {
     pub input_mesh: Option<geo_kernel::Mesh>,
 }
 
+impl crate::nodes::traits::sealed::Sealed for GroupInputNode {}
 impl GeoNodeOp for GroupInputNode {
     fn name(&self) -> &str {
         "Group Input"

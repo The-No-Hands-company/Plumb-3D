@@ -120,6 +120,7 @@ impl Mesh {
     /// For each vertex in the source group, finds the symmetric vertex across the mirror plane within `tolerance`.
     /// Creates the target group if it does not already exist.
     /// Returns the number of mapped vertex weights.
+    #[must_use = "handle or propagate the result"]
     pub fn mirror_vertex_group(
         &mut self,
         source_group: &str,

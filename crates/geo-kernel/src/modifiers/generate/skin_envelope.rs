@@ -45,7 +45,4 @@ impl Modifier for SkinEnvelopeModifier {
         input.generate_skin_envelope(self.default_radius, self.smooth_iterations)
     }
 
-    fn as_skin_envelope_mut(&mut self) -> Option<&mut SkinEnvelopeModifier> {
-        Some(self)
-    }
 }

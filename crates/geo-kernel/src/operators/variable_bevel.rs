@@ -37,6 +37,7 @@ impl Mesh {
     /// Bevels an edge with variable start radius $R_1$ and end radius $R_2$.
     ///
     /// Constructs a tapered quad fillet strip along the edge with $G^1$ or $G^2$ continuity.
+    #[must_use = "handle or propagate the result"]
     pub fn bevel_edge_variable_radius(
         &mut self,
         edge_key: EdgeKey,
@@ -192,6 +193,7 @@ impl Mesh {
 
     /// Bevels an ordered chain of edges with smoothly varying radius $R_1 \to R_2$
     /// parameterized by cumulative arc-length.
+    #[must_use = "handle or propagate the result"]
     pub fn bevel_edge_chain_variable(
         &mut self,
         edge_chain: &[EdgeKey],
@@ -208,6 +210,7 @@ impl Mesh {
 
     /// Bevels an ordered chain of edges with smoothly varying radius $R_1 \to R_2$,
     /// with optional corner setback mitering at multi-edge junctions.
+    #[must_use = "handle or propagate the result"]
     pub fn bevel_edge_chain_variable_mitered(
         &mut self,
         edge_chain: &[EdgeKey],
@@ -306,6 +309,7 @@ impl Mesh {
     /// Miters a vertex junction where multiple beveled edges converge,
     /// creating a smooth transitional corner cap polygon that prevents self-intersection
     /// and topological pinching.
+    #[must_use = "handle or propagate the result"]
     pub fn bevel_corner_setback_miter(
         &mut self,
         corner_vertex: VertexKey,

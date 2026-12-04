@@ -6,6 +6,7 @@ impl Mesh {
     /// - Twin pointer symmetry
     /// - Origin/Target endpoint matching across twins
     /// - Cycle closure for face loops
+    #[must_use = "handle or propagate the result"]
     pub fn validate(&self) -> Result<(), MeshError> {
         for (he_key, he) in &self.half_edges {
             // 1. Next/prev cycle symmetry

@@ -50,6 +50,7 @@ pub struct UniversalGeometryBridge;
 
 impl UniversalGeometryBridge {
     /// Convert an incoming 2-manifold BMesh into a target representation container
+    #[must_use = "handle or propagate the result"]
     pub fn convert_bmesh_to_container(
         mesh: &Mesh,
         target_rep: KernelRepresentation,
@@ -113,6 +114,7 @@ impl UniversalGeometryBridge {
     }
 
     /// Convert any concrete representation container back into a standard 2-manifold BMesh
+    #[must_use = "handle or propagate the result"]
     pub fn convert_container_to_bmesh(
         container: &BridgeContainer,
         options: &BridgeOptions,
@@ -244,6 +246,7 @@ impl UniversalGeometryBridge {
     }
 
     /// End-to-end conversion between ANY two representations, returning the target mesh and an audit report
+    #[must_use = "handle or propagate the result"]
     pub fn convert_and_audit(
         source_mesh: &Mesh,
         source_rep: KernelRepresentation,

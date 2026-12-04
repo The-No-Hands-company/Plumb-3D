@@ -15,6 +15,7 @@ struct DirEntry {
 }
 
 /// Imports a 2-manifold mesh from an ANSI/USAF IGES 5.3 formatted string.
+#[must_use = "handle or propagate the result"]
 pub fn import_iges_str(iges_content: &str) -> Result<Mesh, MeshError> {
     let mut d_lines = Vec::new();
     let mut p_lines: HashMap<usize, String> = HashMap::new();

@@ -88,6 +88,7 @@ impl Vertex {
         }
     }
 
+    #[must_use]
     pub fn primary_half_edge(&self) -> Option<HalfEdgeKey> {
         self.half_edges.first().copied()
     }

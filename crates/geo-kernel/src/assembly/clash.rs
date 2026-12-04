@@ -84,6 +84,7 @@ impl CollisionMesh {
 
 /// 3D Möller triangle-triangle intersection test
 /// Returns `Some((p1, p2))` representing the intersection line segment in 3D space if overlapping.
+#[must_use]
 pub fn triangle_triangle_intersection(
     v0: Vec3,
     v1: Vec3,

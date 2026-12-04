@@ -214,6 +214,7 @@ impl Spline {
     /// Subdivides the curve segment between point `segment_idx` and `segment_idx + 1` at parameter `t` (default 0.5)
     /// using exact De Casteljau cubic Bézier subdivision.
     /// Inserts a new `BezierPoint` preserving the exact curvature and shape of the spline.
+    #[must_use = "handle or propagate the result"]
     pub fn subdivide_segment(&mut self, segment_idx: usize, t: f32) -> Result<usize, String> {
         let n = self.points.len();
         if n < 2 {
@@ -266,6 +267,7 @@ impl Spline {
     }
 
     /// Inserts a new control knot at global parameter `u` in [0, 1] without altering the curve shape.
+    #[must_use = "handle or propagate the result"]
     pub fn insert_knot_at_parameter(&mut self, u: f32) -> Result<usize, String> {
         let n = self.points.len();
         if n < 2 {
@@ -314,6 +316,7 @@ impl Spline {
     }
 
     /// Projects `point` onto the spline curve and inserts a new knot at the closest location.
+    #[must_use = "handle or propagate the result"]
     pub fn insert_knot_at_point(&mut self, point: Vec3) -> Result<usize, String> {
         let (u, _, _) = self.closest_point(point, 16);
         self.insert_knot_at_parameter(u)

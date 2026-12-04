@@ -155,7 +155,7 @@ pub fn handle_modifiers(state: &mut AppState, actions: &mut UiActions) {
                     } = &mut node.data
                     {
                         for m in modifier_stack.modifiers_mut() {
-                            if let Some(morpher) = m.as_morpher_mut() {
+                            if let Some(morpher) = m.downcast_mut::<geo_kernel::modifiers::deform::MorpherModifier>() {
                                 let _ = morpher.add_target_from_mesh(
                                     target_name.clone(),
                                     base_mesh,

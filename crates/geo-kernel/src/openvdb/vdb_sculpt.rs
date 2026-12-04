@@ -25,6 +25,7 @@ fn smooth_max(a: f32, b: f32, k: f32) -> f32 {
 
 impl VdbGrid {
     /// Fast sphere-tracing raycast against the sparse VDB level-set surface.
+    #[must_use]
     pub fn raycast_sdf(&self, origin: Vec3, dir: Vec3, max_dist: f32) -> Option<(Vec3, Vec3)> {
         let d_norm = dir.normalize_or_zero();
         if d_norm.length_squared() < 1e-6 || self.bricks.is_empty() {

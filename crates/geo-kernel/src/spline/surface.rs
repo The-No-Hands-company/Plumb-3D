@@ -9,6 +9,7 @@ impl Spline {
     /// `profile_points`: list of (radius, height / Y) coordinates along profile.
     /// `segments`: number of radial slices around the revolution axis.
     /// `angle_radians`: total sweep angle (2*PI for full 360-degree closed revolution).
+    #[must_use = "handle or propagate the result"]
     pub fn lathe(
         profile_points: &[(f32, f32)],
         segments: u32,
@@ -87,6 +88,7 @@ impl Spline {
 
     /// Revolve (Lathe) a 3D Bézier Spline around the Y-axis.
     /// Samples the spline into 2D profile points `(radius, y)` and executes `Spline::lathe`.
+    #[must_use = "handle or propagate the result"]
     pub fn lathe_spline(
         &self,
         samples_per_segment: usize,
@@ -106,6 +108,7 @@ impl Spline {
 
     /// Extrudes/Sweeps a 2D cross-section along a 3D path using Rotation Minimizing Frames (RMF / Bishop Frame).
     /// Prevents artificial twisting, gimbal lock, and distortion common with standard Frenet-Serret frames.
+    #[must_use = "handle or propagate the result"]
     pub fn sweep(
         cross_section: &[Vec2],
         path_points: &[Vec3],
@@ -262,6 +265,7 @@ impl Spline {
     /// Two-Rail Curve Sweep (Plasticity / Rhino / CAD style).
     /// Sweeps a 2D profile between two guiding rails (`rail1` spine and `rail2` guide rail).
     /// Dynamically scales and rotates the profile cross-section so it spans from rail 1 to rail 2.
+    #[must_use = "handle or propagate the result"]
     pub fn two_rail_sweep(
         rail1_points: &[Vec3],
         rail2_points: &[Vec3],
@@ -383,6 +387,7 @@ impl Spline {
     /// Each profile curve must contain the same number of vertices K >= 2.
     /// `closed_u`: whether the cross sections themselves are closed loops.
     /// `closed_v`: whether the loft loops back from the last profile to the first profile.
+    #[must_use = "handle or propagate the result"]
     pub fn loft(profiles: &[Vec<Vec3>], closed_u: bool, closed_v: bool) -> Result<Mesh, MeshError> {
         if profiles.len() < 2 {
             return Err(MeshError::InvariantFailed(
@@ -461,6 +466,7 @@ impl Spline {
     /// Multi-Profile Curve Loft for Spline objects: automatically resamples each profile spline
     /// to a uniform vertex count along its arc length before skinning, ensuring topological
     /// compatibility even when input curves have varying control knot counts.
+    #[must_use = "handle or propagate the result"]
     pub fn loft_splines(
         splines: &[Spline],
         samples_per_spline: usize,

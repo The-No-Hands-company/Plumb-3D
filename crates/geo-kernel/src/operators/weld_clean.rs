@@ -3,6 +3,7 @@ use core_math::Vec3;
 use std::collections::{HashMap, HashSet};
 
 impl Mesh {
+    #[must_use = "handle or propagate the result"]
     pub fn weld_vertices_by_distance(&self, threshold: f32) -> Result<Mesh, MeshError> {
         let sq_threshold = threshold * threshold;
         let v_keys: Vec<VertexKey> = self.vertices.keys().collect();
@@ -122,6 +123,7 @@ impl Mesh {
 
     /// Bridge two equal-length edge loops with bridging quad faces (Blender Bridge Edge Loops).
 
+    #[must_use = "handle or propagate the result"]
     pub fn merge_vertices_at_center(
         &mut self,
         vertices_to_merge: &[VertexKey],
@@ -221,6 +223,7 @@ impl Mesh {
     /// Slides vertices of selected edges along adjacent non-selected rail edges by `factor` in [-1.0, 1.0].
     /// Does not alter mesh topology.
 
+    #[must_use = "handle or propagate the result"]
     pub fn clean_degenerate_geometry(
         &mut self,
         min_area: f32,

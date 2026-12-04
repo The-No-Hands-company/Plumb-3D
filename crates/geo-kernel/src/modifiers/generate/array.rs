@@ -90,9 +90,6 @@ impl Modifier for ArrayModifier {
         self.enabled = enabled;
     }
 
-    fn as_array_mut(&mut self) -> Option<&mut ArrayModifier> {
-        Some(self)
-    }
 
     fn apply(&self, input: &Mesh) -> Result<Mesh, MeshError> {
         if !self.enabled || self.count <= 1 || input.vertices.is_empty() {

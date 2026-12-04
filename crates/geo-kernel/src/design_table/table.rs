@@ -53,6 +53,7 @@ impl VariableEnvironment {
     }
 
     /// Sets or updates a variable definition and re-evaluates all variables.
+    #[must_use = "handle or propagate the result"]
     pub fn set_variable(
         &mut self,
         name: &str,
@@ -77,6 +78,7 @@ impl VariableEnvironment {
     }
 
     /// Removes a variable by name.
+    #[must_use = "handle or propagate the result"]
     pub fn remove_variable(&mut self, name: &str) -> Result<(), String> {
         self.variables.remove(name);
         self.order.retain(|k| k != name);
@@ -84,11 +86,13 @@ impl VariableEnvironment {
     }
 
     /// Gets the evaluated numerical value of a variable.
+    #[must_use]
     pub fn get_value(&self, name: &str) -> Option<f64> {
         self.variables.get(name).map(|v| v.evaluated_value)
     }
 
     /// Topologically evaluates all variables in dependency order.
+    #[must_use = "handle or propagate the result"]
     pub fn evaluate_all(&mut self) -> Result<(), String> {
         if self.variables.is_empty() {
             return Ok(());
@@ -232,6 +236,7 @@ impl DesignTable {
     }
 
     /// Activates a configuration and pushes its values into the variable environment.
+    #[must_use = "handle or propagate the result"]
     pub fn set_active_configuration(
         &mut self,
         config_name: &str,
@@ -268,6 +273,7 @@ impl DesignTable {
     /// Medium,60.0,40.0,2.0
     /// Large,100.0,80.0,3.0
     /// ```
+    #[must_use = "handle or propagate the result"]
     pub fn from_csv(csv_text: &str) -> Result<Self, String> {
         let lines: Vec<&str> = csv_text
             .lines()

@@ -5,6 +5,7 @@ use std::collections::HashMap;
 impl Mesh {
     /// Procedural Skin Envelope Generator (Blender Skin Modifier / ZBrush ZSpheres).
     /// Constructs an envelope of quad sleeves around arbitrary wireframe edge armatures.
+    #[must_use = "handle or propagate the result"]
     pub fn generate_skin_envelope(
         &self,
         default_radius: f32,

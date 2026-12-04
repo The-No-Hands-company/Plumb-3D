@@ -6,10 +6,12 @@ use core_math::{vec2, Vec2};
 use serde::{Deserialize, Serialize};
 
 /// Type-safe identifier for points in a sketch.
+#[repr(transparent)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct SketchPointId(pub usize);
 
 /// Type-safe identifier for geometric entities in a sketch.
+#[repr(transparent)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct SketchEntityId(pub usize);
 
@@ -137,11 +139,13 @@ impl Sketch {
     }
 
     /// Retrieves point by ID.
+    #[must_use]
     pub fn get_point(&self, id: SketchPointId) -> Option<&SketchPoint> {
         self.points.iter().find(|p| p.id == id)
     }
 
     /// Retrieves mutable point by ID.
+    #[must_use]
     pub fn get_point_mut(&mut self, id: SketchPointId) -> Option<&mut SketchPoint> {
         self.points.iter_mut().find(|p| p.id == id)
     }

@@ -50,7 +50,4 @@ impl Modifier for TriangulateModifier {
         Ok(output)
     }
 
-    fn as_triangulate_mut(&mut self) -> Option<&mut TriangulateModifier> {
-        Some(self)
-    }
 }

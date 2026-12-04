@@ -87,7 +87,7 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                         } = &mut node.data
                         {
                             for m in modifier_stack.modifiers_mut() {
-                                if let Some(skin) = m.as_skin_mut() {
+                                if let Some(skin) = m.downcast_mut::<geo_kernel::modifiers::deform::SkinModifier>() {
                                     if skin.enabled && !skin.bones.is_empty() {
                                         skin_bones = skin.bones.clone();
                                         break;

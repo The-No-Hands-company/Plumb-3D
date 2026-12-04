@@ -60,9 +60,6 @@ impl Modifier for ShrinkwrapModifier {
         self.enabled = enabled;
     }
 
-    fn as_shrinkwrap_mut(&mut self) -> Option<&mut ShrinkwrapModifier> {
-        Some(self)
-    }
 
     fn apply(&self, input: &Mesh) -> Result<Mesh, MeshError> {
         if !self.enabled || input.vertices.is_empty() {

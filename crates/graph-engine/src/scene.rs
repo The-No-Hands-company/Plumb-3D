@@ -219,7 +219,7 @@ impl SceneGraph {
             {
                 let mut modified = false;
                 for modifier in modifier_stack.modifiers_mut() {
-                    if let Some(skin) = modifier.as_skin_mut() {
+                    if let Some(skin) = modifier.downcast_mut::<geo_kernel::modifiers::deform::SkinModifier>() {
                         for bone in &mut skin.bones {
                             if let Some(&new_wm) = joint_world_transforms.get(&bone.name) {
                                 if !(bone.current_world_matrix - new_wm)
@@ -261,7 +261,7 @@ impl SceneGraph {
             {
                 let mut modified = false;
                 for modifier in modifier_stack.modifiers_mut() {
-                    if let Some(curve_mod) = modifier.as_curve_mut() {
+                    if let Some(curve_mod) = modifier.downcast_mut::<geo_kernel::modifiers::deform::CurveModifier>() {
                         if let Some(ref target_name) = curve_mod.target_curve {
                             if let Some(new_spline) = curve_splines.get(target_name) {
                                 curve_mod.spline = new_spline.clone();
@@ -310,14 +310,14 @@ impl SceneGraph {
                     Some(local_operand)
                 };
                 for modifier in modifier_stack.modifiers_mut() {
-                    if let Some(bool_mod) = modifier.as_boolean_mut() {
+                    if let Some(bool_mod) = modifier.downcast_mut::<geo_kernel::modifiers::topology::BooleanModifier>() {
                         if let Some(ref target_name) = bool_mod.target_node_name {
                             if let Some(local_operand) = transform_operand(target_name) {
                                 bool_mod.operand = local_operand;
                                 modified = true;
                             }
                         }
-                    } else if let Some(vdb_bool) = modifier.as_vdb_boolean_mut() {
+                    } else if let Some(vdb_bool) = modifier.downcast_mut::<geo_kernel::modifiers::topology::VdbBooleanModifier>() {
                         if let Some(ref target_name) = vdb_bool.target_node_name {
                             if let Some(local_operand) = transform_operand(target_name) {
                                 vdb_bool.operand = local_operand;
@@ -356,7 +356,7 @@ impl SceneGraph {
             {
                 let mut modified = false;
                 for modifier in modifier_stack.modifiers_mut() {
-                    if let Some(shrink_mod) = modifier.as_shrinkwrap_mut() {
+                    if let Some(shrink_mod) = modifier.downcast_mut::<geo_kernel::modifiers::deform::ShrinkwrapModifier>() {
                         if let Some(ref target_name) = shrink_mod.target_node_name {
                             if let Some((target_base_mesh, target_world)) =
                                 mesh_sources.get(target_name)
@@ -459,7 +459,7 @@ impl SceneGraph {
 
             let mut found_skin = false;
             for modifier in modifier_stack.modifiers_mut() {
-                if let Some(skin) = modifier.as_skin_mut() {
+                if let Some(skin) = modifier.downcast_mut::<geo_kernel::modifiers::deform::SkinModifier>() {
                     skin.bones = bones.clone();
                     found_skin = true;
                     break;

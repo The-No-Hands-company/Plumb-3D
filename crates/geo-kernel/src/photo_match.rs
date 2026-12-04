@@ -17,6 +17,7 @@ pub struct PhotoMatchResult {
 }
 
 /// Computes the 2D intersection of lines `(p1, p2)` and `(p3, p4)`.
+#[must_use]
 pub fn intersect_lines_2d(p1: Vec2, p2: Vec2, p3: Vec2, p4: Vec2) -> Option<Vec2> {
     let d1 = p2 - p1;
     let d2 = p4 - p3;
@@ -30,6 +31,7 @@ pub fn intersect_lines_2d(p1: Vec2, p2: Vec2, p3: Vec2, p4: Vec2) -> Option<Vec2
 
 /// Solves focal length, vertical FOV, and camera orientation from two orthogonal
 /// vanishing points `vp1` (X axis) and `vp2` (Z axis) in pixel coordinates.
+#[must_use = "handle or propagate the result"]
 pub fn solve_two_vanishing_point_camera(
     vp1: Vec2,
     vp2: Vec2,

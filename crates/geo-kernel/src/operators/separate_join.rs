@@ -3,6 +3,7 @@ use core_math::Mat4;
 use std::collections::{HashMap, HashSet};
 
 impl Mesh {
+    #[must_use = "handle or propagate the result"]
     pub fn join(&mut self, other: &Mesh, transform: Mat4) -> Result<(), MeshError> {
         let mut other_to_self_v = std::collections::HashMap::new();
         for (other_vk, other_v) in &other.vertices {
@@ -61,6 +62,7 @@ impl Mesh {
 
     /// Separates a set of faces out of this mesh into a brand new Mesh (Blender `P` -> Selection / Maya Extract).
     /// Removes the extracted faces from `self` and rebuilds clean 2-manifold topology on both meshes.
+    #[must_use = "handle or propagate the result"]
     pub fn separate_faces(&mut self, faces_to_extract: &[FaceKey]) -> Result<Mesh, MeshError> {
         if faces_to_extract.is_empty() {
             return Ok(Mesh::new());
@@ -166,6 +168,7 @@ impl Mesh {
 
     /// Reverses the winding order of the specified faces (or all faces if empty), flipping their surface normals.
 
+    #[must_use = "handle or propagate the result"]
     pub fn separate_loose_parts(&self) -> Result<Vec<Mesh>, MeshError> {
         if self.faces.is_empty() {
             return Ok(Vec::new());
@@ -289,6 +292,7 @@ impl Mesh {
 
     /// Partitions the mesh into multiple meshes grouped by material slot ID (Blender `P` -> By Material).
     /// Returns a list of `(material_id, Mesh)` pairs, one for each unique material used by faces.
+    #[must_use = "handle or propagate the result"]
     pub fn separate_by_material(&self) -> Result<Vec<(u32, Mesh)>, MeshError> {
         if self.faces.is_empty() {
             return Ok(Vec::new());

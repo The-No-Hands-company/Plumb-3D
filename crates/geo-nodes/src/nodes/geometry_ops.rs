@@ -9,6 +9,7 @@ use geo_kernel::{
 #[derive(Debug, Clone)]
 pub struct TransformGeometryNode;
 
+impl crate::nodes::traits::sealed::Sealed for TransformGeometryNode {}
 impl GeoNodeOp for TransformGeometryNode {
     fn name(&self) -> &str {
         "Transform Geometry"
@@ -70,6 +71,7 @@ impl GeoNodeOp for TransformGeometryNode {
 #[derive(Debug, Clone)]
 pub struct SubdivideNode;
 
+impl crate::nodes::traits::sealed::Sealed for SubdivideNode {}
 impl GeoNodeOp for SubdivideNode {
     fn name(&self) -> &str {
         "Subdivide"
@@ -112,6 +114,7 @@ impl GeoNodeOp for SubdivideNode {
 #[derive(Debug, Clone)]
 pub struct ExtrudeNode;
 
+impl crate::nodes::traits::sealed::Sealed for ExtrudeNode {}
 impl GeoNodeOp for ExtrudeNode {
     fn name(&self) -> &str {
         "Extrude Mesh"
@@ -156,6 +159,7 @@ impl GeoNodeOp for ExtrudeNode {
 #[derive(Debug, Clone)]
 pub struct BooleanNode;
 
+impl crate::nodes::traits::sealed::Sealed for BooleanNode {}
 impl GeoNodeOp for BooleanNode {
     fn name(&self) -> &str {
         "Boolean"
@@ -206,6 +210,7 @@ impl GeoNodeOp for BooleanNode {
 #[derive(Debug, Clone)]
 pub struct SolidifyNode;
 
+impl crate::nodes::traits::sealed::Sealed for SolidifyNode {}
 impl GeoNodeOp for SolidifyNode {
     fn name(&self) -> &str {
         "Solidify"
@@ -248,6 +253,7 @@ impl GeoNodeOp for SolidifyNode {
 #[derive(Debug, Clone)]
 pub struct DecimateNode;
 
+impl crate::nodes::traits::sealed::Sealed for DecimateNode {}
 impl GeoNodeOp for DecimateNode {
     fn name(&self) -> &str {
         "Decimate (QEM)"
@@ -292,6 +298,7 @@ impl GeoNodeOp for DecimateNode {
 #[derive(Debug, Clone)]
 pub struct WeldNode;
 
+impl crate::nodes::traits::sealed::Sealed for WeldNode {}
 impl GeoNodeOp for WeldNode {
     fn name(&self) -> &str {
         "Merge by Distance"
@@ -337,6 +344,7 @@ impl GeoNodeOp for WeldNode {
 #[derive(Debug, Clone)]
 pub struct VoxelRemeshNode;
 
+impl crate::nodes::traits::sealed::Sealed for VoxelRemeshNode {}
 impl GeoNodeOp for VoxelRemeshNode {
     fn name(&self) -> &str {
         "Voxel Remesh (DynaMesh)"
@@ -389,6 +397,7 @@ impl GeoNodeOp for VoxelRemeshNode {
 #[derive(Debug, Clone)]
 pub struct MirrorNode;
 
+impl crate::nodes::traits::sealed::Sealed for MirrorNode {}
 impl GeoNodeOp for MirrorNode {
     fn name(&self) -> &str {
         "Mirror Geometry"
@@ -436,6 +445,7 @@ impl GeoNodeOp for MirrorNode {
 #[derive(Debug, Clone)]
 pub struct BevelNode;
 
+impl crate::nodes::traits::sealed::Sealed for BevelNode {}
 impl GeoNodeOp for BevelNode {
     fn name(&self) -> &str {
         "Bevel Geometry"

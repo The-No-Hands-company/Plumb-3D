@@ -113,9 +113,6 @@ impl Modifier for BooleanModifier {
         }
     }
 
-    fn as_boolean_mut(&mut self) -> Option<&mut BooleanModifier> {
-        Some(self)
-    }
 
     fn is_enabled(&self) -> bool {
         self.enabled
@@ -169,9 +166,6 @@ impl Modifier for VdbBooleanModifier {
         }
     }
 
-    fn as_vdb_boolean_mut(&mut self) -> Option<&mut VdbBooleanModifier> {
-        Some(self)
-    }
 
     fn is_enabled(&self) -> bool {
         self.enabled
@@ -304,7 +298,4 @@ impl Modifier for WeightedNormalModifier {
         Ok(output)
     }
 
-    fn as_weighted_normal_mut(&mut self) -> Option<&mut WeightedNormalModifier> {
-        Some(self)
-    }
 }

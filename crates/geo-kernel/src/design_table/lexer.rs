@@ -110,6 +110,7 @@ impl<'a> Lexer<'a> {
     }
 
     /// Tokenizes the entire input string.
+    #[must_use = "handle or propagate the result"]
     pub fn tokenize(&mut self) -> Result<Vec<Token>, LexerError> {
         let mut tokens = Vec::new();
 

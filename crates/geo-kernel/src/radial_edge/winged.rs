@@ -214,6 +214,7 @@ impl WingedEdgeMesh {
     }
 
     /// Converts this `WingedEdgeMesh` back into a 2-manifold `Mesh`.
+    #[must_use = "handle or propagate the result"]
     pub fn to_mesh(&self) -> Result<Mesh, String> {
         let mut bmesh = Mesh::new();
         let mut v_map = Vec::with_capacity(self.vertices.len());

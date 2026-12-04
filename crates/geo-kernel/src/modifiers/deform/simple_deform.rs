@@ -43,9 +43,6 @@ impl Modifier for SimpleDeformModifier {
         self.enabled = enabled;
     }
 
-    fn as_simple_deform_mut(&mut self) -> Option<&mut SimpleDeformModifier> {
-        Some(self)
-    }
 
     fn apply(&self, input: &Mesh) -> Result<Mesh, MeshError> {
         if !self.enabled || input.vertices.is_empty() {

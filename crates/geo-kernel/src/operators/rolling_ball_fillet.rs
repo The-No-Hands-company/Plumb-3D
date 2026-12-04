@@ -51,6 +51,7 @@ impl Mesh {
     ///
     /// Smoothly blends the intersecting face planes with circular rolling-ball arcs
     /// or curvature-continuous transition ribbons, supporting variable radius tapering ($R_1 \to R_2$).
+    #[must_use = "handle or propagate the result"]
     pub fn apply_rolling_ball_fillet(
         &mut self,
         edges: &[EdgeKey],

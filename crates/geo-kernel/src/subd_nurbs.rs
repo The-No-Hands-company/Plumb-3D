@@ -271,6 +271,7 @@ pub fn export_subd_nurbs_step(mesh: &Mesh, model_name: &str) -> String {
 
 impl Mesh {
     /// Converts this mesh's subdivision limit surface to an exact ISO 10303-21 STEP CAD file
+    #[must_use = "handle or propagate the result"]
     pub fn export_subd_nurbs_step_file<P: AsRef<Path>>(
         &self,
         path: P,

@@ -81,11 +81,13 @@ impl Mesh {
     }
 
     /// Retrieve a vertex group by name.
+    #[must_use]
     pub fn get_vertex_group(&self, name: &str) -> Option<&VertexGroup> {
         self.vertex_groups.iter().find(|vg| vg.name == name)
     }
 
     /// Retrieve a mutable vertex group by name.
+    #[must_use]
     pub fn get_vertex_group_mut(&mut self, name: &str) -> Option<&mut VertexGroup> {
         self.vertex_groups.iter_mut().find(|vg| vg.name == name)
     }
@@ -120,6 +122,7 @@ impl Mesh {
 
     /// Add a polygon face defined by a slice of vertex keys (counter-clockwise order).
     /// Supports triangles, quads, and general N-gons (N >= 3).
+    #[must_use = "handle or propagate the result"]
     pub fn add_face(&mut self, v_keys: &[VertexKey]) -> Result<FaceKey, MeshError> {
         let n = v_keys.len();
         if n < 3 {
@@ -223,6 +226,7 @@ impl Mesh {
     }
 
     /// Adds an undirected wireframe edge between two vertices without creating a face.
+    #[must_use = "handle or propagate the result"]
     pub fn add_edge(&mut self, origin: VertexKey, target: VertexKey) -> Result<EdgeKey, MeshError> {
         if origin == target {
             return Err(MeshError::InvariantFailed(
@@ -304,6 +308,7 @@ impl Mesh {
     }
 
     /// Find an existing half-edge directed from `origin` to `target`.
+    #[must_use]
     pub fn find_half_edge(&self, origin: VertexKey, target: VertexKey) -> Option<HalfEdgeKey> {
         let v = self.vertices.get(origin)?;
         (&v.half_edges)
@@ -448,6 +453,7 @@ impl Mesh {
     }
 
     /// Finds the edge connecting two vertices, if one exists.
+    #[must_use]
     pub fn find_edge(&self, v0: VertexKey, v1: VertexKey) -> Option<EdgeKey> {
         if let Some(he_key) = self.find_half_edge(v0, v1) {
             return Some(self.half_edges[he_key].edge);

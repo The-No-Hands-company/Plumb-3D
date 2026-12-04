@@ -38,6 +38,7 @@ pub struct CurvatureTensor {
 
 impl Mesh {
     /// Remeshes the input geometry into an all-quad mesh using default settings.
+    #[must_use = "handle or propagate the result"]
     pub fn remesh_field_aligned_quads(&self, target_edge_length: f32) -> Result<Mesh, MeshError> {
         let settings = FieldRemeshSettings {
             target_edge_length,
@@ -48,6 +49,7 @@ impl Mesh {
 
     /// Remeshes the input geometry into an all-quad manifold mesh whose edge loops
     /// align with the principal curvature vector fields ($K_1, K_2$) of the surface.
+    #[must_use = "handle or propagate the result"]
     pub fn remesh_field_aligned(&self, settings: &FieldRemeshSettings) -> Result<Mesh, MeshError> {
         if self.vertices.is_empty() || self.faces.is_empty() {
             return Ok(Mesh::new());

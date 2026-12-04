@@ -5,6 +5,7 @@ use core_math::Vec2;
 use serde::{Deserialize, Serialize};
 
 /// Type-safe identifier for sketch constraints.
+#[repr(transparent)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct ConstraintId(pub usize);
 

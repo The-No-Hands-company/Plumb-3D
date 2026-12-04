@@ -13,6 +13,7 @@ impl Default for ValueNode {
     }
 }
 
+impl crate::nodes::traits::sealed::Sealed for ValueNode {}
 impl GeoNodeOp for ValueNode {
     fn name(&self) -> &str {
         "Value"
@@ -51,6 +52,7 @@ impl Default for VectorNode {
     }
 }
 
+impl crate::nodes::traits::sealed::Sealed for VectorNode {}
 impl GeoNodeOp for VectorNode {
     fn name(&self) -> &str {
         "Vector"

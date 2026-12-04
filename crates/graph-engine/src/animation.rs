@@ -428,7 +428,7 @@ impl AnimationManager {
                         } = &mut node.data
                         {
                             for modifier in modifier_stack.modifiers_mut() {
-                                if let Some(morpher) = modifier.as_morpher_mut() {
+                                if let Some(morpher) = modifier.downcast_mut::<geo_kernel::modifiers::deform::MorpherModifier>() {
                                     for t in &mut morpher.targets {
                                         if t.name == target_name && (t.weight - val).abs() > 1e-4 {
                                             t.weight = val;
@@ -551,7 +551,7 @@ mod tests {
         // Scrub to frame 10: weight should be 0.5
         anim.scrub_to_frame(10.0, &mut scene);
         if let crate::NodeData::Mesh { modifier_stack, .. } = &scene.nodes[node_id].data {
-            let morph = modifier_stack.modifiers()[0].as_morpher().unwrap();
+            let morph = modifier_stack.modifiers()[0].downcast_ref::<geo_kernel::modifiers::deform::MorpherModifier>().unwrap();
             assert!((morph.targets[0].weight - 0.5).abs() < 1e-3);
         } else {
             panic!("Expected mesh node");

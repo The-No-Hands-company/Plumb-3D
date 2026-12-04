@@ -40,9 +40,6 @@ impl Modifier for ScrewModifier {
         self.enabled = enabled;
     }
 
-    fn as_screw_mut(&mut self) -> Option<&mut ScrewModifier> {
-        Some(self)
-    }
 
     fn apply(&self, input: &Mesh) -> Result<Mesh, MeshError> {
         if !self.enabled || input.vertices.is_empty() {

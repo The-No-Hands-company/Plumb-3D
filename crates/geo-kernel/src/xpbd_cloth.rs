@@ -41,6 +41,14 @@ pub struct SphereCollider {
 }
 
 /// High-performance Extended Position-Based Dynamics (XPBD) cloth and soft-body simulator (Macklin et al.)
+/// Explicit lifecycle state for physics simulations, replacing boolean flags.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SimulationLifecycle {
+    #[default]
+    Uninitialized,
+    Initialized,
+}
+
 #[derive(Debug, Clone)]
 pub struct XpbdClothSimulator {
     pub particles: Vec<XpbdParticle>,
@@ -63,7 +71,7 @@ pub struct XpbdClothSimulator {
     pub pin_group: Option<String>,
     pub self_collision: bool,
     pub particle_radius: f32,
-    pub is_initialized: bool,
+    pub lifecycle: SimulationLifecycle,
 }
 
 impl Default for XpbdClothSimulator {
@@ -88,7 +96,7 @@ impl Default for XpbdClothSimulator {
             pin_group: None,
             self_collision: true,
             particle_radius: 0.025,
-            is_initialized: false,
+            lifecycle: SimulationLifecycle::Uninitialized,
         }
     }
 }
@@ -96,6 +104,11 @@ impl Default for XpbdClothSimulator {
 impl XpbdClothSimulator {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    #[must_use]
+    pub fn is_initialized(&self) -> bool {
+        self.lifecycle == SimulationLifecycle::Initialized
     }
 
     /// Initializes XPBD particles and topology constraints from a manifold mesh
@@ -193,12 +206,12 @@ impl XpbdClothSimulator {
         }
 
         self.rest_volume = self.calculate_volume(mesh);
-        self.is_initialized = true;
+        self.lifecycle = SimulationLifecycle::Initialized;
     }
 
     /// Advances the simulation by discrete time `dt` across multiple unconditionally stable substeps
     pub fn step(&mut self, dt: f32) {
-        if !self.is_initialized || self.particles.is_empty() {
+        if !self.is_initialized() || self.particles.is_empty() {
             return;
         }
 
@@ -401,7 +414,7 @@ impl XpbdClothSimulator {
 
     /// Applies deformed particle positions back onto the mesh surface and recalculates normals
     pub fn apply_to_mesh(&self, mesh: &mut Mesh) {
-        if !self.is_initialized || self.particles.len() != self.vertex_map.len() {
+        if !self.is_initialized() || self.particles.len() != self.vertex_map.len() {
             return;
         }
 
@@ -447,7 +460,7 @@ mod tests {
         sim.ground_y = Some(-5.0);
         sim.initialize(&plane);
 
-        assert!(sim.is_initialized);
+        assert!(sim.is_initialized());
         assert_eq!(sim.particles.len(), 4);
         assert!(!sim.distance_constraints.is_empty());
 

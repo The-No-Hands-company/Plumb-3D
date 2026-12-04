@@ -33,6 +33,7 @@ pub struct FeaSolver;
 
 impl FeaSolver {
     /// Solve the linear structural system [K]{U} = {F} for the given tetrahedral mesh
+    #[must_use = "handle or propagate the result"]
     pub fn solve(tet_mesh: &TetMesh, config: &FeaConfig) -> Result<FeaReport, String> {
         let num_nodes = tet_mesh.nodes.len();
         if num_nodes == 0 || tet_mesh.elements.is_empty() {

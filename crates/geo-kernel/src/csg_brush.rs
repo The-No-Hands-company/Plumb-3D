@@ -201,6 +201,7 @@ pub struct CsgPoly {
 }
 
 impl CsgPoly {
+    #[must_use]
     pub fn new(verts: Vec<Vec3>) -> Option<Self> {
         if verts.len() < 3 {
             return None;

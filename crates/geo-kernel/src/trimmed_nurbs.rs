@@ -62,6 +62,7 @@ impl TrimmedNurbsPatch {
     }
 
     /// Evaluates 3D surface point if (u, v) lies inside the valid trimmed domain.
+    #[must_use]
     pub fn evaluate_trimmed(&self, uv: Vec2) -> Option<Vec3> {
         if self.is_uv_inside(uv) {
             Some(self.surface.evaluate(uv.x, uv.y))
@@ -71,6 +72,7 @@ impl TrimmedNurbsPatch {
     }
 
     /// Evaluates 3D surface normal if (u, v) lies inside the valid trimmed domain.
+    #[must_use]
     pub fn evaluate_normal_trimmed(&self, uv: Vec2) -> Option<Vec3> {
         if self.is_uv_inside(uv) {
             Some(self.surface.evaluate_normal(uv.x, uv.y))
@@ -144,6 +146,7 @@ impl TrimmedNurbsPatch {
     }
 
     /// Tessellates this trimmed NURBS patch into a watertight 2-manifold polygon BMesh.
+    #[must_use = "handle or propagate the result"]
     pub fn tessellate_to_mesh(&self, res_u: usize, res_v: usize) -> Result<Mesh, MeshError> {
         let mut mesh = Mesh::new();
         let nu = res_u.clamp(2, 64);

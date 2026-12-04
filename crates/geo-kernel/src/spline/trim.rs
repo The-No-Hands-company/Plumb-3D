@@ -223,6 +223,7 @@ impl Spline {
     }
 
     /// Computes an interactive tangent arc connecting a start point and direction to an end point and direction (Plasticity / CAD Fillet Arc).
+    #[must_use]
     pub fn compute_tangent_arc(
         start_pt: Vec3,
         start_dir: Vec3,
@@ -286,6 +287,7 @@ impl Spline {
     }
 
     /// Computes an exact 3-point circular CAD arc passing through p1, p2, and p3.
+    #[must_use]
     pub fn arc_3point(p1: Vec3, p2: Vec3, p3: Vec3) -> Option<Spline> {
         let a = p2 - p1;
         let b = p3 - p1;
@@ -325,6 +327,7 @@ impl Spline {
     }
 
     /// Finds the nearest tangent snap point along this spline from an external cursor or reference point.
+    #[must_use]
     pub fn snap_tangent_to_curve(&self, cursor_pt: Vec3) -> Option<(usize, f32, Vec3)> {
         let seg_count = if self.is_closed {
             self.points.len()

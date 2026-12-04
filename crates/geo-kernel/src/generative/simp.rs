@@ -49,6 +49,7 @@ pub struct SimpOptimizer;
 
 impl SimpOptimizer {
     /// Executes SIMP topology optimization on a tetrahedral mesh.
+    #[must_use = "handle or propagate the result"]
     pub fn optimize(
         tet_mesh: &TetMesh,
         fea_config: &FeaConfig,

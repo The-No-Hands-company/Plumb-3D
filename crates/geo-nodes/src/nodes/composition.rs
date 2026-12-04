@@ -7,6 +7,7 @@ use std::any::Any;
 #[derive(Debug, Clone, Default)]
 pub struct JoinGeometryNode;
 
+impl crate::nodes::traits::sealed::Sealed for JoinGeometryNode {}
 impl GeoNodeOp for JoinGeometryNode {
     fn name(&self) -> &str {
         "Join Geometry"
@@ -58,6 +59,7 @@ impl GeoNodeOp for JoinGeometryNode {
 #[derive(Debug, Clone, Default)]
 pub struct MeshToPointsNode;
 
+impl crate::nodes::traits::sealed::Sealed for MeshToPointsNode {}
 impl GeoNodeOp for MeshToPointsNode {
     fn name(&self) -> &str {
         "Mesh to Points"
@@ -108,6 +110,7 @@ impl GeoNodeOp for MeshToPointsNode {
 #[derive(Debug, Clone, Default)]
 pub struct SetMaterialNode;
 
+impl crate::nodes::traits::sealed::Sealed for SetMaterialNode {}
 impl GeoNodeOp for SetMaterialNode {
     fn name(&self) -> &str {
         "Set Material"

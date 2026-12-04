@@ -47,6 +47,7 @@ impl Mesh {
     /// Fill a single boundary loop using a fan of triangles from the first vertex.
     /// Returns the key of the last face added, or `MeshError` if the loop has
     /// fewer than 3 vertices or a triangle cannot be added.
+    #[must_use = "handle or propagate the result"]
     pub fn fill_hole(&mut self, loop_verts: &[VertexKey]) -> Result<FaceKey, MeshError> {
         if loop_verts.len() < 3 {
             return Err(MeshError::DegenerateFace(loop_verts.len()));
@@ -77,6 +78,7 @@ impl Mesh {
     /// Bridge two boundary loops by adding a strip of quads between them.
     /// Both loops must have the same vertex count. Returns the number of quads
     /// added, or `MeshError` if lengths differ or a face cannot be created.
+    #[must_use = "handle or propagate the result"]
     pub fn bridge_loops(
         &mut self,
         loop_a: &[VertexKey],

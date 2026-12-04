@@ -58,11 +58,13 @@ impl Mesh {
     }
 
     /// Perform a high-performance raycast against polygon faces.
+    #[must_use]
     pub fn raycast(&self, world_ray: &Ray, model_matrix: &Mat4) -> Option<RaycastHit> {
         self.raycast_backface_culled(world_ray, model_matrix, false)
     }
 
     /// Perform a raycast with optional backface culling.
+    #[must_use]
     pub fn raycast_backface_culled(
         &self,
         world_ray: &Ray,
@@ -129,6 +131,7 @@ impl Mesh {
     }
 
     /// Pick the closest vertex to a 3D ray within a screen/world threshold
+    #[must_use]
     pub fn pick_vertex(
         &self,
         world_ray: &Ray,
@@ -139,6 +142,7 @@ impl Mesh {
     }
 
     /// Pick the closest vertex with optional depth occlusion and backface culling.
+    #[must_use]
     pub fn pick_vertex_occluded(
         &self,
         world_ray: &Ray,
@@ -198,6 +202,7 @@ impl Mesh {
     }
 
     /// Pick the closest edge to a 3D ray within a distance threshold
+    #[must_use]
     pub fn pick_edge(
         &self,
         world_ray: &Ray,
@@ -208,6 +213,7 @@ impl Mesh {
     }
 
     /// Pick the closest edge with optional depth occlusion and backface culling.
+    #[must_use]
     pub fn pick_edge_occluded(
         &self,
         world_ray: &Ray,
@@ -276,6 +282,7 @@ impl Mesh {
     }
 
     /// Find the closest point and surface normal on this mesh to a given query point in local space.
+    #[must_use]
     pub fn closest_surface_point(&self, p: Vec3) -> Option<(Vec3, Vec3)> {
         if self.faces.is_empty() {
             return None;

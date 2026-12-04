@@ -40,6 +40,7 @@ impl SculptMorphTarget {
     }
 
     /// Returns the stored baseline position for a vertex, if any.
+    #[must_use]
     pub fn baseline(&self, key: VertexKey) -> Option<Vec3> {
         self.positions.get(&key).copied()
     }
@@ -86,10 +87,12 @@ impl SculptMorphTargetStack {
         &mut self.targets
     }
 
+    #[must_use]
     pub fn get_mut(&mut self, id: u64) -> Option<&mut SculptMorphTarget> {
         self.targets.iter_mut().find(|t| t.id == id)
     }
 
+    #[must_use]
     pub fn active(&self) -> Option<&SculptMorphTarget> {
         self.active_id
             .and_then(|id| self.targets.iter().find(|t| t.id == id))

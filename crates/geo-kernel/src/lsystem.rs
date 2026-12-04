@@ -144,6 +144,7 @@ impl LSystem {
     }
 
     /// Generates a manifold BMesh 3D geometry representing the grown structure
+    #[must_use = "handle or propagate the result"]
     pub fn generate_mesh(&self) -> Result<Mesh, MeshError> {
         let grammar = self.expand_grammar();
         let mut mesh = Mesh::new();

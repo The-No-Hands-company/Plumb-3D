@@ -19,6 +19,7 @@ impl Spline {
     }
 
     /// Converts the spline directly into a 3D cylindrical pipe/tube mesh.
+    #[must_use = "handle or propagate the result"]
     pub fn to_pipe_mesh(
         &self,
         radius: f32,
@@ -34,6 +35,7 @@ impl Spline {
     }
 
     /// Converts the spline directly into a 3D extruded mesh using the specified cross-section profile.
+    #[must_use = "handle or propagate the result"]
     pub fn to_extruded_mesh(
         &self,
         profile: ProfileShape,
@@ -52,6 +54,7 @@ impl Spline {
 
 impl Mesh {
     /// Extracts a smooth 3D cubic Bézier spline from a chain or loop of selected mesh edges.
+    #[must_use = "handle or propagate the result"]
     pub fn extract_curve_from_edges(&self, edges: &[EdgeKey]) -> Result<Spline, MeshError> {
         if edges.is_empty() {
             return Err(MeshError::DegenerateFace(0));

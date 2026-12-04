@@ -66,6 +66,7 @@ impl Mesh {
     /// Caps all open boundary holes in the mesh (3ds Max `Cap Holes` / Blender `F` Fill).
     /// Generates outward-facing cap polygons, optionally triangulating them.
 
+    #[must_use]
     pub fn shortest_path(&self, start: VertexKey, end: VertexKey) -> Option<Vec<VertexKey>> {
         if start == end {
             return Some(vec![start]);

@@ -189,12 +189,12 @@ impl AppState {
                     } => {
                         let mut mod_changed = false;
                         for m in modifier_stack.modifiers_mut() {
-                            if let (Some(bw), Some(bev)) = (bevel_val, m.as_bevel_mut()) {
+                            if let (Some(bw), Some(bev)) = (bevel_val, m.downcast_mut::<geo_kernel::modifiers::generate::BevelModifier>()) {
                                 bev.width = bw.clamp(0.001, 5.0);
                                 mod_changed = true;
                                 updated += 1;
                             }
-                            if let (Some(tw), Some(sol)) = (thick_val, m.as_solidify_mut()) {
+                            if let (Some(tw), Some(sol)) = (thick_val, m.downcast_mut::<geo_kernel::modifiers::generate::SolidifyModifier>()) {
                                 sol.thickness = tw;
                                 mod_changed = true;
                                 updated += 1;

@@ -6,6 +6,7 @@ use geo_kernel::Spline;
 #[derive(Debug, Clone)]
 pub struct SplineCircleNode;
 
+impl crate::nodes::traits::sealed::Sealed for SplineCircleNode {}
 impl GeoNodeOp for SplineCircleNode {
     fn name(&self) -> &str {
         "Spline Circle"
@@ -56,6 +57,7 @@ impl GeoNodeOp for SplineCircleNode {
 #[derive(Debug, Clone)]
 pub struct SplineSpiralNode;
 
+impl crate::nodes::traits::sealed::Sealed for SplineSpiralNode {}
 impl GeoNodeOp for SplineSpiralNode {
     fn name(&self) -> &str {
         "Spline Spiral"
@@ -108,6 +110,7 @@ impl GeoNodeOp for SplineSpiralNode {
 #[derive(Debug, Clone)]
 pub struct CurveFilletNode;
 
+impl crate::nodes::traits::sealed::Sealed for CurveFilletNode {}
 impl GeoNodeOp for CurveFilletNode {
     fn name(&self) -> &str {
         "Fillet Curve"
@@ -160,6 +163,7 @@ impl GeoNodeOp for CurveFilletNode {
 #[derive(Debug, Clone)]
 pub struct CurveRevolveNode;
 
+impl crate::nodes::traits::sealed::Sealed for CurveRevolveNode {}
 impl GeoNodeOp for CurveRevolveNode {
     fn name(&self) -> &str {
         "Revolve Spline (Lathe)"

@@ -14,6 +14,7 @@ impl Mesh {
     ///    eliminating topological pinching and aligning quad flow with the character line.
     ///
     /// Returns the number of vertices adjusted.
+    #[must_use = "handle or propagate the result"]
     pub fn align_topology_to_flow_guide(
         &mut self,
         guide_curve: &[Vec3],

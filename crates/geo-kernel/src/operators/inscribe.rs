@@ -7,6 +7,7 @@ impl Mesh {
     ///
     /// Preserves strict 2-manifold BMesh invariants and Euler characteristic (χ = V - E + F).
     /// Returns `(inner_face, Vec<skirt_faces>)`.
+    #[must_use = "handle or propagate the result"]
     pub fn inscribe_polygon_on_face(
         &mut self,
         target_face: FaceKey,

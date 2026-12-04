@@ -43,6 +43,7 @@ pub struct BspPlane {
 }
 
 impl BspPlane {
+    #[must_use]
     pub fn from_points(a: Vec3, b: Vec3, c: Vec3) -> Option<Self> {
         let n = (b - a).cross(c - a);
         let len = n.length();
@@ -145,6 +146,7 @@ pub struct BspPolygon {
 }
 
 impl BspPolygon {
+    #[must_use]
     pub fn from_vertices(vertices: Vec<BspVertex>) -> Option<Self> {
         if vertices.len() < 3 {
             return None;
@@ -403,6 +405,7 @@ impl Mesh {
     }
 
     /// Reconstruct a manifold mesh from BSP polygons with O(1) vertex welding and degenerate culling.
+    #[must_use = "handle or propagate the result"]
     pub fn from_bsp_polygons(polygons: &[BspPolygon]) -> Result<Mesh, MeshError> {
         let mut mesh = Mesh::new();
         let mut pos_map: HashMap<(i32, i32, i32), VertexKey> = HashMap::new();
@@ -480,6 +483,7 @@ impl Mesh {
 
     /// Constructive Solid Geometry (CSG) Boolean operation between self (A) and other (B).
     /// Hardened BSP-tree engine: watertight clipping, coplanar face handling, seam welding.
+    #[must_use = "handle or propagate the result"]
     pub fn boolean(&self, other: &Mesh, op: BooleanOp) -> Result<Mesh, MeshError> {
         if self.faces.is_empty() {
             return match op {

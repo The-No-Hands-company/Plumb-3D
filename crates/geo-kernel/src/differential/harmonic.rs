@@ -13,6 +13,7 @@ pub struct HarmonicFieldSolver;
 
 impl HarmonicFieldSolver {
     /// Solve Dirichlet Laplace problem $\Delta \phi = 0$ with constrained boundary sets A ($\phi = 0$) and B ($\phi = 1$)
+    #[must_use = "handle or propagate the result"]
     pub fn solve(
         mesh: &Mesh,
         boundary_a: &[VertexKey],
@@ -77,6 +78,7 @@ pub struct MeanCurvatureFlow;
 
 impl MeanCurvatureFlow {
     /// Compute mean curvature normal vectors $H \mathbf{n}$ for each vertex
+    #[must_use = "handle or propagate the result"]
     pub fn compute_mean_curvature_normals(mesh: &Mesh) -> Result<HashMap<VertexKey, Vec3>, String> {
         let weights = CotangentWeights::build(mesh)?;
         let n = weights.idx_to_key.len();
@@ -103,6 +105,7 @@ impl MeanCurvatureFlow {
     }
 
     /// Apply iterative Mean Curvature Flow smoothing to the mesh vertices with optional volume preservation
+    #[must_use = "handle or propagate the result"]
     pub fn smooth(
         mesh: &mut Mesh,
         iterations: usize,

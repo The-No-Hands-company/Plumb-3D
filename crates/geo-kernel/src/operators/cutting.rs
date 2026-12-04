@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use crate::operators::types::CutPoint;
 
 impl Mesh {
+    #[must_use = "handle or propagate the result"]
     pub fn bisect(
         &mut self,
         plane_point: Vec3,
@@ -269,6 +270,7 @@ impl Mesh {
     /// Triangulates polygon faces in the mesh.
     /// If `faces_to_triangulate` is empty, all faces with >= min_vertices are triangulated.
 
+    #[must_use = "handle or propagate the result"]
     pub fn knife_cut(
         &mut self,
         face_key: FaceKey,

@@ -2,6 +2,7 @@ use crate::mesh::{EdgeKey, FaceKey, Mesh, MeshError, VertexKey};
 
 impl Mesh {
     /// Splits a quad face into two sub-quads by inserting a cut between opposite edges at ratio `t` (0.01..0.99).
+    #[must_use = "handle or propagate the result"]
     pub fn split_quad_face(
         &mut self,
         face_key: FaceKey,
@@ -67,6 +68,7 @@ impl Mesh {
 
     /// Connect two non-adjacent vertices on a polygon face, splitting the face into two sub-faces.
     /// Equivalent to Maya's Split Polygon / Multi-Cut tool and Blender's Vertex Connect (J key).
+    #[must_use = "handle or propagate the result"]
     pub fn connect_vertices(
         &mut self,
         face_key: FaceKey,
@@ -143,6 +145,7 @@ impl Mesh {
 
     /// Subdivide an edge into two edges by inserting a new vertex at parametric factor `t` (0.01..0.99).
     /// Updates all incident polygon faces while maintaining 2-manifold half-edge topology.
+    #[must_use = "handle or propagate the result"]
     pub fn split_edge(&mut self, edge_key: EdgeKey, t: f32) -> Result<VertexKey, MeshError> {
         let edge = self
             .edges

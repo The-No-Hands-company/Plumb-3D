@@ -27,6 +27,7 @@ pub struct MultiresMesh {
 
 impl MultiresMesh {
     /// Creates a new Multi-Resolution mesh initialized at Level 0 from an existing base mesh
+    #[must_use = "handle or propagate the result"]
     pub fn new(base_mesh: Mesh, max_levels: usize) -> Result<Self, MeshError> {
         let max_l = max_levels.clamp(0, 5);
         let mut multires = Self {
@@ -61,6 +62,7 @@ impl MultiresMesh {
     }
 
     /// Sets the active multi-resolution level for sculpting or viewport display
+    #[must_use = "handle or propagate the result"]
     pub fn set_active_level(&mut self, target_level: usize) -> Result<(), MeshError> {
         if target_level >= self.levels.len() {
             return Err(MeshError::InvariantFailed(

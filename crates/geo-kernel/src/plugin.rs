@@ -329,6 +329,7 @@ impl PlumbPluginDescriptor {
     }
 
     /// Validates the plugin header and compatibility.
+    #[must_use = "handle or propagate the result"]
     pub fn validate(&self) -> Result<(), PluginError> {
         if self.header.magic != PLUMB_PLUGIN_MAGIC {
             return Err(PluginError::InvalidMagic);
@@ -343,6 +344,7 @@ impl PlumbPluginDescriptor {
     }
 
     /// Safely executes this plugin against a [`Mesh`] across the C-ABI boundary.
+    #[must_use = "handle or propagate the result"]
     pub fn execute(&self, mesh: &Mesh) -> Result<Mesh, PluginError> {
         self.validate()?;
         let process_fn = self.process_mesh.ok_or(PluginError::ExecutionFailed(-1))?;
@@ -425,10 +427,12 @@ impl PluginRegistry {
         self.plugins.is_empty()
     }
 
+    #[must_use]
     pub fn get(&self, index: usize) -> Option<&dyn PlumbPlugin> {
         self.plugins.get(index).map(|p| p.as_ref())
     }
 
+    #[must_use]
     pub fn find_by_name(&self, name: &str) -> Option<&dyn PlumbPlugin> {
         self.plugins
             .iter()

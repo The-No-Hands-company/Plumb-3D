@@ -157,6 +157,7 @@ impl RadialEdgeMesh {
     }
 
     /// Returns the vertex position for a given vertex handle.
+    #[must_use]
     pub fn vertex_position(&self, v: RadialVertexHandle) -> Option<Vec3> {
         self.vertices.get(v.0).map(|vert| vert.position)
     }

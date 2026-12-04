@@ -6,6 +6,7 @@ impl Mesh {
     /// Insert an Edge Loop across an aligned quad strip / ring intersecting the selected edge at ratio `t`.
     /// Traverses quad neighbors in both directions until hitting an open boundary, a non-quad face, or looping.
     /// Equivalent to Blender's Loop Cut (Ctrl+R) and Maya's Insert Edge Loop tool.
+    #[must_use = "handle or propagate the result"]
     pub fn loop_cut(&mut self, edge_key: EdgeKey, t: f32) -> Result<Vec<FaceKey>, MeshError> {
         let edge = self
             .edges
@@ -68,6 +69,7 @@ impl Mesh {
     }
 
     /// Insert multiple evenly spaced or slide-biased edge loops (Blender Loop Cut N-cuts).
+    #[must_use = "handle or propagate the result"]
     pub fn loop_cut_multi(
         &mut self,
         edge_key: EdgeKey,

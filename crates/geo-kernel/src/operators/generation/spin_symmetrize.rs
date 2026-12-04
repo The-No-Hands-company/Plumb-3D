@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 impl Mesh {
     /// Bsects the mesh along a mirror plane and duplicates the retained half with reversed winding.
+    #[must_use = "handle or propagate the result"]
     pub fn symmetrize(
         &mut self,
         axis: MirrorAxis,
@@ -84,6 +85,7 @@ impl Mesh {
     }
 
     /// Lathes / revolves selected faces around an axis and center by angle_radians in discrete steps.
+    #[must_use = "handle or propagate the result"]
     pub fn spin(
         &mut self,
         faces_to_spin: &[FaceKey],

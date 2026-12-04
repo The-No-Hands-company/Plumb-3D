@@ -6,6 +6,7 @@ impl Mesh {
     /// Symmetrize and bisect-weld the mesh across an arbitrary plane (e.g. active CAD workplane).
     /// Bisects the mesh along plane (origin, normal), mirrors the positive half across the plane,
     /// and welds seam boundary vertices with automatic face-weighted normal preservation.
+    #[must_use = "handle or propagate the result"]
     pub fn symmetrize_plane(&mut self, origin: Vec3, normal: Vec3) -> Result<(), MeshError> {
         let n = normal.normalize_or_zero();
         if n.length_squared() < 1e-6 {

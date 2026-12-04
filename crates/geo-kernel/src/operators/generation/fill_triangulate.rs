@@ -4,6 +4,7 @@ use core_math::{Vec2, Vec3};
 
 impl Mesh {
     /// Triangulates polygons with configurable quad diagonal heuristics and n-gon tessellation.
+    #[must_use = "handle or propagate the result"]
     pub fn triangulate_faces(
         &mut self,
         faces_to_triangulate: &[FaceKey],
@@ -194,6 +195,7 @@ impl Mesh {
 
     /// Generates a solid wireframe lattice mesh where every polygon face is replaced
     /// by border quad ribbons of `thickness`, leaving face interiors open.
+    #[must_use = "handle or propagate the result"]
     pub fn create_wireframe(&self, thickness: f32) -> Result<Mesh, MeshError> {
         let mut wire_mesh = Mesh::new();
         let t = thickness.clamp(0.01, 1.0);
@@ -244,6 +246,7 @@ impl Mesh {
     }
 
     /// Detects boundary loops and fills open holes with polygon caps.
+    #[must_use = "handle or propagate the result"]
     pub fn cap_holes(&mut self, triangulate: bool) -> Result<Vec<FaceKey>, MeshError> {
         let b_loops = self.boundary_loops();
         if b_loops.is_empty() {
@@ -292,6 +295,7 @@ impl Mesh {
 
     /// Fills an even-length boundary loop with an interior (P x Q) all-quad mesh patch (Blender `Grid Fill`).
     /// Uses transfinite Coons patch interpolation between the four boundary spans.
+    #[must_use = "handle or propagate the result"]
     pub fn grid_fill(
         &mut self,
         boundary_loop: &[VertexKey],

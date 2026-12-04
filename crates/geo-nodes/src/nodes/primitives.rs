@@ -5,6 +5,7 @@ use geo_kernel::Primitives;
 #[derive(Debug, Clone)]
 pub struct CubeNode;
 
+impl crate::nodes::traits::sealed::Sealed for CubeNode {}
 impl GeoNodeOp for CubeNode {
     fn name(&self) -> &str {
         "Cube"
@@ -40,6 +41,7 @@ impl GeoNodeOp for CubeNode {
 #[derive(Debug, Clone)]
 pub struct SphereNode;
 
+impl crate::nodes::traits::sealed::Sealed for SphereNode {}
 impl GeoNodeOp for SphereNode {
     fn name(&self) -> &str {
         "UV Sphere"
@@ -81,6 +83,7 @@ impl GeoNodeOp for SphereNode {
 #[derive(Debug, Clone)]
 pub struct CylinderNode;
 
+impl crate::nodes::traits::sealed::Sealed for CylinderNode {}
 impl GeoNodeOp for CylinderNode {
     fn name(&self) -> &str {
         "Cylinder"
@@ -122,6 +125,7 @@ impl GeoNodeOp for CylinderNode {
 #[derive(Debug, Clone)]
 pub struct PlaneNode;
 
+impl crate::nodes::traits::sealed::Sealed for PlaneNode {}
 impl GeoNodeOp for PlaneNode {
     fn name(&self) -> &str {
         "Grid Plane"
@@ -165,6 +169,7 @@ impl GeoNodeOp for PlaneNode {
 #[derive(Debug, Clone)]
 pub struct TorusNode;
 
+impl crate::nodes::traits::sealed::Sealed for TorusNode {}
 impl GeoNodeOp for TorusNode {
     fn name(&self) -> &str {
         "Torus"

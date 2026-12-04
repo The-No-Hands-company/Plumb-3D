@@ -75,6 +75,7 @@ impl SpatialHash {
     }
 
     /// Return the nearest vertex key to `point`, or `None` if the hash is empty.
+    #[must_use]
     pub fn nearest(&self, mesh: &Mesh, point: Vec3, search_radius: f32) -> Option<VertexKey> {
         let candidates = self.query_radius(point, search_radius);
         candidates.into_iter().min_by(|&a, &b| {

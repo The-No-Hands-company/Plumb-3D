@@ -56,6 +56,7 @@ impl AlembicCache {
     }
 
     /// Evaluates interpolated vertex positions at an arbitrary fractional frame time `t`.
+    #[must_use]
     pub fn evaluate_at_time(&self, frame: f32) -> Option<Vec<Vec3>> {
         if self.samples.is_empty() {
             return None;
@@ -123,6 +124,7 @@ impl AlembicCache {
     }
 
     /// Deserializes an Alembic Point Cache from binary bytes.
+    #[must_use = "handle or propagate the result"]
     pub fn from_bytes(data: &[u8]) -> Result<Self, String> {
         if data.len() < 16 || &data[0..16] != b"ALEMBIC_CACHE_V1" {
             return Err("Invalid Alembic Cache signature".to_string());
@@ -205,6 +207,7 @@ impl AlembicCache {
     }
 
     /// Reconstructs a topological half-edge Mesh instance at the specified frame time.
+    #[must_use = "handle or propagate the result"]
     pub fn to_mesh_at_frame(&self, frame: f32) -> Result<Mesh, String> {
         let positions = self
             .evaluate_at_time(frame)
@@ -242,6 +245,7 @@ impl AlembicCache {
     }
 
     /// Loads an Alembic point cache from disk.
+    #[must_use = "handle or propagate the result"]
     pub fn load(path: impl AsRef<Path>) -> Result<Self, String> {
         let mut file = File::open(path).map_err(|e| format!("Failed to open cache: {}", e))?;
         let mut bytes = Vec::new();

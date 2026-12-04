@@ -90,6 +90,7 @@ impl Mesh {
     }
 
     /// Import an STL file (auto-detects ASCII vs Binary)
+    #[must_use = "handle or propagate the result"]
     pub fn from_stl(data: &[u8]) -> Result<Self, MeshError> {
         // ASCII STL files begin with "solid"
         if data.len() >= 5 && &data[..5] == b"solid" {
@@ -104,6 +105,7 @@ impl Mesh {
     }
 
     /// Parse an ASCII STL string into a 2-manifold Half-Edge Mesh
+    #[must_use = "handle or propagate the result"]
     pub fn from_stl_ascii(text: &str) -> Result<Self, MeshError> {
         let mut mesh = Mesh::new();
         let mut current_verts = Vec::with_capacity(3);
@@ -132,6 +134,7 @@ impl Mesh {
     }
 
     /// Parse a Binary STL byte buffer into a 2-manifold Half-Edge Mesh
+    #[must_use = "handle or propagate the result"]
     pub fn from_stl_binary(bytes: &[u8]) -> Result<Self, MeshError> {
         if bytes.len() < 84 {
             return Err(MeshError::InvariantFailed(

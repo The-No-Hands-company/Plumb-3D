@@ -59,6 +59,7 @@ impl MorpherModifier {
         self.targets.len() - 1
     }
 
+    #[must_use = "handle or propagate the result"]
     pub fn add_target_from_mesh(
         &mut self,
         name: impl Into<String>,
@@ -84,10 +85,12 @@ impl MorpherModifier {
         Ok(self.targets.len() - 1)
     }
 
+    #[must_use]
     pub fn get_target(&self, name: &str) -> Option<&MorphTarget> {
         self.targets.iter().find(|t| t.name == name)
     }
 
+    #[must_use]
     pub fn get_target_mut(&mut self, name: &str) -> Option<&mut MorphTarget> {
         self.targets.iter_mut().find(|t| t.name == name)
     }
@@ -146,11 +149,5 @@ impl Modifier for MorpherModifier {
         Ok(output)
     }
 
-    fn as_morpher(&self) -> Option<&MorpherModifier> {
-        Some(self)
-    }
 
-    fn as_morpher_mut(&mut self) -> Option<&mut MorpherModifier> {
-        Some(self)
-    }
 }

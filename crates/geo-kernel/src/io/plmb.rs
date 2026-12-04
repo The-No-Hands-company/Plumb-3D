@@ -217,6 +217,7 @@ impl Mesh {
     }
 
     /// Deserializes a mesh and metadata from a `.plmb` binary file payload.
+    #[must_use = "handle or propagate the result"]
     pub fn from_plmb(bytes: &[u8]) -> Result<(Mesh, PlmbMetadata), String> {
         if bytes.len() < 20 {
             return Err("Invalid .plmb file: payload is too small to contain header".into());

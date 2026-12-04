@@ -70,6 +70,7 @@ impl RadialEdgeBuilder {
     ///
     /// Correctly updates Weiler radial cycles around all shared edges, supporting
     /// non-manifold configurations where 3 or more faces meet at an edge.
+    #[must_use]
     pub fn add_face(&mut self, verts: &[RadialVertexHandle]) -> Option<RadialFaceHandle> {
         let n = verts.len();
         if n < 3 {

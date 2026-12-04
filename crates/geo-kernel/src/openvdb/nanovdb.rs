@@ -177,6 +177,7 @@ impl NanoGridBuffer {
     }
 
     /// Deserializes a contiguous NanoVDB byte stream into a `NanoGridBuffer`.
+    #[must_use = "handle or propagate the result"]
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
         if bytes.len() < 56 {
             return Err("Byte slice too short for NanoVDB header".to_string());

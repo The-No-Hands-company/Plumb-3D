@@ -38,6 +38,7 @@ impl Mesh {
     ///
     /// Computes a smooth 4-rotational symmetry tangent cross-field across the mesh,
     /// aligns flow lines with geometric crease singularities, and extracts clean production quads.
+    #[must_use = "handle or propagate the result"]
     pub fn retopologize_quadriflow(
         &self,
         settings: &QuadriflowSettings,

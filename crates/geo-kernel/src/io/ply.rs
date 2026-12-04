@@ -103,6 +103,7 @@ impl Mesh {
     }
 
     /// Import a Stanford PLY file (auto-detects ASCII vs Binary Little-Endian)
+    #[must_use = "handle or propagate the result"]
     pub fn from_ply(data: &[u8]) -> Result<Self, MeshError> {
         if !data.starts_with(b"ply") {
             return Err(MeshError::InvariantFailed(
@@ -140,6 +141,7 @@ impl Mesh {
     }
 
     /// Parse an ASCII Stanford PLY string into a 2-manifold Half-Edge Mesh
+    #[must_use = "handle or propagate the result"]
     pub fn from_ply_ascii(text: &str) -> Result<Self, MeshError> {
         let mut lines = text.lines();
         let mut num_verts = 0;
@@ -216,6 +218,7 @@ impl Mesh {
     }
 
     /// Parse a Binary Little-Endian Stanford PLY buffer into a 2-manifold Half-Edge Mesh
+    #[must_use = "handle or propagate the result"]
     pub fn from_ply_binary_with_header(
         bytes: &[u8],
         header_str: &str,

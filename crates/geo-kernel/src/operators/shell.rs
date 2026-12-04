@@ -44,6 +44,7 @@ impl Default for ShellSettings {
 
 impl Mesh {
     /// Hollows a solid body or thickens an open surface sheet into a watertight manifold solid.
+    #[must_use = "handle or propagate the result"]
     pub fn shell_solid(&self, settings: &ShellSettings) -> Result<Mesh, MeshError> {
         if self.vertices.is_empty() || self.faces.is_empty() {
             return Ok(Mesh::new());

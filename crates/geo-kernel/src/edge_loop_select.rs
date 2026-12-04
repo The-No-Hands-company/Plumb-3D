@@ -165,6 +165,7 @@ impl Mesh {
     }
 
     /// Return the first `EdgeKey` in the mesh (useful as a default for HUD controls).
+    #[must_use]
     pub fn first_edge(&self) -> Option<EdgeKey> {
         self.edges.keys().next()
     }
