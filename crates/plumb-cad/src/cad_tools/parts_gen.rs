@@ -4,12 +4,12 @@ use app::state::AppState;
 use geo_kernel::boolean::BooleanOp;
 use geo_kernel::cad_features::{
     generate_alignment_key_solid, generate_bearing_solid, generate_bolted_flange_solid,
-    generate_enclosure_box, generate_fastener_solid, generate_gusset_rib, generate_heatsink_solid,
-    generate_helix_solid, generate_hole_cutter, generate_keyed_shaft, generate_knurled_knob_solid,
-    generate_l_bracket, generate_mounting_boss, generate_oring_solid, generate_pipe_elbow,
-    generate_pulley_solid, generate_snap_fit_hook, generate_spur_gear_solid,
-    generate_structural_beam, AlignmentKeyKind, FastenerKind, HelixProfile, HoleType,
-    HoleWizardParams, IsoMetricHolePreset, StructuralProfile,
+    generate_enclosure_box, generate_enclosure_lid, generate_fastener_solid, generate_gusset_rib,
+    generate_heatsink_solid, generate_helix_solid, generate_hole_cutter, generate_keyed_shaft,
+    generate_knurled_knob_solid, generate_l_bracket, generate_mounting_boss, generate_oring_solid,
+    generate_pipe_elbow, generate_pulley_solid, generate_shaft_coupler, generate_snap_fit_hook,
+    generate_spur_gear_solid, generate_structural_beam, generate_tslot_rail, AlignmentKeyKind,
+    FastenerKind, HelixProfile, HoleType, HoleWizardParams, IsoMetricHolePreset, StructuralProfile,
 };
 
 use super::{selected_mesh_clone, spawn_cad_mesh, CadToolsState};
@@ -280,5 +280,36 @@ pub(super) fn draw_l_bracket_tab(ui: &mut egui::Ui, state: &mut AppState, tool: 
     ui.add(egui::Slider::new(&mut tool.bracket_params.hole_radius, 0.02..=0.4).text("Hole R"));
     if ui.button("Spawn L-Bracket").clicked() {
         spawn_cad_mesh(state, "Mounting_LBracket", generate_l_bracket(&tool.bracket_params), "Spawned L-shaped mounting bracket");
+    }
+}
+
+pub(super) fn draw_enclosure_lid_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.lid_params.width, 0.3..=6.0).text("Width"));
+    ui.add(egui::Slider::new(&mut tool.lid_params.depth, 0.3..=6.0).text("Depth"));
+    ui.add(egui::Slider::new(&mut tool.lid_params.lid_thickness, 0.02..=0.4).text("Lid Thick"));
+    ui.add(egui::Slider::new(&mut tool.lid_params.lip_height, 0.02..=0.5).text("Lip Height"));
+    ui.add(egui::Slider::new(&mut tool.lid_params.clearance, 0.0..=0.06).text("Fit Clearance"));
+    if ui.button("Spawn Enclosure Lid").clicked() {
+        spawn_cad_mesh(state, "Project_Enclosure_Lid", generate_enclosure_lid(&tool.lid_params), "Spawned lipped enclosure lid");
+    }
+}
+
+pub(super) fn draw_shaft_coupler_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.coupler_params.outer_radius, 0.1..=1.5).text("Outer R"));
+    ui.add(egui::Slider::new(&mut tool.coupler_params.bore_a_radius, 0.02..=1.0).text("Bore A R"));
+    ui.add(egui::Slider::new(&mut tool.coupler_params.bore_b_radius, 0.02..=1.0).text("Bore B R"));
+    ui.add(egui::Slider::new(&mut tool.coupler_params.length, 0.1..=3.0).text("Length"));
+    if ui.button("Spawn Shaft Coupler").clicked() {
+        spawn_cad_mesh(state, "Shaft_Coupler", generate_shaft_coupler(&tool.coupler_params), "Spawned rigid stepped shaft coupler");
+    }
+}
+
+pub(super) fn draw_tslot_rail_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.tslot_params.profile_size, 0.2..=2.0).text("Profile Size"));
+    ui.add(egui::Slider::new(&mut tool.tslot_params.length, 0.2..=10.0).text("Length"));
+    ui.add(egui::Slider::new(&mut tool.tslot_params.slot_width, 0.04..=0.5).text("Slot Width"));
+    ui.add(egui::Slider::new(&mut tool.tslot_params.slot_depth, 0.04..=0.5).text("Slot Depth"));
+    if ui.button("Spawn T-Slot Rail").clicked() {
+        spawn_cad_mesh(state, "TSlot_Extrusion", generate_tslot_rail(&tool.tslot_params), "Spawned Aluminum T-Slot rail");
     }
 }

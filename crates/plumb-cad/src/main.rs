@@ -20,7 +20,7 @@ struct CadAppDelegate;
 
 impl StudioAppDelegate for CadAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb CAD v1.7.0 — Parametric CAD, Assemblies, Drafting & Simulation"
+        "Plumb CAD v1.8.0 — Parametric CAD, Assemblies, Drafting & Simulation"
     }
 
     fn profile(&self) -> AppProfile {
@@ -360,12 +360,24 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         open_cad_tool_tab(CadToolTab::Enclosure);
                         ui.close_menu();
                     }
+                    if ui.button("Lipped Enclosure Lid...").clicked() {
+                        open_cad_tool_tab(CadToolTab::EnclosureLid);
+                        ui.close_menu();
+                    }
                     if ui.button("Stepped Keyed Drive Shaft...").clicked() {
                         open_cad_tool_tab(CadToolTab::KeyedShaft);
                         ui.close_menu();
                     }
+                    if ui.button("Rigid Shaft Coupler...").clicked() {
+                        open_cad_tool_tab(CadToolTab::ShaftCoupler);
+                        ui.close_menu();
+                    }
                     if ui.button("Mounting L-Bracket...").clicked() {
                         open_cad_tool_tab(CadToolTab::LBracket);
+                        ui.close_menu();
+                    }
+                    if ui.button("Aluminum T-Slot Extrusion Rail...").clicked() {
+                        open_cad_tool_tab(CadToolTab::TSlotRail);
                         ui.close_menu();
                     }
                     if ui.button("Structural Gusset Rib & Mounting Boss...").clicked() {
@@ -415,6 +427,10 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                     }
                     if ui.button("Mass, Volume & Inertia Properties...").clicked() {
                         open_cad_tool_tab(CadToolTab::MassInertia);
+                        ui.close_menu();
+                    }
+                    if ui.button("3D-Print Overhang Analyzer...").clicked() {
+                        open_cad_tool_tab(CadToolTab::OverhangCheck);
                         ui.close_menu();
                     }
                     if ui.button("2D Cross-Section DXF Export...").clicked() {

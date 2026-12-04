@@ -5,9 +5,10 @@ use core_math::Vec3;
 use geo_kernel::cad_audit::config::MaterialDensity;
 use geo_kernel::cad_audit::mass_props::compute_mass_properties;
 use geo_kernel::cad_features::{
-    compute_bolt_circle_coords, compute_iso_fit, compute_milling_feeds_speeds,
-    compute_sheet_metal_bend, export_section_dxf, extract_plane_section_segments, format_bom_csv,
-    generate_bom_entries, iso_metric_tap_drill_table, FitCategory, IsoFitClass,
+    analyze_overhang_faces, compute_bolt_circle_coords, compute_iso_fit,
+    compute_milling_feeds_speeds, compute_sheet_metal_bend, export_section_dxf,
+    extract_plane_section_segments, format_bom_csv, generate_bom_entries,
+    iso_metric_tap_drill_table, FitCategory, IsoFitClass,
 };
 use geo_kernel::Mesh;
 use graph_engine::NodeData;
@@ -147,6 +148,20 @@ pub(super) fn draw_bolt_circle_tab(ui: &mut egui::Ui, tool: &mut CadToolsState) 
             }
         });
     });
+}
+
+pub(super) fn draw_overhang_tab(ui: &mut egui::Ui, state: &AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.overhang_thresh_deg, 15.0..=75.0).text("Overhang Limit°"));
+    if let Some((_, name, mesh)) = selected_mesh_clone(state) {
+        let rep = analyze_overhang_faces(&mesh, tool.overhang_thresh_deg);
+        ui.separator();
+        ui.strong(format!("Part: {}", name));
+        ui.label(format!("Total Faces: {}", rep.total_faces));
+        ui.label(format!("Overhang Faces: {} ({:.1}%)", rep.overhang_faces, rep.overhang_pct));
+        ui.strong(format!("Max Overhang Angle: {:.1}°", rep.max_overhang_angle_deg));
+    } else {
+        ui.label("Select a solid mesh to run 3D-print overhang analysis.");
+    }
 }
 
 pub(super) fn draw_mass_inertia_tab(ui: &mut egui::Ui, state: &AppState, tool: &mut CadToolsState) {
