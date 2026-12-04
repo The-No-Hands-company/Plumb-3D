@@ -119,7 +119,10 @@ impl ApplicationHandler for App {
             } else {
                 match self.profile {
                     AppProfile::Modeler => {
-                        "Plumb Modeler v1.79.11 — Beginner & Hard-Surface Modeling"
+                        "Plumb Modeler v1.79.11 — Polygon, SubD & Hard-Surface Modeling"
+                    }
+                    AppProfile::Cad => {
+                        "Plumb CAD v1.0.0 — Parametric CAD, Assemblies, Drafting & Simulation"
                     }
                     AppProfile::Sculptor => {
                         "Plumb Sculptor v2.73.0 — Digital Clay & Dynamic Topology"
@@ -152,6 +155,19 @@ impl ApplicationHandler for App {
                     app_state.show_viewport_hud = false;
                     app_state.show_left_toolbar = true;
                     // Launched from Plumb Hub (or standalone): go straight to the live viewport.
+                    app_state.welcome_hub.show_dialog = false;
+                    crate::ui::workspace_storage::load_default_startup_layout(&mut app_state);
+                }
+                AppProfile::Cad => {
+                    crate::ui::workspaces::apply_workspace(
+                        &mut app_state,
+                        crate::ui::workspaces::WorkspaceTemplate::CadPrecision,
+                    );
+                    app_state.interaction_mode = InteractionMode::Object;
+                    app_state.inspector_tab = InspectorTab::DesignTable;
+                    app_state.show_pro_inspector_tabs = true;
+                    app_state.scene_unit = geo_kernel::UnitType::Mm;
+                    app_state.grid_snap_size = 0.005;
                     app_state.welcome_hub.show_dialog = false;
                     crate::ui::workspace_storage::load_default_startup_layout(&mut app_state);
                 }

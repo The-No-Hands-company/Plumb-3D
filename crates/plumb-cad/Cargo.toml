@@ -1,9 +1,17 @@
 [package]
 name = "plumb-cad"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 
 [lints]
 workspace = true
 
 [dependencies]
+app = { path = "../app" }
+core-math = { workspace = true }
+geo-kernel = { workspace = true }
+graph-engine = { workspace = true }
+render-viewport = { workspace = true }
+egui = { workspace = true }
+winit = { workspace = true }
+env_logger = { workspace = true }

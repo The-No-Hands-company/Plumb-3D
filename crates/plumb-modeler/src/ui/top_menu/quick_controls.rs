@@ -93,10 +93,11 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                 {
                                     state.interaction_mode = InteractionMode::CurveEdit;
                                 }
-                                if ui
-                                    .selectable_label(state.interaction_mode == InteractionMode::Sketch, "Sketch")
-                                    .on_hover_text("CAD Sketcher Mode (Shift+Space)\nDraw 2D parametric geometry with geometric constraints.")
-                                    .clicked()
+                                if matches!(state.app_profile, AppProfile::Cad | AppProfile::CompleteSuite)
+                                    && ui
+                                        .selectable_label(state.interaction_mode == InteractionMode::Sketch, "Sketch")
+                                        .on_hover_text("CAD Sketcher Mode (Shift+Space)\nDraw 2D parametric geometry with geometric constraints.")
+                                        .clicked()
                                 {
                                     state.interaction_mode = InteractionMode::Sketch;
                                 }

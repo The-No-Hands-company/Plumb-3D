@@ -12,7 +12,7 @@ pub fn draw_status_bar(state: &mut AppState) {
     egui::TopBottomPanel::bottom("bottom_status_bar").show(&state.egui_ctx, |ui| {
         ui.horizontal(|ui| {
             // Right-aligned hint first so it never gets pushed off-screen or collides with stats.
-            if state.app_profile == AppProfile::Modeler {
+            if matches!(state.app_profile, AppProfile::Modeler | AppProfile::Cad) {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add(
                         egui::Label::new(

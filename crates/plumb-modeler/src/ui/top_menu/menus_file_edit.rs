@@ -61,6 +61,15 @@ pub fn draw_file_menu(state: &mut AppState, actions: &mut UiActions, ui: &mut eg
             app::ui::actions::handoff_to_app(state, "plumb-modeler");
             ui.close_menu();
         }
+        if state.app_profile != AppProfile::Cad
+            && ui
+                .button("Send to Plumb CAD...")
+                .on_hover_text("Save active model (.plmb) and open it directly in Plumb CAD.")
+                .clicked()
+        {
+            app::ui::actions::handoff_to_app(state, "plumb-cad");
+            ui.close_menu();
+        }
         if ui
             .button("Import 3D Model... (plmb, obj, stl, ply, gltf, glb, step)")
             .clicked()

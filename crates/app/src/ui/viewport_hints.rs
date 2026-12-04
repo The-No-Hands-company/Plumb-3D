@@ -52,7 +52,7 @@ pub fn draw_viewport_hints(state: &mut AppState) {
         || state.vertex_crease_modal_active
         || state.planar_draw_active;
     // In standalone Modeler, idle hints live inside the bottom status bar to avoid stacked bars.
-    if state.app_profile == AppProfile::Modeler && !any_modal {
+    if matches!(state.app_profile, AppProfile::Modeler | AppProfile::Cad) && !any_modal {
         return;
     }
 

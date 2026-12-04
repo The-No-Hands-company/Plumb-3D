@@ -55,7 +55,10 @@ pub fn draw_top_menu(state: &mut AppState, actions: &mut UiActions) {
                     draw_file_menu(state, actions, ui);
                     draw_edit_menu(state, actions, ui);
                     draw_add_menu(state, actions, ui);
-                    if state.app_profile != app::types::AppProfile::Sculptor {
+                    if matches!(
+                        state.app_profile,
+                        app::types::AppProfile::Cad | app::types::AppProfile::CompleteSuite
+                    ) {
                         draw_cad_tools_menu(state, actions, ui);
                     }
                     draw_render_menu(state, ui);

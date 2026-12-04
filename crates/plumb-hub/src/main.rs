@@ -169,12 +169,12 @@ impl HubState {
                     ui.separator();
                     ui.add_space(14.0);
 
-                    ui.columns(2, |cols| {
+                    ui.columns(3, |cols| {
                         if let Some(open_sel) = render_app_card(
                             &mut cols[0],
                             "Plumb Modeler",
                             "v1.79.11",
-                            "Beginner-friendly polygon, box, and CAD modeling. Clean interface without sculpting clutter.",
+                            "Polygon, SubD, Curves, Retopo & UV modeling. Clean interface without CAD or sculpting clutter.",
                             egui::Color32::from_rgb(110, 185, 255),
                             self.selected_project.as_deref(),
                         ) {
@@ -197,6 +197,23 @@ impl HubState {
                         ) {
                             launch_target = Some((
                                 "plumb-sculptor",
+                                if open_sel {
+                                    self.selected_project.clone()
+                                } else {
+                                    None
+                                },
+                            ));
+                        }
+                        if let Some(open_sel) = render_app_card(
+                            &mut cols[2],
+                            "Plumb CAD",
+                            "v1.0.0",
+                            "Parametric 2D/3D Sketcher, Assemblies, Drafting, Sheet Metal, FEA, CAM & Mold.",
+                            egui::Color32::from_rgb(100, 220, 185),
+                            self.selected_project.as_deref(),
+                        ) {
+                            launch_target = Some((
+                                "plumb-cad",
                                 if open_sel {
                                     self.selected_project.clone()
                                 } else {
@@ -259,6 +276,10 @@ impl HubState {
                                             ui.with_layout(
                                                 egui::Layout::right_to_left(egui::Align::Center),
                                                 |ui| {
+                                                    if ui.small_button("CAD").clicked() {
+                                                        launch_target =
+                                                            Some(("plumb-cad", Some(path.clone())));
+                                                    }
                                                     if ui.small_button("Sculpt").clicked() {
                                                         launch_target =
                                                             Some(("plumb-sculptor", Some(path.clone())));
@@ -277,7 +298,7 @@ impl HubState {
 
                     ui.add_space(14.0);
                     ui.label(
-                        egui::RichText::new("Plumb Studio Suite — Coming Soon (16 Specialized Apps)")
+                        egui::RichText::new("Plumb Studio Suite — Coming Soon (15 Specialized Apps)")
                             .strong()
                             .size(14.0)
                             .color(egui::Color32::from_rgb(226, 179, 87)),
@@ -285,7 +306,6 @@ impl HubState {
                     ui.add_space(6.0);
 
                     const COMING_SOON_APPS: &[(&str, &str, (u8, u8, u8))] = &[
-                        ("Plumb CAD", "Parametric Sketcher, Assemblies, Drafting, FEA, CAM, Mold & BIM", (100, 200, 255)),
                         ("Plumb Print", "Additive Manufacturing, Supports, Hollowing, Wall-Thickness & Slicer", (120, 220, 170)),
                         ("Plumb Painter", "3D PBR Brush Painting, Layer Stacks, Smart Masks & Map Baking", (255, 165, 100)),
                         ("Plumb Materials", "2D Procedural Texture & MaterialX / WGSL Shader Graph", (245, 130, 165)),

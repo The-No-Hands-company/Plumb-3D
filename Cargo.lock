@@ -2398,7 +2398,17 @@ version = "0.1.0"
 
 [[package]]
 name = "plumb-cad"
-version = "0.1.0"
+version = "1.0.0"
+dependencies = [
+ "app",
+ "core-math",
+ "egui",
+ "env_logger",
+ "geo-kernel",
+ "graph-engine",
+ "render-viewport",
+ "winit",
+]
 
 [[package]]
 name = "plumb-compositor"

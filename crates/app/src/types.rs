@@ -6,8 +6,10 @@ pub enum AppProfile {
     /// Complete unified suite (all modes and tools).
     #[default]
     CompleteSuite,
-    /// Standalone Plumb Modeler (`v1.x` line: Object, Edit, Curve, Sketch, CAD).
+    /// Standalone Plumb Modeler (`v1.x` line: Object, Edit, Curve, SubD, UVs).
     Modeler,
+    /// Standalone Plumb CAD (`v1.x` line: Parametric Sketcher, Assemblies, Drafting, FEA, CAM, Mold).
+    Cad,
     /// Standalone Plumb Sculptor (`v2.x` line: Clay Sculpting, DynTopo, MatCap, Object).
     Sculptor,
 }

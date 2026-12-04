@@ -149,7 +149,10 @@ pub fn draw_inspector_inner(state: &mut AppState, actions: &mut UiActions, ui: &
         &mut state.inspector_tab,
         tools_label,
         &mut state.show_pro_inspector_tabs,
-        state.app_profile != crate::types::AppProfile::Sculptor,
+        matches!(
+            state.app_profile,
+            crate::types::AppProfile::Cad | crate::types::AppProfile::CompleteSuite
+        ),
     );
     ui.separator();
 
