@@ -10,6 +10,22 @@ members = [
     "crates/plumb-modeler",
     "crates/plumb-sculptor",
     "crates/plumb-hub",
+    "crates/plumb-cad",
+    "crates/plumb-print",
+    "crates/plumb-painter",
+    "crates/plumb-materials",
+    "crates/plumb-animator",
+    "crates/plumb-motion",
+    "crates/plumb-simulator",
+    "crates/plumb-tailor",
+    "crates/plumb-groom",
+    "crates/plumb-nodes",
+    "crates/plumb-terrain",
+    "crates/plumb-stage",
+    "crates/plumb-scan",
+    "crates/plumb-compositor",
+    "crates/plumb-grease",
+    "crates/plumb-xr",
 ]
 default-members = ["crates/plumb-hub"]
 resolver = "2"

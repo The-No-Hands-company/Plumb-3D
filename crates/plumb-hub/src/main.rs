@@ -129,6 +129,9 @@ impl HubState {
                         .inner_margin(egui::Margin::same(22.0)),
                 )
                 .show(ctx, |ui| {
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
                             ui.label(
@@ -272,12 +275,60 @@ impl HubState {
                             });
                         });
 
-                    ui.add_space(10.0);
+                    ui.add_space(14.0);
+                    ui.label(
+                        egui::RichText::new("Plumb Studio Suite — Coming Soon (16 Specialized Apps)")
+                            .strong()
+                            .size(14.0)
+                            .color(egui::Color32::from_rgb(226, 179, 87)),
+                    );
+                    ui.add_space(6.0);
+
+                    const COMING_SOON_APPS: &[(&str, &str, (u8, u8, u8))] = &[
+                        ("Plumb CAD", "Parametric Sketcher, Assemblies, Drafting, FEA, CAM, Mold & BIM", (100, 200, 255)),
+                        ("Plumb Print", "Additive Manufacturing, Supports, Hollowing, Wall-Thickness & Slicer", (120, 220, 170)),
+                        ("Plumb Painter", "3D PBR Brush Painting, Layer Stacks, Smart Masks & Map Baking", (255, 165, 100)),
+                        ("Plumb Materials", "2D Procedural Texture & MaterialX / WGSL Shader Graph", (245, 130, 165)),
+                        ("Plumb Animator", "Rigging, Weights, Keyframes, F-Curves, Blendshapes & Lip-Sync", (165, 145, 255)),
+                        ("Plumb Motion", "Mocap Cleanup, Skeleton Retargeting, Motion Matching & Crowds", (135, 175, 255)),
+                        ("Plumb Simulator", "Rigid Body Dynamics, Voronoi Fracture, Fluids, Smoke & Particles", (255, 120, 120)),
+                        ("Plumb Tailor", "2D-Pattern Garment Design, Sewing Seams & Cloth Draping", (235, 160, 220)),
+                        ("Plumb Groom", "Hair, Fur & Feather Grooming, Guide Curves & Strand Physics", (215, 185, 125)),
+                        ("Plumb Nodes", "Procedural Geometry Nodes, Scattering & MoGraph Effectors", (110, 225, 210)),
+                        ("Plumb Terrain", "Hydraulic/Thermal Erosion, Biomes, Splatmaps, Roads & Foliage", (130, 215, 120)),
+                        ("Plumb Stage", "World Layout, Lighting, Cameras, Path Tracer & Web Configurator", (255, 205, 95)),
+                        ("Plumb Scan", "Photogrammetry, LiDAR Point-Cloud Cleanup, Delighting & Splats", (140, 210, 240)),
+                        ("Plumb Compositor", "Render-Pass Node Compositing, Color Grading, Matchmove & Sequencer", (195, 155, 245)),
+                        ("Plumb Grease", "2D-in-3D Grease Pencil Sketching, Storyboarding & Animatics", (255, 185, 150)),
+                        ("Plumb XR", "6-DoF VR Sculpting, Posing & Tracked Virtual Camera Scouting", (120, 235, 235)),
+                    ];
+
+                    for row in COMING_SOON_APPS.chunks(4) {
+                        ui.columns(4, |cols| {
+                            for (idx, &(title, desc, (r, g, b))) in row.iter().enumerate() {
+                                if render_coming_soon_card(
+                                    &mut cols[idx],
+                                    title,
+                                    desc,
+                                    egui::Color32::from_rgb(r, g, b),
+                                ) {
+                                    self.status_message = format!(
+                                        "{} is in active development (stubbed in workspace) — Coming Soon!",
+                                        title
+                                    );
+                                }
+                            }
+                        });
+                        ui.add_space(6.0);
+                    }
+
+                    ui.add_space(8.0);
                     ui.label(
                         egui::RichText::new(&self.status_message)
                             .small()
                             .color(egui::Color32::from_rgb(160, 175, 195)),
                     );
+                    });
                 });
         });
 
@@ -441,6 +492,45 @@ fn render_app_card(
     action
 }
 
+fn render_coming_soon_card(
+    ui: &mut egui::Ui,
+    title: &str,
+    desc: &str,
+    accent: egui::Color32,
+) -> bool {
+    let mut clicked = false;
+    egui::Frame::none()
+        .fill(egui::Color32::from_rgb(20, 23, 30))
+        .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(42, 48, 62)))
+        .rounding(egui::Rounding::same(8.0))
+        .inner_margin(egui::Margin::same(10.0))
+        .show(ui, |ui| {
+            ui.set_min_height(92.0);
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(title).size(13.5).strong().color(accent));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui
+                        .small_button(
+                            egui::RichText::new("COMING SOON")
+                                .size(9.5)
+                                .color(egui::Color32::from_rgb(200, 210, 225)),
+                        )
+                        .clicked()
+                    {
+                        clicked = true;
+                    }
+                });
+            });
+            ui.add_space(4.0);
+            ui.label(
+                egui::RichText::new(desc)
+                    .size(11.0)
+                    .color(egui::Color32::from_rgb(155, 165, 185)),
+            );
+        });
+    clicked
+}
+
 fn create_starter_plmb(raw_name: &str) -> Option<PathBuf> {
     let clean: String = raw_name
         .chars()
@@ -517,7 +607,7 @@ impl ApplicationHandler for HubApp {
         if self.state.is_none() {
             let window_attributes = Window::default_attributes()
                 .with_title("Plumb Studio Hub v1.0.0")
-                .with_inner_size(winit::dpi::LogicalSize::new(780, 560));
+                .with_inner_size(winit::dpi::LogicalSize::new(920, 720));
             let window = Arc::new(event_loop.create_window(window_attributes).unwrap());
             window.request_redraw();
             self.state = Some(HubState::new(window));

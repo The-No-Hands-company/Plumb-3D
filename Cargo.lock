@@ -2393,6 +2393,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
+name = "plumb-animator"
+version = "0.1.0"
+
+[[package]]
+name = "plumb-cad"
+version = "0.1.0"
+
+[[package]]
+name = "plumb-compositor"
+version = "0.1.0"
+
+[[package]]
+name = "plumb-grease"
+version = "0.1.0"
+
+[[package]]
+name = "plumb-groom"
+version = "0.1.0"
+
+[[package]]
 name = "plumb-hub"
 version = "1.0.0"
 dependencies = [
@@ -2406,6 +2426,10 @@ dependencies = [
  "wgpu",
  "winit",
 ]
+
+[[package]]
+name = "plumb-materials"
+version = "0.1.0"
 
 [[package]]
 name = "plumb-modeler"
@@ -2427,6 +2451,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "plumb-motion"
+version = "0.1.0"
+
+[[package]]
+name = "plumb-nodes"
+version = "0.1.0"
+
+[[package]]
+name = "plumb-painter"
+version = "0.1.0"
+
+[[package]]
+name = "plumb-print"
+version = "0.1.0"
+
+[[package]]
+name = "plumb-scan"
+version = "0.1.0"
+
+[[package]]
 name = "plumb-sculptor"
 version = "2.73.0"
 dependencies = [
@@ -2439,6 +2483,26 @@ dependencies = [
  "render-viewport",
  "winit",
 ]
+
+[[package]]
+name = "plumb-simulator"
+version = "0.1.0"
+
+[[package]]
+name = "plumb-stage"
+version = "0.1.0"
+
+[[package]]
+name = "plumb-tailor"
+version = "0.1.0"
+
+[[package]]
+name = "plumb-terrain"
+version = "0.1.0"
+
+[[package]]
+name = "plumb-xr"
+version = "0.1.0"
 
 [[package]]
 name = "png"
