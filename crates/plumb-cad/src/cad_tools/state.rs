@@ -19,6 +19,8 @@ use geo_kernel::cad_features::{
     StructuralBeamParams, BevelGearBlankParams, GearTrainResult, RackParams, TSlotRailParams,
     TaperedFunnelParams, VentGrilleParams, WormParams,
     CompressionSpringParams, RetainingRingParams, SplineShaftParams, SpringRateInput,
+    TimingPulleyParams, ChainSprocketParams, TorsionSpringParams, WormGearParams,
+    BearingLifeParams,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -151,6 +153,11 @@ pub(crate) struct CadToolsState {
     pub(crate) retaining_ring_params: RetainingRingParams,
     pub(crate) spline_shaft_params: SplineShaftParams,
     pub(crate) spring_rate_input: SpringRateInput,
+    pub(crate) timing_pulley_params: TimingPulleyParams,
+    pub(crate) chain_sprocket_params: ChainSprocketParams,
+    pub(crate) torsion_spring_params: TorsionSpringParams,
+    pub(crate) worm_gear_params: WormGearParams,
+    pub(crate) bearing_life_params: BearingLifeParams,
 }
 
 impl Default for CadToolsState {
@@ -259,6 +266,11 @@ impl Default for CadToolsState {
             retaining_ring_params: RetainingRingParams::default(),
             spline_shaft_params: SplineShaftParams::default(),
             spring_rate_input: SpringRateInput::default(),
+            timing_pulley_params: TimingPulleyParams::default(),
+            chain_sprocket_params: ChainSprocketParams::default(),
+            torsion_spring_params: TorsionSpringParams::default(),
+            worm_gear_params: WormGearParams::default(),
+            bearing_life_params: BearingLifeParams::default(),
         }
     }
 }

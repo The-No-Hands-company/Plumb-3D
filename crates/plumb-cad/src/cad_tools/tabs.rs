@@ -51,6 +51,11 @@ pub enum CadToolTab {
     RetainingRing,
     SplineShaft,
     SpringRate,
+    TimingPulley,
+    ChainSprocket,
+    TorsionSpring,
+    WormGear,
+    BearingLife,
     GearTrain,
     BeltDrive,
     SheetBend,
@@ -68,7 +73,7 @@ pub enum CadToolTab {
 }
 
 impl CadToolTab {
-    pub const ALL: [Self; 63] = [
+    pub const ALL: [Self; 68] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -118,6 +123,11 @@ impl CadToolTab {
         Self::RetainingRing,
         Self::SplineShaft,
         Self::SpringRate,
+        Self::TimingPulley,
+        Self::ChainSprocket,
+        Self::TorsionSpring,
+        Self::WormGear,
+        Self::BearingLife,
         Self::GearTrain,
         Self::BeltDrive,
         Self::SheetBend,
@@ -185,6 +195,11 @@ impl CadToolTab {
             Self::RetainingRing => "Circlip",
             Self::SplineShaft => "Spline Shaft",
             Self::SpringRate => "Spring Calc",
+            Self::TimingPulley => "Timing Pulley",
+            Self::ChainSprocket => "Chain Sprocket",
+            Self::TorsionSpring => "Torsion Spring",
+            Self::WormGear => "Worm Gear",
+            Self::BearingLife => "Bearing Life",
             Self::GearTrain => "Gear Train",
             Self::BeltDrive => "Belt Drive",
             Self::SheetBend => "Sheet Bend",

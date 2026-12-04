@@ -1,7 +1,7 @@
 //! Floating window layout and tab dispatch for Plumb CAD Solid Features & BOM.
 
 use app::state::AppState;
-use super::{calculators, parts_gen, solid_ops, springs_splines_ui, CadToolTab};
+use super::{calculators, drives_springs_ui, parts_gen, solid_ops, springs_splines_ui, CadToolTab};
 use super::state::CAD_TOOLS;
 
 pub fn draw_cad_tools_window(state: &mut AppState) {
@@ -80,6 +80,11 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
                     CadToolTab::RetainingRing => springs_splines_ui::draw_retaining_ring_tab(ui, state, &mut tool),
                     CadToolTab::SplineShaft => springs_splines_ui::draw_spline_shaft_tab(ui, state, &mut tool),
                     CadToolTab::SpringRate => springs_splines_ui::draw_spring_rate_tab(ui, &mut tool),
+                    CadToolTab::TimingPulley => drives_springs_ui::draw_timing_pulley_tab(ui, state, &mut tool),
+                    CadToolTab::ChainSprocket => drives_springs_ui::draw_chain_sprocket_tab(ui, state, &mut tool),
+                    CadToolTab::TorsionSpring => drives_springs_ui::draw_torsion_spring_tab(ui, state, &mut tool),
+                    CadToolTab::WormGear => drives_springs_ui::draw_worm_gear_tab(ui, state, &mut tool),
+                    CadToolTab::BearingLife => drives_springs_ui::draw_bearing_life_tab(ui, &mut tool),
                     CadToolTab::GearTrain => calculators::draw_gear_train_tab(ui, &mut tool),
                     CadToolTab::BeltDrive => calculators::draw_belt_drive_tab(ui, &mut tool),
                     CadToolTab::SheetBend => calculators::draw_sheet_bend_tab(ui, &mut tool),

@@ -14,9 +14,11 @@ pub mod ribs_and_heatsink;
 pub mod robotics_and_din;
 pub mod springs_and_cams;
 pub mod springs_and_splines;
+pub mod drives_and_springs;
 
 pub use couplers_and_tslots::*;
 pub use gear_drives::*;
+pub use drives_and_springs::*;
 pub use enclosures_and_mounts::*;
 pub use engineering::*;
 pub use fasteners::*;
