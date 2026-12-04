@@ -1726,6 +1726,243 @@ pub fn compute_milling_feeds_speeds(params: &MillingCutParams) -> MillingCutResu
     }
 }
 
+/// Parameters for generating a flanged timing/belt pulley solid.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PulleyParams {
+    pub pitch_radius: f32,
+    pub bore_radius: f32,
+    pub belt_width: f32,
+    pub flange_thickness: f32,
+    pub flange_overhang: f32,
+    pub tooth_count: usize,
+}
+
+impl Default for PulleyParams {
+    fn default() -> Self {
+        Self {
+            pitch_radius: 0.45,
+            bore_radius: 0.10,
+            belt_width: 0.24,
+            flange_thickness: 0.04,
+            flange_overhang: 0.07,
+            tooth_count: 24,
+        }
+    }
+}
+
+/// Generates a watertight flanged timing pulley solid with twin retaining flanges and central bore.
+pub fn generate_pulley_solid(params: &PulleyParams) -> Mesh {
+    let r_pitch = params.pitch_radius.max(0.08);
+    let r_bore = params.bore_radius.clamp(0.01, r_pitch * 0.7);
+    let bw = params.belt_width.max(0.04);
+    let ft = params.flange_thickness.max(0.01);
+    let r_flange = r_pitch + params.flange_overhang.max(0.01);
+    let z = params.tooth_count.clamp(8, 64);
+
+    // Build toothed hub across belt width
+    let pts = z * 2;
+    let r_tooth = r_pitch;
+    let r_valley = (r_pitch - 0.025).max(r_bore + 0.02);
+    let mut hub_outer = Vec::with_capacity(pts);
+    let mut hub_inner = Vec::with_capacity(pts);
+    for i in 0..pts {
+        let a = std::f32::consts::TAU * i as f32 / pts as f32;
+        let r = if i % 2 == 0 { r_tooth } else { r_valley };
+        hub_outer.push((a.cos() * r, a.sin() * r));
+        hub_inner.push((a.cos() * r_bore, a.sin() * r_bore));
+    }
+    let hub = build_hollow_tube_rings(&hub_outer, &hub_inner, bw * 0.5);
+
+    // Twin side flanges
+    let fl_outer = regular_polygon_ring(r_flange, 32);
+    let fl_inner = regular_polygon_ring(r_bore, 32);
+    let mut fl_top = build_hollow_tube_rings(&fl_outer, &fl_inner, ft * 0.5);
+    let mut fl_bot = fl_top.clone();
+    let y_shift = bw * 0.5 + ft * 0.5;
+    for v in fl_top.vertices.values_mut() {
+        v.position.y += y_shift;
+    }
+    for v in fl_bot.vertices.values_mut() {
+        v.position.y -= y_shift;
+    }
+
+    let mut out = merge_meshes(&[hub, fl_top, fl_bot]);
+    out.update_face_weighted_normals(true);
+    out
+}
+
+/// Parameters for generating an ISO deep-groove ball bearing assembly solid.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BearingParams {
+    pub outer_radius: f32,
+    pub bore_radius: f32,
+    pub width: f32,
+    pub ball_count: usize,
+}
+
+impl Default for BearingParams {
+    fn default() -> Self {
+        Self {
+            outer_radius: 0.55,
+            bore_radius: 0.20,
+            width: 0.22,
+            ball_count: 8,
+        }
+    }
+}
+
+/// Generates a watertight ball bearing solid with inner race, outer race, and rolling balls.
+pub fn generate_bearing_solid(params: &BearingParams) -> Mesh {
+    let r_out = params.outer_radius.max(0.1);
+    let r_bore = params.bore_radius.clamp(0.02, r_out * 0.6);
+    let w = params.width.max(0.04);
+    let span = r_out - r_bore;
+    let r_race_mid = (r_out + r_bore) * 0.5;
+    let r_inner_out = r_bore + span * 0.28;
+    let r_outer_in = r_out - span * 0.28;
+    let segs = 32usize;
+
+    let inner_race = build_hollow_tube_rings(
+        &regular_polygon_ring(r_inner_out, segs),
+        &regular_polygon_ring(r_bore, segs),
+        w * 0.5,
+    );
+    let outer_race = build_hollow_tube_rings(
+        &regular_polygon_ring(r_out, segs),
+        &regular_polygon_ring(r_outer_in, segs),
+        w * 0.5,
+    );
+
+    let mut parts = vec![inner_race, outer_race];
+    let n_balls = params.ball_count.clamp(4, 24);
+    let ball_r = ((r_outer_in - r_inner_out) * 0.52).min(w * 0.42).max(0.01);
+    let ball_template = crate::primitives::Primitives::create_uv_sphere(ball_r, 12, 10);
+    for i in 0..n_balls {
+        let a = std::f32::consts::TAU * i as f32 / n_balls as f32;
+        let offset = Vec3::new(a.cos() * r_race_mid, 0.0, a.sin() * r_race_mid);
+        let mut b = ball_template.clone();
+        for v in b.vertices.values_mut() {
+            v.position += offset;
+        }
+        parts.push(b);
+    }
+
+    let mut out = merge_meshes(&parts);
+    out.update_face_weighted_normals(true);
+    out
+}
+
+/// Parameters for generating a toroidal O-ring / circular gasket seal.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ORingParams {
+    pub major_radius: f32,
+    pub cord_radius: f32,
+    pub major_segments: usize,
+    pub minor_segments: usize,
+}
+
+impl Default for ORingParams {
+    fn default() -> Self {
+        Self {
+            major_radius: 0.50,
+            cord_radius: 0.06,
+            major_segments: 36,
+            minor_segments: 16,
+        }
+    }
+}
+
+/// Generates a watertight toroidal O-ring seal solid.
+pub fn generate_oring_solid(params: &ORingParams) -> Mesh {
+    let r_maj = params.major_radius.max(0.04);
+    let r_min = params.cord_radius.clamp(0.005, r_maj * 0.45);
+    let maj_s = params.major_segments.clamp(12, 72);
+    let min_s = params.minor_segments.clamp(8, 32);
+
+    let mut mesh = Mesh::new();
+    let mut rings = Vec::with_capacity(maj_s);
+    for i in 0..maj_s {
+        let theta = std::f32::consts::TAU * i as f32 / maj_s as f32;
+        let dir = Vec3::new(theta.cos(), 0.0, theta.sin());
+        let center = dir * r_maj;
+        let mut ring = Vec::with_capacity(min_s);
+        for j in 0..min_s {
+            let phi = std::f32::consts::TAU * j as f32 / min_s as f32;
+            let pos = center + dir * (phi.cos() * r_min) + Vec3::Y * (phi.sin() * r_min);
+            ring.push(mesh.add_vertex(pos));
+        }
+        rings.push(ring);
+    }
+    for i in 0..maj_s {
+        let inx = (i + 1) % maj_s;
+        for j in 0..min_s {
+            let jnx = (j + 1) % min_s;
+            let _ = mesh.add_face(&[rings[i][j], rings[inx][j], rings[inx][jnx], rings[i][jnx]]);
+        }
+    }
+    mesh.update_face_weighted_normals(true);
+    mesh
+}
+
+/// Parameters for generating a plastic / 3D-print cantilever snap-fit hook.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SnapFitParams {
+    pub arm_length: f32,
+    pub arm_thickness: f32,
+    pub arm_width: f32,
+    pub hook_overhang: f32,
+}
+
+impl Default for SnapFitParams {
+    fn default() -> Self {
+        Self {
+            arm_length: 0.65,
+            arm_thickness: 0.08,
+            arm_width: 0.25,
+            hook_overhang: 0.09,
+        }
+    }
+}
+
+/// Generates a watertight cantilever snap-fit retention clip solid.
+pub fn generate_snap_fit_hook(params: &SnapFitParams) -> Mesh {
+    let l = params.arm_length.max(0.1);
+    let t = params.arm_thickness.max(0.01);
+    let hw = (params.arm_width * 0.5).max(0.01);
+    let oh = params.hook_overhang.max(0.01);
+    let tip_len = (oh * 1.4).min(l * 0.4);
+
+    let poly = [
+        (0.0, 0.0),
+        (t, 0.0),
+        (t, l - tip_len),
+        (t + oh, l - tip_len),
+        (t, l),
+        (0.0, l),
+    ];
+
+    let mut mesh = Mesh::new();
+    let front: Vec<_> = poly
+        .iter()
+        .map(|&(x, y)| mesh.add_vertex(Vec3::new(x, y, hw)))
+        .collect();
+    let back: Vec<_> = poly
+        .iter()
+        .map(|&(x, y)| mesh.add_vertex(Vec3::new(x, y, -hw)))
+        .collect();
+    let n = poly.len();
+    for i in 0..n {
+        let j = (i + 1) % n;
+        let _ = mesh.add_face(&[front[j], front[i], back[i], back[j]]);
+    }
+    let _ = mesh.add_face(&front);
+    let mut back_cap = back;
+    back_cap.reverse();
+    let _ = mesh.add_face(&back_cap);
+    mesh.update_face_weighted_normals(true);
+    mesh
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1888,5 +2125,20 @@ mod tests {
         assert!(cut.spindle_rpm > 7000.0);
         assert!(cut.feed_rate_mm_min > 1000.0);
         assert!(cut.mrr_cm3_min > 8.0);
+    }
+
+    #[test]
+    fn test_pulley_bearing_oring_and_snap_fit() {
+        let pulley = generate_pulley_solid(&PulleyParams::default());
+        assert!(pulley.face_count() > 200);
+
+        let bearing = generate_bearing_solid(&BearingParams::default());
+        assert!(bearing.face_count() > 200);
+
+        let oring = generate_oring_solid(&ORingParams::default());
+        assert_eq!(oring.face_count(), 36 * 16);
+
+        let snap = generate_snap_fit_hook(&SnapFitParams::default());
+        assert_eq!(snap.face_count(), 8);
     }
 }

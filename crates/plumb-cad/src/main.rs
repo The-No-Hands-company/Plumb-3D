@@ -20,7 +20,7 @@ struct CadAppDelegate;
 
 impl StudioAppDelegate for CadAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb CAD v1.5.0 — Parametric CAD, Assemblies, Drafting & Simulation"
+        "Plumb CAD v1.6.0 — Parametric CAD, Assemblies, Drafting & Simulation"
     }
 
     fn profile(&self) -> AppProfile {
@@ -336,6 +336,22 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         open_cad_tool_tab(CadToolTab::SpurGear);
                         ui.close_menu();
                     }
+                    if ui.button("Flanged Timing Pulley...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Pulley);
+                        ui.close_menu();
+                    }
+                    if ui.button("ISO Deep-Groove Ball Bearing...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Bearing);
+                        ui.close_menu();
+                    }
+                    if ui.button("Toroidal O-Ring / Gasket Seal...").clicked() {
+                        open_cad_tool_tab(CadToolTab::ORing);
+                        ui.close_menu();
+                    }
+                    if ui.button("Cantilever Snap-Fit Hook...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SnapFit);
+                        ui.close_menu();
+                    }
                     if ui.button("Finned Thermal Heatsink...").clicked() {
                         open_cad_tool_tab(CadToolTab::Heatsink);
                         ui.close_menu();
@@ -379,6 +395,10 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                     }
                     if ui.button("CNC Milling Feeds & Speeds Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::FeedsSpeeds);
+                        ui.close_menu();
+                    }
+                    if ui.button("Mass, Volume & Inertia Properties...").clicked() {
+                        open_cad_tool_tab(CadToolTab::MassInertia);
                         ui.close_menu();
                     }
                     if ui.button("2D Cross-Section DXF Export...").clicked() {

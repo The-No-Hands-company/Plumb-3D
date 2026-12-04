@@ -6,19 +6,22 @@ use app::state::AppState;
 use core_math::{Transform, Vec2, Vec3};
 use geo_kernel::boolean::BooleanOp;
 use geo_kernel::cad_audit::config::MaterialDensity;
+use geo_kernel::cad_audit::mass_props::compute_mass_properties;
 use geo_kernel::cad_features::{
     chamfer_or_fillet_sharp_edges, circular_pattern_mesh, compute_iso_fit,
     compute_milling_feeds_speeds, compute_sheet_metal_bend, export_section_dxf,
     extrude_sketch_with_draft, extract_plane_section_segments, format_bom_csv,
-    generate_alignment_key_solid, generate_bolted_flange_solid, generate_bom_entries,
-    generate_fastener_solid, generate_gusset_rib, generate_heatsink_solid, generate_helix_solid,
-    generate_hole_cutter, generate_knurled_knob_solid, generate_mounting_boss,
-    generate_pipe_elbow, generate_spur_gear_solid, generate_structural_beam,
+    generate_alignment_key_solid, generate_bearing_solid, generate_bolted_flange_solid,
+    generate_bom_entries, generate_fastener_solid, generate_gusset_rib, generate_heatsink_solid,
+    generate_helix_solid, generate_hole_cutter, generate_knurled_knob_solid,
+    generate_mounting_boss, generate_oring_solid, generate_pipe_elbow, generate_pulley_solid,
+    generate_snap_fit_hook, generate_spur_gear_solid, generate_structural_beam,
     iso_metric_tap_drill_table, linear_pattern_mesh, mirror_mesh_plane, AlignmentKeyKind,
-    AlignmentKeyParams, BoltedFlangeParams, FastenerKind, FastenerParams, FitCategory,
-    GussetRibParams, HeatsinkParams, HelixParams, HelixProfile, HoleType, HoleWizardParams,
-    IsoFitClass, IsoMetricHolePreset, KnurledKnobParams, MillingCutParams, MountingBossParams,
-    PipeElbowParams, SheetMetalBendParams, SpurGearParams, StructuralBeamParams, StructuralProfile,
+    AlignmentKeyParams, BearingParams, BoltedFlangeParams, FastenerKind, FastenerParams,
+    FitCategory, GussetRibParams, HeatsinkParams, HelixParams, HelixProfile, HoleType,
+    HoleWizardParams, IsoFitClass, IsoMetricHolePreset, KnurledKnobParams, MillingCutParams,
+    MountingBossParams, ORingParams, PipeElbowParams, PulleyParams, SheetMetalBendParams,
+    SnapFitParams, SpurGearParams, StructuralBeamParams, StructuralProfile,
 };
 use geo_kernel::operators::shell::{ShellDirection, ShellSettings};
 use geo_kernel::{revolve_sketch, sweep_sketch_along_points, Mesh};
@@ -38,6 +41,10 @@ pub enum CadToolTab {
     HoleWizard,
     Fasteners,
     SpurGear,
+    Pulley,
+    Bearing,
+    ORing,
+    SnapFit,
     RibBoss,
     HelixThread,
     Weldment,
@@ -50,12 +57,13 @@ pub enum CadToolTab {
     IsoFits,
     TapDrill,
     FeedsSpeeds,
+    MassInertia,
     SectionDxf,
     Bom,
 }
 
 impl CadToolTab {
-    const ALL: [Self; 26] = [
+    const ALL: [Self; 31] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -68,6 +76,10 @@ impl CadToolTab {
         Self::HoleWizard,
         Self::Fasteners,
         Self::SpurGear,
+        Self::Pulley,
+        Self::Bearing,
+        Self::ORing,
+        Self::SnapFit,
         Self::RibBoss,
         Self::HelixThread,
         Self::Weldment,
@@ -80,6 +92,7 @@ impl CadToolTab {
         Self::IsoFits,
         Self::TapDrill,
         Self::FeedsSpeeds,
+        Self::MassInertia,
         Self::SectionDxf,
         Self::Bom,
     ];
@@ -98,6 +111,10 @@ impl CadToolTab {
             Self::HoleWizard => "Hole Wizard",
             Self::Fasteners => "Fasteners",
             Self::SpurGear => "Spur Gear",
+            Self::Pulley => "Pulley",
+            Self::Bearing => "Bearing",
+            Self::ORing => "O-Ring",
+            Self::SnapFit => "Snap-Fit",
             Self::RibBoss => "Rib & Boss",
             Self::HelixThread => "Helix/Thread",
             Self::Weldment => "Weldment",
@@ -110,6 +127,7 @@ impl CadToolTab {
             Self::IsoFits => "ISO Fits",
             Self::TapDrill => "Tap Drill",
             Self::FeedsSpeeds => "Feeds/RPM",
+            Self::MassInertia => "Mass/Inertia",
             Self::SectionDxf => "Section DXF",
             Self::Bom => "BOM",
         }
@@ -212,6 +230,11 @@ struct CadToolsState {
     knob_params: KnurledKnobParams,
     flange_params: BoltedFlangeParams,
     milling_params: MillingCutParams,
+    // v1.6.0 CAD Features
+    pulley_params: PulleyParams,
+    bearing_params: BearingParams,
+    oring_params: ORingParams,
+    snap_params: SnapFitParams,
     // BOM
     bom_material: MaterialDensity,
 }
@@ -271,6 +294,10 @@ impl Default for CadToolsState {
             knob_params: KnurledKnobParams::default(),
             flange_params: BoltedFlangeParams::default(),
             milling_params: MillingCutParams::default(),
+            pulley_params: PulleyParams::default(),
+            bearing_params: BearingParams::default(),
+            oring_params: ORingParams::default(),
+            snap_params: SnapFitParams::default(),
             bom_material: MaterialDensity::StructuralSteel,
         }
     }
@@ -358,6 +385,10 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
                     CadToolTab::HoleWizard => draw_hole_tab(ui, state, &mut tool),
                     CadToolTab::Fasteners => draw_fasteners_tab(ui, state, &mut tool),
                     CadToolTab::SpurGear => draw_spur_gear_tab(ui, state, &mut tool),
+                    CadToolTab::Pulley => draw_pulley_tab(ui, state, &mut tool),
+                    CadToolTab::Bearing => draw_bearing_tab(ui, state, &mut tool),
+                    CadToolTab::ORing => draw_oring_tab(ui, state, &mut tool),
+                    CadToolTab::SnapFit => draw_snap_fit_tab(ui, state, &mut tool),
                     CadToolTab::RibBoss => draw_rib_boss_tab(ui, state, &mut tool),
                     CadToolTab::HelixThread => draw_helix_tab(ui, state, &mut tool),
                     CadToolTab::Weldment => draw_weldment_tab(ui, state, &mut tool),
@@ -370,6 +401,7 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
                     CadToolTab::IsoFits => draw_iso_fits_tab(ui, &mut tool),
                     CadToolTab::TapDrill => draw_tap_drill_tab(ui),
                     CadToolTab::FeedsSpeeds => draw_feeds_speeds_tab(ui, &mut tool),
+                    CadToolTab::MassInertia => draw_mass_inertia_tab(ui, state, &mut tool),
                     CadToolTab::SectionDxf => draw_section_dxf_tab(ui, state, &mut tool),
                     CadToolTab::Bom => draw_bom_tab(ui, state, &mut tool),
                 }
@@ -1282,4 +1314,88 @@ fn draw_feeds_speeds_tab(ui: &mut egui::Ui, tool: &mut CadToolsState) {
     ui.strong(format!("Spindle Speed: {:.0} RPM", res.spindle_rpm));
     ui.strong(format!("Feed Rate: {:.0} mm/min", res.feed_rate_mm_min));
     ui.label(format!("Material Removal Rate: {:.2} cm³/min", res.mrr_cm3_min));
+}
+
+fn draw_pulley_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.pulley_params.pitch_radius, 0.1..=2.0).text("Pitch R"));
+    ui.add(egui::Slider::new(&mut tool.pulley_params.bore_radius, 0.02..=1.0).text("Bore R"));
+    ui.add(egui::Slider::new(&mut tool.pulley_params.belt_width, 0.05..=1.0).text("Belt Width"));
+    ui.add(egui::Slider::new(&mut tool.pulley_params.tooth_count, 8..=64).text("Teeth"));
+    if ui.button("Spawn Timing Pulley").clicked() {
+        let pulley = generate_pulley_solid(&tool.pulley_params);
+        spawn_cad_mesh(state, "Timing_Pulley", pulley, "Spawned flanged timing pulley");
+    }
+}
+
+fn draw_bearing_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.bearing_params.outer_radius, 0.15..=2.5).text("Outer R"));
+    ui.add(egui::Slider::new(&mut tool.bearing_params.bore_radius, 0.04..=1.5).text("Bore R"));
+    ui.add(egui::Slider::new(&mut tool.bearing_params.width, 0.05..=1.0).text("Width"));
+    ui.add(egui::Slider::new(&mut tool.bearing_params.ball_count, 4..=20).text("Balls"));
+    if ui.button("Spawn Ball Bearing").clicked() {
+        let brg = generate_bearing_solid(&tool.bearing_params);
+        spawn_cad_mesh(state, "Ball_Bearing", brg, "Spawned deep-groove ball bearing");
+    }
+}
+
+fn draw_oring_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.oring_params.major_radius, 0.05..=2.5).text("Major R"));
+    ui.add(egui::Slider::new(&mut tool.oring_params.cord_radius, 0.01..=0.4).text("Cord R"));
+    if ui.button("Spawn O-Ring Seal").clicked() {
+        let oring = generate_oring_solid(&tool.oring_params);
+        spawn_cad_mesh(state, "ORing_Seal", oring, "Spawned toroidal O-ring seal");
+    }
+}
+
+fn draw_snap_fit_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.snap_params.arm_length, 0.1..=2.5).text("Arm Length"));
+    ui.add(egui::Slider::new(&mut tool.snap_params.arm_thickness, 0.02..=0.4).text("Thickness"));
+    ui.add(egui::Slider::new(&mut tool.snap_params.arm_width, 0.05..=1.0).text("Width"));
+    ui.add(egui::Slider::new(&mut tool.snap_params.hook_overhang, 0.02..=0.4).text("Hook Overhang"));
+    if ui.button("Spawn Snap-Fit Hook").clicked() {
+        let clip = generate_snap_fit_hook(&tool.snap_params);
+        spawn_cad_mesh(state, "SnapFit_Clip", clip, "Spawned cantilever snap-fit hook");
+    }
+}
+
+fn draw_mass_inertia_tab(ui: &mut egui::Ui, state: &AppState, tool: &mut CadToolsState) {
+    egui::ComboBox::from_label("Material")
+        .selected_text(tool.bom_material.display_name())
+        .show_ui(ui, |ui| {
+            for m in [
+                MaterialDensity::StructuralSteel,
+                MaterialDensity::Aluminum6061,
+                MaterialDensity::TitaniumGrade5,
+                MaterialDensity::Brass,
+                MaterialDensity::CastIron,
+                MaterialDensity::AbsPlastic,
+                MaterialDensity::PlaPlastic,
+                MaterialDensity::CarbonFiber,
+            ] {
+                ui.selectable_value(&mut tool.bom_material, m, m.display_name());
+            }
+        });
+
+    if let Some((_, name, mesh)) = selected_mesh_clone(state) {
+        let p = compute_mass_properties(&mesh, tool.bom_material);
+        let sz = (p.aabb_max - p.aabb_min).max(Vec3::ZERO) * 1000.0;
+        ui.separator();
+        ui.strong(format!("Part: {}", name));
+        ui.label(format!("Volume: {:.3} cm³", p.volume_m3.abs() * 1_000_000.0));
+        ui.label(format!("Surface Area: {:.2} cm²", p.surface_area_m2.abs() * 10_000.0));
+        ui.strong(format!("Mass: {:.2} g ({:.4} kg)", p.mass_kg.abs() * 1000.0, p.mass_kg.abs()));
+        ui.label(format!("BBox: {:.1} × {:.1} × {:.1} mm", sz.x, sz.y, sz.z));
+        ui.label(format!(
+            "Center of Mass: ({:.2}, {:.2}, {:.2}) mm",
+            p.center_of_mass.x * 1000.0,
+            p.center_of_mass.y * 1000.0,
+            p.center_of_mass.z * 1000.0
+        ));
+        ui.label(format!(
+            "Principal Inertia: ({:.3}, {:.3}, {:.3}) kg·m²",
+            p.principal_moments.x, p.principal_moments.y, p.principal_moments.z
+        ));
+    } else {
+        ui.label("Select a solid mesh to inspect Mass & Inertia properties.");
+    }
 }
