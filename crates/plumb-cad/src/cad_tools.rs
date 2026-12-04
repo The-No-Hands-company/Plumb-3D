@@ -8,13 +8,16 @@ use geo_kernel::boolean::BooleanOp;
 use geo_kernel::cad_audit::config::MaterialDensity;
 use geo_kernel::cad_features::{
     chamfer_or_fillet_sharp_edges, circular_pattern_mesh, compute_iso_fit,
-    compute_sheet_metal_bend, export_section_dxf, extrude_sketch_with_draft,
-    extract_plane_section_segments, format_bom_csv, generate_bom_entries, generate_fastener_solid,
-    generate_gusset_rib, generate_heatsink_solid, generate_helix_solid, generate_hole_cutter,
-    generate_mounting_boss, generate_pipe_elbow, generate_spur_gear_solid,
-    generate_structural_beam, linear_pattern_mesh, mirror_mesh_plane, FastenerKind,
-    FastenerParams, FitCategory, GussetRibParams, HeatsinkParams, HelixParams, HelixProfile,
-    HoleType, HoleWizardParams, IsoFitClass, IsoMetricHolePreset, MountingBossParams,
+    compute_milling_feeds_speeds, compute_sheet_metal_bend, export_section_dxf,
+    extrude_sketch_with_draft, extract_plane_section_segments, format_bom_csv,
+    generate_alignment_key_solid, generate_bolted_flange_solid, generate_bom_entries,
+    generate_fastener_solid, generate_gusset_rib, generate_heatsink_solid, generate_helix_solid,
+    generate_hole_cutter, generate_knurled_knob_solid, generate_mounting_boss,
+    generate_pipe_elbow, generate_spur_gear_solid, generate_structural_beam,
+    iso_metric_tap_drill_table, linear_pattern_mesh, mirror_mesh_plane, AlignmentKeyKind,
+    AlignmentKeyParams, BoltedFlangeParams, FastenerKind, FastenerParams, FitCategory,
+    GussetRibParams, HeatsinkParams, HelixParams, HelixProfile, HoleType, HoleWizardParams,
+    IsoFitClass, IsoMetricHolePreset, KnurledKnobParams, MillingCutParams, MountingBossParams,
     PipeElbowParams, SheetMetalBendParams, SpurGearParams, StructuralBeamParams, StructuralProfile,
 };
 use geo_kernel::operators::shell::{ShellDirection, ShellSettings};
@@ -39,15 +42,20 @@ pub enum CadToolTab {
     HelixThread,
     Weldment,
     PipeElbow,
+    BoltedFlange,
+    KnurledKnob,
+    SplitKeys,
     Heatsink,
     SheetBend,
     IsoFits,
+    TapDrill,
+    FeedsSpeeds,
     SectionDxf,
     Bom,
 }
 
 impl CadToolTab {
-    const ALL: [Self; 21] = [
+    const ALL: [Self; 26] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -64,9 +72,14 @@ impl CadToolTab {
         Self::HelixThread,
         Self::Weldment,
         Self::PipeElbow,
+        Self::BoltedFlange,
+        Self::KnurledKnob,
+        Self::SplitKeys,
         Self::Heatsink,
         Self::SheetBend,
         Self::IsoFits,
+        Self::TapDrill,
+        Self::FeedsSpeeds,
         Self::SectionDxf,
         Self::Bom,
     ];
@@ -89,9 +102,14 @@ impl CadToolTab {
             Self::HelixThread => "Helix/Thread",
             Self::Weldment => "Weldment",
             Self::PipeElbow => "Pipe Elbow",
+            Self::BoltedFlange => "Flange",
+            Self::KnurledKnob => "Knob",
+            Self::SplitKeys => "Split Keys",
             Self::Heatsink => "Heatsink",
             Self::SheetBend => "Sheet Bend",
             Self::IsoFits => "ISO Fits",
+            Self::TapDrill => "Tap Drill",
+            Self::FeedsSpeeds => "Feeds/RPM",
             Self::SectionDxf => "Section DXF",
             Self::Bom => "BOM",
         }
@@ -189,6 +207,11 @@ struct CadToolsState {
     heatsink_params: HeatsinkParams,
     // Sheet Metal Bend
     sheet_bend_params: SheetMetalBendParams,
+    // v1.5.0 CAD Features
+    key_params: AlignmentKeyParams,
+    knob_params: KnurledKnobParams,
+    flange_params: BoltedFlangeParams,
+    milling_params: MillingCutParams,
     // BOM
     bom_material: MaterialDensity,
 }
@@ -244,6 +267,10 @@ impl Default for CadToolsState {
             gear_params: SpurGearParams::default(),
             heatsink_params: HeatsinkParams::default(),
             sheet_bend_params: SheetMetalBendParams::default(),
+            key_params: AlignmentKeyParams::default(),
+            knob_params: KnurledKnobParams::default(),
+            flange_params: BoltedFlangeParams::default(),
+            milling_params: MillingCutParams::default(),
             bom_material: MaterialDensity::StructuralSteel,
         }
     }
@@ -335,9 +362,14 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
                     CadToolTab::HelixThread => draw_helix_tab(ui, state, &mut tool),
                     CadToolTab::Weldment => draw_weldment_tab(ui, state, &mut tool),
                     CadToolTab::PipeElbow => draw_pipe_elbow_tab(ui, state, &mut tool),
+                    CadToolTab::BoltedFlange => draw_bolted_flange_tab(ui, state, &mut tool),
+                    CadToolTab::KnurledKnob => draw_knurled_knob_tab(ui, state, &mut tool),
+                    CadToolTab::SplitKeys => draw_split_keys_tab(ui, state, &mut tool),
                     CadToolTab::Heatsink => draw_heatsink_tab(ui, state, &mut tool),
                     CadToolTab::SheetBend => draw_sheet_bend_tab(ui, &mut tool),
                     CadToolTab::IsoFits => draw_iso_fits_tab(ui, &mut tool),
+                    CadToolTab::TapDrill => draw_tap_drill_tab(ui),
+                    CadToolTab::FeedsSpeeds => draw_feeds_speeds_tab(ui, &mut tool),
                     CadToolTab::SectionDxf => draw_section_dxf_tab(ui, state, &mut tool),
                     CadToolTab::Bom => draw_bom_tab(ui, state, &mut tool),
                 }
@@ -1172,4 +1204,82 @@ fn draw_sheet_bend_tab(ui: &mut egui::Ui, tool: &mut CadToolsState) {
     ui.label(format!("Outside Setback (OSSB): {:.3} mm", res.outside_setback_mm));
     ui.label(format!("Bend Deduction (BD): {:.3} mm", res.bend_deduction_mm));
     ui.strong(format!("Flat Pattern Length: {:.3} mm", res.flat_pattern_length_mm));
+}
+
+fn draw_bolted_flange_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.flange_params.outer_radius, 0.2..=3.0).text("Outer R"));
+    ui.add(egui::Slider::new(&mut tool.flange_params.bore_radius, 0.05..=2.0).text("Bore R"));
+    ui.add(egui::Slider::new(&mut tool.flange_params.thickness, 0.04..=0.8).text("Thickness"));
+    ui.add(egui::Slider::new(&mut tool.flange_params.bolt_circle_radius, 0.1..=2.8).text("Bolt Circle R"));
+    ui.add(egui::Slider::new(&mut tool.flange_params.bolt_hole_radius, 0.02..=0.4).text("Bolt Hole R"));
+    ui.add(egui::Slider::new(&mut tool.flange_params.bolt_count, 3..=16).text("Bolt Count"));
+    if ui.button("Spawn Bolted Flange").clicked() {
+        let flange = generate_bolted_flange_solid(&tool.flange_params);
+        spawn_cad_mesh(state, "Bolted_Flange", flange, "Spawned bolted pipe flange");
+    }
+}
+
+fn draw_knurled_knob_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.knob_params.outer_radius, 0.1..=2.0).text("Outer R"));
+    ui.add(egui::Slider::new(&mut tool.knob_params.height, 0.08..=2.0).text("Height"));
+    ui.add(egui::Slider::new(&mut tool.knob_params.knurl_count, 8..=48).text("Knurls"));
+    ui.add(egui::Slider::new(&mut tool.knob_params.knurl_depth, 0.005..=0.15).text("Knurl Depth"));
+    ui.add(egui::Slider::new(&mut tool.knob_params.bore_radius, 0.02..=1.0).text("Bore R"));
+    if ui.button("Spawn Knurled Knob").clicked() {
+        let knob = generate_knurled_knob_solid(&tool.knob_params);
+        spawn_cad_mesh(state, "Knurled_Knob", knob, "Spawned knurled control knob");
+    }
+}
+
+fn draw_split_keys_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.horizontal(|ui| {
+        ui.label("Key Style:");
+        ui.selectable_value(&mut tool.key_params.kind, AlignmentKeyKind::DovetailKey, "Dovetail Key");
+        ui.selectable_value(&mut tool.key_params.kind, AlignmentKeyKind::TaperedPin, "Tapered Pin");
+    });
+    ui.add(egui::Slider::new(&mut tool.key_params.width, 0.05..=1.5).text("Width / Dia"));
+    ui.add(egui::Slider::new(&mut tool.key_params.height, 0.04..=1.0).text("Height"));
+    ui.add(egui::Slider::new(&mut tool.key_params.length, 0.05..=2.0).text("Length"));
+    ui.add(egui::Slider::new(&mut tool.key_params.clearance, 0.0..=0.05).text("Print Clearance"));
+    if ui.button("Spawn Alignment Key / Pin").clicked() {
+        let key = generate_alignment_key_solid(&tool.key_params);
+        spawn_cad_mesh(state, "Split_Alignment_Key", key, "Spawned 3D-print alignment key");
+    }
+}
+
+fn draw_tap_drill_tab(ui: &mut egui::Ui) {
+    ui.strong("ISO Metric Coarse Tap Drill & Clearance Reference");
+    egui::ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
+        egui::Grid::new("cad_tap_drill_grid").striped(true).show(ui, |ui| {
+            ui.strong("Thread");
+            ui.strong("Pitch");
+            ui.strong("Tap Drill");
+            ui.strong("Close Clr");
+            ui.strong("Normal Clr");
+            ui.end_row();
+            for row in iso_metric_tap_drill_table() {
+                ui.label(row.designation);
+                ui.label(format!("{:.2}", row.pitch_mm));
+                ui.label(format!("Ø{:.2}", row.tap_drill_mm));
+                ui.label(format!("Ø{:.1}", row.close_clearance_mm));
+                ui.label(format!("Ø{:.1}", row.normal_clearance_mm));
+                ui.end_row();
+            }
+        });
+    });
+}
+
+fn draw_feeds_speeds_tab(ui: &mut egui::Ui, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.milling_params.tool_diameter_mm, 0.5..=50.0).text("Endmill Ø (mm)"));
+    ui.add(egui::Slider::new(&mut tool.milling_params.flutes, 1..=8).text("Flutes"));
+    ui.add(egui::Slider::new(&mut tool.milling_params.surface_speed_m_min, 15.0..=600.0).text("Vc (m/min)"));
+    ui.add(egui::Slider::new(&mut tool.milling_params.chip_load_mm_tooth, 0.005..=0.25).text("fz (mm/tooth)"));
+    ui.add(egui::Slider::new(&mut tool.milling_params.axial_depth_mm, 0.1..=25.0).text("DOC (mm)"));
+    ui.add(egui::Slider::new(&mut tool.milling_params.radial_width_mm, 0.1..=25.0).text("WOC (mm)"));
+
+    let res = compute_milling_feeds_speeds(&tool.milling_params);
+    ui.separator();
+    ui.strong(format!("Spindle Speed: {:.0} RPM", res.spindle_rpm));
+    ui.strong(format!("Feed Rate: {:.0} mm/min", res.feed_rate_mm_min));
+    ui.label(format!("Material Removal Rate: {:.2} cm³/min", res.mrr_cm3_min));
 }

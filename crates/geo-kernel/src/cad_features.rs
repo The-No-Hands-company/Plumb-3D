@@ -1446,6 +1446,286 @@ pub fn compute_sheet_metal_bend(params: &SheetMetalBendParams) -> SheetMetalBend
     }
 }
 
+/// Interlocking 3D-print / multi-part assembly alignment key style.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AlignmentKeyKind {
+    DovetailKey,
+    TaperedPin,
+}
+
+/// Parameters for generating an interlocking alignment key or dowel pin.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AlignmentKeyParams {
+    pub kind: AlignmentKeyKind,
+    pub width: f32,
+    pub height: f32,
+    pub length: f32,
+    pub clearance: f32,
+}
+
+impl Default for AlignmentKeyParams {
+    fn default() -> Self {
+        Self {
+            kind: AlignmentKeyKind::DovetailKey,
+            width: 0.30,
+            height: 0.16,
+            length: 0.50,
+            clearance: 0.01,
+        }
+    }
+}
+
+/// Generates a watertight interlocking dovetail key or tapered alignment dowel pin.
+pub fn generate_alignment_key_solid(params: &AlignmentKeyParams) -> Mesh {
+    let w = (params.width - params.clearance * 2.0).max(0.02);
+    let h = (params.height - params.clearance).max(0.02);
+    let l = params.length.max(0.02);
+
+    match params.kind {
+        AlignmentKeyKind::DovetailKey => {
+            let hw_bot = w * 0.36;
+            let hw_top = w * 0.50;
+            let poly = [
+                (-hw_bot, -h * 0.5),
+                (hw_bot, -h * 0.5),
+                (hw_top, h * 0.5),
+                (-hw_top, h * 0.5),
+            ];
+            let half_l = l * 0.5;
+            let mut mesh = Mesh::new();
+            let front: Vec<_> = poly
+                .iter()
+                .map(|&(x, y)| mesh.add_vertex(Vec3::new(x, y, half_l)))
+                .collect();
+            let back: Vec<_> = poly
+                .iter()
+                .map(|&(x, y)| mesh.add_vertex(Vec3::new(x, y, -half_l)))
+                .collect();
+            let n = poly.len();
+            for i in 0..n {
+                let j = (i + 1) % n;
+                let _ = mesh.add_face(&[front[j], front[i], back[i], back[j]]);
+            }
+            let _ = mesh.add_face(&front);
+            let mut back_cap = back;
+            back_cap.reverse();
+            let _ = mesh.add_face(&back_cap);
+            mesh.update_face_weighted_normals(true);
+            mesh
+        }
+        AlignmentKeyKind::TaperedPin => {
+            let r_base = w * 0.5;
+            let r_tip = (r_base * 0.72).max(0.005);
+            let segs = 20usize;
+            let mut mesh = Mesh::new();
+            let mut rings = Vec::with_capacity(2);
+            for (y, r) in [(-l * 0.5, r_base), (l * 0.5, r_tip)] {
+                let mut ring = Vec::with_capacity(segs);
+                for i in 0..segs {
+                    let a = std::f32::consts::TAU * i as f32 / segs as f32;
+                    ring.push(mesh.add_vertex(Vec3::new(a.cos() * r, y, a.sin() * r)));
+                }
+                rings.push(ring);
+            }
+            for i in 0..segs {
+                let j = (i + 1) % segs;
+                let _ = mesh.add_face(&[rings[0][i], rings[0][j], rings[1][j], rings[1][i]]);
+            }
+            let mut bot = rings[0].clone();
+            bot.reverse();
+            let _ = mesh.add_face(&bot);
+            let _ = mesh.add_face(&rings[1]);
+            mesh.update_face_weighted_normals(true);
+            mesh
+        }
+    }
+}
+
+/// Parameters for generating a knurled control knob with central shaft bore.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct KnurledKnobParams {
+    pub outer_radius: f32,
+    pub height: f32,
+    pub knurl_count: usize,
+    pub knurl_depth: f32,
+    pub bore_radius: f32,
+}
+
+impl Default for KnurledKnobParams {
+    fn default() -> Self {
+        Self {
+            outer_radius: 0.45,
+            height: 0.35,
+            knurl_count: 24,
+            knurl_depth: 0.035,
+            bore_radius: 0.10,
+        }
+    }
+}
+
+/// Generates a watertight straight-knurled cylindrical knob with a central shaft bore.
+pub fn generate_knurled_knob_solid(params: &KnurledKnobParams) -> Mesh {
+    let r_out = params.outer_radius.max(0.05);
+    let depth = params.knurl_depth.clamp(0.002, r_out * 0.25);
+    let r_in_knurl = r_out - depth;
+    let r_bore = params.bore_radius.clamp(0.005, r_in_knurl * 0.8);
+    let half_h = (params.height * 0.5).max(0.02);
+    let k_count = params.knurl_count.clamp(8, 64);
+    let total_pts = k_count * 2;
+
+    let mut outer = Vec::with_capacity(total_pts);
+    let mut inner = Vec::with_capacity(total_pts);
+    for i in 0..total_pts {
+        let a = std::f32::consts::TAU * i as f32 / total_pts as f32;
+        let r = if i % 2 == 0 { r_out } else { r_in_knurl };
+        outer.push((a.cos() * r, a.sin() * r));
+        inner.push((a.cos() * r_bore, a.sin() * r_bore));
+    }
+
+    build_hollow_tube_rings(&outer, &inner, half_h)
+}
+
+/// Parameters for generating a bolted circular pipe flange.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BoltedFlangeParams {
+    pub outer_radius: f32,
+    pub bore_radius: f32,
+    pub thickness: f32,
+    pub bolt_circle_radius: f32,
+    pub bolt_hole_radius: f32,
+    pub bolt_count: usize,
+}
+
+impl Default for BoltedFlangeParams {
+    fn default() -> Self {
+        Self {
+            outer_radius: 0.90,
+            bore_radius: 0.32,
+            thickness: 0.16,
+            bolt_circle_radius: 0.68,
+            bolt_hole_radius: 0.07,
+            bolt_count: 6,
+        }
+    }
+}
+
+/// Generates a watertight bolted circular pipe flange with `bolt_count` pitch-circle bolt holes.
+pub fn generate_bolted_flange_solid(params: &BoltedFlangeParams) -> Mesh {
+    let r_out = params.outer_radius.max(0.1);
+    let r_bore = params.bore_radius.clamp(0.02, r_out * 0.75);
+    let half_t = (params.thickness * 0.5).max(0.01);
+    let segs = 36usize;
+    let outer = regular_polygon_ring(r_out, segs);
+    let inner = regular_polygon_ring(r_bore, segs);
+    let mut flange = build_hollow_tube_rings(&outer, &inner, half_t);
+
+    let n_bolts = params.bolt_count.clamp(0, 16);
+    if n_bolts > 0 {
+        let r_bc = params
+            .bolt_circle_radius
+            .clamp(r_bore + 0.05, r_out - 0.05);
+        let r_hole = params.bolt_hole_radius.clamp(0.01, (r_out - r_bc) * 0.7);
+        let cutter_base = build_solid_prism(
+            &regular_polygon_ring(r_hole, 16),
+            -half_t * 2.0,
+            half_t * 2.0,
+        );
+        let mut cutters = Vec::with_capacity(n_bolts);
+        for i in 0..n_bolts {
+            let a = std::f32::consts::TAU * i as f32 / n_bolts as f32;
+            let offset = Vec3::new(a.cos() * r_bc, 0.0, a.sin() * r_bc);
+            let mut c = cutter_base.clone();
+            for v in c.vertices.values_mut() {
+                v.position += offset;
+            }
+            cutters.push(c);
+        }
+        let merged_cutters = merge_meshes(&cutters);
+        if let Ok(cut) = flange.boolean(&merged_cutters, crate::boolean::BooleanOp::Difference) {
+            flange = cut;
+        }
+    }
+    flange.update_face_weighted_normals(true);
+    flange
+}
+
+/// Standard ISO Metric Coarse thread tap-drill & clearance-hole reference entry.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct TapDrillEntry {
+    pub designation: &'static str,
+    pub pitch_mm: f32,
+    pub tap_drill_mm: f32,
+    pub close_clearance_mm: f32,
+    pub normal_clearance_mm: f32,
+}
+
+/// Returns the standard ISO Metric Coarse (`M2`..`M20`) tap-drill & clearance-hole table.
+pub fn iso_metric_tap_drill_table() -> &'static [TapDrillEntry] {
+    &[
+        TapDrillEntry { designation: "M2", pitch_mm: 0.40, tap_drill_mm: 1.60, close_clearance_mm: 2.2, normal_clearance_mm: 2.4 },
+        TapDrillEntry { designation: "M2.5", pitch_mm: 0.45, tap_drill_mm: 2.05, close_clearance_mm: 2.7, normal_clearance_mm: 2.9 },
+        TapDrillEntry { designation: "M3", pitch_mm: 0.50, tap_drill_mm: 2.50, close_clearance_mm: 3.2, normal_clearance_mm: 3.4 },
+        TapDrillEntry { designation: "M4", pitch_mm: 0.70, tap_drill_mm: 3.30, close_clearance_mm: 4.3, normal_clearance_mm: 4.5 },
+        TapDrillEntry { designation: "M5", pitch_mm: 0.80, tap_drill_mm: 4.20, close_clearance_mm: 5.3, normal_clearance_mm: 5.5 },
+        TapDrillEntry { designation: "M6", pitch_mm: 1.00, tap_drill_mm: 5.00, close_clearance_mm: 6.4, normal_clearance_mm: 6.6 },
+        TapDrillEntry { designation: "M8", pitch_mm: 1.25, tap_drill_mm: 6.80, close_clearance_mm: 8.4, normal_clearance_mm: 9.0 },
+        TapDrillEntry { designation: "M10", pitch_mm: 1.50, tap_drill_mm: 8.50, close_clearance_mm: 10.5, normal_clearance_mm: 11.0 },
+        TapDrillEntry { designation: "M12", pitch_mm: 1.75, tap_drill_mm: 10.20, close_clearance_mm: 13.0, normal_clearance_mm: 13.5 },
+        TapDrillEntry { designation: "M16", pitch_mm: 2.00, tap_drill_mm: 14.00, close_clearance_mm: 17.0, normal_clearance_mm: 17.5 },
+        TapDrillEntry { designation: "M20", pitch_mm: 2.50, tap_drill_mm: 17.50, close_clearance_mm: 21.0, normal_clearance_mm: 22.0 },
+    ]
+}
+
+/// CNC milling feeds & speeds input parameters.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MillingCutParams {
+    pub tool_diameter_mm: f32,
+    pub flutes: usize,
+    pub surface_speed_m_min: f32,
+    pub chip_load_mm_tooth: f32,
+    pub axial_depth_mm: f32,
+    pub radial_width_mm: f32,
+}
+
+impl Default for MillingCutParams {
+    fn default() -> Self {
+        Self {
+            tool_diameter_mm: 8.0,
+            flutes: 3,
+            surface_speed_m_min: 180.0,
+            chip_load_mm_tooth: 0.05,
+            axial_depth_mm: 2.0,
+            radial_width_mm: 4.0,
+        }
+    }
+}
+
+/// Computed CNC milling spindle RPM, feed rate, and Material Removal Rate (MRR).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MillingCutResult {
+    pub spindle_rpm: f32,
+    pub feed_rate_mm_min: f32,
+    pub mrr_cm3_min: f32,
+}
+
+/// Computes CNC milling spindle RPM, feed rate (mm/min), and MRR (cm³/min).
+pub fn compute_milling_feeds_speeds(params: &MillingCutParams) -> MillingCutResult {
+    let d = params.tool_diameter_mm.max(0.2);
+    let flutes = params.flutes.max(1) as f32;
+    let vc = params.surface_speed_m_min.max(5.0);
+    let fz = params.chip_load_mm_tooth.max(0.002);
+
+    let rpm = (vc * 1000.0) / (std::f32::consts::PI * d);
+    let feed = rpm * flutes * fz;
+    let mrr = (params.axial_depth_mm.max(0.05) * params.radial_width_mm.max(0.05) * feed) / 1000.0;
+
+    MillingCutResult {
+        spindle_rpm: rpm,
+        feed_rate_mm_min: feed,
+        mrr_cm3_min: mrr,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1580,5 +1860,33 @@ mod tests {
         let bend = compute_sheet_metal_bend(&SheetMetalBendParams::default());
         assert!(bend.bend_allowance_mm > 4.0);
         assert!(bend.flat_pattern_length_mm > 65.0 && bend.flat_pattern_length_mm < 70.0);
+    }
+
+    #[test]
+    fn test_split_key_knob_flange_tap_drill_and_feeds() {
+        let key = generate_alignment_key_solid(&AlignmentKeyParams::default());
+        assert_eq!(key.face_count(), 6);
+
+        let pin = generate_alignment_key_solid(&AlignmentKeyParams {
+            kind: AlignmentKeyKind::TaperedPin,
+            ..Default::default()
+        });
+        assert!(pin.face_count() >= 20);
+
+        let knob = generate_knurled_knob_solid(&KnurledKnobParams::default());
+        assert!(knob.face_count() > 100);
+
+        let flange = generate_bolted_flange_solid(&BoltedFlangeParams::default());
+        assert!(flange.face_count() > 100);
+
+        let table = iso_metric_tap_drill_table();
+        assert!(table.len() >= 10);
+        assert_eq!(table[2].designation, "M3");
+        assert!((table[2].tap_drill_mm - 2.5).abs() < 0.01);
+
+        let cut = compute_milling_feeds_speeds(&MillingCutParams::default());
+        assert!(cut.spindle_rpm > 7000.0);
+        assert!(cut.feed_rate_mm_min > 1000.0);
+        assert!(cut.mrr_cm3_min > 8.0);
     }
 }

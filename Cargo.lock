@@ -2398,7 +2398,7 @@ version = "0.1.0"
 
 [[package]]
 name = "plumb-cad"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "app",
  "core-math",

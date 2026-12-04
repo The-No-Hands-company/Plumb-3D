@@ -20,7 +20,7 @@ struct CadAppDelegate;
 
 impl StudioAppDelegate for CadAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb CAD v1.4.0 — Parametric CAD, Assemblies, Drafting & Simulation"
+        "Plumb CAD v1.5.0 — Parametric CAD, Assemblies, Drafting & Simulation"
     }
 
     fn profile(&self) -> AppProfile {
@@ -295,6 +295,10 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         open_cad_tool_tab(CadToolTab::SplitBody);
                         ui.close_menu();
                     }
+                    if ui.button("3D-Print Alignment Keys & Pins...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SplitKeys);
+                        ui.close_menu();
+                    }
                     if ui.button("Extrude 2D Sketch with Draft Angle...").clicked() {
                         open_cad_tool_tab(CadToolTab::DraftExtrude);
                         ui.close_menu();
@@ -352,6 +356,14 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         open_cad_tool_tab(CadToolTab::PipeElbow);
                         ui.close_menu();
                     }
+                    if ui.button("Bolted Pipe Flange...").clicked() {
+                        open_cad_tool_tab(CadToolTab::BoltedFlange);
+                        ui.close_menu();
+                    }
+                    if ui.button("Knurled Control Knob...").clicked() {
+                        open_cad_tool_tab(CadToolTab::KnurledKnob);
+                        ui.close_menu();
+                    }
                     ui.separator();
                     if ui.button("Sheet Metal Bend & K-Factor Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::SheetBend);
@@ -359,6 +371,14 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                     }
                     if ui.button("ISO 286 Limits & Fits Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::IsoFits);
+                        ui.close_menu();
+                    }
+                    if ui.button("ISO Metric Tap-Drill Reference...").clicked() {
+                        open_cad_tool_tab(CadToolTab::TapDrill);
+                        ui.close_menu();
+                    }
+                    if ui.button("CNC Milling Feeds & Speeds Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::FeedsSpeeds);
                         ui.close_menu();
                     }
                     if ui.button("2D Cross-Section DXF Export...").clicked() {
