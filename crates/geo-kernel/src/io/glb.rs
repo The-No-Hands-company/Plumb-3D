@@ -1,6 +1,22 @@
 use crate::io::gltf::parse_gltf_payload;
 use crate::mesh::{Mesh, MeshError};
 
+fn escape_json_str(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
 impl Mesh {
     /// Export the Half-Edge Mesh into standard binary glTF 2.0 format (.glb)
     pub fn to_glb(&self, object_name: &str) -> Vec<u8> {
@@ -8,7 +24,7 @@ impl Mesh {
     }
 
     /// Export the Half-Edge Mesh into standard binary glTF 2.0 format (.glb)
-    /// with embedded PBR metallic-roughness material parameters.
+    /// with embedded PBR metallic-roughness material parameters and optional `COLOR_0` vertex colors.
     pub fn to_glb_with_material(
         &self,
         object_name: &str,
@@ -19,6 +35,12 @@ impl Mesh {
         let render_mesh = self.to_render_mesh(crate::triangulation::ShadingMode::Smooth);
         let vert_count = render_mesh.vertices.len();
         let index_count = render_mesh.indices.len();
+        let has_vertex_colors = render_mesh.vertices.iter().any(|v| {
+            (v.color[0] - 1.0).abs() > 1e-4
+                || (v.color[1] - 1.0).abs() > 1e-4
+                || (v.color[2] - 1.0).abs() > 1e-4
+                || (v.color[3] - 1.0).abs() > 1e-4
+        });
 
         let mut min_pos = [f32::INFINITY; 3];
         let mut max_pos = [f32::NEG_INFINITY; 3];
@@ -26,15 +48,44 @@ impl Mesh {
         let mut pos_bytes = Vec::with_capacity(vert_count * 12);
         let mut norm_bytes = Vec::with_capacity(vert_count * 12);
         let mut uv_bytes = Vec::with_capacity(vert_count * 8);
+        let mut col_bytes = if has_vertex_colors {
+            Vec::with_capacity(vert_count * 16)
+        } else {
+            Vec::new()
+        };
 
         for v in &render_mesh.vertices {
+            let pos = if v.position.iter().all(|x| x.is_finite()) {
+                v.position
+            } else {
+                [0.0, 0.0, 0.0]
+            };
+            let norm = if v.normal.iter().all(|x| x.is_finite()) {
+                v.normal
+            } else {
+                [0.0, 1.0, 0.0]
+            };
+            let uv = if v.uv.iter().all(|x| x.is_finite()) {
+                v.uv
+            } else {
+                [0.0, 0.0]
+            };
             for i in 0..3 {
-                min_pos[i] = min_pos[i].min(v.position[i]);
-                max_pos[i] = max_pos[i].max(v.position[i]);
+                min_pos[i] = min_pos[i].min(pos[i]);
+                max_pos[i] = max_pos[i].max(pos[i]);
             }
-            pos_bytes.extend_from_slice(bytemuck::bytes_of(&v.position));
-            norm_bytes.extend_from_slice(bytemuck::bytes_of(&v.normal));
-            uv_bytes.extend_from_slice(bytemuck::bytes_of(&v.uv));
+            pos_bytes.extend_from_slice(bytemuck::bytes_of(&pos));
+            norm_bytes.extend_from_slice(bytemuck::bytes_of(&norm));
+            uv_bytes.extend_from_slice(bytemuck::bytes_of(&uv));
+            if has_vertex_colors {
+                let col = [
+                    if v.color[0].is_finite() { v.color[0].clamp(0.0, 1.0) } else { 1.0 },
+                    if v.color[1].is_finite() { v.color[1].clamp(0.0, 1.0) } else { 1.0 },
+                    if v.color[2].is_finite() { v.color[2].clamp(0.0, 1.0) } else { 1.0 },
+                    if v.color[3].is_finite() { v.color[3].clamp(0.0, 1.0) } else { 1.0 },
+                ];
+                col_bytes.extend_from_slice(bytemuck::bytes_of(&col));
+            }
         }
 
         if vert_count == 0 {
@@ -62,11 +113,40 @@ impl Mesh {
         let uv_len = uv_bytes.len();
         bin_bytes.extend_from_slice(&uv_bytes);
 
+        let (col_offset, col_len) = if has_vertex_colors {
+            let off = bin_bytes.len();
+            let len = col_bytes.len();
+            bin_bytes.extend_from_slice(&col_bytes);
+            (off, len)
+        } else {
+            (0, 0)
+        };
+
         let index_offset = bin_bytes.len();
         let index_len = index_bytes.len();
         bin_bytes.extend_from_slice(&index_bytes);
 
         let total_bin_bytes = bin_bytes.len();
+        let safe_name = escape_json_str(object_name);
+        let color_attr = if has_vertex_colors {
+            ",\n            \"COLOR_0\": 4"
+        } else {
+            ""
+        };
+        let color_accessor = if has_vertex_colors {
+            format!(
+                ",\n    {{\n      \"bufferView\": 4,\n      \"byteOffset\": 0,\n      \"componentType\": 5126,\n      \"count\": {vert_count},\n      \"type\": \"VEC4\"\n    }}"
+            )
+        } else {
+            String::new()
+        };
+        let color_buffer_view = if has_vertex_colors {
+            format!(
+                ",\n    {{\n      \"buffer\": 0,\n      \"byteOffset\": {col_offset},\n      \"byteLength\": {col_len},\n      \"target\": 34962\n    }}"
+            )
+        } else {
+            String::new()
+        };
 
         let json_str = format!(
             r#"{{
@@ -105,7 +185,7 @@ impl Mesh {
           "attributes": {{
             "POSITION": 0,
             "NORMAL": 1,
-            "TEXCOORD_0": 2
+            "TEXCOORD_0": 2{color_attr}
           }},
           "indices": 3,
           "material": 0,
@@ -144,7 +224,7 @@ impl Mesh {
       "componentType": 5125,
       "count": {index_count},
       "type": "SCALAR"
-    }}
+    }}{color_accessor}
   ],
   "bufferViews": [
     {{
@@ -170,7 +250,7 @@ impl Mesh {
       "byteOffset": {index_offset},
       "byteLength": {index_len},
       "target": 34963
-    }}
+    }}{color_buffer_view}
   ],
   "buffers": [
     {{
@@ -178,7 +258,10 @@ impl Mesh {
     }}
   ]
 }}"#,
-            name = object_name,
+            name = safe_name,
+            color_attr = color_attr,
+            color_accessor = color_accessor,
+            color_buffer_view = color_buffer_view,
             bc0 = base_color[0],
             bc1 = base_color[1],
             bc2 = base_color[2],
@@ -350,5 +433,19 @@ mod tests {
 
         let invalid_magic = vec![0u8; 32];
         assert!(Mesh::from_glb(&invalid_magic).is_err());
+    }
+
+    #[test]
+    fn test_glb_exports_vertex_colors_and_escapes_name() {
+        let mut cube = crate::primitives::Primitives::create_cube(1.0);
+        for (_, v) in &mut cube.vertices {
+            v.color = [0.25, 0.5, 0.75, 1.0];
+        }
+        let glb = cube.to_glb_with_material("Stone\"Arch", [1.0, 1.0, 1.0, 1.0], 0.0, 0.8);
+        let json_len = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+        let json_str = std::str::from_utf8(&glb[20..20 + json_len]).unwrap();
+        assert!(json_str.contains("\"COLOR_0\": 4"));
+        assert!(json_str.contains("Stone\\\"Arch"));
+        assert!(Mesh::from_glb(&glb).is_ok());
     }
 }

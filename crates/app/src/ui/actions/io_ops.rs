@@ -61,8 +61,10 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                 .save_file()
             {
                 let content = mesh.to_gltf(&name);
-                let _ = std::fs::write(&path, content);
-                state.set_status_message(format!("Exported glTF to: {}", path.display()));
+                match std::fs::write(&path, content) {
+                    Ok(()) => state.set_status_message(format!("Exported glTF to: {}", path.display())),
+                    Err(e) => state.set_status_message(format!("glTF export failed: {}", e)),
+                }
             }
         }
     }
@@ -94,11 +96,13 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                 };
 
                 let content = mesh.to_glb_with_material(&name, base_color, metallic, roughness);
-                let _ = std::fs::write(&path, content);
-                state.set_status_message(format!(
-                    "Exported glTF 2.0 Binary (GLB) to: {}",
-                    path.display()
-                ));
+                match std::fs::write(&path, content) {
+                    Ok(()) => state.set_status_message(format!(
+                        "Exported glTF 2.0 Binary (GLB) to: {}",
+                        path.display()
+                    )),
+                    Err(e) => state.set_status_message(format!("GLB export failed: {}", e)),
+                }
             }
         }
     }
@@ -112,8 +116,10 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                 .save_file()
             {
                 let content = mesh.to_obj(&name);
-                let _ = std::fs::write(&path, content);
-                state.set_status_message(format!("Exported OBJ to: {}", path.display()));
+                match std::fs::write(&path, content) {
+                    Ok(()) => state.set_status_message(format!("Exported OBJ to: {}", path.display())),
+                    Err(e) => state.set_status_message(format!("OBJ export failed: {}", e)),
+                }
             }
         }
     }
