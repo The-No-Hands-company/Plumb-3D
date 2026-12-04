@@ -253,32 +253,39 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
                     if let Some((path_node_id, pts)) = path_info {
                         let swept = state.scene.nodes.get(node_id).and_then(|n| {
                             if let NodeData::Sketch { sketch, .. } = &n.data {
-                                geo_kernel::sweep_sketch_along_points(sketch, &pts)
-                                    .ok()
-                                    .map(|m| (format!("{}_Sweep", n.name), m))
+                                Some(
+                                    geo_kernel::sweep_sketch_along_points(sketch, &pts)
+                                        .map(|m| (format!("{}_Sweep", n.name), m)),
+                                )
                             } else {
                                 None
                             }
                         });
-                        if let Some((sname, smesh)) = swept {
-                            let solid_id = state.scene.add_node(graph_engine::SceneNode::new_mesh(
-                                sname,
-                                core_math::Transform::IDENTITY,
-                                smesh,
-                            ));
-                            state.sketch_solid_links.insert(
-                                solid_id,
-                                crate::state::SketchSolidLink {
-                                    sketch_id: node_id,
-                                    depth: 1.0,
-                                    op: crate::state::SketchFeatureOp::Sweep { path_node_id },
-                                },
-                            );
-                            state.selected_node = Some(solid_id);
-                            state.sketch_active = false;
-                            state.interaction_mode = crate::types::InteractionMode::Object;
-                            state.sync_gpu_meshes();
-                            state.set_status_message("Swept Associative Solid along Spline!");
+                        match swept {
+                            Some(Ok((sname, smesh))) => {
+                                let solid_id = state.scene.add_node(graph_engine::SceneNode::new_mesh(
+                                    sname,
+                                    core_math::Transform::IDENTITY,
+                                    smesh,
+                                ));
+                                state.sketch_solid_links.insert(
+                                    solid_id,
+                                    crate::state::SketchSolidLink {
+                                        sketch_id: node_id,
+                                        depth: 1.0,
+                                        op: crate::state::SketchFeatureOp::Sweep { path_node_id },
+                                    },
+                                );
+                                state.selected_node = Some(solid_id);
+                                state.sketch_active = false;
+                                state.interaction_mode = crate::types::InteractionMode::Object;
+                                state.sync_gpu_meshes();
+                                state.set_status_message("Swept Associative Solid along Spline!");
+                            }
+                            Some(Err(err)) => {
+                                state.set_status_message(format!("Sweep failed: {}", err));
+                            }
+                            None => {}
                         }
                     } else {
                         state.set_status_message("Add a 3D Curve/Spline node first to sweep along.");
@@ -287,46 +294,55 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
                 }
 
                 if ui.small_button("Loft").on_hover_text("Loft closed profile to a second Sketch node").clicked() {
-                    let other_info = state.scene.nodes.iter().find_map(|(id, n)| {
-                        if id != node_id {
-                            if let NodeData::Sketch { sketch, .. } = &n.data {
-                                Some((id, sketch.clone()))
-                            } else {
-                                None
-                            }
+                    let other_sketch_id = state.scene.nodes.iter().find_map(|(id, n)| {
+                        if id != node_id && matches!(n.data, NodeData::Sketch { .. }) {
+                            Some(id)
                         } else {
                             None
                         }
                     });
-                    if let Some((other_sketch_id, sk2)) = other_info {
-                        let lofted = state.scene.nodes.get(node_id).and_then(|n| {
-                            if let NodeData::Sketch { sketch, .. } = &n.data {
-                                geo_kernel::loft_sketches(sketch, &sk2)
-                                    .ok()
-                                    .map(|m| (format!("{}_Loft", n.name), m))
-                            } else {
-                                None
+                    if let Some(other_sketch_id) = other_sketch_id {
+                        let lofted = match (
+                            state.scene.nodes.get(node_id),
+                            state.scene.nodes.get(other_sketch_id),
+                        ) {
+                            (Some(n1), Some(n2)) => match (&n1.data, &n2.data) {
+                                (
+                                    NodeData::Sketch { sketch: s1, .. },
+                                    NodeData::Sketch { sketch: s2, .. },
+                                ) => Some(
+                                    geo_kernel::loft_sketches(s1, s2)
+                                        .map(|m| (format!("{}_Loft", n1.name), m)),
+                                ),
+                                _ => None,
+                            },
+                            _ => None,
+                        };
+                        match lofted {
+                            Some(Ok((lname, lmesh))) => {
+                                let solid_id = state.scene.add_node(graph_engine::SceneNode::new_mesh(
+                                    lname,
+                                    core_math::Transform::IDENTITY,
+                                    lmesh,
+                                ));
+                                state.sketch_solid_links.insert(
+                                    solid_id,
+                                    crate::state::SketchSolidLink {
+                                        sketch_id: node_id,
+                                        depth: 1.0,
+                                        op: crate::state::SketchFeatureOp::Loft { other_sketch_id },
+                                    },
+                                );
+                                state.selected_node = Some(solid_id);
+                                state.sketch_active = false;
+                                state.interaction_mode = crate::types::InteractionMode::Object;
+                                state.sync_gpu_meshes();
+                                state.set_status_message("Lofted Associative Solid between Sketches!");
                             }
-                        });
-                        if let Some((lname, lmesh)) = lofted {
-                            let solid_id = state.scene.add_node(graph_engine::SceneNode::new_mesh(
-                                lname,
-                                core_math::Transform::IDENTITY,
-                                lmesh,
-                            ));
-                            state.sketch_solid_links.insert(
-                                solid_id,
-                                crate::state::SketchSolidLink {
-                                    sketch_id: node_id,
-                                    depth: 1.0,
-                                    op: crate::state::SketchFeatureOp::Loft { other_sketch_id },
-                                },
-                            );
-                            state.selected_node = Some(solid_id);
-                            state.sketch_active = false;
-                            state.interaction_mode = crate::types::InteractionMode::Object;
-                            state.sync_gpu_meshes();
-                            state.set_status_message("Lofted Associative Solid between Sketches!");
+                            Some(Err(err)) => {
+                                state.set_status_message(format!("Loft failed: {}", err));
+                            }
+                            None => {}
                         }
                     } else {
                         state.set_status_message("Create a second Sketch node first to loft.");
@@ -356,53 +372,60 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
                         .add_filter("2D Vector (*.svg, *.dxf)", &["svg", "dxf"])
                         .pick_file()
                     {
-                        if let Ok(text) = std::fs::read_to_string(&path) {
-                            let is_dxf = path
-                                .extension()
-                                .and_then(|e| e.to_str())
-                                .is_some_and(|e| e.eq_ignore_ascii_case("dxf"));
-                            let mut imported = 0usize;
-                            if let Some(node) = state.scene.nodes.get_mut(node_id) {
-                                if let NodeData::Sketch {
-                                    sketch,
-                                    cached_render_mesh,
-                                } = &mut node.data
-                                {
-                                    imported = if is_dxf {
-                                        geo_kernel::import_dxf_into_sketch(sketch, &text, 0.05)
-                                    } else {
-                                        geo_kernel::import_svg_into_sketch(sketch, &text, 0.05)
-                                    };
-                                    *cached_render_mesh = None;
-                                    state.scene.mark_dirty(node_id);
+                        match std::fs::read_to_string(&path) {
+                            Ok(text) => {
+                                let is_dxf = path
+                                    .extension()
+                                    .and_then(|e| e.to_str())
+                                    .is_some_and(|e| e.eq_ignore_ascii_case("dxf"));
+                                let mut imported = 0usize;
+                                if let Some(node) = state.scene.nodes.get_mut(node_id) {
+                                    if let NodeData::Sketch {
+                                        sketch,
+                                        cached_render_mesh,
+                                    } = &mut node.data
+                                    {
+                                        imported = if is_dxf {
+                                            geo_kernel::import_dxf_into_sketch(sketch, &text, 0.05)
+                                        } else {
+                                            geo_kernel::import_svg_into_sketch(sketch, &text, 0.05)
+                                        };
+                                        *cached_render_mesh = None;
+                                        state.scene.mark_dirty(node_id);
+                                    }
                                 }
+                                state.sync_sketch_solids();
+                                state.set_status_message(format!(
+                                    "Imported {} 2D vector entities from {}",
+                                    imported,
+                                    path.display()
+                                ));
                             }
-                            state.sync_sketch_solids();
-                            state.set_status_message(format!(
-                                "Imported {} 2D vector entities from {}",
-                                imported,
-                                path.display()
-                            ));
+                            Err(e) => {
+                                state.set_status_message(format!("Failed to read 2D file: {}", e));
+                            }
                         }
                     }
                 }
                 if let Some(op_idx) = sketch_op {
+                    let mut affected = 0usize;
                     if let Some(node) = state.scene.nodes.get_mut(node_id) {
                         if let NodeData::Sketch { sketch, cached_render_mesh } = &mut node.data {
                             let (mn, mx) = sketch.bounding_box();
                             let span = (mx - mn).length().max(1.0);
-                            match op_idx {
-                                0 => { sketch.offset_profile(span * 0.08); }
-                                1 => { sketch.fillet_corners(span * 0.06); }
-                                2 => { sketch.mirror_x(); }
-                                3 => { sketch.linear_pattern(3, vec2(span * 0.6, 0.0)); }
-                                _ => { sketch.circular_pattern(4, Vec2::ZERO); }
-                            }
+                            affected = match op_idx {
+                                0 => sketch.offset_profile(span * 0.08),
+                                1 => sketch.fillet_corners(span * 0.06),
+                                2 => sketch.mirror_x(),
+                                3 => sketch.linear_pattern(3, vec2(span * 0.6, 0.0)),
+                                _ => sketch.circular_pattern(4, Vec2::ZERO),
+                            };
                             *cached_render_mesh = None;
                             state.scene.mark_dirty(node_id);
                         }
                     }
                     state.sync_sketch_solids();
+                    state.set_status_message(format!("Sketch 2D operation affected {} entities", affected));
                     state.window.request_redraw();
                 }
 
