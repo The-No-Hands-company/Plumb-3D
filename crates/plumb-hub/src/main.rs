@@ -626,7 +626,7 @@ impl ApplicationHandler for HubApp {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.state.is_none() {
             let window_attributes = Window::default_attributes()
-                .with_title("Plumb Studio Hub v1.0.0")
+                .with_title(concat!("Plumb Studio Hub v", env!("CARGO_PKG_VERSION")))
                 .with_inner_size(winit::dpi::LogicalSize::new(920, 720));
             let window = Arc::new(event_loop.create_window(window_attributes).unwrap());
             window.request_redraw();
