@@ -8,6 +8,7 @@ pub mod patterns;
 pub mod piping_structural;
 pub mod power_transmission;
 pub mod ribs_and_heatsink;
+pub mod robotics_and_din;
 
 pub use couplers_and_tslots::*;
 pub use enclosures_and_mounts::*;
@@ -17,3 +18,4 @@ pub use patterns::*;
 pub use piping_structural::*;
 pub use power_transmission::*;
 pub use ribs_and_heatsink::*;
+pub use robotics_and_din::*;

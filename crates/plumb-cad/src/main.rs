@@ -20,7 +20,7 @@ struct CadAppDelegate;
 
 impl StudioAppDelegate for CadAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb CAD v1.8.0 — Parametric CAD, Assemblies, Drafting & Simulation"
+        "Plumb CAD v1.9.0 — Parametric CAD, Assemblies, Drafting & Simulation"
     }
 
     fn profile(&self) -> AppProfile {
@@ -380,6 +380,18 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         open_cad_tool_tab(CadToolTab::TSlotRail);
                         ui.close_menu();
                     }
+                    if ui.button("NEMA Stepper Motor Mount...").clicked() {
+                        open_cad_tool_tab(CadToolTab::NemaMount);
+                        ui.close_menu();
+                    }
+                    if ui.button("Pipe / Conduit Saddle Clamp...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SaddleClamp);
+                        ui.close_menu();
+                    }
+                    if ui.button("Hex Standoff Spacer...").clicked() {
+                        open_cad_tool_tab(CadToolTab::HexSpacer);
+                        ui.close_menu();
+                    }
                     if ui.button("Structural Gusset Rib & Mounting Boss...").clicked() {
                         open_cad_tool_tab(CadToolTab::RibBoss);
                         ui.close_menu();
@@ -431,6 +443,10 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                     }
                     if ui.button("3D-Print Overhang Analyzer...").clicked() {
                         open_cad_tool_tab(CadToolTab::OverhangCheck);
+                        ui.close_menu();
+                    }
+                    if ui.button("3D-Print Filament & Cost Estimator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::PrintCost);
                         ui.close_menu();
                     }
                     if ui.button("2D Cross-Section DXF Export...").clicked() {

@@ -5,7 +5,7 @@ use core_math::Vec3;
 use geo_kernel::cad_audit::config::MaterialDensity;
 use geo_kernel::cad_audit::mass_props::compute_mass_properties;
 use geo_kernel::cad_features::{
-    analyze_overhang_faces, compute_bolt_circle_coords, compute_iso_fit,
+    analyze_overhang_faces, compute_bolt_circle_coords, compute_filament_cost, compute_iso_fit,
     compute_milling_feeds_speeds, compute_sheet_metal_bend, export_section_dxf,
     extract_plane_section_segments, format_bom_csv, generate_bom_entries,
     iso_metric_tap_drill_table, FitCategory, IsoFitClass,
@@ -162,6 +162,26 @@ pub(super) fn draw_overhang_tab(ui: &mut egui::Ui, state: &AppState, tool: &mut 
     } else {
         ui.label("Select a solid mesh to run 3D-print overhang analysis.");
     }
+}
+
+pub(super) fn draw_print_cost_tab(ui: &mut egui::Ui, state: &AppState, tool: &mut CadToolsState) {
+    if let Some((_, name, mesh)) = selected_mesh_clone(state) {
+        let props = compute_mass_properties(&mesh, MaterialDensity::PlaPlastic);
+        let vol_cm3 = props.volume_m3.abs() * 1_000_000.0;
+        if vol_cm3 > 0.01 && ui.button(format!("Use Selected '{}' ({:.1} cm³)", name, vol_cm3)).clicked() {
+            tool.filament_params.volume_cm3 = vol_cm3;
+        }
+    }
+    ui.add(egui::Slider::new(&mut tool.filament_params.volume_cm3, 0.5..=2000.0).text("Part Vol (cm³)"));
+    ui.add(egui::Slider::new(&mut tool.filament_params.infill_pct, 0.0..=100.0).text("Infill %"));
+    ui.add(egui::Slider::new(&mut tool.filament_params.density_g_cm3, 0.9..=1.6).text("Density (g/cm³)"));
+    ui.add(egui::Slider::new(&mut tool.filament_params.spool_price_per_kg, 5.0..=120.0).text("Spool ($/kg)"));
+    ui.add(egui::Slider::new(&mut tool.filament_params.flow_rate_cm3_hr, 4.0..=60.0).text("Flow (cm³/hr)"));
+
+    let res = compute_filament_cost(&tool.filament_params);
+    ui.separator();
+    ui.strong(format!("Estimated Mass: {:.1} g  ({:.2} m of 1.75mm)", res.mass_g, res.filament_length_m));
+    ui.label(format!("Material Cost: ${:.2}  |  Print Time: {:.2} hrs", res.material_cost, res.print_hours));
 }
 
 pub(super) fn draw_mass_inertia_tab(ui: &mut egui::Ui, state: &AppState, tool: &mut CadToolsState) {

@@ -5,11 +5,13 @@ use geo_kernel::boolean::BooleanOp;
 use geo_kernel::cad_features::{
     generate_alignment_key_solid, generate_bearing_solid, generate_bolted_flange_solid,
     generate_enclosure_box, generate_enclosure_lid, generate_fastener_solid, generate_gusset_rib,
-    generate_heatsink_solid, generate_helix_solid, generate_hole_cutter, generate_keyed_shaft,
-    generate_knurled_knob_solid, generate_l_bracket, generate_mounting_boss, generate_oring_solid,
-    generate_pipe_elbow, generate_pulley_solid, generate_shaft_coupler, generate_snap_fit_hook,
-    generate_spur_gear_solid, generate_structural_beam, generate_tslot_rail, AlignmentKeyKind,
-    FastenerKind, HelixProfile, HoleType, HoleWizardParams, IsoMetricHolePreset, StructuralProfile,
+    generate_heatsink_solid, generate_helix_solid, generate_hex_spacer, generate_hole_cutter,
+    generate_keyed_shaft, generate_knurled_knob_solid, generate_l_bracket,
+    generate_mounting_boss, generate_nema_mount_plate, generate_oring_solid, generate_pipe_elbow,
+    generate_pipe_saddle_clamp, generate_pulley_solid, generate_shaft_coupler,
+    generate_snap_fit_hook, generate_spur_gear_solid, generate_structural_beam,
+    generate_tslot_rail, AlignmentKeyKind, FastenerKind, HelixProfile, HoleType, HoleWizardParams,
+    IsoMetricHolePreset, NemaFrameSize, StructuralProfile,
 };
 
 use super::{selected_mesh_clone, spawn_cad_mesh, CadToolsState};
@@ -311,5 +313,39 @@ pub(super) fn draw_tslot_rail_tab(ui: &mut egui::Ui, state: &mut AppState, tool:
     ui.add(egui::Slider::new(&mut tool.tslot_params.slot_depth, 0.04..=0.5).text("Slot Depth"));
     if ui.button("Spawn T-Slot Rail").clicked() {
         spawn_cad_mesh(state, "TSlot_Extrusion", generate_tslot_rail(&tool.tslot_params), "Spawned Aluminum T-Slot rail");
+    }
+}
+
+pub(super) fn draw_nema_mount_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    egui::ComboBox::from_label("NEMA Frame")
+        .selected_text(tool.nema_params.frame.label())
+        .show_ui(ui, |ui| {
+            for f in [NemaFrameSize::Nema17, NemaFrameSize::Nema23, NemaFrameSize::Nema34] {
+                ui.selectable_value(&mut tool.nema_params.frame, f, f.label());
+            }
+        });
+    ui.add(egui::Slider::new(&mut tool.nema_params.thickness_mm, 2.0..=15.0).text("Thickness (mm)"));
+    ui.add(egui::Slider::new(&mut tool.nema_params.scale_factor, 1.0..=120.0).text("Scale"));
+    if ui.button("Spawn NEMA Motor Mount").clicked() {
+        spawn_cad_mesh(state, format!("{:?}_Mount", tool.nema_params.frame), generate_nema_mount_plate(&tool.nema_params), "Spawned NEMA stepper motor mount");
+    }
+}
+
+pub(super) fn draw_saddle_clamp_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.clamp_params.pipe_radius, 0.08..=1.5).text("Pipe R"));
+    ui.add(egui::Slider::new(&mut tool.clamp_params.strap_thickness, 0.02..=0.3).text("Thickness"));
+    ui.add(egui::Slider::new(&mut tool.clamp_params.strap_width, 0.08..=1.5).text("Width"));
+    ui.add(egui::Slider::new(&mut tool.clamp_params.ear_length, 0.08..=1.0).text("Ear Length"));
+    if ui.button("Spawn Pipe Saddle Clamp").clicked() {
+        spawn_cad_mesh(state, "Pipe_Saddle_Clamp", generate_pipe_saddle_clamp(&tool.clamp_params), "Spawned pipe saddle clamp");
+    }
+}
+
+pub(super) fn draw_hex_spacer_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.spacer_params.across_flats_radius, 0.06..=1.0).text("Outer R"));
+    ui.add(egui::Slider::new(&mut tool.spacer_params.bore_radius, 0.02..=0.6).text("Bore R"));
+    ui.add(egui::Slider::new(&mut tool.spacer_params.length, 0.05..=2.0).text("Length"));
+    if ui.button("Spawn Hex Standoff Spacer").clicked() {
+        spawn_cad_mesh(state, "Hex_Spacer", generate_hex_spacer(&tool.spacer_params), "Spawned hex standoff spacer");
     }
 }
