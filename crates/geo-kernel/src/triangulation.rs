@@ -251,4 +251,75 @@ impl Mesh {
 
         render_mesh
     }
+
+    /// Computes normalized 4-influence `(JOINTS_0, WEIGHTS_0)` arrays aligned with `to_render_mesh(shading)`.
+    pub fn render_mesh_skin_weights(
+        &self,
+        shading: ShadingMode,
+        bones: &[crate::modifiers::deform::skin::SkinBone],
+    ) -> (Vec<[u16; 4]>, Vec<[f32; 4]>) {
+        let mut joints = Vec::new();
+        let mut weights = Vec::new();
+        if bones.is_empty() {
+            return (joints, weights);
+        }
+
+        let pack_vk = |vk: crate::mesh::VertexKey| -> ([u16; 4], [f32; 4]) {
+            let mut influences: Vec<(u16, f32)> = bones
+                .iter()
+                .enumerate()
+                .filter_map(|(bi, bone)| {
+                    let w = self.get_vertex_weight(&bone.name, vk);
+                    if w.is_finite() && w > 1e-6 {
+                        Some((bi as u16, w))
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            influences.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+            influences.truncate(4);
+            let sum: f32 = influences.iter().map(|&(_, w)| w).sum();
+            let mut j = [0u16; 4];
+            let mut w = [0.0f32; 4];
+            if sum > 1e-6 {
+                for (slot, &(bi, bw)) in influences.iter().enumerate() {
+                    j[slot] = bi;
+                    w[slot] = bw / sum;
+                }
+            } else {
+                w[0] = 1.0;
+            }
+            (j, w)
+        };
+
+        let unique_mats = self.unique_material_ids();
+        let has_sharp = self.edges.values().any(|e| e.is_sharp);
+        if matches!(shading, ShadingMode::Flat) || has_sharp {
+            for &mat_id in &unique_mats {
+                for (f_key, face) in &self.faces {
+                    if face.material_id != mat_id {
+                        continue;
+                    }
+                    let v_keys = self.face_vertices(f_key);
+                    if v_keys.len() < 3 {
+                        continue;
+                    }
+                    for &vk in &v_keys {
+                        let (j, w) = pack_vk(vk);
+                        joints.push(j);
+                        weights.push(w);
+                    }
+                }
+            }
+        } else {
+            for (v_key, _) in &self.vertices {
+                let (j, w) = pack_vk(v_key);
+                joints.push(j);
+                weights.push(w);
+            }
+        }
+
+        (joints, weights)
+    }
 }

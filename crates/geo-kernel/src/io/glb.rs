@@ -32,9 +32,31 @@ impl Mesh {
         metallic: f32,
         roughness: f32,
     ) -> Vec<u8> {
-        let render_mesh = self.to_render_mesh(crate::triangulation::ShadingMode::Smooth);
+        self.to_glb_with_skin(object_name, base_color, metallic, roughness, &[])
+    }
+
+    /// Export the Half-Edge Mesh into standard binary glTF 2.0 format (.glb)
+    /// with embedded PBR material parameters, optional `COLOR_0` vertex colors,
+    /// and optional skeletal skinning (`JOINTS_0`, `WEIGHTS_0`, `skins`, `inverseBindMatrices`).
+    pub fn to_glb_with_skin(
+        &self,
+        object_name: &str,
+        base_color: [f32; 4],
+        metallic: f32,
+        roughness: f32,
+        bones: &[crate::modifiers::deform::skin::SkinBone],
+    ) -> Vec<u8> {
+        let shading = crate::triangulation::ShadingMode::Smooth;
+        let render_mesh = self.to_render_mesh(shading);
         let vert_count = render_mesh.vertices.len();
         let index_count = render_mesh.indices.len();
+        let has_skin = !bones.is_empty() && vert_count > 0;
+        let (skin_joints, skin_weights) = if has_skin {
+            self.render_mesh_skin_weights(shading, bones)
+        } else {
+            (Vec::new(), Vec::new())
+        };
+        let has_skin = has_skin && skin_joints.len() == vert_count && skin_weights.len() == vert_count;
         let has_vertex_colors = render_mesh.vertices.iter().any(|v| {
             (v.color[0] - 1.0).abs() > 1e-4
                 || (v.color[1] - 1.0).abs() > 1e-4
@@ -122,31 +144,96 @@ impl Mesh {
             (0, 0)
         };
 
+        let (joints_offset, joints_len, weights_offset, weights_len, ibm_offset, ibm_len) =
+            if has_skin {
+                let jo = bin_bytes.len();
+                for j in &skin_joints {
+                    bin_bytes.extend_from_slice(bytemuck::bytes_of(j));
+                }
+                let jl = bin_bytes.len() - jo;
+
+                let wo = bin_bytes.len();
+                for w in &skin_weights {
+                    bin_bytes.extend_from_slice(bytemuck::bytes_of(w));
+                }
+                let wl = bin_bytes.len() - wo;
+
+                let io = bin_bytes.len();
+                for b in bones {
+                    let cols = b.inverse_bind_matrix.to_cols_array();
+                    bin_bytes.extend_from_slice(bytemuck::bytes_of(&cols));
+                }
+                let il = bin_bytes.len() - io;
+                (jo, jl, wo, wl, io, il)
+            } else {
+                (0, 0, 0, 0, 0, 0)
+            };
+
         let index_offset = bin_bytes.len();
         let index_len = index_bytes.len();
         bin_bytes.extend_from_slice(&index_bytes);
 
         let total_bin_bytes = bin_bytes.len();
         let safe_name = escape_json_str(object_name);
-        let color_attr = if has_vertex_colors {
-            ",\n            \"COLOR_0\": 4"
-        } else {
-            ""
-        };
-        let color_accessor = if has_vertex_colors {
-            format!(
-                ",\n    {{\n      \"bufferView\": 4,\n      \"byteOffset\": 0,\n      \"componentType\": 5126,\n      \"count\": {vert_count},\n      \"type\": \"VEC4\"\n    }}"
-            )
-        } else {
-            String::new()
-        };
-        let color_buffer_view = if has_vertex_colors {
-            format!(
+
+        let mut next_acc = 4usize;
+        let mut extra_attrs = String::new();
+        let mut extra_accessors = String::new();
+        let mut extra_views = String::new();
+
+        if has_vertex_colors {
+            let idx = next_acc;
+            next_acc += 1;
+            extra_attrs.push_str(&format!(",\n            \"COLOR_0\": {idx}"));
+            extra_accessors.push_str(&format!(
+                ",\n    {{\n      \"bufferView\": {idx},\n      \"byteOffset\": 0,\n      \"componentType\": 5126,\n      \"count\": {vert_count},\n      \"type\": \"VEC4\"\n    }}"
+            ));
+            extra_views.push_str(&format!(
                 ",\n    {{\n      \"buffer\": 0,\n      \"byteOffset\": {col_offset},\n      \"byteLength\": {col_len},\n      \"target\": 34962\n    }}"
-            )
-        } else {
-            String::new()
-        };
+            ));
+        }
+
+        let mut scene_nodes = vec!["0".to_string()];
+        let mut joint_nodes_json = String::new();
+        let mut skins_json = String::new();
+        let mesh_skin_prop = if has_skin { ",\n      \"skin\": 0" } else { "" };
+
+        if has_skin {
+            let j_idx = next_acc;
+            let w_idx = next_acc + 1;
+            let ibm_idx = next_acc + 2;
+
+            extra_attrs.push_str(&format!(
+                ",\n            \"JOINTS_0\": {j_idx},\n            \"WEIGHTS_0\": {w_idx}"
+            ));
+            extra_accessors.push_str(&format!(
+                ",\n    {{\n      \"bufferView\": {j_idx},\n      \"byteOffset\": 0,\n      \"componentType\": 5123,\n      \"count\": {vert_count},\n      \"type\": \"VEC4\"\n    }},\n    {{\n      \"bufferView\": {w_idx},\n      \"byteOffset\": 0,\n      \"componentType\": 5126,\n      \"count\": {vert_count},\n      \"type\": \"VEC4\"\n    }},\n    {{\n      \"bufferView\": {ibm_idx},\n      \"byteOffset\": 0,\n      \"componentType\": 5126,\n      \"count\": {},\n      \"type\": \"MAT4\"\n    }}",
+                bones.len()
+            ));
+            extra_views.push_str(&format!(
+                ",\n    {{\n      \"buffer\": 0,\n      \"byteOffset\": {joints_offset},\n      \"byteLength\": {joints_len},\n      \"target\": 34962\n    }},\n    {{\n      \"buffer\": 0,\n      \"byteOffset\": {weights_offset},\n      \"byteLength\": {weights_len},\n      \"target\": 34962\n    }},\n    {{\n      \"buffer\": 0,\n      \"byteOffset\": {ibm_offset},\n      \"byteLength\": {ibm_len}\n    }}"
+            ));
+
+            let mut joint_node_ids = Vec::with_capacity(bones.len());
+            for (bi, bone) in bones.iter().enumerate() {
+                let nid = bi + 1;
+                scene_nodes.push(nid.to_string());
+                joint_node_ids.push(nid.to_string());
+                let m = bone.current_world_matrix.to_cols_array();
+                let bname = escape_json_str(&bone.name);
+                joint_nodes_json.push_str(&format!(
+                    ",\n    {{\n      \"name\": \"{bname}\",\n      \"matrix\": [{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6}]\n    }}",
+                    m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7],
+                    m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]
+                ));
+            }
+            skins_json = format!(
+                ",\n  \"skins\": [\n    {{\n      \"inverseBindMatrices\": {ibm_idx},\n      \"joints\": [{}]\n    }}\n  ]",
+                joint_node_ids.join(", ")
+            );
+        }
+
+        let scene_nodes_str = scene_nodes.join(", ");
 
         let json_str = format!(
             r#"{{
@@ -157,15 +244,15 @@ impl Mesh {
   "scene": 0,
   "scenes": [
     {{
-      "nodes": [0]
+      "nodes": [{scene_nodes_str}]
     }}
   ],
   "nodes": [
     {{
       "name": "{name}",
-      "mesh": 0
-    }}
-  ],
+      "mesh": 0{mesh_skin_prop}
+    }}{joint_nodes_json}
+  ]{skins_json},
   "materials": [
     {{
       "name": "{name}_PBR",
@@ -185,7 +272,7 @@ impl Mesh {
           "attributes": {{
             "POSITION": 0,
             "NORMAL": 1,
-            "TEXCOORD_0": 2{color_attr}
+            "TEXCOORD_0": 2{extra_attrs}
           }},
           "indices": 3,
           "material": 0,
@@ -224,7 +311,7 @@ impl Mesh {
       "componentType": 5125,
       "count": {index_count},
       "type": "SCALAR"
-    }}{color_accessor}
+    }}{extra_accessors}
   ],
   "bufferViews": [
     {{
@@ -250,7 +337,7 @@ impl Mesh {
       "byteOffset": {index_offset},
       "byteLength": {index_len},
       "target": 34963
-    }}{color_buffer_view}
+    }}{extra_views}
   ],
   "buffers": [
     {{
@@ -259,9 +346,13 @@ impl Mesh {
   ]
 }}"#,
             name = safe_name,
-            color_attr = color_attr,
-            color_accessor = color_accessor,
-            color_buffer_view = color_buffer_view,
+            scene_nodes_str = scene_nodes_str,
+            mesh_skin_prop = mesh_skin_prop,
+            joint_nodes_json = joint_nodes_json,
+            skins_json = skins_json,
+            extra_attrs = extra_attrs,
+            extra_accessors = extra_accessors,
+            extra_views = extra_views,
             bc0 = base_color[0],
             bc1 = base_color[1],
             bc2 = base_color[2],
@@ -446,6 +537,39 @@ mod tests {
         let json_str = std::str::from_utf8(&glb[20..20 + json_len]).unwrap();
         assert!(json_str.contains("\"COLOR_0\": 4"));
         assert!(json_str.contains("Stone\\\"Arch"));
+        assert!(Mesh::from_glb(&glb).is_ok());
+    }
+
+    #[test]
+    fn test_glb_exports_skin_joints_weights_and_ibm() {
+        let mut cube = crate::primitives::Primitives::create_cube(1.0);
+        cube.add_vertex_group("RootBone");
+        cube.add_vertex_group("TipBone");
+        for (vk, _) in &cube.vertices.clone() {
+            cube.set_vertex_weight("RootBone", vk, 0.75);
+            cube.set_vertex_weight("TipBone", vk, 0.25);
+        }
+        let bones = vec![
+            crate::modifiers::deform::skin::SkinBone::new(
+                "RootBone",
+                core_math::Mat4::IDENTITY,
+                core_math::Mat4::IDENTITY,
+            ),
+            crate::modifiers::deform::skin::SkinBone::new(
+                "TipBone",
+                core_math::Mat4::from_translation(core_math::Vec3::new(0.0, -1.0, 0.0)),
+                core_math::Mat4::from_translation(core_math::Vec3::new(0.0, 1.0, 0.0)),
+            ),
+        ];
+        let glb = cube.to_glb_with_skin("SkinnedHero", [1.0, 1.0, 1.0, 1.0], 0.0, 0.5, &bones);
+        let json_len = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+        let json_str = std::str::from_utf8(&glb[20..20 + json_len]).unwrap();
+        assert!(json_str.contains("\"JOINTS_0\""));
+        assert!(json_str.contains("\"WEIGHTS_0\""));
+        assert!(json_str.contains("\"skins\""));
+        assert!(json_str.contains("\"inverseBindMatrices\""));
+        assert!(json_str.contains("\"RootBone\""));
+        assert!(json_str.contains("\"TipBone\""));
         assert!(Mesh::from_glb(&glb).is_ok());
     }
 }

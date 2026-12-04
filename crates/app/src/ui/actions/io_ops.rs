@@ -77,9 +77,23 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                 .set_file_name(format!("{}.glb", name))
                 .save_file()
             {
+                let mut skin_bones = Vec::new();
                 let (base_color, metallic, roughness) = if let Some(node_id) = state.selected_node {
-                    if let Some(node) = state.scene.nodes.get(node_id) {
-                        if let graph_engine::NodeData::Mesh { materials, .. } = &node.data {
+                    if let Some(node) = state.scene.nodes.get_mut(node_id) {
+                        if let graph_engine::NodeData::Mesh {
+                            materials,
+                            modifier_stack,
+                            ..
+                        } = &mut node.data
+                        {
+                            for m in modifier_stack.modifiers_mut() {
+                                if let Some(skin) = m.as_skin_mut() {
+                                    if skin.enabled && !skin.bones.is_empty() {
+                                        skin_bones = skin.bones.clone();
+                                        break;
+                                    }
+                                }
+                            }
                             if let Some(mat) = materials.first() {
                                 (mat.base_color, mat.metallic, mat.roughness)
                             } else {
@@ -95,12 +109,28 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                     ([0.8, 0.8, 0.8, 1.0], 0.0, 0.5)
                 };
 
-                let content = mesh.to_glb_with_material(&name, base_color, metallic, roughness);
+                let content = mesh.to_glb_with_skin(
+                    &name,
+                    base_color,
+                    metallic,
+                    roughness,
+                    &skin_bones,
+                );
                 match std::fs::write(&path, content) {
-                    Ok(()) => state.set_status_message(format!(
-                        "Exported glTF 2.0 Binary (GLB) to: {}",
-                        path.display()
-                    )),
+                    Ok(()) => {
+                        if skin_bones.is_empty() {
+                            state.set_status_message(format!(
+                                "Exported glTF 2.0 Binary (GLB) to: {}",
+                                path.display()
+                            ));
+                        } else {
+                            state.set_status_message(format!(
+                                "Exported Skinned GLB ({} bones) to: {}",
+                                skin_bones.len(),
+                                path.display()
+                            ));
+                        }
+                    }
                     Err(e) => state.set_status_message(format!("GLB export failed: {}", e)),
                 }
             }
