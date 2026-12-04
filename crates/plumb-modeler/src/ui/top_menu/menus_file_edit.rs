@@ -187,7 +187,9 @@ pub fn draw_file_menu(state: &mut AppState, actions: &mut UiActions, ui: &mut eg
             actions.export_gcode = true;
             ui.close_menu();
         }
-        if ui.button("3D Print & CAD Quality Inspector...").clicked() {
+        if matches!(state.app_profile, AppProfile::Cad | AppProfile::CompleteSuite)
+            && ui.button("3D Print & CAD Quality Inspector...").clicked()
+        {
             state.print_inspector.show_dialog = true;
             ui.close_menu();
         }

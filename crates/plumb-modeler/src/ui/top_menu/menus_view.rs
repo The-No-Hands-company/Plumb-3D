@@ -489,7 +489,7 @@ pub fn draw_help_menu(state: &mut AppState, ui: &mut egui::Ui) {
             ("Geometry Nodes Guide", 3),
             ("Rhai Scripting API", 4),
             ("Path Tracer Rendering", 5),
-            ("3D Printing & CAD Interchange", 6),
+            ("Scene Export & App Handoff", 6),
         ] {
             if ui.button(label).clicked() {
                 state.show_help_dialog = true;

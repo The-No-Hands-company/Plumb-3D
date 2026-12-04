@@ -288,6 +288,11 @@ pub fn draw_workspace_bar(state: &mut AppState, ui: &mut egui::Ui) {
         }
 
         for &template in state.studio_domain.workspaces() {
+            if state.app_profile == AppProfile::Modeler
+                && template == WorkspaceTemplate::CadPrecision
+            {
+                continue;
+            }
             let is_active = state.current_workspace == template;
             let resp = ui.selectable_label(is_active, template.label());
             if resp.clicked() && !is_active {
