@@ -3,18 +3,20 @@
 use std::cell::RefCell;
 
 use app::state::AppState;
-use core_math::{Transform, Vec3};
+use core_math::{Transform, Vec2, Vec3};
 use geo_kernel::boolean::BooleanOp;
 use geo_kernel::cad_audit::config::MaterialDensity;
 use geo_kernel::cad_features::{
-    chamfer_or_fillet_sharp_edges, circular_pattern_mesh, compute_iso_fit, format_bom_csv,
-    generate_bom_entries, generate_gusset_rib, generate_helix_solid, generate_hole_cutter,
-    generate_mounting_boss, generate_structural_beam, linear_pattern_mesh, mirror_mesh_plane,
-    FitCategory, GussetRibParams, HelixParams, HelixProfile, HoleType, HoleWizardParams,
-    IsoFitClass, IsoMetricHolePreset, MountingBossParams, StructuralBeamParams, StructuralProfile,
+    chamfer_or_fillet_sharp_edges, circular_pattern_mesh, compute_iso_fit, export_section_dxf,
+    extract_plane_section_segments, format_bom_csv, generate_bom_entries, generate_fastener_solid,
+    generate_gusset_rib, generate_helix_solid, generate_hole_cutter, generate_mounting_boss,
+    generate_pipe_elbow, generate_structural_beam, linear_pattern_mesh, mirror_mesh_plane,
+    FastenerKind, FastenerParams, FitCategory, GussetRibParams, HelixParams, HelixProfile,
+    HoleType, HoleWizardParams, IsoFitClass, IsoMetricHolePreset, MountingBossParams,
+    PipeElbowParams, StructuralBeamParams, StructuralProfile,
 };
 use geo_kernel::operators::shell::{ShellDirection, ShellSettings};
-use geo_kernel::Mesh;
+use geo_kernel::{revolve_sketch, Mesh};
 use graph_engine::{NodeData, NodeId, SceneNode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,30 +24,38 @@ pub enum CadToolTab {
     Boolean,
     ChamferFillet,
     SplitBody,
+    Revolve,
     Pattern,
     Mirror,
     Shell,
     HoleWizard,
+    Fasteners,
     RibBoss,
     HelixThread,
     Weldment,
+    PipeElbow,
     IsoFits,
+    SectionDxf,
     Bom,
 }
 
 impl CadToolTab {
-    const ALL: [Self; 12] = [
+    const ALL: [Self; 16] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
+        Self::Revolve,
         Self::Pattern,
         Self::Mirror,
         Self::Shell,
         Self::HoleWizard,
+        Self::Fasteners,
         Self::RibBoss,
         Self::HelixThread,
         Self::Weldment,
+        Self::PipeElbow,
         Self::IsoFits,
+        Self::SectionDxf,
         Self::Bom,
     ];
 
@@ -54,14 +64,18 @@ impl CadToolTab {
             Self::Boolean => "Boolean",
             Self::ChamferFillet => "Chamfer/Fillet",
             Self::SplitBody => "Split Body",
+            Self::Revolve => "Revolve",
             Self::Pattern => "Pattern",
             Self::Mirror => "Mirror",
             Self::Shell => "Shell",
             Self::HoleWizard => "Hole Wizard",
+            Self::Fasteners => "Fasteners",
             Self::RibBoss => "Rib & Boss",
             Self::HelixThread => "Helix/Thread",
             Self::Weldment => "Weldment",
+            Self::PipeElbow => "Pipe Elbow",
             Self::IsoFits => "ISO Fits",
+            Self::SectionDxf => "Section DXF",
             Self::Bom => "BOM",
         }
     }
@@ -137,6 +151,17 @@ struct CadToolsState {
     // ISO Fits
     fit_nominal_mm: f32,
     fit_class: IsoFitClass,
+    // Revolve Sketch
+    revolve_angle_deg: f32,
+    revolve_segments: usize,
+    revolve_axis_y: bool,
+    // Fasteners
+    fastener_params: FastenerParams,
+    // Pipe Elbow
+    elbow_params: PipeElbowParams,
+    // Section DXF
+    dxf_axis: AxisChoice,
+    dxf_offset: f32,
     // BOM
     bom_material: MaterialDensity,
 }
@@ -179,6 +204,13 @@ impl Default for CadToolsState {
             boss_params: MountingBossParams::default(),
             fit_nominal_mm: 20.0,
             fit_class: IsoFitClass::H7g6,
+            revolve_angle_deg: 360.0,
+            revolve_segments: 32,
+            revolve_axis_y: true,
+            fastener_params: FastenerParams::default(),
+            elbow_params: PipeElbowParams::default(),
+            dxf_axis: AxisChoice::Y,
+            dxf_offset: 0.0,
             bom_material: MaterialDensity::StructuralSteel,
         }
     }
@@ -257,14 +289,18 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
                     CadToolTab::Boolean => draw_boolean_tab(ui, state, &mut tool),
                     CadToolTab::ChamferFillet => draw_chamfer_fillet_tab(ui, state, &mut tool),
                     CadToolTab::SplitBody => draw_split_body_tab(ui, state, &mut tool),
+                    CadToolTab::Revolve => draw_revolve_tab(ui, state, &mut tool),
                     CadToolTab::Pattern => draw_pattern_tab(ui, state, &mut tool),
                     CadToolTab::Mirror => draw_mirror_tab(ui, state, &mut tool),
                     CadToolTab::Shell => draw_shell_tab(ui, state, &mut tool),
                     CadToolTab::HoleWizard => draw_hole_tab(ui, state, &mut tool),
+                    CadToolTab::Fasteners => draw_fasteners_tab(ui, state, &mut tool),
                     CadToolTab::RibBoss => draw_rib_boss_tab(ui, state, &mut tool),
                     CadToolTab::HelixThread => draw_helix_tab(ui, state, &mut tool),
                     CadToolTab::Weldment => draw_weldment_tab(ui, state, &mut tool),
+                    CadToolTab::PipeElbow => draw_pipe_elbow_tab(ui, state, &mut tool),
                     CadToolTab::IsoFits => draw_iso_fits_tab(ui, &mut tool),
+                    CadToolTab::SectionDxf => draw_section_dxf_tab(ui, state, &mut tool),
                     CadToolTab::Bom => draw_bom_tab(ui, state, &mut tool),
                 }
             });
@@ -826,4 +862,144 @@ fn draw_iso_fits_tab(ui: &mut egui::Ui, tool: &mut CadToolsState) {
         "Clearance Range: {:+.1} µm  to  {:+.1} µm",
         res.min_clearance_um, res.max_clearance_um
     ));
+}
+
+fn draw_revolve_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.label("Revolve Selected 2D Sketch into a 3D Solid:");
+    ui.add(egui::Slider::new(&mut tool.revolve_angle_deg, 15.0..=360.0).text("Angle (deg)"));
+    ui.add(egui::Slider::new(&mut tool.revolve_segments, 8..=64).text("Segments"));
+    ui.horizontal(|ui| {
+        ui.label("Sketch Axis:");
+        ui.selectable_value(&mut tool.revolve_axis_y, true, "Y Axis");
+        ui.selectable_value(&mut tool.revolve_axis_y, false, "X Axis");
+    });
+
+    if ui.button("Revolve Selected Sketch").clicked() {
+        let sk_opt = state.selected_node.and_then(|id| {
+            state.scene.nodes.get(id).and_then(|n| match &n.data {
+                NodeData::Sketch { sketch, .. } => Some((n.name.clone(), sketch.clone())),
+                _ => None,
+            })
+        });
+        if let Some((name, sk)) = sk_opt {
+            let axis_dir = if tool.revolve_axis_y {
+                Vec2::Y
+            } else {
+                Vec2::X
+            };
+            match revolve_sketch(
+                &sk,
+                Vec2::ZERO,
+                axis_dir,
+                tool.revolve_angle_deg.to_radians(),
+                tool.revolve_segments,
+            ) {
+                Ok(mesh) => spawn_cad_mesh(
+                    state,
+                    format!("{}_Revolve", name),
+                    mesh,
+                    "Revolved 2D Sketch into 3D solid",
+                ),
+                Err(err) => state.set_status_message(format!("Revolve failed: {}", err)),
+            }
+        } else {
+            state.set_status_message("Select a 2D Sketch node first");
+        }
+    }
+}
+
+fn draw_fasteners_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    egui::ComboBox::from_label("Hardware Type")
+        .selected_text(tool.fastener_params.kind.label())
+        .show_ui(ui, |ui| {
+            for k in [
+                FastenerKind::HexBolt,
+                FastenerKind::SocketCapScrew,
+                FastenerKind::HexNut,
+                FastenerKind::FlatWasher,
+            ] {
+                ui.selectable_value(&mut tool.fastener_params.kind, k, k.label());
+            }
+        });
+    egui::ComboBox::from_label("ISO Size")
+        .selected_text(tool.fastener_params.size.label())
+        .show_ui(ui, |ui| {
+            for p in [
+                IsoMetricHolePreset::M3,
+                IsoMetricHolePreset::M4,
+                IsoMetricHolePreset::M5,
+                IsoMetricHolePreset::M6,
+                IsoMetricHolePreset::M8,
+                IsoMetricHolePreset::M10,
+                IsoMetricHolePreset::M12,
+            ] {
+                ui.selectable_value(&mut tool.fastener_params.size, p, p.label());
+            }
+        });
+    ui.add(
+        egui::Slider::new(&mut tool.fastener_params.shank_length_mm, 5.0..=120.0)
+            .text("Length (mm)"),
+    );
+    ui.add(
+        egui::Slider::new(&mut tool.fastener_params.scale_factor, 1.0..=200.0)
+            .text("Display Scale"),
+    );
+
+    if ui.button("Spawn ISO Fastener").clicked() {
+        let hw = generate_fastener_solid(&tool.fastener_params);
+        spawn_cad_mesh(
+            state,
+            format!("{:?}_{:?}", tool.fastener_params.size, tool.fastener_params.kind),
+            hw,
+            "Spawned ISO metric fastener",
+        );
+    }
+}
+
+fn draw_pipe_elbow_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.elbow_params.outer_radius, 0.04..=1.0).text("Outer R"));
+    ui.add(egui::Slider::new(&mut tool.elbow_params.wall_thickness, 0.005..=0.2).text("Wall"));
+    ui.add(egui::Slider::new(&mut tool.elbow_params.bend_radius, 0.1..=3.0).text("Bend R"));
+    ui.add(egui::Slider::new(&mut tool.elbow_params.bend_angle_deg, 15.0..=180.0).text("Bend°"));
+
+    if ui.button("Generate Pipe Elbow").clicked() {
+        let elbow = generate_pipe_elbow(&tool.elbow_params);
+        spawn_cad_mesh(state, "Pipe_Elbow", elbow, "Generated hollow pipe elbow");
+    }
+}
+
+fn draw_section_dxf_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.horizontal(|ui| {
+        ui.label("Slice Plane:");
+        ui.selectable_value(&mut tool.dxf_axis, AxisChoice::X, "YZ (X)");
+        ui.selectable_value(&mut tool.dxf_axis, AxisChoice::Y, "XZ (Y)");
+        ui.selectable_value(&mut tool.dxf_axis, AxisChoice::Z, "XY (Z)");
+    });
+    ui.add(egui::Slider::new(&mut tool.dxf_offset, -10.0..=10.0).text("Plane Offset"));
+
+    let segs = selected_mesh_clone(state).map(|(_, _, mesh)| {
+        let n = tool.dxf_axis.vec();
+        extract_plane_section_segments(&mesh, n * tool.dxf_offset, n)
+    });
+
+    if let Some(ref s) = segs {
+        ui.label(format!("Intersection Segments: {}", s.len()));
+        if ui.button("Export 2D Cross-Section DXF...").clicked() {
+            let dxf = export_section_dxf(s, 1000.0);
+            if let Some(path) = rfd::FileDialog::new()
+                .add_filter("AutoCAD DXF (*.dxf)", &["dxf"])
+                .set_file_name("section_profile.dxf")
+                .save_file()
+            {
+                match std::fs::write(&path, dxf) {
+                    Ok(()) => {
+                        state.set_status_message(format!("Exported DXF to: {}", path.display()))
+                    }
+                    Err(err) => state.set_status_message(format!("DXF export failed: {}", err)),
+                }
+            }
+        }
+    } else {
+        ui.label("Select a solid mesh to extract a 2D DXF cross-section.");
+    }
 }

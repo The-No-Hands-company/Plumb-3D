@@ -918,6 +918,293 @@ pub fn compute_iso_fit(nominal_mm: f32, fit: IsoFitClass) -> IsoFitResult {
     }
 }
 
+/// Standard ISO metric hardware fastener types.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FastenerKind {
+    HexBolt,
+    SocketCapScrew,
+    HexNut,
+    FlatWasher,
+}
+
+impl FastenerKind {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::HexBolt => "ISO 4017 Hex Bolt",
+            Self::SocketCapScrew => "ISO 4762 Socket Cap Screw",
+            Self::HexNut => "ISO 4032 Hex Nut",
+            Self::FlatWasher => "ISO 7089 Flat Washer",
+        }
+    }
+}
+
+/// Parameters for generating ISO metric fastener hardware solids.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FastenerParams {
+    pub kind: FastenerKind,
+    pub size: IsoMetricHolePreset,
+    pub shank_length_mm: f32,
+    pub scale_factor: f32,
+}
+
+impl Default for FastenerParams {
+    fn default() -> Self {
+        Self {
+            kind: FastenerKind::HexBolt,
+            size: IsoMetricHolePreset::M8,
+            shank_length_mm: 25.0,
+            scale_factor: 40.0,
+        }
+    }
+}
+
+fn build_solid_prism(ring_xz: &[(f32, f32)], y_bot: f32, y_top: f32) -> Mesh {
+    let mut mesh = Mesh::new();
+    let n = ring_xz.len();
+    if n < 3 {
+        return mesh;
+    }
+    let bot: Vec<_> = ring_xz
+        .iter()
+        .map(|&(x, z)| mesh.add_vertex(Vec3::new(x, y_bot, z)))
+        .collect();
+    let top: Vec<_> = ring_xz
+        .iter()
+        .map(|&(x, z)| mesh.add_vertex(Vec3::new(x, y_top, z)))
+        .collect();
+    for i in 0..n {
+        let j = (i + 1) % n;
+        let _ = mesh.add_face(&[bot[i], bot[j], top[j], top[i]]);
+    }
+    let mut bot_cap = bot;
+    bot_cap.reverse();
+    let _ = mesh.add_face(&bot_cap);
+    let _ = mesh.add_face(&top);
+    mesh.update_face_weighted_normals(true);
+    mesh
+}
+
+fn regular_polygon_ring(radius: f32, sides: usize) -> Vec<(f32, f32)> {
+    (0..sides)
+        .map(|i| {
+            let a = std::f32::consts::TAU * i as f32 / sides as f32;
+            (a.cos() * radius, a.sin() * radius)
+        })
+        .collect()
+}
+
+/// Generates a watertight ISO metric fastener solid (Hex Bolt, Socket Cap Screw, Hex Nut, or Flat Washer).
+pub fn generate_fastener_solid(params: &FastenerParams) -> Mesh {
+    let (nominal_mm, head_dia_mm, head_h_mm) = match params.size {
+        IsoMetricHolePreset::M3 => (3.0, 5.5, 2.0),
+        IsoMetricHolePreset::M4 => (4.0, 7.0, 2.8),
+        IsoMetricHolePreset::M5 => (5.0, 8.0, 3.5),
+        IsoMetricHolePreset::M6 => (6.0, 10.0, 4.0),
+        IsoMetricHolePreset::M8 => (8.0, 13.0, 5.3),
+        IsoMetricHolePreset::M10 => (10.0, 16.0, 6.4),
+        IsoMetricHolePreset::M12 => (12.0, 18.0, 7.5),
+    };
+    let s = 0.001 * params.scale_factor.max(1.0);
+    let r_shank = (nominal_mm * 0.5 * s).max(0.005);
+    let r_head = (head_dia_mm * 0.58 * s).max(r_shank * 1.4);
+    let h_head = (head_h_mm * s).max(0.005);
+    let l_shank = (params.shank_length_mm.max(4.0) * s).max(0.02);
+
+    match params.kind {
+        FastenerKind::HexBolt => {
+            let head = build_solid_prism(&regular_polygon_ring(r_head, 6), 0.0, h_head);
+            let shank = build_solid_prism(&regular_polygon_ring(r_shank, 20), -l_shank, 0.0);
+            let mut out = merge_meshes(&[head, shank]);
+            out.update_face_weighted_normals(true);
+            out
+        }
+        FastenerKind::SocketCapScrew => {
+            let head = build_solid_prism(&regular_polygon_ring(r_shank * 1.5, 24), 0.0, r_shank * 2.0);
+            let shank = build_solid_prism(&regular_polygon_ring(r_shank, 20), -l_shank, 0.0);
+            let mut out = merge_meshes(&[head, shank]);
+            out.update_face_weighted_normals(true);
+            out
+        }
+        FastenerKind::HexNut => {
+            let outer = regular_polygon_ring(r_head, 6);
+            let inner = regular_polygon_ring(r_shank * 0.9, 6);
+            build_hollow_tube_rings(&outer, &inner, h_head * 0.65)
+        }
+        FastenerKind::FlatWasher => {
+            let outer = regular_polygon_ring(r_head * 1.15, 24);
+            let inner = regular_polygon_ring(r_shank * 1.05, 24);
+            build_hollow_tube_rings(&outer, &inner, (h_head * 0.16).max(0.004))
+        }
+    }
+}
+
+/// Parameters for generating a hollow curved pipe elbow / bend.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PipeElbowParams {
+    pub outer_radius: f32,
+    pub wall_thickness: f32,
+    pub bend_radius: f32,
+    pub bend_angle_deg: f32,
+    pub arc_segments: usize,
+    pub ring_segments: usize,
+}
+
+impl Default for PipeElbowParams {
+    fn default() -> Self {
+        Self {
+            outer_radius: 0.18,
+            wall_thickness: 0.03,
+            bend_radius: 0.60,
+            bend_angle_deg: 90.0,
+            arc_segments: 18,
+            ring_segments: 20,
+        }
+    }
+}
+
+/// Generates a watertight hollow pipe elbow swept along a circular bend arc in the XY plane.
+pub fn generate_pipe_elbow(params: &PipeElbowParams) -> Mesh {
+    let r_out = params.outer_radius.max(0.02);
+    let wall = params.wall_thickness.clamp(0.002, r_out * 0.45);
+    let r_in = (r_out - wall).max(0.002);
+    let r_bend = params.bend_radius.max(r_out * 1.2);
+    let angle_rad = params.bend_angle_deg.clamp(10.0, 180.0).to_radians();
+    let arc_segs = params.arc_segments.clamp(4, 64);
+    let ring_segs = params.ring_segments.clamp(8, 48);
+
+    let mut mesh = Mesh::new();
+    let mut outer_rings = Vec::with_capacity(arc_segs + 1);
+    let mut inner_rings = Vec::with_capacity(arc_segs + 1);
+
+    for step in 0..=arc_segs {
+        let theta = angle_rad * (step as f32 / arc_segs as f32);
+        let dir_r = Vec3::new(theta.cos(), theta.sin(), 0.0);
+        let center = dir_r * r_bend;
+        let mut o_ring = Vec::with_capacity(ring_segs);
+        let mut i_ring = Vec::with_capacity(ring_segs);
+        for j in 0..ring_segs {
+            let phi = std::f32::consts::TAU * (j as f32 / ring_segs as f32);
+            let offset_dir = dir_r * phi.cos() + Vec3::Z * phi.sin();
+            o_ring.push(mesh.add_vertex(center + offset_dir * r_out));
+            i_ring.push(mesh.add_vertex(center + offset_dir * r_in));
+        }
+        outer_rings.push(o_ring);
+        inner_rings.push(i_ring);
+    }
+
+    for s in 0..arc_segs {
+        for j in 0..ring_segs {
+            let jn = (j + 1) % ring_segs;
+            let _ = mesh.add_face(&[
+                outer_rings[s][j],
+                outer_rings[s][jn],
+                outer_rings[s + 1][jn],
+                outer_rings[s + 1][j],
+            ]);
+            let _ = mesh.add_face(&[
+                inner_rings[s][j],
+                inner_rings[s + 1][j],
+                inner_rings[s + 1][jn],
+                inner_rings[s][jn],
+            ]);
+        }
+    }
+
+    // End annulus caps
+    for j in 0..ring_segs {
+        let jn = (j + 1) % ring_segs;
+        let _ = mesh.add_face(&[
+            outer_rings[0][j],
+            inner_rings[0][j],
+            inner_rings[0][jn],
+            outer_rings[0][jn],
+        ]);
+        let last = arc_segs;
+        let _ = mesh.add_face(&[
+            outer_rings[last][j],
+            outer_rings[last][jn],
+            inner_rings[last][jn],
+            inner_rings[last][j],
+        ]);
+    }
+
+    mesh.update_face_weighted_normals(true);
+    mesh
+}
+
+/// Extracts 2D `(u, v)` cross-section line segments where `mesh` intersects the plane `(origin, normal)`.
+pub fn extract_plane_section_segments(
+    mesh: &Mesh,
+    origin: Vec3,
+    normal: Vec3,
+) -> Vec<([f32; 2], [f32; 2])> {
+    let n = if normal.length_squared() > 1e-8 {
+        normal.normalize()
+    } else {
+        Vec3::Y
+    };
+    let ref_v = if n.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
+    let u_axis = ref_v.cross(n).normalize();
+    let v_axis = n.cross(u_axis).normalize();
+
+    let mut segments = Vec::new();
+    for fk in mesh.faces.keys() {
+        let vks = mesh.face_vertices(fk);
+        if vks.len() < 3 {
+            continue;
+        }
+        let p0 = mesh.vertices[vks[0]].position;
+        for i in 1..(vks.len() - 1) {
+            let tri = [p0, mesh.vertices[vks[i]].position, mesh.vertices[vks[i + 1]].position];
+            let d = [
+                (tri[0] - origin).dot(n),
+                (tri[1] - origin).dot(n),
+                (tri[2] - origin).dot(n),
+            ];
+            let mut hits = Vec::with_capacity(2);
+            for e in 0..3 {
+                let a = e;
+                let b = (e + 1) % 3;
+                if (d[a] >= 0.0 && d[b] < 0.0) || (d[a] < 0.0 && d[b] >= 0.0) {
+                    let denom = d[a] - d[b];
+                    if denom.abs() > 1e-9 {
+                        let t = d[a] / denom;
+                        let p = tri[a] + (tri[b] - tri[a]) * t;
+                        let rel = p - origin;
+                        hits.push([rel.dot(u_axis), rel.dot(v_axis)]);
+                    }
+                }
+            }
+            if hits.len() == 2 {
+                let dx = hits[1][0] - hits[0][0];
+                let dy = hits[1][1] - hits[0][1];
+                if dx * dx + dy * dy > 1e-10 {
+                    segments.push((hits[0], hits[1]));
+                }
+            }
+        }
+    }
+    segments
+}
+
+/// Formats 2D section segments as an AutoCAD R12/R2000 ASCII DXF string (scaled to millimeters).
+pub fn export_section_dxf(segments: &[([f32; 2], [f32; 2])], scale_to_mm: f32) -> String {
+    let mut out = String::with_capacity(segments.len() * 96 + 128);
+    out.push_str("0\nSECTION\n2\nENTITIES\n");
+    for &(a, b) in segments {
+        let _ = write!(
+            out,
+            "0\nLINE\n8\nSECTION\n10\n{:.4}\n20\n{:.4}\n30\n0.0\n11\n{:.4}\n21\n{:.4}\n31\n0.0\n",
+            a[0] * scale_to_mm,
+            a[1] * scale_to_mm,
+            b[0] * scale_to_mm,
+            b[1] * scale_to_mm,
+        );
+    }
+    out.push_str("0\nENDSEC\n0\nEOF\n");
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1005,5 +1292,32 @@ mod tests {
         let press = compute_iso_fit(25.0, IsoFitClass::H7p6);
         assert_eq!(press.category, FitCategory::Interference);
         assert!(press.max_clearance_um < 0.0);
+    }
+
+    #[test]
+    fn test_fasteners_pipe_elbow_and_section_dxf() {
+        for kind in [
+            FastenerKind::HexBolt,
+            FastenerKind::SocketCapScrew,
+            FastenerKind::HexNut,
+            FastenerKind::FlatWasher,
+        ] {
+            let hw = generate_fastener_solid(&FastenerParams {
+                kind,
+                ..Default::default()
+            });
+            assert!(hw.face_count() >= 12);
+        }
+
+        let elbow = generate_pipe_elbow(&PipeElbowParams::default());
+        assert!(elbow.face_count() > 100);
+
+        let cube = Primitives::create_cube(2.0);
+        let segs = extract_plane_section_segments(&cube, Vec3::ZERO, Vec3::Y);
+        assert!(!segs.is_empty());
+        let dxf = export_section_dxf(&segs, 1000.0);
+        assert!(dxf.contains("SECTION"));
+        assert!(dxf.contains("LINE"));
+        assert!(dxf.contains("EOF"));
     }
 }

@@ -20,7 +20,7 @@ struct CadAppDelegate;
 
 impl StudioAppDelegate for CadAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb CAD v1.2.0 — Parametric CAD, Assemblies, Drafting & Simulation"
+        "Plumb CAD v1.3.0 — Parametric CAD, Assemblies, Drafting & Simulation"
     }
 
     fn profile(&self) -> AppProfile {
@@ -295,6 +295,10 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         open_cad_tool_tab(CadToolTab::SplitBody);
                         ui.close_menu();
                     }
+                    if ui.button("Revolve 2D Sketch...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Revolve);
+                        ui.close_menu();
+                    }
                     if ui.button("Linear & Circular Pattern...").clicked() {
                         open_cad_tool_tab(CadToolTab::Pattern);
                         ui.close_menu();
@@ -312,6 +316,10 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         open_cad_tool_tab(CadToolTab::HoleWizard);
                         ui.close_menu();
                     }
+                    if ui.button("ISO Standard Fasteners (Bolt / Nut / Washer)...").clicked() {
+                        open_cad_tool_tab(CadToolTab::Fasteners);
+                        ui.close_menu();
+                    }
                     if ui.button("Structural Gusset Rib & Mounting Boss...").clicked() {
                         open_cad_tool_tab(CadToolTab::RibBoss);
                         ui.close_menu();
@@ -324,9 +332,17 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         open_cad_tool_tab(CadToolTab::Weldment);
                         ui.close_menu();
                     }
+                    if ui.button("Curved Pipe Elbow / Bend...").clicked() {
+                        open_cad_tool_tab(CadToolTab::PipeElbow);
+                        ui.close_menu();
+                    }
                     ui.separator();
                     if ui.button("ISO 286 Limits & Fits Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::IsoFits);
+                        ui.close_menu();
+                    }
+                    if ui.button("2D Cross-Section DXF Export...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SectionDxf);
                         ui.close_menu();
                     }
                     if ui.button("Bill of Materials (BOM) & CSV Export...").clicked() {
