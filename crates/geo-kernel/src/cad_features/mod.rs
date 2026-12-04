@@ -1,6 +1,7 @@
 //! Parametric CAD Solid Features, Patterns, Structural Profiles, Hardware & Engineering Calculators.
 
 pub mod couplers_and_tslots;
+pub mod gear_drives;
 pub mod enclosures_and_mounts;
 pub mod engineering;
 pub mod fasteners;
@@ -13,6 +14,7 @@ pub mod robotics_and_din;
 pub mod springs_and_cams;
 
 pub use couplers_and_tslots::*;
+pub use gear_drives::*;
 pub use enclosures_and_mounts::*;
 pub use engineering::*;
 pub use fasteners::*;

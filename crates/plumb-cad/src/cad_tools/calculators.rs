@@ -9,7 +9,8 @@ use geo_kernel::cad_features::{
     compute_cantilever_beam_deflection, compute_filament_cost, compute_iso_fit,
     compute_milling_feeds_speeds, compute_sheet_metal_bend, export_section_dxf,
     extract_plane_section_segments, format_bom_csv, generate_bom_entries,
-    iso_metric_tap_drill_table, BoltPropertyClass, FitCategory, IsoFitClass,
+    compute_gear_train_ratio, iso_metric_tap_drill_table, BoltPropertyClass, FitCategory,
+    IsoFitClass,
 };
 use geo_kernel::Mesh;
 use graph_engine::NodeData;
@@ -327,5 +328,41 @@ pub(super) fn draw_bom_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut C
                 Err(err) => state.set_status_message(format!("BOM export failed: {}", err)),
             }
         }
+    }
+}
+
+pub(super) fn draw_gear_train_tab(ui: &mut egui::Ui, tool: &mut CadToolsState) {
+    ui.label("Compound Gear Train Ratio Calculator");
+    ui.separator();
+    ui.add(egui::Slider::new(&mut tool.gear_train_input_rpm, 1.0..=10000.0).text("Input RPM"));
+    ui.separator();
+    ui.label("Stages (driver teeth : driven teeth):");
+    let mut remove_idx: Option<usize> = None;
+    for (i, stage) in tool.gear_train_stages.iter_mut().enumerate() {
+        ui.horizontal(|ui| {
+            ui.label(format!("Stage {}", i + 1));
+            ui.add(egui::DragValue::new(&mut stage.0).range(1..=200).prefix("Driver: "));
+            ui.add(egui::DragValue::new(&mut stage.1).range(1..=200).prefix("Driven: "));
+            if ui.small_button("✕").clicked() { remove_idx = Some(i); }
+        });
+    }
+    if let Some(idx) = remove_idx { tool.gear_train_stages.remove(idx); }
+    if ui.button("+ Add Stage").clicked() { tool.gear_train_stages.push((20, 40)); }
+    ui.separator();
+    if ui.button("Calculate").clicked() {
+        tool.gear_train_result = Some(compute_gear_train_ratio(
+            tool.gear_train_input_rpm,
+            &tool.gear_train_stages,
+        ));
+    }
+    if let Some(ref res) = tool.gear_train_result {
+        ui.separator();
+        for (i, s) in res.stages.iter().enumerate() {
+            ui.label(format!("  Stage {}: {}:{} → {:.3}:1", i + 1, s.driver_teeth, s.driven_teeth, s.ratio));
+        }
+        ui.separator();
+        ui.strong(format!("Overall ratio:  {:.4}:1", res.overall_ratio));
+        ui.strong(format!("Output speed:   {:.1} RPM", res.output_rpm));
+        ui.strong(format!("Torque factor:  {:.4}×", res.torque_factor));
     }
 }

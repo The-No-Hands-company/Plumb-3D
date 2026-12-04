@@ -41,6 +41,10 @@ pub enum CadToolTab {
     CamLobe,
     VentGrille,
     Heatsink,
+    Rack,
+    Worm,
+    BevelBlank,
+    GearTrain,
     SheetBend,
     IsoFits,
     TapDrill,
@@ -56,7 +60,7 @@ pub enum CadToolTab {
 }
 
 impl CadToolTab {
-    pub const ALL: [Self; 51] = [
+    pub const ALL: [Self; 55] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -96,6 +100,10 @@ impl CadToolTab {
         Self::CamLobe,
         Self::VentGrille,
         Self::Heatsink,
+        Self::Rack,
+        Self::Worm,
+        Self::BevelBlank,
+        Self::GearTrain,
         Self::SheetBend,
         Self::IsoFits,
         Self::TapDrill,
@@ -151,6 +159,10 @@ impl CadToolTab {
             Self::CamLobe => "Cam Lobe",
             Self::VentGrille => "Vent Grille",
             Self::Heatsink => "Heatsink",
+            Self::Rack => "Gear Rack",
+            Self::Worm => "Worm",
+            Self::BevelBlank => "Bevel Blank",
+            Self::GearTrain => "Gear Train",
             Self::SheetBend => "Sheet Bend",
             Self::IsoFits => "ISO Fits",
             Self::TapDrill => "Tap Drill",

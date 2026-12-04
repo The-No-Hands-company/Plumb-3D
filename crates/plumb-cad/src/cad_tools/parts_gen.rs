@@ -12,7 +12,8 @@ use geo_kernel::cad_features::{
     generate_parabolic_dish, generate_pipe_elbow, generate_pipe_saddle_clamp,
     generate_pulley_solid, generate_shaft_coupler, generate_snap_fit_hook,
     generate_spur_gear_solid, generate_structural_beam, generate_tslot_rail,
-    generate_vent_grille_plate, AlignmentKeyKind, FastenerKind, HelixProfile, HoleType,
+    generate_bevel_gear_blank, generate_rack, generate_vent_grille_plate, generate_worm,
+    AlignmentKeyKind, FastenerKind, HelixProfile, HoleType,
     HoleWizardParams, IsoMetricHolePreset, NemaFrameSize, StructuralProfile,
 };
 
@@ -408,5 +409,39 @@ pub(super) fn draw_vent_grille_tab(ui: &mut egui::Ui, state: &mut AppState, tool
     ui.add(egui::Slider::new(&mut tool.grille_params.hole_radius, 0.02..=0.3).text("Hole R"));
     if ui.button("Spawn Vent Grille Plate").clicked() {
         spawn_cad_mesh(state, "Vent_Grille", generate_vent_grille_plate(&tool.grille_params), "Spawned perforated vent grille");
+    }
+}
+
+pub(super) fn draw_rack_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.rack_params.length, 0.1..=5.0).text("Length"));
+    ui.add(egui::Slider::new(&mut tool.rack_params.module_size, 0.01..=0.2).text("Module"));
+    ui.add(egui::Slider::new(&mut tool.rack_params.tooth_count, 4..=64).text("Teeth"));
+    ui.add(egui::Slider::new(&mut tool.rack_params.height, 0.02..=1.0).text("Height"));
+    ui.add(egui::Slider::new(&mut tool.rack_params.thickness, 0.02..=0.5).text("Thickness"));
+    if ui.button("Spawn Gear Rack").clicked() {
+        spawn_cad_mesh(state, "Gear_Rack", generate_rack(&tool.rack_params), "Spawned linear gear rack");
+    }
+}
+
+pub(super) fn draw_worm_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.worm_params.lead_radius, 0.05..=1.0).text("Lead R"));
+    ui.add(egui::Slider::new(&mut tool.worm_params.bore_radius, 0.01..=0.4).text("Bore R"));
+    ui.add(egui::Slider::new(&mut tool.worm_params.length, 0.05..=3.0).text("Length"));
+    ui.add(egui::Slider::new(&mut tool.worm_params.module_size, 0.01..=0.2).text("Module"));
+    ui.add(egui::Slider::new(&mut tool.worm_params.starts, 1..=4).text("Starts"));
+    ui.add(egui::Slider::new(&mut tool.worm_params.ring_segments, 8..=48).text("Segments"));
+    if ui.button("Spawn Worm Body").clicked() {
+        spawn_cad_mesh(state, "Worm_Body", generate_worm(&tool.worm_params), "Spawned worm gear body");
+    }
+}
+
+pub(super) fn draw_bevel_blank_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.bevel_blank_params.num_teeth, 8..=64).text("Teeth"));
+    ui.add(egui::Slider::new(&mut tool.bevel_blank_params.module_size, 0.01..=0.2).text("Module"));
+    ui.add(egui::Slider::new(&mut tool.bevel_blank_params.pitch_cone_angle_deg, 10.0..=80.0).text("Cone Angle °"));
+    ui.add(egui::Slider::new(&mut tool.bevel_blank_params.face_width, 0.05..=1.0).text("Face Width"));
+    ui.add(egui::Slider::new(&mut tool.bevel_blank_params.bore_radius, 0.01..=0.4).text("Bore R"));
+    if ui.button("Spawn Bevel Blank").clicked() {
+        spawn_cad_mesh(state, "Bevel_Blank", generate_bevel_gear_blank(&tool.bevel_blank_params), "Spawned bevel gear blank");
     }
 }

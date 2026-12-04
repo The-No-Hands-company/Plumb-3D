@@ -21,7 +21,8 @@ use geo_kernel::cad_features::{
     KnurledKnobParams, LBracketParams, MillingCutParams, MountingBossParams, NemaMountParams,
     ORingParams, ParabolicDishParams, PipeElbowParams, PulleyParams, SaddleClampParams,
     ShaftCouplerParams, SheetMetalBendParams, SnapFitParams, SpurGearParams, StructuralBeamParams,
-    TSlotRailParams, VentGrilleParams,
+    BevelGearBlankParams, GearTrainResult, RackParams, TSlotRailParams, VentGrilleParams,
+    WormParams,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -137,6 +138,12 @@ pub(super) struct CadToolsState {
     pub(super) pcd_holes: usize,
     pub(super) pcd_start_deg: f32,
     pub(super) bom_material: MaterialDensity,
+    pub(super) rack_params: RackParams,
+    pub(super) worm_params: WormParams,
+    pub(super) bevel_blank_params: BevelGearBlankParams,
+    pub(super) gear_train_input_rpm: f32,
+    pub(super) gear_train_stages: Vec<(usize, usize)>,
+    pub(super) gear_train_result: Option<GearTrainResult>,
 }
 
 impl Default for CadToolsState {
@@ -228,6 +235,12 @@ impl Default for CadToolsState {
             pcd_holes: 6,
             pcd_start_deg: 0.0,
             bom_material: MaterialDensity::StructuralSteel,
+            rack_params: RackParams::default(),
+            worm_params: WormParams::default(),
+            bevel_blank_params: BevelGearBlankParams::default(),
+            gear_train_input_rpm: 1000.0,
+            gear_train_stages: vec![(20, 40), (15, 60)],
+            gear_train_result: None,
         }
     }
 }
@@ -341,6 +354,10 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
                     CadToolTab::CamLobe => parts_gen::draw_cam_lobe_tab(ui, state, &mut tool),
                     CadToolTab::VentGrille => parts_gen::draw_vent_grille_tab(ui, state, &mut tool),
                     CadToolTab::Heatsink => parts_gen::draw_heatsink_tab(ui, state, &mut tool),
+                    CadToolTab::Rack => parts_gen::draw_rack_tab(ui, state, &mut tool),
+                    CadToolTab::Worm => parts_gen::draw_worm_tab(ui, state, &mut tool),
+                    CadToolTab::BevelBlank => parts_gen::draw_bevel_blank_tab(ui, state, &mut tool),
+                    CadToolTab::GearTrain => calculators::draw_gear_train_tab(ui, &mut tool),
                     CadToolTab::SheetBend => calculators::draw_sheet_bend_tab(ui, &mut tool),
                     CadToolTab::IsoFits => calculators::draw_iso_fits_tab(ui, &mut tool),
                     CadToolTab::TapDrill => calculators::draw_tap_drill_tab(ui),
