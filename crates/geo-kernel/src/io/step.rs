@@ -36,10 +36,18 @@ impl Mesh {
             w,
             "FILE_DESCRIPTION(('Plumb 3D CAD Solid B-Rep Geometry'),'2;1');"
         )?;
+        let safe_name: String = model_name
+            .chars()
+            .map(|c| match c {
+                '\'' | '\r' | '\n' => '_',
+                c if c.is_control() => '_',
+                c => c,
+            })
+            .collect();
         writeln!(
             w,
             "FILE_NAME('{}.step','2026-11-25T18:30:00',('Plumb 3D Designer'),('The No-Hands Company'),'Plumb 3D v1.0.0','Plumb 3D DCC Engine','');",
-            model_name
+            safe_name
         )?;
         writeln!(
             w,
@@ -176,8 +184,14 @@ impl Mesh {
                 let v_start = v_keys[i];
                 let v_end = v_keys[(i + 1) % v_keys.len()];
 
-                let (_, vp_start) = vert_pt_ids[&v_start];
-                let (_, vp_end) = vert_pt_ids[&v_end];
+                let (_, vp_start) = match vert_pt_ids.get(&v_start) {
+                    Some(&ids) => ids,
+                    None => continue,
+                };
+                let (_, vp_end) = match vert_pt_ids.get(&v_end) {
+                    Some(&ids) => ids,
+                    None => continue,
+                };
 
                 let p_start = if self.vertices[v_start].position.is_finite() {
                     self.vertices[v_start].position * 1000.0

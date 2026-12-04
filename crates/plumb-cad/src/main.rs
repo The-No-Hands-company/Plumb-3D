@@ -17,7 +17,7 @@ struct CadAppDelegate;
 
 impl StudioAppDelegate for CadAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb CAD v1.0.0 — Parametric CAD, Assemblies, Drafting & Simulation"
+        "Plumb CAD v1.0.1 — Parametric CAD, Assemblies, Drafting & Simulation"
     }
 
     fn profile(&self) -> AppProfile {
@@ -179,6 +179,11 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                     }
                     if ui.button("Save Project As...").clicked() {
                         actions.export_plmb_as = true;
+                        ui.close_menu();
+                    }
+                    ui.separator();
+                    if ui.button("Import CAD / Mesh... (STEP, IGES, STL, OBJ)").clicked() {
+                        actions.trigger_import_dialog = true;
                         ui.close_menu();
                     }
                     ui.separator();
