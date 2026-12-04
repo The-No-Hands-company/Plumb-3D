@@ -4,14 +4,15 @@ use app::state::AppState;
 use geo_kernel::boolean::BooleanOp;
 use geo_kernel::cad_features::{
     generate_alignment_key_solid, generate_bearing_solid, generate_bolted_flange_solid,
-    generate_enclosure_box, generate_enclosure_lid, generate_fastener_solid, generate_gusset_rib,
-    generate_heatsink_solid, generate_helix_solid, generate_hex_spacer, generate_hole_cutter,
-    generate_keyed_shaft, generate_knurled_knob_solid, generate_l_bracket,
-    generate_mounting_boss, generate_nema_mount_plate, generate_oring_solid, generate_pipe_elbow,
-    generate_pipe_saddle_clamp, generate_pulley_solid, generate_shaft_coupler,
-    generate_snap_fit_hook, generate_spur_gear_solid, generate_structural_beam,
-    generate_tslot_rail, AlignmentKeyKind, FastenerKind, HelixProfile, HoleType, HoleWizardParams,
-    IsoMetricHolePreset, NemaFrameSize, StructuralProfile,
+    generate_din_rail, generate_enclosure_box, generate_enclosure_lid, generate_fastener_solid,
+    generate_flanged_bushing, generate_gusset_rib, generate_heatsink_solid, generate_helix_solid,
+    generate_hex_spacer, generate_hole_cutter, generate_keyed_shaft, generate_knurled_knob_solid,
+    generate_l_bracket, generate_mounting_boss, generate_nema_mount_plate, generate_oring_solid,
+    generate_parabolic_dish, generate_pipe_elbow, generate_pipe_saddle_clamp,
+    generate_pulley_solid, generate_shaft_coupler, generate_snap_fit_hook,
+    generate_spur_gear_solid, generate_structural_beam, generate_tslot_rail, AlignmentKeyKind,
+    FastenerKind, HelixProfile, HoleType, HoleWizardParams, IsoMetricHolePreset, NemaFrameSize,
+    StructuralProfile,
 };
 
 use super::{selected_mesh_clone, spawn_cad_mesh, CadToolsState};
@@ -347,5 +348,33 @@ pub(super) fn draw_hex_spacer_tab(ui: &mut egui::Ui, state: &mut AppState, tool:
     ui.add(egui::Slider::new(&mut tool.spacer_params.length, 0.05..=2.0).text("Length"));
     if ui.button("Spawn Hex Standoff Spacer").clicked() {
         spawn_cad_mesh(state, "Hex_Spacer", generate_hex_spacer(&tool.spacer_params), "Spawned hex standoff spacer");
+    }
+}
+
+pub(super) fn draw_din_rail_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.din_rail_params.length, 0.4..=10.0).text("Length"));
+    ui.add(egui::Slider::new(&mut tool.din_rail_params.rail_width, 0.3..=1.5).text("Width"));
+    ui.add(egui::Slider::new(&mut tool.din_rail_params.rail_height, 0.08..=0.5).text("Height"));
+    if ui.button("Spawn DIN-35 Rail").clicked() {
+        spawn_cad_mesh(state, "DIN35_Rail", generate_din_rail(&tool.din_rail_params), "Spawned DIN-35 top-hat rail");
+    }
+}
+
+pub(super) fn draw_bushing_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.bushing_params.outer_radius, 0.08..=1.2).text("Sleeve R"));
+    ui.add(egui::Slider::new(&mut tool.bushing_params.bore_radius, 0.02..=0.9).text("Bore R"));
+    ui.add(egui::Slider::new(&mut tool.bushing_params.flange_radius, 0.12..=1.6).text("Flange R"));
+    ui.add(egui::Slider::new(&mut tool.bushing_params.total_length, 0.1..=2.0).text("Length"));
+    if ui.button("Spawn Flanged Bushing").clicked() {
+        spawn_cad_mesh(state, "Flanged_Bushing", generate_flanged_bushing(&tool.bushing_params), "Spawned flanged sleeve bushing");
+    }
+}
+
+pub(super) fn draw_dish_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.dish_params.rim_radius, 0.2..=3.0).text("Rim R"));
+    ui.add(egui::Slider::new(&mut tool.dish_params.focal_length, 0.1..=3.0).text("Focal Len"));
+    ui.add(egui::Slider::new(&mut tool.dish_params.wall_thickness, 0.02..=0.3).text("Thickness"));
+    if ui.button("Spawn Parabolic Dish").clicked() {
+        spawn_cad_mesh(state, "Parabolic_Dish", generate_parabolic_dish(&tool.dish_params), "Spawned parabolic reflector dish");
     }
 }

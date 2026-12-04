@@ -20,7 +20,7 @@ struct CadAppDelegate;
 
 impl StudioAppDelegate for CadAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb CAD v1.9.0 — Parametric CAD, Assemblies, Drafting & Simulation"
+        "Plumb CAD v1.10.0 — Parametric CAD, Assemblies, Drafting & Simulation"
     }
 
     fn profile(&self) -> AppProfile {
@@ -392,6 +392,18 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         open_cad_tool_tab(CadToolTab::HexSpacer);
                         ui.close_menu();
                     }
+                    if ui.button("DIN-35 Top-Hat Rail...").clicked() {
+                        open_cad_tool_tab(CadToolTab::DinRail);
+                        ui.close_menu();
+                    }
+                    if ui.button("Flanged Sleeve Bushing...").clicked() {
+                        open_cad_tool_tab(CadToolTab::FlangedBushing);
+                        ui.close_menu();
+                    }
+                    if ui.button("Parabolic Reflector Dish...").clicked() {
+                        open_cad_tool_tab(CadToolTab::ParabolicDish);
+                        ui.close_menu();
+                    }
                     if ui.button("Structural Gusset Rib & Mounting Boss...").clicked() {
                         open_cad_tool_tab(CadToolTab::RibBoss);
                         ui.close_menu();
@@ -431,6 +443,10 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                     }
                     if ui.button("Bolt-Circle (PCD) Coordinate Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::BoltCircle);
+                        ui.close_menu();
+                    }
+                    if ui.button("ISO Bolt Torque & Preload Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::BoltTorque);
                         ui.close_menu();
                     }
                     if ui.button("CNC Milling Feeds & Speeds Calculator...").clicked() {

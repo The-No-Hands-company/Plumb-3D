@@ -5,10 +5,10 @@ use core_math::Vec3;
 use geo_kernel::cad_audit::config::MaterialDensity;
 use geo_kernel::cad_audit::mass_props::compute_mass_properties;
 use geo_kernel::cad_features::{
-    analyze_overhang_faces, compute_bolt_circle_coords, compute_filament_cost, compute_iso_fit,
-    compute_milling_feeds_speeds, compute_sheet_metal_bend, export_section_dxf,
+    analyze_overhang_faces, compute_bolt_circle_coords, compute_bolt_torque, compute_filament_cost,
+    compute_iso_fit, compute_milling_feeds_speeds, compute_sheet_metal_bend, export_section_dxf,
     extract_plane_section_segments, format_bom_csv, generate_bom_entries,
-    iso_metric_tap_drill_table, FitCategory, IsoFitClass,
+    iso_metric_tap_drill_table, BoltPropertyClass, FitCategory, IsoFitClass,
 };
 use geo_kernel::Mesh;
 use graph_engine::NodeData;
@@ -182,6 +182,24 @@ pub(super) fn draw_print_cost_tab(ui: &mut egui::Ui, state: &AppState, tool: &mu
     ui.separator();
     ui.strong(format!("Estimated Mass: {:.1} g  ({:.2} m of 1.75mm)", res.mass_g, res.filament_length_m));
     ui.label(format!("Material Cost: ${:.2}  |  Print Time: {:.2} hrs", res.material_cost, res.print_hours));
+}
+
+pub(super) fn draw_bolt_torque_tab(ui: &mut egui::Ui, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.torque_dia_mm, 3.0..=36.0).text("Bolt Ø (mm)"));
+    ui.add(egui::Slider::new(&mut tool.torque_pitch_mm, 0.5..=4.0).text("Pitch (mm)"));
+    egui::ComboBox::from_label("Property Class")
+        .selected_text(tool.torque_class.label())
+        .show_ui(ui, |ui| {
+            for c in [BoltPropertyClass::Class8_8, BoltPropertyClass::Class10_9, BoltPropertyClass::Class12_9] {
+                ui.selectable_value(&mut tool.torque_class, c, c.label());
+            }
+        });
+    ui.add(egui::Slider::new(&mut tool.torque_k, 0.10..=0.28).text("Nut Factor K"));
+
+    let res = compute_bolt_torque(tool.torque_dia_mm, tool.torque_pitch_mm, tool.torque_class, tool.torque_k);
+    ui.separator();
+    ui.strong(format!("Tightening Torque: {:.2} N·m  ({:.2} ft·lbf)", res.torque_nm, res.torque_ft_lbf));
+    ui.label(format!("Target Clamp Preload: {:.2} kN", res.preload_kn));
 }
 
 pub(super) fn draw_mass_inertia_tab(ui: &mut egui::Ui, state: &AppState, tool: &mut CadToolsState) {
