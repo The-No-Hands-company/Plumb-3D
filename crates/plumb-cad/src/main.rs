@@ -20,7 +20,7 @@ struct CadAppDelegate;
 
 impl StudioAppDelegate for CadAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb CAD v1.1.0 — Parametric CAD, Assemblies, Drafting & Simulation"
+        "Plumb CAD v1.2.0 — Parametric CAD, Assemblies, Drafting & Simulation"
     }
 
     fn profile(&self) -> AppProfile {
@@ -287,6 +287,14 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         open_cad_tool_tab(CadToolTab::Boolean);
                         ui.close_menu();
                     }
+                    if ui.button("Chamfer & Fillet Sharp Edges...").clicked() {
+                        open_cad_tool_tab(CadToolTab::ChamferFillet);
+                        ui.close_menu();
+                    }
+                    if ui.button("Split Body by Plane...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SplitBody);
+                        ui.close_menu();
+                    }
                     if ui.button("Linear & Circular Pattern...").clicked() {
                         open_cad_tool_tab(CadToolTab::Pattern);
                         ui.close_menu();
@@ -304,6 +312,10 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         open_cad_tool_tab(CadToolTab::HoleWizard);
                         ui.close_menu();
                     }
+                    if ui.button("Structural Gusset Rib & Mounting Boss...").clicked() {
+                        open_cad_tool_tab(CadToolTab::RibBoss);
+                        ui.close_menu();
+                    }
                     if ui.button("Helical Coil / ISO Screw Thread...").clicked() {
                         open_cad_tool_tab(CadToolTab::HelixThread);
                         ui.close_menu();
@@ -313,6 +325,10 @@ fn draw_cad_top_bar(state: &mut AppState, actions: &mut UiActions) {
                         ui.close_menu();
                     }
                     ui.separator();
+                    if ui.button("ISO 286 Limits & Fits Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::IsoFits);
+                        ui.close_menu();
+                    }
                     if ui.button("Bill of Materials (BOM) & CSV Export...").clicked() {
                         open_cad_tool_tab(CadToolTab::Bom);
                         ui.close_menu();

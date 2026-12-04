@@ -3,14 +3,15 @@
 use std::cell::RefCell;
 
 use app::state::AppState;
-use core_math::{vec3, Transform, Vec3};
+use core_math::{Transform, Vec3};
 use geo_kernel::boolean::BooleanOp;
 use geo_kernel::cad_audit::config::MaterialDensity;
 use geo_kernel::cad_features::{
-    circular_pattern_mesh, format_bom_csv, generate_bom_entries, generate_helix_solid,
-    generate_hole_cutter, generate_structural_beam, linear_pattern_mesh, mirror_mesh_plane,
-    HelixParams, HelixProfile, HoleType, HoleWizardParams, IsoMetricHolePreset,
-    StructuralBeamParams, StructuralProfile,
+    chamfer_or_fillet_sharp_edges, circular_pattern_mesh, compute_iso_fit, format_bom_csv,
+    generate_bom_entries, generate_gusset_rib, generate_helix_solid, generate_hole_cutter,
+    generate_mounting_boss, generate_structural_beam, linear_pattern_mesh, mirror_mesh_plane,
+    FitCategory, GussetRibParams, HelixParams, HelixProfile, HoleType, HoleWizardParams,
+    IsoFitClass, IsoMetricHolePreset, MountingBossParams, StructuralBeamParams, StructuralProfile,
 };
 use geo_kernel::operators::shell::{ShellDirection, ShellSettings};
 use geo_kernel::Mesh;
@@ -19,36 +20,48 @@ use graph_engine::{NodeData, NodeId, SceneNode};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CadToolTab {
     Boolean,
+    ChamferFillet,
+    SplitBody,
     Pattern,
     Mirror,
     Shell,
     HoleWizard,
+    RibBoss,
     HelixThread,
     Weldment,
+    IsoFits,
     Bom,
 }
 
 impl CadToolTab {
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 12] = [
         Self::Boolean,
+        Self::ChamferFillet,
+        Self::SplitBody,
         Self::Pattern,
         Self::Mirror,
         Self::Shell,
         Self::HoleWizard,
+        Self::RibBoss,
         Self::HelixThread,
         Self::Weldment,
+        Self::IsoFits,
         Self::Bom,
     ];
 
     fn label(&self) -> &'static str {
         match self {
             Self::Boolean => "Boolean",
+            Self::ChamferFillet => "Chamfer/Fillet",
+            Self::SplitBody => "Split Body",
             Self::Pattern => "Pattern",
             Self::Mirror => "Mirror",
             Self::Shell => "Shell",
             Self::HoleWizard => "Hole Wizard",
+            Self::RibBoss => "Rib & Boss",
             Self::HelixThread => "Helix/Thread",
             Self::Weldment => "Weldment",
+            Self::IsoFits => "ISO Fits",
             Self::Bom => "BOM",
         }
     }
@@ -110,6 +123,20 @@ struct CadToolsState {
     helix_params: HelixParams,
     // Weldment
     beam_params: StructuralBeamParams,
+    // Chamfer / Fillet
+    bevel_width: f32,
+    bevel_segments: usize,
+    bevel_min_angle: f32,
+    // Split Body
+    split_axis: AxisChoice,
+    split_offset: f32,
+    split_fill_cap: bool,
+    // Rib & Boss
+    rib_params: GussetRibParams,
+    boss_params: MountingBossParams,
+    // ISO Fits
+    fit_nominal_mm: f32,
+    fit_class: IsoFitClass,
     // BOM
     bom_material: MaterialDensity,
 }
@@ -142,6 +169,16 @@ impl Default for CadToolsState {
             hole_unit_scale: 40.0,
             helix_params: HelixParams::default(),
             beam_params: StructuralBeamParams::default(),
+            bevel_width: 0.08,
+            bevel_segments: 1,
+            bevel_min_angle: 35.0,
+            split_axis: AxisChoice::Y,
+            split_offset: 0.0,
+            split_fill_cap: true,
+            rib_params: GussetRibParams::default(),
+            boss_params: MountingBossParams::default(),
+            fit_nominal_mm: 20.0,
+            fit_class: IsoFitClass::H7g6,
             bom_material: MaterialDensity::StructuralSteel,
         }
     }
@@ -218,12 +255,16 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
 
                 match tool.tab {
                     CadToolTab::Boolean => draw_boolean_tab(ui, state, &mut tool),
+                    CadToolTab::ChamferFillet => draw_chamfer_fillet_tab(ui, state, &mut tool),
+                    CadToolTab::SplitBody => draw_split_body_tab(ui, state, &mut tool),
                     CadToolTab::Pattern => draw_pattern_tab(ui, state, &mut tool),
                     CadToolTab::Mirror => draw_mirror_tab(ui, state, &mut tool),
                     CadToolTab::Shell => draw_shell_tab(ui, state, &mut tool),
                     CadToolTab::HoleWizard => draw_hole_tab(ui, state, &mut tool),
+                    CadToolTab::RibBoss => draw_rib_boss_tab(ui, state, &mut tool),
                     CadToolTab::HelixThread => draw_helix_tab(ui, state, &mut tool),
                     CadToolTab::Weldment => draw_weldment_tab(ui, state, &mut tool),
+                    CadToolTab::IsoFits => draw_iso_fits_tab(ui, &mut tool),
                     CadToolTab::Bom => draw_bom_tab(ui, state, &mut tool),
                 }
             });
@@ -652,5 +693,137 @@ fn draw_bom_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsStat
             }
         }
     }
-    let _ = vec3(0.0, 0.0, 0.0);
+}
+
+fn draw_chamfer_fillet_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.label("Auto-detect sharp CAD edges and apply mitered Chamfer or Fillet:");
+    ui.add(egui::Slider::new(&mut tool.bevel_width, 0.005..=0.5).text("Width / Radius"));
+    ui.add(egui::Slider::new(&mut tool.bevel_segments, 1..=8).text("Segments (1=Chamfer)"));
+    ui.add(egui::Slider::new(&mut tool.bevel_min_angle, 10.0..=120.0).text("Min Edge Angle°"));
+
+    if ui.button("Apply Chamfer / Fillet to Selected").clicked() {
+        if let Some((_, name, mesh)) = selected_mesh_clone(state) {
+            match chamfer_or_fillet_sharp_edges(
+                &mesh,
+                tool.bevel_min_angle,
+                tool.bevel_width,
+                tool.bevel_segments,
+            ) {
+                Ok(out) => {
+                    let kind = if tool.bevel_segments <= 1 {
+                        "Chamfer"
+                    } else {
+                        "Fillet"
+                    };
+                    spawn_cad_mesh(
+                        state,
+                        format!("{}_{}", name, kind),
+                        out,
+                        &format!("Applied CAD {} to sharp edges", kind),
+                    );
+                }
+                Err(err) => state.set_status_message(format!("Chamfer/Fillet failed: {:?}", err)),
+            }
+        } else {
+            state.set_status_message("Select a solid mesh first");
+        }
+    }
+}
+
+fn draw_split_body_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.horizontal(|ui| {
+        ui.label("Cut Plane:");
+        ui.selectable_value(&mut tool.split_axis, AxisChoice::X, "YZ (X)");
+        ui.selectable_value(&mut tool.split_axis, AxisChoice::Y, "XZ (Y)");
+        ui.selectable_value(&mut tool.split_axis, AxisChoice::Z, "XY (Z)");
+    });
+    ui.add(egui::Slider::new(&mut tool.split_offset, -10.0..=10.0).text("Plane Offset"));
+    ui.checkbox(&mut tool.split_fill_cap, "Cap Cut Faces (Watertight)");
+
+    if ui.button("Split Selected Body into Two Halves").clicked() {
+        if let Some((_, name, mesh)) = selected_mesh_clone(state) {
+            let n = tool.split_axis.vec();
+            let origin = n * tool.split_offset;
+            let (pos_half, neg_half) = mesh.split_into_halves(origin, n, tool.split_fill_cap);
+            if !pos_half.faces.is_empty() {
+                spawn_cad_mesh(
+                    state,
+                    format!("{}_HalfA", name),
+                    pos_half,
+                    "Split body into Half A & Half B",
+                );
+            }
+            if !neg_half.faces.is_empty() {
+                spawn_cad_mesh(
+                    state,
+                    format!("{}_HalfB", name),
+                    neg_half,
+                    "Split body into Half A & Half B",
+                );
+            }
+        } else {
+            state.set_status_message("Select a solid mesh first");
+        }
+    }
+}
+
+fn draw_rib_boss_tab(ui: &mut egui::Ui, state: &mut AppState, tool: &mut CadToolsState) {
+    ui.strong("Structural Gusset / Rib");
+    ui.add(egui::Slider::new(&mut tool.rib_params.length, 0.05..=3.0).text("Length"));
+    ui.add(egui::Slider::new(&mut tool.rib_params.height, 0.05..=3.0).text("Height"));
+    ui.add(egui::Slider::new(&mut tool.rib_params.thickness, 0.01..=0.5).text("Thickness"));
+    ui.add(egui::Slider::new(&mut tool.rib_params.tip_flat, 0.0..=0.3).text("Tip Flat"));
+    if ui.button("Spawn Gusset Rib").clicked() {
+        let rib = generate_gusset_rib(&tool.rib_params);
+        spawn_cad_mesh(state, "Gusset_Rib", rib, "Spawned structural gusset rib");
+    }
+
+    ui.separator();
+    ui.strong("Screw Mounting Boss");
+    ui.add(egui::Slider::new(&mut tool.boss_params.outer_radius, 0.05..=1.5).text("Outer R"));
+    ui.add(egui::Slider::new(&mut tool.boss_params.inner_radius, 0.01..=1.0).text("Bore R"));
+    ui.add(egui::Slider::new(&mut tool.boss_params.height, 0.05..=2.0).text("Height"));
+    ui.add(egui::Slider::new(&mut tool.boss_params.num_ribs, 0..=8).text("Radial Ribs"));
+    if ui.button("Spawn Mounting Boss").clicked() {
+        let boss = generate_mounting_boss(&tool.boss_params);
+        spawn_cad_mesh(state, "Mounting_Boss", boss, "Spawned mounting boss");
+    }
+}
+
+fn draw_iso_fits_tab(ui: &mut egui::Ui, tool: &mut CadToolsState) {
+    ui.add(egui::Slider::new(&mut tool.fit_nominal_mm, 1.0..=500.0).text("Nominal Ø (mm)"));
+    egui::ComboBox::from_label("ISO 286 Fit")
+        .selected_text(tool.fit_class.label())
+        .show_ui(ui, |ui| {
+            for f in IsoFitClass::ALL {
+                ui.selectable_value(&mut tool.fit_class, f, f.label());
+            }
+        });
+
+    let res = compute_iso_fit(tool.fit_nominal_mm, tool.fit_class);
+    ui.separator();
+    let cat_str = match res.category {
+        FitCategory::Clearance => "Clearance Fit",
+        FitCategory::Transition => "Transition Fit",
+        FitCategory::Interference => "Interference / Press Fit",
+    };
+    ui.strong(format!("Classification: {}", cat_str));
+    ui.label(format!(
+        "Hole: +{:.1} / +{:.1} µm  ({:.4} .. {:.4} mm)",
+        res.hole_upper_um,
+        res.hole_lower_um,
+        res.nominal_mm + res.hole_lower_um * 0.001,
+        res.nominal_mm + res.hole_upper_um * 0.001,
+    ));
+    ui.label(format!(
+        "Shaft: {:+.1} / {:+.1} µm  ({:.4} .. {:.4} mm)",
+        res.shaft_upper_um,
+        res.shaft_lower_um,
+        res.nominal_mm + res.shaft_lower_um * 0.001,
+        res.nominal_mm + res.shaft_upper_um * 0.001,
+    ));
+    ui.label(format!(
+        "Clearance Range: {:+.1} µm  to  {:+.1} µm",
+        res.min_clearance_um, res.max_clearance_um
+    ));
 }

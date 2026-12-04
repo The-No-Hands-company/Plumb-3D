@@ -6,8 +6,8 @@
 use crate::cad_audit::config::MaterialDensity;
 use crate::cad_audit::mass_props::compute_mass_properties;
 use crate::loose_parts::merge_meshes;
-use crate::mesh::{FaceKey, Mesh};
-use core_math::{Mat3, Quat, Vec3};
+use crate::mesh::{EdgeKey, FaceKey, Mesh, MeshError};
+use core_math::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -646,18 +646,276 @@ pub fn format_bom_csv(entries: &[BomEntry]) -> String {
     out
 }
 
-/// Computes a 3x3 orthonormal frame matrix (unused helper reserved for future path sweeps).
-#[allow(dead_code)]
-fn _frame_from_tangent(t: Vec3) -> Mat3 {
-    let fwd = if t.length_squared() > 1e-8 {
-        t.normalize()
+/// Automatically detects sharp CAD edges (dihedral angle >= `min_dihedral_deg`)
+/// and applies a mitered chamfer (`segments = 1`) or rounded fillet (`segments >= 2`).
+pub fn chamfer_or_fillet_sharp_edges(
+    mesh: &Mesh,
+    min_dihedral_deg: f32,
+    width: f32,
+    segments: usize,
+) -> Result<Mesh, MeshError> {
+    let cos_thresh = min_dihedral_deg.clamp(5.0, 175.0).to_radians().cos();
+    let mut sharp_edges: Vec<EdgeKey> = Vec::new();
+    for ek in mesh.edges.keys() {
+        let faces = mesh.edge_faces(ek);
+        if faces.len() == 2 {
+            let n0 = mesh.faces[faces[0]].normal;
+            let n1 = mesh.faces[faces[1]].normal;
+            if n0.is_finite() && n1.is_finite() && n0.dot(n1) <= cos_thresh {
+                sharp_edges.push(ek);
+            }
+        }
+    }
+    let mut out = mesh.clone();
+    if !sharp_edges.is_empty() && width > 1e-5 {
+        out.bevel_edges_miter(&sharp_edges, width, segments.max(1))?;
+        out.update_face_weighted_normals(true);
+    }
+    Ok(out)
+}
+
+/// Parameters for generating a triangular or tip-chamfered structural gusset rib.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GussetRibParams {
+    pub length: f32,
+    pub height: f32,
+    pub thickness: f32,
+    pub tip_flat: f32,
+}
+
+impl Default for GussetRibParams {
+    fn default() -> Self {
+        Self {
+            length: 0.6,
+            height: 0.6,
+            thickness: 0.08,
+            tip_flat: 0.06,
+        }
+    }
+}
+
+/// Generates a watertight structural reinforcement rib/gusset in the XY plane
+/// extruded symmetrically in Z (`[-thickness/2, +thickness/2]`).
+pub fn generate_gusset_rib(params: &GussetRibParams) -> Mesh {
+    let len = params.length.max(0.02);
+    let h = params.height.max(0.02);
+    let half_t = (params.thickness * 0.5).max(0.004);
+    let tip = params.tip_flat.clamp(0.0, len.min(h) * 0.45);
+
+    let profile_xy: Vec<(f32, f32)> = if tip > 1e-4 {
+        vec![(0.0, 0.0), (len, 0.0), (len, tip), (tip, h), (0.0, h)]
     } else {
-        Vec3::Y
+        vec![(0.0, 0.0), (len, 0.0), (0.0, h)]
     };
-    let ref_v = if fwd.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
-    let right = fwd.cross(ref_v).normalize();
-    let up = right.cross(fwd);
-    Mat3::from_cols(right, fwd, up)
+
+    let mut mesh = Mesh::new();
+    let front: Vec<_> = profile_xy
+        .iter()
+        .map(|&(x, y)| mesh.add_vertex(Vec3::new(x, y, half_t)))
+        .collect();
+    let back: Vec<_> = profile_xy
+        .iter()
+        .map(|&(x, y)| mesh.add_vertex(Vec3::new(x, y, -half_t)))
+        .collect();
+    let n = profile_xy.len();
+    for i in 0..n {
+        let j = (i + 1) % n;
+        let _ = mesh.add_face(&[front[j], front[i], back[i], back[j]]);
+    }
+    let _ = mesh.add_face(&front);
+    let mut back_cap = back;
+    back_cap.reverse();
+    let _ = mesh.add_face(&back_cap);
+    mesh.update_face_weighted_normals(true);
+    mesh
+}
+
+/// Parameters for generating a hollowed screw mounting boss with optional radial gussets.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MountingBossParams {
+    pub outer_radius: f32,
+    pub inner_radius: f32,
+    pub height: f32,
+    pub num_ribs: usize,
+    pub rib_thickness: f32,
+    pub rib_length: f32,
+}
+
+impl Default for MountingBossParams {
+    fn default() -> Self {
+        Self {
+            outer_radius: 0.25,
+            inner_radius: 0.10,
+            height: 0.50,
+            num_ribs: 4,
+            rib_thickness: 0.05,
+            rib_length: 0.22,
+        }
+    }
+}
+
+/// Generates a watertight cylindrical mounting boss with concentric pilot bore
+/// and optional radial reinforcement ribs.
+pub fn generate_mounting_boss(params: &MountingBossParams) -> Mesh {
+    let r_out = params.outer_radius.max(0.02);
+    let r_in = params.inner_radius.clamp(0.005, r_out * 0.8);
+    let h = params.height.max(0.02);
+    let segs = 24usize;
+    let outer: Vec<(f32, f32)> = (0..segs)
+        .map(|i| {
+            let a = std::f32::consts::TAU * i as f32 / segs as f32;
+            (a.cos() * r_out, a.sin() * r_out)
+        })
+        .collect();
+    let inner: Vec<(f32, f32)> = (0..segs)
+        .map(|i| {
+            let a = std::f32::consts::TAU * i as f32 / segs as f32;
+            (a.cos() * r_in, a.sin() * r_in)
+        })
+        .collect();
+
+    let mut parts = vec![build_hollow_tube_rings(&outer, &inner, h * 0.5)];
+
+    let n_ribs = params.num_ribs.min(8);
+    if n_ribs > 0 && params.rib_length > 1e-3 {
+        let rib_base = generate_gusset_rib(&GussetRibParams {
+            length: params.rib_length,
+            height: h * 0.75,
+            thickness: params.rib_thickness,
+            tip_flat: params.rib_thickness * 0.5,
+        });
+        for i in 0..n_ribs {
+            let angle = std::f32::consts::TAU * i as f32 / n_ribs as f32;
+            let rot = Quat::from_axis_angle(Vec3::Y, angle);
+            let mut rib = rib_base.clone();
+            for v in rib.vertices.values_mut() {
+                let shifted = Vec3::new(v.position.x + r_out * 0.92, v.position.y - h * 0.5, v.position.z);
+                v.position = rot * shifted;
+            }
+            parts.push(rib);
+        }
+    }
+
+    let mut out = merge_meshes(&parts);
+    out.update_face_weighted_normals(true);
+    out
+}
+
+/// Standard ISO 286 hole-basis shaft/bore engineering fits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum IsoFitClass {
+    H11c11,
+    H8f7,
+    H7g6,
+    H7h6,
+    H7k6,
+    H7n6,
+    H7p6,
+}
+
+impl IsoFitClass {
+    pub const ALL: [Self; 7] = [
+        Self::H11c11,
+        Self::H8f7,
+        Self::H7g6,
+        Self::H7h6,
+        Self::H7k6,
+        Self::H7n6,
+        Self::H7p6,
+    ];
+
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::H11c11 => "H11/c11 (Loose Running)",
+            Self::H8f7 => "H8/f7 (Close Running)",
+            Self::H7g6 => "H7/g6 (Sliding / Precision)",
+            Self::H7h6 => "H7/h6 (Locational Clearance)",
+            Self::H7k6 => "H7/k6 (Transition / Keyed)",
+            Self::H7n6 => "H7/n6 (Tight Transition)",
+            Self::H7p6 => "H7/p6 (Press / Interference)",
+        }
+    }
+}
+
+/// Resulting mechanical fit category.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FitCategory {
+    Clearance,
+    Transition,
+    Interference,
+}
+
+/// Computed ISO 286 limits and fits breakdown in micrometers (µm) and millimeters (mm).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IsoFitResult {
+    pub nominal_mm: f32,
+    pub hole_upper_um: f32,
+    pub hole_lower_um: f32,
+    pub shaft_upper_um: f32,
+    pub shaft_lower_um: f32,
+    pub min_clearance_um: f32,
+    pub max_clearance_um: f32,
+    pub category: FitCategory,
+}
+
+/// Computes ISO 286 tolerance limits and min/max clearance for `nominal_mm` (1..=500 mm).
+pub fn compute_iso_fit(nominal_mm: f32, fit: IsoFitClass) -> IsoFitResult {
+    let d = nominal_mm.clamp(1.0, 500.0);
+    // Standard ISO 286 geometric-mean tolerance unit i = 0.45 * d^(1/3) + 0.001 * d (in µm)
+    let i_um = 0.45 * d.cbrt() + 0.001 * d;
+    let it6 = 10.0 * i_um;
+    let it7 = 16.0 * i_um;
+    let it8 = 25.0 * i_um;
+    let it11 = 100.0 * i_um;
+
+    let (hole_upper_um, hole_lower_um, shaft_upper_um, shaft_lower_um) = match fit {
+        IsoFitClass::H11c11 => {
+            let es = -(52.0 + 0.8 * d);
+            (it11, 0.0, es, es - it11)
+        }
+        IsoFitClass::H8f7 => {
+            let es = -5.5 * d.powf(0.41);
+            (it8, 0.0, es, es - it7)
+        }
+        IsoFitClass::H7g6 => {
+            let es = -2.5 * d.powf(0.34);
+            (it7, 0.0, es, es - it6)
+        }
+        IsoFitClass::H7h6 => (it7, 0.0, 0.0, -it6),
+        IsoFitClass::H7k6 => {
+            let ei = 0.6 * d.cbrt();
+            (it7, 0.0, ei + it6, ei)
+        }
+        IsoFitClass::H7n6 => {
+            let ei = 5.0 * d.powf(0.34);
+            (it7, 0.0, ei + it6, ei)
+        }
+        IsoFitClass::H7p6 => {
+            let ei = 8.5 * d.powf(0.34);
+            (it7, 0.0, ei + it6, ei)
+        }
+    };
+
+    let min_clearance_um = hole_lower_um - shaft_upper_um;
+    let max_clearance_um = hole_upper_um - shaft_lower_um;
+    let category = if min_clearance_um >= 0.0 {
+        FitCategory::Clearance
+    } else if max_clearance_um <= 0.0 {
+        FitCategory::Interference
+    } else {
+        FitCategory::Transition
+    };
+
+    IsoFitResult {
+        nominal_mm: d,
+        hole_upper_um,
+        hole_lower_um,
+        shaft_upper_um,
+        shaft_lower_um,
+        min_clearance_um,
+        max_clearance_um,
+        category,
+    }
 }
 
 #[cfg(test)]
@@ -726,5 +984,26 @@ mod tests {
         let csv = format_bom_csv(&bom);
         assert!(csv.contains("\"M10_Bolt\",2,"));
         assert!(csv.contains("\"Base_Plate\",1,"));
+    }
+
+    #[test]
+    fn test_chamfer_fillet_rib_boss_and_iso_fits() {
+        let cube = Primitives::create_cube(2.0);
+        let chamfered = chamfer_or_fillet_sharp_edges(&cube, 45.0, 0.1, 1).expect("chamfer cube");
+        assert!(chamfered.face_count() > cube.face_count());
+
+        let rib = generate_gusset_rib(&GussetRibParams::default());
+        assert_eq!(rib.face_count(), 7);
+
+        let boss = generate_mounting_boss(&MountingBossParams::default());
+        assert!(boss.face_count() > 50);
+
+        let clearance = compute_iso_fit(25.0, IsoFitClass::H7g6);
+        assert_eq!(clearance.category, FitCategory::Clearance);
+        assert!(clearance.min_clearance_um > 0.0);
+
+        let press = compute_iso_fit(25.0, IsoFitClass::H7p6);
+        assert_eq!(press.category, FitCategory::Interference);
+        assert!(press.max_clearance_um < 0.0);
     }
 }
