@@ -56,6 +56,11 @@ pub enum CadToolTab {
     TorsionSpring,
     WormGear,
     BearingLife,
+    InternalRingGear,
+    RatchetWheel,
+    JawCoupling,
+    StepPulley,
+    GearMesh,
     GearTrain,
     BeltDrive,
     SheetBend,
@@ -73,7 +78,7 @@ pub enum CadToolTab {
 }
 
 impl CadToolTab {
-    pub const ALL: [Self; 68] = [
+    pub const ALL: [Self; 73] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -128,6 +133,11 @@ impl CadToolTab {
         Self::TorsionSpring,
         Self::WormGear,
         Self::BearingLife,
+        Self::InternalRingGear,
+        Self::RatchetWheel,
+        Self::JawCoupling,
+        Self::StepPulley,
+        Self::GearMesh,
         Self::GearTrain,
         Self::BeltDrive,
         Self::SheetBend,
@@ -200,6 +210,11 @@ impl CadToolTab {
             Self::TorsionSpring => "Torsion Spring",
             Self::WormGear => "Worm Gear",
             Self::BearingLife => "Bearing Life",
+            Self::InternalRingGear => "Ring Gear",
+            Self::RatchetWheel => "Ratchet",
+            Self::JawCoupling => "Jaw Coupling",
+            Self::StepPulley => "Step Pulley",
+            Self::GearMesh => "Gear Mesh Calc",
             Self::GearTrain => "Gear Train",
             Self::BeltDrive => "Belt Drive",
             Self::SheetBend => "Sheet Bend",

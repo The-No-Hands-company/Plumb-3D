@@ -21,6 +21,8 @@ use geo_kernel::cad_features::{
     CompressionSpringParams, RetainingRingParams, SplineShaftParams, SpringRateInput,
     TimingPulleyParams, ChainSprocketParams, TorsionSpringParams, WormGearParams,
     BearingLifeParams,
+    InternalRingGearParams, RatchetWheelParams, JawCouplingParams, StepPulleyParams,
+    InvoluteGearMeshParams,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -158,6 +160,11 @@ pub(crate) struct CadToolsState {
     pub(crate) torsion_spring_params: TorsionSpringParams,
     pub(crate) worm_gear_params: WormGearParams,
     pub(crate) bearing_life_params: BearingLifeParams,
+    pub(crate) internal_ring_gear_params: InternalRingGearParams,
+    pub(crate) ratchet_wheel_params: RatchetWheelParams,
+    pub(crate) jaw_coupling_params: JawCouplingParams,
+    pub(crate) step_pulley_params: StepPulleyParams,
+    pub(crate) involute_mesh_params: InvoluteGearMeshParams,
 }
 
 impl Default for CadToolsState {
@@ -271,6 +278,11 @@ impl Default for CadToolsState {
             torsion_spring_params: TorsionSpringParams::default(),
             worm_gear_params: WormGearParams::default(),
             bearing_life_params: BearingLifeParams::default(),
+            internal_ring_gear_params: InternalRingGearParams::default(),
+            ratchet_wheel_params: RatchetWheelParams::default(),
+            jaw_coupling_params: JawCouplingParams::default(),
+            step_pulley_params: StepPulleyParams::default(),
+            involute_mesh_params: InvoluteGearMeshParams::default(),
         }
     }
 }
