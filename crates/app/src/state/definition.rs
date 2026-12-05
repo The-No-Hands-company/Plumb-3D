@@ -725,6 +725,9 @@ pub struct AppState {
 
     // Outliner Search / Filtering
     pub outliner_filter: String,
+    // Outliner inline rename
+    pub outliner_renaming: Option<NodeId>,
+    pub outliner_rename_buf: String,
     pub inspector_tab: InspectorTab,
 
     // Offline Production Path Tracer

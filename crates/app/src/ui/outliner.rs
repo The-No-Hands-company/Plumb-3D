@@ -143,6 +143,8 @@ pub fn draw_outliner_inner(state: &mut AppState, actions: &mut UiActions, ui: &m
 
     let mut node_to_select = None;
     let mut toggle_vis = None;
+    let mut rename_start: Option<NodeId> = None;
+    let mut rename_commit: Option<(NodeId, String)> = None;
     let root_nodes = state.scene.root_nodes.clone();
 
     egui::ScrollArea::vertical()
@@ -170,6 +172,10 @@ pub fn draw_outliner_inner(state: &mut AppState, actions: &mut UiActions, ui: &m
                         &mut node_to_select,
                         &mut toggle_vis,
                         &state.outliner_filter,
+                        state.outliner_renaming,
+                        &mut state.outliner_rename_buf,
+                        &mut rename_start,
+                        &mut rename_commit,
                     );
                 }
             }
@@ -201,6 +207,23 @@ pub fn draw_outliner_inner(state: &mut AppState, actions: &mut UiActions, ui: &m
             node.visible = !node.visible;
         }
     }
+    if let Some(id) = rename_start {
+        let name = state
+            .scene
+            .nodes
+            .get(id)
+            .map(|n| n.name.clone())
+            .unwrap_or_default();
+        state.outliner_renaming = Some(id);
+        state.outliner_rename_buf = name;
+    }
+    if let Some((id, new_name)) = rename_commit {
+        if let Some(node) = state.scene.nodes.get_mut(id) {
+            node.name = new_name;
+        }
+        state.outliner_renaming = None;
+        state.outliner_rename_buf = String::new();
+    }
 }
 
 fn has_matching_child(scene: &SceneGraph, node_id: NodeId, filter: &str) -> bool {
@@ -229,6 +252,10 @@ fn draw_outliner_tree_node(
     node_to_select: &mut Option<NodeId>,
     toggle_vis: &mut Option<NodeId>,
     filter: &str,
+    renaming_id: Option<NodeId>,
+    rename_buf: &mut String,
+    rename_start: &mut Option<NodeId>,
+    rename_commit: &mut Option<(NodeId, String)>,
 ) {
     if let Some(node) = scene.nodes.get(node_id) {
         let matches_filter = filter.is_empty()
@@ -267,23 +294,49 @@ fn draw_outliner_tree_node(
                 *toggle_vis = Some(node_id);
             }
 
-            let text = format!("{}{} {} {}", indent, branch, kind_badge, node.name);
-            let label = if is_active {
-                egui::RichText::new(text)
-                    .strong()
-                    .color(egui::Color32::from_rgb(255, 195, 75))
-            } else if is_selected {
-                egui::RichText::new(text)
-                    .strong()
-                    .color(egui::Color32::from_rgb(255, 140, 40))
-            } else if !node.visible {
-                egui::RichText::new(text).color(egui::Color32::from_rgb(110, 115, 125))
-            } else {
-                egui::RichText::new(text)
-            };
+            let prefix = format!("{}{} {} ", indent, branch, kind_badge);
 
-            if ui.selectable_label(is_selected, label).clicked() {
-                *node_to_select = Some(node_id);
+            if renaming_id == Some(node_id) {
+                // Inline rename: show prefix as plain text then an editable field.
+                ui.label(&prefix);
+                let edit_resp = ui.add(
+                    egui::TextEdit::singleline(rename_buf)
+                        .desired_width(120.0)
+                        .id(egui::Id::new("outliner_rename").with(node_id)),
+                );
+                edit_resp.request_focus();
+                let committed = edit_resp.lost_focus()
+                    || ui.input(|i| i.key_pressed(egui::Key::Enter));
+                let cancelled = ui.input(|i| i.key_pressed(egui::Key::Escape));
+                if cancelled {
+                    *rename_commit = Some((node_id, node.name.clone())); // restore original
+                } else if committed {
+                    let trimmed = rename_buf.trim().to_owned();
+                    let new_name = if trimmed.is_empty() { node.name.clone() } else { trimmed };
+                    *rename_commit = Some((node_id, new_name));
+                }
+            } else {
+                let text = format!("{}{}", prefix, node.name);
+                let label = if is_active {
+                    egui::RichText::new(text)
+                        .strong()
+                        .color(egui::Color32::from_rgb(255, 195, 75))
+                } else if is_selected {
+                    egui::RichText::new(text)
+                        .strong()
+                        .color(egui::Color32::from_rgb(255, 140, 40))
+                } else if !node.visible {
+                    egui::RichText::new(text).color(egui::Color32::from_rgb(110, 115, 125))
+                } else {
+                    egui::RichText::new(text)
+                };
+
+                let resp = ui.selectable_label(is_selected, label);
+                if resp.double_clicked() {
+                    *rename_start = Some(node_id);
+                } else if resp.clicked() {
+                    *node_to_select = Some(node_id);
+                }
             }
         });
 
@@ -298,6 +351,10 @@ fn draw_outliner_tree_node(
                 node_to_select,
                 toggle_vis,
                 filter,
+                renaming_id,
+                rename_buf,
+                rename_start,
+                rename_commit,
             );
         }
     }

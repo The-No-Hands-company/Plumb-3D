@@ -683,6 +683,8 @@ impl AppState {
             align_scale_y: false,
             align_scale_z: false,
             outliner_filter: String::new(),
+            outliner_renaming: None,
+            outliner_rename_buf: String::new(),
             inspector_tab: InspectorTab::default(),
             production_render: crate::ui::render_dialog::ProductionRenderState::default(),
             bake_state: crate::ui::bake_dialog::BakeDialogState::default(),

@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rubber Duck in Plumb Modeller — Beginner Tutorial</title>
+<style>
+  :root {
+    --bg:       #0f1117;
+    --surface:  #1a1d27;
+    --surface2: #252836;
+    --border:   #2e3248;
+    --accent:   #f5c518;
+    --accent2:  #ff9e3d;
+    --green:    #56e39f;
+    --red:      #ff5a5f;
+    --blue:     #64b5f6;
+    --text:     #e8eaf0;
+    --muted:    #7b80a0;
+    --radius:   10px;
+    --shadow:   0 4px 24px rgba(0,0,0,.45);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+    min-height: 100vh;
+  }
+
+  /* ── Layout ── */
+  .wrapper { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  /* ── Hero ── */
+  .hero {
+    background: linear-gradient(135deg, #1e2235 0%, #252836 60%, #1a2040 100%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2.5rem 2rem;
+    margin-bottom: 2.5rem;
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    box-shadow: var(--shadow);
+  }
+  .duck-icon { font-size: 5rem; flex-shrink: 0; }
+  .hero h1 { font-size: 1.9rem; font-weight: 800; color: var(--accent); margin-bottom: .3rem; }
+  .hero p { color: var(--muted); font-size: .95rem; }
+  .badges { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
+  .badge {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; padding: .2rem .75rem; font-size: .78rem; color: var(--muted);
+  }
+  .badge.yellow { border-color: var(--accent); color: var(--accent); }
+  .badge.green  { border-color: var(--green);  color: var(--green); }
+
+  /* ── Progress bar ── */
+  .progress-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem 1.4rem; margin-bottom: 2rem; }
+  .progress-label { display: flex; justify-content: space-between; font-size: .82rem; color: var(--muted); margin-bottom: .5rem; }
+  .progress-bar { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 4px; transition: width .4s ease; }
+  .steps-row { display: flex; gap: .4rem; margin-top: .9rem; flex-wrap: wrap; }
+  .step-dot {
+    width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--border);
+    background: var(--surface2); font-size: .72rem; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: all .2s; color: var(--muted); font-weight: 700;
+  }
+  .step-dot.done   { background: var(--green); border-color: var(--green); color: #000; }
+  .step-dot.active { border-color: var(--accent); color: var(--accent); }
+
+  /* ── Section header ── */
+  .section-title {
+    display: flex; align-items: center; gap: .7rem;
+    font-size: 1.1rem; font-weight: 700; color: var(--accent);
+    margin: 2.4rem 0 .9rem;
+  }
+  .section-title .num {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--accent); color: #000; font-size: .78rem; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+
+  /* ── Step card ── */
+  .step-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 1.1rem;
+    overflow: hidden;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .step-card.done { border-color: rgba(86,227,159,.35); background: rgba(86,227,159,.04); }
+  .step-card.done .step-header { opacity: .7; }
+  .step-header {
+    display: flex; align-items: flex-start; gap: .9rem;
+    padding: 1rem 1.2rem; cursor: pointer; user-select: none;
+    transition: background .15s;
+  }
+  .step-header:hover { background: rgba(255,255,255,.03); }
+  .step-num {
+    width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; margin-top: .1rem;
+    background: var(--surface2); border: 2px solid var(--border);
+    font-size: .75rem; font-weight: 800; color: var(--muted);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .step-card.done .step-num { background: var(--green); border-color: var(--green); color: #000; }
+  .step-title-wrap { flex: 1; }
+  .step-title { font-weight: 700; font-size: .97rem; }
+  .step-subtitle { font-size: .8rem; color: var(--muted); margin-top: .15rem; }
+  .step-toggle { font-size: 1.1rem; color: var(--muted); flex-shrink: 0; transition: transform .2s; }
+  .step-toggle.open { transform: rotate(90deg); }
+  .step-body { display: none; padding: 0 1.2rem 1.2rem 3.3rem; }
+  .step-body.open { display: block; }
+
+  /* ── Content inside steps ── */
+  .step-body p { margin-bottom: .7rem; font-size: .92rem; }
+  .step-body ol, .step-body ul { padding-left: 1.3rem; margin-bottom: .8rem; font-size: .92rem; }
+  .step-body li { margin-bottom: .35rem; }
+  .step-body strong { color: var(--accent2); }
+  .step-body code {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 4px; padding: .05rem .4rem; font-size: .85rem;
+    color: var(--blue); font-family: 'Courier New', monospace;
+  }
+
+  /* ── Tip / Warning / Check callout ── */
+  .callout {
+    display: flex; gap: .7rem; align-items: flex-start;
+    border-radius: 8px; padding: .7rem .9rem; margin: .7rem 0; font-size: .88rem;
+  }
+  .callout-icon { font-size: 1.1rem; flex-shrink: 0; }
+  .callout.tip     { background: rgba(100,181,246,.1); border: 1px solid rgba(100,181,246,.3); }
+  .callout.warning { background: rgba(255,90,95,.1);   border: 1px solid rgba(255,90,95,.3); }
+  .callout.check   { background: rgba(86,227,159,.1);  border: 1px solid rgba(86,227,159,.3); }
+  .callout.duck    { background: rgba(245,197,24,.1);  border: 1px solid rgba(245,197,24,.3); }
+
+  /* ── Shortcut pill ── */
+  kbd {
+    display: inline-block; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 4px; padding: .05rem .45rem; font-size: .8rem;
+    font-family: 'Courier New', monospace; color: var(--accent); letter-spacing: .02em;
+    box-shadow: 0 2px 0 var(--border);
+  }
+
+  /* ── Settings table ── */
+  table { width: 100%; border-collapse: collapse; margin: .7rem 0; font-size: .88rem; }
+  th { background: var(--surface2); color: var(--muted); font-weight: 600; text-align: left; padding: .4rem .7rem; border-bottom: 1px solid var(--border); }
+  td { padding: .4rem .7rem; border-bottom: 1px solid rgba(46,50,72,.5); }
+  td:first-child { color: var(--blue); font-family: monospace; }
+  td .val { color: var(--accent2); font-weight: 600; }
+
+  /* ── Feature check panel ── */
+  .feature-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .7rem; margin: .8rem 0; }
+  .feature-item {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+    padding: .6rem .9rem; font-size: .85rem; display: flex; align-items: center; gap: .5rem;
+  }
+  .feature-item .fi-icon { font-size: 1rem; }
+  .feature-item .fi-label { flex: 1; }
+  .feature-item .fi-status { font-size: .75rem; padding: .1rem .4rem; border-radius: 10px; font-weight: 700; }
+  .fi-yes { background: rgba(86,227,159,.2); color: var(--green); }
+  .fi-gap { background: rgba(255,90,95,.15); color: var(--red); }
+
+  /* ── Mark done button ── */
+  .done-btn {
+    display: inline-flex; align-items: center; gap: .4rem;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; padding: .3rem .9rem; font-size: .82rem;
+    color: var(--muted); cursor: pointer; margin-top: .9rem; transition: all .2s;
+  }
+  .done-btn:hover { border-color: var(--green); color: var(--green); }
+  .step-card.done .done-btn { background: rgba(86,227,159,.15); border-color: var(--green); color: var(--green); }
+
+  /* ── Summary section ── */
+  .summary-box {
+    background: linear-gradient(135deg, #1a2040, #252836);
+    border: 1px solid var(--accent);
+    border-radius: 12px; padding: 1.5rem; margin-top: 2.5rem;
+  }
+  .summary-box h2 { color: var(--accent); font-size: 1.1rem; margin-bottom: 1rem; }
+  .part-list { list-style: none; padding: 0; }
+  .part-list li { display: flex; align-items: center; gap: .7rem; padding: .35rem 0; font-size: .9rem; border-bottom: 1px solid rgba(46,50,72,.4); }
+  .part-list li:last-child { border-bottom: none; }
+  .part-list .picon { font-size: 1rem; }
+
+  /* ── TOC sidebar strip ── */
+  .toc { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.5rem; }
+  .toc a {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; padding: .2rem .75rem; font-size: .78rem; color: var(--muted);
+    text-decoration: none; transition: all .15s;
+  }
+  .toc a:hover { border-color: var(--accent); color: var(--accent); }
+
+  @media (max-width: 600px) {
+    .hero { flex-direction: column; gap: 1rem; }
+    .duck-icon { font-size: 3.5rem; }
+  }
+
+  /* ── Print ── */
+  @media print {
+    body { background: #fff; color: #111; }
+    .hero, .step-card, .summary-box, .callout { border: 1px solid #ccc; background: #f9f9f9; box-shadow: none; }
+    .step-body { display: block !important; }
+    .step-toggle, .done-btn, .steps-row { display: none; }
+    .progress-wrap { display: none; }
+    a { color: inherit; }
+    .step-body code, kbd { border: 1px solid #bbb; background: #f0f0f0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="duck-icon">🦆</div>
+    <div>
+      <h1>Rubber Duck in Plumb Modeller</h1>
+      <p>A beginner-friendly, step-by-step guide to modelling, detailing, and rendering a rubber duck — entirely inside Plumb 3D Studio.</p>
+      <div class="badges">
+        <span class="badge yellow">Beginner</span>
+        <span class="badge">~45 min</span>
+        <span class="badge">Plumb Modeller</span>
+        <span class="badge green">Path Tracer ready</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-wrap">
+    <div class="progress-label"><span>Your progress</span><span id="pct">0 / 12 steps</span></div>
+    <div class="progress-bar"><div class="progress-fill" id="fill" style="width:0%"></div></div>
+    <div class="steps-row" id="dots"></div>
+  </div>
+
+  <!-- TOC -->
+  <div class="toc">
+    <a href="#s0">Overview</a>
+    <a href="#s1">Body</a>
+    <a href="#s2">Head</a>
+    <a href="#s3">Merge</a>
+    <a href="#s4">Beak</a>
+    <a href="#s5">Eye</a>
+    <a href="#s6">Wings</a>
+    <a href="#s7">Subdivide</a>
+    <a href="#s8">Sculpt</a>
+    <a href="#s9">UV</a>
+    <a href="#s10">Material</a>
+    <a href="#s11">Render</a>
+  </div>
+
+  <!-- ═══ PHASE 0: Overview ═══ -->
+  <div class="section-title"><div class="num">0</div>What We're Building</div>
+  <div class="step-card" id="s0" data-step="0">
+    <div class="step-header" onclick="toggle(0)">
+      <div class="step-num">0</div>
+      <div class="step-title-wrap">
+        <div class="step-title">Tutorial overview &amp; tool checklist</div>
+        <div class="step-subtitle">What you need and what you'll make</div>
+      </div>
+      <div class="step-toggle" id="tog0">▶</div>
+    </div>
+    <div class="step-body" id="body0">
+      <p>We'll build a classic rubber duck using <strong>Plumb Modeller</strong> from scratch. The workflow is:</p>
+      <ol>
+        <li>Primitive-block the body and head from UV Spheres</li>
+        <li>Merge and boolean-subtract to form the neck connection</li>
+        <li>Extrude a beak from a cylinder</li>
+        <li>Add eyes (sphere primitives)</li>
+        <li>Rough-in wings with extruded faces</li>
+        <li>Subdivide and smooth with the modifier stack</li>
+        <li>Light sculpting to push the shape</li>
+        <li>Auto-UV unwrap</li>
+        <li>Apply a bright yellow Principled PBR material</li>
+        <li>Render in the path tracer</li>
+      </ol>
+
+      <div class="callout duck">
+        <span class="callout-icon">🦆</span>
+        <span>This tutorial uses only tools that exist in Plumb Modeller today. The <strong>Feature Check</strong> at the end of this card shows what's fully supported and what you may want to work around.</span>
+      </div>
+
+      <p><strong>Feature availability check:</strong></p>
+      <div class="feature-grid">
+        <div class="feature-item"><span class="fi-icon">⬛</span><span class="fi-label">UV Sphere primitive</span><span class="fi-status fi-yes">✓ Yes</span></div>
+        <div class="feature-item"><span class="fi-icon">⬛</span><span class="fi-label">Cylinder primitive</span><span class="fi-status fi-yes">✓ Yes</span></div>
+        <div class="feature-item"><span class="fi-icon">⬛</span><span class="fi-label">Icosphere primitive</span><span class="fi-status fi-yes">✓ Yes</span></div>
+        <div class="feature-item"><span class="fi-icon">⬛</span><span class="fi-label">Extrude face</span><span class="fi-status fi-yes">✓ Yes</span></div>
+        <div class="feature-item"><span class="fi-icon">⬛</span><span class="fi-label">Inset face</span><span class="fi-status fi-yes">✓ Yes</span></div>
+        <div class="feature-item"><span class="fi-icon">⬛</span><span class="fi-label">Loop cut</span><span class="fi-status fi-yes">✓ Yes</span></div>
+        <div class="feature-item"><span class="fi-icon">⬛</span><span class="fi-label">Bevel edges</span><span class="fi-status fi-yes">✓ Yes</span></div>
+        <div class="feature-item"><span class="fi-icon">⬛</span><span class="fi-label">Mirror modifier</span><span class="fi-status fi-yes">✓ Yes</span></div>
+        <div class="feature-item"><span class="fi-icon">⬛</span><span class="fi-label">Subdivide modifier</span><span class="fi-status fi-yes">✓ Yes</span></div>
+        <div class="feature-item"><span class="fi-icon">⬛</span><span class="fi-label">Join meshes</span><span class="fi-status fi-yes">✓ Yes</span></div>
+        <div class="feature-item"><span class="fi-icon">⬛</span><span class="fi-label">Auto UV unwrap</span><span class="fi-status fi-yes">✓ Yes</span></div>
+        <div class="feature-item"><span class="fi-icon">⬛</span><span class="fi-label">Principled BSDF</span><span class="fi-status fi-yes">✓ Yes</span></div>
+        <div class="feature-item"><span class="fi-icon">⬛</span><span class="fi-label">Path tracer render</span><span class="fi-status fi-yes">✓ Yes</span></div>
+        <div class="feature-item"><span class="fi-icon">⬛</span><span class="fi-label">Sculpt brushes</span><span class="fi-status fi-yes">✓ Yes</span></div>
+        <div class="feature-item"><span class="fi-icon">⬛</span><span class="fi-label">Creasing / crease tools</span><span class="fi-status fi-yes">✓ Yes</span></div>
+        <div class="feature-item"><span class="fi-icon">⬛</span><span class="fi-label">Procedural texture node</span><span class="fi-status fi-gap">Research needed</span></div>
+      </div>
+      <button class="done-btn" onclick="markDone(0)">✓ Got it, let's start</button>
+    </div>
+  </div>
+
+  <!-- ═══ PHASE 1: BODY ═══ -->
+  <div class="section-title"><div class="num">1</div>Blocking Out the Shape</div>
+
+  <div class="step-card" id="s1" data-step="1">
+    <div class="step-header" onclick="toggle(1)">
+      <div class="step-num">1</div>
+      <div class="step-title-wrap">
+        <div class="step-title">Create the duck body (UV Sphere)</div>
+        <div class="step-subtitle">A squashed sphere forms the fat base of the duck</div>
+      </div>
+      <div class="step-toggle" id="tog1">▶</div>
+    </div>
+    <div class="step-body" id="body1">
+      <p>Click <strong>+ Add</strong> in the Tools panel (or press <kbd>F9</kbd> and type "UV Sphere"). A creation popup appears at the bottom of the viewport — set your values there before clicking elsewhere.</p>
+      <div class="callout warning">
+        <span class="callout-icon">⚠️</span>
+        <span><strong>Radius in the popup vs Scale in the Inspector are separate.</strong> Set Radius to <code>1.0</code> in the creation popup and leave it. Use the Inspector Scale fields afterward to shape the sphere — don't change the radius and the scale both, or they'll compound.</span>
+      </div>
+      <ol>
+        <li>In the creation popup set: <code>Radius: 1.0</code>, <code>Segments: 24</code>, <code>Rings: 16</code>. Click elsewhere to confirm.</li>
+        <li><strong>Rename:</strong> Double-click on the name in the Outliner does not work yet — right-click the object in the Outliner and look for a Rename option. If none appears, the object name can be edited in the name field at the top of the Inspector Properties tab. If renaming is not available, skip it and proceed — it's cosmetic only.</li>
+        <li>In the <strong>Inspector → Transform → Scale</strong>, set: <code>Scale X: 1.2</code>, <code>Scale Y: 0.85</code>, <code>Scale Z: 1.0</code>. <strong>Plumb uses Y-up</strong>, so Scale Y squashes the sphere top-to-bottom (shorter), and Scale X widens it side-to-side.</li>
+        <li>Move it slightly down: <code>Position Y: -0.1</code> so the bottom sits near the world floor.</li>
+      </ol>
+      <table>
+        <tr><th>Property</th><th>Value</th><th>Effect</th></tr>
+        <tr><td>Radius (popup)</td><td><span class="val">1.0</span></td><td>Base size — set once, don't touch again</td></tr>
+        <tr><td>Segments</td><td><span class="val">24</span></td><td></td></tr>
+        <tr><td>Rings</td><td><span class="val">16</span></td><td></td></tr>
+        <tr><td>Scale X</td><td><span class="val">1.2</span></td><td>Wider left-right</td></tr>
+        <tr><td>Scale Y</td><td><span class="val">0.85</span></td><td>Shorter top-to-bottom (Y is up)</td></tr>
+        <tr><td>Scale Z</td><td><span class="val">1.0</span></td><td>Depth unchanged</td></tr>
+      </table>
+      <div class="callout tip">
+        <span class="callout-icon">💡</span>
+        <span>Rubber ducks are bottom-heavy. The Y-squash makes the duck shorter and squatter, which is correct. You'll push the belly out further in the sculpt step.</span>
+      </div>
+      <button class="done-btn" onclick="markDone(1)">✓ Body created</button>
+    </div>
+  </div>
+
+  <div class="step-card" id="s2" data-step="2">
+    <div class="step-header" onclick="toggle(2)">
+      <div class="step-num">2</div>
+      <div class="step-title-wrap">
+        <div class="step-title">Create the duck head (UV Sphere)</div>
+        <div class="step-subtitle">A smaller sphere sitting above and forward on the body</div>
+      </div>
+      <div class="step-toggle" id="tog2">▶</div>
+    </div>
+    <div class="step-body" id="body2">
+      <p>Add a second <strong>UV Sphere</strong> for the head. Rubber duck heads are roughly spherical but slightly smaller than the body.</p>
+      <ol>
+        <li>Click <strong>+ Add</strong> and add a <strong>UV Sphere</strong>: <code>Radius: 0.65</code>, <code>Segments: 20</code>, <code>Rings: 14</code>.</li>
+        <li><strong>Rename</strong> using the same method as above (right-click Outliner or Inspector name field). Call it <strong>"DuckHead"</strong> if rename is available.</li>
+        <li>Position it: <code>Position X: 0.55</code>, <code>Position Y: 0.75</code> (forward and up from the body center — Y is up, so Y 0.75 places it above the body). The neck area should visibly overlap the body — that's intentional.</li>
+        <li>Scale it slightly: <code>Scale X: 1.1</code> to give it a slight forward lean.</li>
+      </ol>
+      <div class="callout tip">
+        <span class="callout-icon">💡</span>
+        <span>The head overlapping the body by about 15–20% gives you clean geometry after the merge/weld step. Too little overlap = a pinched neck.</span>
+      </div>
+      <button class="done-btn" onclick="markDone(2)">✓ Head placed</button>
+    </div>
+  </div>
+
+  <div class="step-card" id="s3" data-step="3">
+    <div class="step-header" onclick="toggle(3)">
+      <div class="step-num">3</div>
+      <div class="step-title-wrap">
+        <div class="step-title">Merge body and head into one mesh</div>
+        <div class="step-subtitle">Join → Remesh → clean up the neck seam</div>
+      </div>
+      <div class="step-toggle" id="tog3">▶</div>
+    </div>
+    <div class="step-body" id="body3">
+      <p>Now we need one single mesh. Use <strong>Mesh → Join</strong> (or the Outliner context menu) to combine DuckHead and DuckBody into a single object.</p>
+      <ol>
+        <li>Select both objects (<kbd>Ctrl</kbd>+click in the Outliner), then <strong>Mesh → Join</strong>. Rename the result <strong>"RubberDuck"</strong>.</li>
+        <li>Open the <strong>Modifier Stack</strong> in the Inspector and add a <strong>Remesh modifier</strong> set to <code>Voxel Size: 0.08</code>. This fuses the overlapping spheres into a single watertight shell with a smooth neck.</li>
+        <li>Apply the modifier (<strong>Apply in Stack</strong>).</li>
+        <li>Add a <strong>Weld modifier</strong> (<code>Distance: 0.005</code>) and apply it to close any double-vertices at the seam.</li>
+      </ol>
+      <div class="callout warning">
+        <span class="callout-icon">⚠️</span>
+        <span>Remesh will make the mesh uniform and slightly rounder. <strong>Do not use a voxel size smaller than 0.05</strong> at this stage — you'll get a mesh with tens of thousands of polygons that is hard to edit. We'll add detail later with Subdivide.</span>
+      </div>
+      <div class="callout tip">
+        <span class="callout-icon">💡</span>
+        <span>After remesh, the duck won't look perfect yet — the neck will be a smooth blend. You'll refine the silhouette in the sculpt step.</span>
+      </div>
+      <button class="done-btn" onclick="markDone(3)">✓ Merged into one mesh</button>
+    </div>
+  </div>
+
+  <!-- ═══ PHASE 2: DETAILS ═══ -->
+  <div class="section-title"><div class="num">2</div>Adding Details</div>
+
+  <div class="step-card" id="s4" data-step="4">
+    <div class="step-header" onclick="toggle(4)">
+      <div class="step-num">4</div>
+      <div class="step-title-wrap">
+        <div class="step-title">Build the beak</div>
+        <div class="step-subtitle">A flat cylinder extruded outward from the face</div>
+      </div>
+      <div class="step-toggle" id="tog4">▶</div>
+    </div>
+    <div class="step-body" id="body4">
+      <p>The classic rubber duck beak is a wide, flat, slightly upturned shape. We'll add a cylinder, flatten it, and position it at the front of the head.</p>
+      <ol>
+        <li>Add a <strong>Cylinder</strong>: <code>Radius: 0.22</code>, <code>Height: 0.18</code>, <code>Segments: 12</code>.</li>
+        <li>Rename it <strong>"Beak"</strong> if rename is available (right-click Outliner or Inspector name field).</li>
+        <li>Scale it: <code>Scale Y: 0.35</code> (flatten top-to-bottom — Y is up, so this squashes the cylinder's height into a flat disc), <code>Scale X: 1.2</code> (widen side-to-side).</li>
+        <li>Rotate it <code>-20°</code> around the Z axis so it points slightly upward (the classic duck pout).</li>
+        <li>Position it at the very front of the head, slightly penetrating the head geometry — about <code>X: 1.15</code>, <code>Y: 0.75</code>.</li>
+        <li>In <strong>Edit Mode</strong>, select the front face of the cylinder and use <strong>Extrude Face</strong> to pull it forward by <code>0.12</code>.</li>
+        <li>Use <strong>Loop Cut</strong> (<kbd>Ctrl</kbd>+<kbd>R</kbd>) to add a loop near the base and taper the tip slightly with the Scale tool.</li>
+      </ol>
+      <div class="callout tip">
+        <span class="callout-icon">💡</span>
+        <span>At this stage <strong>don't merge the beak</strong> into the main body yet — keep it as a separate object so you can easily reposition it. We'll join everything before the final subdivide.</span>
+      </div>
+      <button class="done-btn" onclick="markDone(4)">✓ Beak done</button>
+    </div>
+  </div>
+
+  <div class="step-card" id="s5" data-step="5">
+    <div class="step-header" onclick="toggle(5)">
+      <div class="step-num">5</div>
+      <div class="step-title-wrap">
+        <div class="step-title">Add an eye</div>
+        <div class="step-subtitle">Icosphere pressed into the head, Mirror modifier for symmetry</div>
+      </div>
+      <div class="step-toggle" id="tog5">▶</div>
+    </div>
+    <div class="step-body" id="body5">
+      <p>Rubber duck eyes are small protruding hemispheres. We'll use an Icosphere for a nicer round shape.</p>
+      <ol>
+        <li>Add an <strong>Icosphere</strong>: <code>Radius: 0.14</code>, <code>Subdivisions: 2</code>. Rename it <strong>"Eye_L"</strong> if rename is available.</li>
+        <li>Position it on the left side of the head: approximately <code>X: 0.35</code>, <code>Y: 1.00</code>, <code>Z: 0.25</code>. It should be about 60% embedded in the head mesh (the visible hemisphere pops out).</li>
+        <li>Add the <strong>Mirror modifier</strong> to <strong>Eye_L</strong> with axis <code>X</code>. This instantly creates the right eye.</li>
+        <li>Apply the Mirror modifier to get <strong>Eye_R</strong> as real geometry.</li>
+      </ol>
+      <div class="callout tip">
+        <span class="callout-icon">💡</span>
+        <span>Keeping eyes as separate objects means they can get a <strong>different material</strong> (black glossy) later. Don't join them into the duck body.</span>
+      </div>
+      <button class="done-btn" onclick="markDone(5)">✓ Eyes placed</button>
+    </div>
+  </div>
+
+  <div class="step-card" id="s6" data-step="6">
+    <div class="step-header" onclick="toggle(6)">
+      <div class="step-num">6</div>
+      <div class="step-title-wrap">
+        <div class="step-title">Rough in the wings (optional)</div>
+        <div class="step-subtitle">Loop cuts + extruded face panel on each side</div>
+      </div>
+      <div class="step-toggle" id="tog6">▶</div>
+    </div>
+    <div class="step-body" id="body6">
+      <p>Rubber ducks have subtle wing bumps on the lower sides of the body. These are face-extrusions, not separate objects.</p>
+      <ol>
+        <li>Select <strong>RubberDuck</strong> and enter <strong>Edit Mode</strong>.</li>
+        <li>Use <strong>Loop Cut</strong> to add a horizontal ring around the lower third of the body, one on each side of where the wing would go.</li>
+        <li>Select a rectangular patch of about 4–6 faces on the right-rear side of the body (the wing area).</li>
+        <li><strong>Inset Faces</strong> by <code>0.04</code> to create a clean border loop.</li>
+        <li><strong>Extrude Faces</strong> outward by <code>0.06</code>.</li>
+        <li>Scale the extruded top in by <code>0.85</code> to taper the wing.</li>
+        <li>Repeat on the left side, or add a Mirror modifier temporarily while doing this step.</li>
+      </ol>
+      <div class="callout tip">
+        <span class="callout-icon">💡</span>
+        <span>Subtle extrusion only — rubber duck wings are barely a 3mm bump. Too much extrude and it'll look like a seabird instead of a bath toy.</span>
+      </div>
+      <button class="done-btn" onclick="markDone(6)">✓ Wings done (or skipped)</button>
+    </div>
+  </div>
+
+  <!-- ═══ PHASE 3: SMOOTHING ═══ -->
+  <div class="section-title"><div class="num">3</div>Smoothing &amp; Sculpting</div>
+
+  <div class="step-card" id="s7" data-step="7">
+    <div class="step-header" onclick="toggle(7)">
+      <div class="step-num">7</div>
+      <div class="step-title-wrap">
+        <div class="step-title">Subdivide the main body</div>
+        <div class="step-subtitle">Subdivide modifier × 2 for smooth, production-quality geo</div>
+      </div>
+      <div class="step-toggle" id="tog7">▶</div>
+    </div>
+    <div class="step-body" id="body7">
+      <p>Add the <strong>Subdivide modifier</strong> to <strong>RubberDuck</strong> for smooth subdivision surface.</p>
+      <ol>
+        <li>Select <strong>RubberDuck</strong>, open the <strong>Modifier Stack</strong> in the Inspector.</li>
+        <li>Add <strong>Subdivide modifier</strong>, set <code>Iterations: 2</code>.</li>
+        <li><em>Do not apply it yet</em> — keep it live so sculpting affects the base cage.</li>
+        <li>Optionally set any sharp edges (beak base, eye sockets) using <strong>Crease Tools → Mark Crease</strong> (value 1.0) so the subdivide doesn't soften those edges too much.</li>
+      </ol>
+      <table>
+        <tr><th>Modifier</th><th>Setting</th><th>Value</th></tr>
+        <tr><td>Subdivide</td><td>Iterations</td><td><span class="val">2</span></td></tr>
+        <tr><td>Weighted Normal</td><td>Mode</td><td><span class="val">Face Area</span></td></tr>
+      </table>
+      <div class="callout check">
+        <span class="callout-icon">✅</span>
+        <span>After this step the duck should look like a smooth, slightly lumpy blob. The silhouette of the neck area may be softer than you want — that's what sculpting fixes next.</span>
+      </div>
+      <button class="done-btn" onclick="markDone(7)">✓ Subdivision applied</button>
+    </div>
+  </div>
+
+  <div class="step-card" id="s8" data-step="8">
+    <div class="step-header" onclick="toggle(8)">
+      <div class="step-num">8</div>
+      <div class="step-title-wrap">
+        <div class="step-title">Sculpt final shape refinement</div>
+        <div class="step-subtitle">Smooth, grab, and inflate brushes for organic feel</div>
+      </div>
+      <div class="step-toggle" id="tog8">▶</div>
+    </div>
+    <div class="step-body" id="body8">
+      <p>Open the <strong>Sculptor app</strong> (via Plumb Hub) or use Plumb Modeller's built-in sculpt mode. We only need 3 brush passes:</p>
+      <ol>
+        <li><strong>Smooth brush</strong> — run over the neck area and anywhere the remesh left angular topology. Keep the strength low (~0.3) and use multiple strokes.</li>
+        <li><strong>Inflate / Draw brush</strong> — lightly push out the belly area to give the duck a more rounded, bottom-heavy silhouette. Radius ~0.4, strength ~0.15.</li>
+        <li><strong>Grab brush</strong> — pull the top of the head slightly upward to give the classic domed look, and push the tail area up slightly.</li>
+      </ol>
+      <div class="callout tip">
+        <span class="callout-icon">💡</span>
+        <span>Less is more in this step. Rubber ducks are <em>very</em> smooth and round — resist the urge to add surface detail. One smooth pass is usually enough.</span>
+      </div>
+      <div class="callout warning">
+        <span class="callout-icon">⚠️</span>
+        <span>If you're in Plumb Sculptor for this step, switch back to Plumb Modeller for the UV and render steps. Save the file first.</span>
+      </div>
+      <button class="done-btn" onclick="markDone(8)">✓ Shape refined</button>
+    </div>
+  </div>
+
+  <!-- ═══ PHASE 4: UV & MATERIAL ═══ -->
+  <div class="section-title"><div class="num">4</div>UV, Material &amp; Render</div>
+
+  <div class="step-card" id="s9" data-step="9">
+    <div class="step-header" onclick="toggle(9)">
+      <div class="step-num">9</div>
+      <div class="step-title-wrap">
+        <div class="step-title">Auto-unwrap UVs</div>
+        <div class="step-subtitle">Auto Unwrap &amp; Pack for clean, paintable UVs</div>
+      </div>
+      <div class="step-toggle" id="tog9">▶</div>
+    </div>
+    <div class="step-body" id="body9">
+      <p>Plumb Modeller includes an <strong>Auto Unwrap &amp; Pack</strong> operator. For a smooth organic object like this, the auto unwrap produces perfectly good results.</p>
+      <ol>
+        <li>Select <strong>RubberDuck</strong>. Apply all modifiers first (Modifier Stack → Apply All).</li>
+        <li>Go to <strong>Mesh → UV → Auto Unwrap &amp; Pack</strong>.</li>
+        <li>The duck will get a UV map automatically. No manual seam marking is needed for a plain-colour rubber duck.</li>
+        <li>Repeat for the <strong>Beak</strong> object (apply modifiers, auto unwrap).</li>
+        <li>Eyes don't strictly need UVs for a solid black material — skip or auto-unwrap to taste.</li>
+      </ol>
+      <div class="callout tip">
+        <span class="callout-icon">💡</span>
+        <span>Since we're using a flat yellow Principled PBR material with no texture image, the UVs only matter if you later want to paint detail (like the logo decal on the belly). Skip UV unwrap if you're in a hurry — solid colour doesn't need it.</span>
+      </div>
+      <button class="done-btn" onclick="markDone(9)">✓ UVs done</button>
+    </div>
+  </div>
+
+  <div class="step-card" id="s10" data-step="10">
+    <div class="step-header" onclick="toggle(10)">
+      <div class="step-num">10</div>
+      <div class="step-title-wrap">
+        <div class="step-title">Set up the material</div>
+        <div class="step-subtitle">Bright yellow Principled PBR with slight sheen for rubber feel</div>
+      </div>
+      <div class="step-toggle" id="tog10">▶</div>
+    </div>
+    <div class="step-body" id="body10">
+      <p>Open the <strong>Material panel</strong> in the Inspector. We'll set up two materials: one for the duck body and beak, and one for the eyes.</p>
+
+      <p><strong>Duck body &amp; beak — "RubberYellow":</strong></p>
+      <table>
+        <tr><th>Parameter</th><th>Value</th><th>Notes</th></tr>
+        <tr><td>Material type</td><td><span class="val">Principled</span></td><td>Subsurface would also work nicely</td></tr>
+        <tr><td>Base Color</td><td><span class="val">#F5C518  (RGB 0.96, 0.77, 0.09)</span></td><td>Warm, saturated yellow</td></tr>
+        <tr><td>Roughness</td><td><span class="val">0.55</span></td><td>Rubber is matte but not dead-flat</td></tr>
+        <tr><td>Metallic</td><td><span class="val">0.0</span></td><td>Not metallic</td></tr>
+        <tr><td>Specular</td><td><span class="val">0.4</span></td><td>Some surface sheen from rubber</td></tr>
+        <tr><td>IOR</td><td><span class="val">1.46</span></td><td>Close to plastic</td></tr>
+        <tr><td>Transmission</td><td><span class="val">0.0</span></td><td>Opaque</td></tr>
+      </table>
+
+      <p><strong>Eyes — "RubberBlack":</strong></p>
+      <table>
+        <tr><th>Parameter</th><th>Value</th></tr>
+        <tr><td>Material type</td><td><span class="val">Principled</span></td></tr>
+        <tr><td>Base Color</td><td><span class="val">#111111</span></td></tr>
+        <tr><td>Roughness</td><td><span class="val">0.15</span></td></tr>
+        <tr><td>Specular</td><td><span class="val">0.9</span></td></tr>
+      </table>
+
+      <div class="callout duck">
+        <span class="callout-icon">🦆</span>
+        <span><strong>Pro tip:</strong> Give the beak a slightly more orange-yellow than the body — <code>#E8A020</code> — to separate it visually, just like a real rubber duck.</span>
+      </div>
+      <button class="done-btn" onclick="markDone(10)">✓ Materials set</button>
+    </div>
+  </div>
+
+  <div class="step-card" id="s11" data-step="11">
+    <div class="step-header" onclick="toggle(11)">
+      <div class="step-num">11</div>
+      <div class="step-title-wrap">
+        <div class="step-title">Set up lighting and render</div>
+        <div class="step-subtitle">Path tracer with studio lighting for a hero shot</div>
+      </div>
+      <div class="step-toggle" id="tog11">▶</div>
+    </div>
+    <div class="step-body" id="body11">
+      <p>Switch to the <strong>Render menu → Path Tracer</strong>. Set up a quick studio scene:</p>
+      <ol>
+        <li><strong>Camera:</strong> Position slightly above the duck, angled down at ~25°. A 50mm equivalent FOV looks natural.</li>
+        <li><strong>Key light:</strong> Large area light (1.5×1.5m) upper-left, warm white (<code>#FFF5E0</code>), strength 4.0.</li>
+        <li><strong>Fill light:</strong> Smaller area light upper-right, cool white (<code>#D0E8FF</code>), strength 1.5.</li>
+        <li><strong>Rim light:</strong> Small area light behind and slightly above, strength 2.0 — gives the rubber a nice edge highlight.</li>
+        <li><strong>Ground plane:</strong> Add a large plane below the duck with a simple light-grey Principled material (<code>Roughness: 0.9</code>) for contact shadow.</li>
+        <li>Render settings: <code>Samples: 256</code>, <code>Resolution: 1920×1080</code>. Enable <strong>Denoiser</strong> for a clean result even at lower sample counts.</li>
+        <li>Hit <strong>Render</strong> and wait for the path tracer to converge.</li>
+      </ol>
+      <div class="callout check">
+        <span class="callout-icon">✅</span>
+        <span>At 256 samples with denoising, the duck should render in under 2 minutes on most hardware. If it's noisy, increase to 512 samples or leave it longer — the denoiser does most of the heavy lifting.</span>
+      </div>
+      <div class="callout tip">
+        <span class="callout-icon">💡</span>
+        <span><strong>Environment map:</strong> If the render menu has an environment (HDR) option, a neutral grey studio HDRI beats hand-placed lights every time for realistic rubber reflections.</span>
+      </div>
+      <button class="done-btn" onclick="markDone(11)">🦆 Duck complete — render it!</button>
+    </div>
+  </div>
+
+  <!-- ═══ Summary ═══ -->
+  <div class="summary-box">
+    <h2>🦆 Rubber Duck — Part Breakdown</h2>
+    <ul class="part-list">
+      <li><span class="picon">🟡</span><strong>RubberDuck body</strong> — UV Sphere × 2 → Join → Remesh → Subdivide × 2 → Sculpt | Material: RubberYellow</li>
+      <li><span class="picon">🟠</span><strong>Beak</strong> — Cylinder, flattened &amp; extruded | Material: RubberOrange</li>
+      <li><span class="picon">⚫</span><strong>Eye_L / Eye_R</strong> — Icosphere × 2, Mirror-applied | Material: RubberBlack</li>
+      <li><span class="picon">🟡</span><strong>Wings</strong> — Face extrusions on the body mesh</li>
+      <li><span class="picon">⬜</span><strong>Ground plane</strong> — Plane primitive | Material: NeutralGrey</li>
+    </ul>
+
+    <div style="margin-top:1.2rem; font-size:.85rem; color:var(--muted);">
+      <strong style="color:var(--accent)">What's fully supported in Plumb:</strong> all primitives, extrude/inset/loop-cut, bevel, Mirror modifier, Subdivide modifier, Remesh modifier, Auto UV, Principled/Metal/Subsurface materials, Path Tracer with denoiser.<br><br>
+      <strong style="color:var(--accent2)">Possible gaps to investigate:</strong> procedural texture nodes for a bump map or gradient on the rubber surface. Use a plain colour material as shown above and you won't miss them for a rubber duck.
+    </div>
+  </div>
+
+  <p style="text-align:center;color:var(--muted);font-size:.8rem;margin-top:2rem;">
+    Plumb 3D Studio · Rubber Duck Tutorial · Generated for Plumb Modeller v1.79.x
+  </p>
+
+</div><!-- /wrapper -->
+
+<script>
+const TOTAL = 12; // steps 0–11
+let done = JSON.parse(localStorage.getItem('duck_progress') || '[]');
+
+function save() { localStorage.setItem('duck_progress', JSON.stringify(done)); }
+
+function buildDots() {
+  const row = document.getElementById('dots');
+  row.innerHTML = '';
+  for (let i = 0; i < TOTAL; i++) {
+    const d = document.createElement('div');
+    d.className = 'step-dot' + (done.includes(i) ? ' done' : '');
+    d.textContent = i;
+    d.title = 'Step ' + i;
+    d.onclick = () => toggle(i);
+    row.appendChild(d);
+  }
+}
+
+function updateBar() {
+  const pct = Math.round(done.length / TOTAL * 100);
+  document.getElementById('fill').style.width = pct + '%';
+  document.getElementById('pct').textContent = done.length + ' / ' + TOTAL + ' steps';
+  buildDots();
+}
+
+function toggle(n) {
+  const body = document.getElementById('body' + n);
+  const tog  = document.getElementById('tog' + n);
+  const isOpen = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  tog.classList.toggle('open', !isOpen);
+}
+
+function markDone(n) {
+  if (!done.includes(n)) { done.push(n); save(); }
+  document.getElementById('s' + n).classList.add('done');
+  document.getElementById('s' + n).querySelector('.step-num').textContent = '✓';
+  updateBar();
+  // Auto-open next step
+  const next = n + 1;
+  if (next < TOTAL) {
+    const nb = document.getElementById('body' + next);
+    if (nb && !nb.classList.contains('open')) toggle(next);
+  }
+}
+
+// Restore state on load
+window.onload = () => {
+  done.forEach(n => {
+    const card = document.getElementById('s' + n);
+    if (card) {
+      card.classList.add('done');
+      const num = card.querySelector('.step-num');
+      if (num) num.textContent = '✓';
+    }
+  });
+  updateBar();
+  // Open first incomplete step
+  for (let i = 0; i < TOTAL; i++) {
+    if (!done.includes(i)) { toggle(i); break; }
+  }
+};
+</script>
+</body>
+</html>
