@@ -208,7 +208,7 @@
   <div class="callout warning"><span class="callout-icon">⚠️</span><span><strong>Radius in the popup and Scale in the Inspector are separate.</strong> Set Radius: 1.0 in the popup only. Use Inspector Scale fields to reshape — don't set both, or they compound.</span></div>
   <ol>
     <li>In the creation popup: <strong>Radius 1.0, Segments 24, Rings 16</strong>. Click elsewhere to confirm.</li>
-    <li><strong>Rename:</strong> Double-click on the Outliner name does not work. Right-click the object in the Outliner for a Rename option, or edit the name field at the top of the Inspector Properties tab. Renaming is cosmetic — skip it if unavailable and continue.</li>
+    <li>Double-click the name in the Outliner and rename it <strong>DuckBody</strong>. Press Enter to confirm.</li>
     <li>In the Inspector → Transform → Scale: <strong>Scale X 1.2, Scale Y 0.85, Scale Z 1.0</strong>. Plumb uses Y-up: Scale Y squashes the sphere top-to-bottom; Scale X widens it side-to-side.</li>
     <li>Set <strong>Position Y −0.1</strong> to lower the base toward the floor.</li>
   </ol>
@@ -234,7 +234,7 @@
   </div>
   <ol>
     <li>Add UV Sphere: <strong>Segments 20, Rings 14, Radius 0.65</strong>.</li>
-    <li>Rename to <strong>DuckHead</strong> if available (right-click Outliner or Inspector name field — double-click does not work).</li>
+    <li>Double-click the name in the Outliner and rename it <strong>DuckHead</strong>.</li>
     <li>Position: <strong>Position X 0.55, Position Y 0.75</strong> (Y is up — this places the head forward and above the body).</li>
     <li>Scale X <strong>1.1</strong> for a slight forward lean.</li>
   </ol>
@@ -250,7 +250,7 @@
     </div>
   </div>
   <ol>
-    <li>Select both objects in the Outliner (Ctrl+click). Go to <strong>Mesh → Join</strong>. Rename to <strong>RubberDuck</strong> if available (right-click Outliner or Inspector name field).</li>
+    <li>Select both objects in the Outliner (Ctrl+click). Go to <strong>Mesh → Join</strong>. Double-click the name in the Outliner and rename it <strong>RubberDuck</strong>.</li>
     <li>Open the <strong>Modifier Stack</strong>. Add a <strong>Remesh modifier</strong>: <strong>Voxel Size 0.08</strong>.</li>
     <li><strong>Apply the modifier.</strong></li>
     <li>Add a <strong>Weld modifier</strong>: <strong>Distance 0.005</strong>. Apply.</li>
@@ -270,7 +270,7 @@
     </div>
   </div>
   <ol>
-    <li>Add <strong>Cylinder</strong>: Radius 0.22, Height 0.18, Segments 12. Rename to <strong>Beak</strong> if available (right-click Outliner or Inspector name field).</li>
+    <li>Add <strong>Cylinder</strong>: Radius 0.22, Height 0.18, Segments 12. Double-click the name in the Outliner and rename it <strong>Beak</strong>.</li>
     <li>Scale: <strong>Scale Y 0.35</strong> (flattens height — Y is up, so this squashes the cylinder top-to-bottom into a disc shape), <strong>Scale X 1.2</strong> (widen).</li>
     <li>Rotate <strong>−20°</strong> around Z (upward tilt — the classic duck pout).</li>
     <li>Position: <strong>X 1.15, Y 0.75</strong> — slightly penetrating the head.</li>
@@ -289,7 +289,7 @@
     </div>
   </div>
   <ol>
-    <li>Add <strong>Icosphere</strong>: Radius 0.14, Subdivisions 2. Rename to <strong>Eye_L</strong> if available (right-click Outliner or Inspector name field).</li>
+    <li>Add <strong>Icosphere</strong>: Radius 0.14, Subdivisions 2. Double-click the name in the Outliner and rename it <strong>Eye_L</strong>.</li>
     <li>Position on the left side of the head: <strong>X 0.35, Y 1.00, Z 0.25</strong> (60% embedded).</li>
     <li>Add <strong>Mirror modifier</strong>, Axis X. Apply the modifier.</li>
   </ol>

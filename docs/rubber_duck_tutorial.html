@@ -325,7 +325,7 @@
       </div>
       <ol>
         <li>In the creation popup set: <code>Radius: 1.0</code>, <code>Segments: 24</code>, <code>Rings: 16</code>. Click elsewhere to confirm.</li>
-        <li><strong>Rename:</strong> Double-click on the name in the Outliner does not work yet — right-click the object in the Outliner and look for a Rename option. If none appears, the object name can be edited in the name field at the top of the Inspector Properties tab. If renaming is not available, skip it and proceed — it's cosmetic only.</li>
+        <li><strong>Rename it "DuckBody"</strong> — double-click the name in the Outliner, type the new name, and press Enter to confirm.</li>
         <li>In the <strong>Inspector → Transform → Scale</strong>, set: <code>Scale X: 1.2</code>, <code>Scale Y: 0.85</code>, <code>Scale Z: 1.0</code>. <strong>Plumb uses Y-up</strong>, so Scale Y squashes the sphere top-to-bottom (shorter), and Scale X widens it side-to-side.</li>
         <li>Move it slightly down: <code>Position Y: -0.1</code> so the bottom sits near the world floor.</li>
       </ol>
@@ -359,7 +359,7 @@
       <p>Add a second <strong>UV Sphere</strong> for the head. Rubber duck heads are roughly spherical but slightly smaller than the body.</p>
       <ol>
         <li>Click <strong>+ Add</strong> and add a <strong>UV Sphere</strong>: <code>Radius: 0.65</code>, <code>Segments: 20</code>, <code>Rings: 14</code>.</li>
-        <li><strong>Rename</strong> using the same method as above (right-click Outliner or Inspector name field). Call it <strong>"DuckHead"</strong> if rename is available.</li>
+        <li>Double-click the name in the Outliner and rename it <strong>"DuckHead"</strong>.</li>
         <li>Position it: <code>Position X: 0.55</code>, <code>Position Y: 0.75</code> (forward and up from the body center — Y is up, so Y 0.75 places it above the body). The neck area should visibly overlap the body — that's intentional.</li>
         <li>Scale it slightly: <code>Scale X: 1.1</code> to give it a slight forward lean.</li>
       </ol>
@@ -416,7 +416,7 @@
       <p>The classic rubber duck beak is a wide, flat, slightly upturned shape. We'll add a cylinder, flatten it, and position it at the front of the head.</p>
       <ol>
         <li>Add a <strong>Cylinder</strong>: <code>Radius: 0.22</code>, <code>Height: 0.18</code>, <code>Segments: 12</code>.</li>
-        <li>Rename it <strong>"Beak"</strong> if rename is available (right-click Outliner or Inspector name field).</li>
+        <li>Double-click the name in the Outliner and rename it <strong>"Beak"</strong>.</li>
         <li>Scale it: <code>Scale Y: 0.35</code> (flatten top-to-bottom — Y is up, so this squashes the cylinder's height into a flat disc), <code>Scale X: 1.2</code> (widen side-to-side).</li>
         <li>Rotate it <code>-20°</code> around the Z axis so it points slightly upward (the classic duck pout).</li>
         <li>Position it at the very front of the head, slightly penetrating the head geometry — about <code>X: 1.15</code>, <code>Y: 0.75</code>.</li>
@@ -443,7 +443,7 @@
     <div class="step-body" id="body5">
       <p>Rubber duck eyes are small protruding hemispheres. We'll use an Icosphere for a nicer round shape.</p>
       <ol>
-        <li>Add an <strong>Icosphere</strong>: <code>Radius: 0.14</code>, <code>Subdivisions: 2</code>. Rename it <strong>"Eye_L"</strong> if rename is available.</li>
+        <li>Add an <strong>Icosphere</strong>: <code>Radius: 0.14</code>, <code>Subdivisions: 2</code>. Double-click the name in the Outliner and rename it <strong>"Eye_L"</strong>.</li>
         <li>Position it on the left side of the head: approximately <code>X: 0.35</code>, <code>Y: 1.00</code>, <code>Z: 0.25</code>. It should be about 60% embedded in the head mesh (the visible hemisphere pops out).</li>
         <li>Add the <strong>Mirror modifier</strong> to <strong>Eye_L</strong> with axis <code>X</code>. This instantly creates the right eye.</li>
         <li>Apply the Mirror modifier to get <strong>Eye_R</strong> as real geometry.</li>
