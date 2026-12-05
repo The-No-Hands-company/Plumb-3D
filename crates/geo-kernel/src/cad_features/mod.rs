@@ -17,12 +17,16 @@ pub mod springs_and_splines;
 pub mod drives_and_springs;
 pub mod gear_couplings;
 pub mod advanced_drives;
+pub mod precision_hardware;
+pub mod fluid_bodies;
 
 pub use couplers_and_tslots::*;
 pub use gear_drives::*;
 pub use drives_and_springs::*;
 pub use gear_couplings::*;
 pub use advanced_drives::*;
+pub use precision_hardware::*;
+pub use fluid_bodies::*;
 pub use enclosures_and_mounts::*;
 pub use engineering::*;
 pub use fasteners::*;

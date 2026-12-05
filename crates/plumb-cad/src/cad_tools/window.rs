@@ -1,7 +1,7 @@
 //! Floating window layout and tab dispatch for Plumb CAD Solid Features & BOM.
 
 use app::state::AppState;
-use super::{advanced_drives_ui, calculators, drives_springs_ui, gear_couplings_ui, parts_gen, solid_ops, springs_splines_ui, CadToolTab};
+use super::{advanced_drives_ui, calculators, drives_springs_ui, fluid_bodies_ui, gear_couplings_ui, parts_gen, precision_hardware_ui, solid_ops, springs_splines_ui, CadToolTab};
 use super::state::CAD_TOOLS;
 
 pub fn draw_cad_tools_window(state: &mut AppState) {
@@ -95,6 +95,16 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
                     CadToolTab::WaveSpring => advanced_drives_ui::draw_wave_spring_tab(ui, state, &mut tool),
                     CadToolTab::OldhamDisc => advanced_drives_ui::draw_oldham_disc_tab(ui, state, &mut tool),
                     CadToolTab::ShaftCriticalSpeed => advanced_drives_ui::draw_shaft_nc_tab(ui, &mut tool),
+                    CadToolTab::PlanetaryCarrier => precision_hardware_ui::draw_planetary_carrier_tab(ui, state, &mut tool),
+                    CadToolTab::FlexsplineCup => precision_hardware_ui::draw_flexspline_cup_tab(ui, state, &mut tool),
+                    CadToolTab::TaperLockBush => precision_hardware_ui::draw_taper_lock_bush_tab(ui, state, &mut tool),
+                    CadToolTab::CrossRollerRing => precision_hardware_ui::draw_cross_roller_ring_tab(ui, state, &mut tool),
+                    CadToolTab::PressFit => precision_hardware_ui::draw_press_fit_tab(ui, &mut tool),
+                    CadToolTab::DishedEndCap => fluid_bodies_ui::draw_dished_end_cap_tab(ui, state, &mut tool),
+                    CadToolTab::PipeReducer => fluid_bodies_ui::draw_pipe_reducer_tab(ui, state, &mut tool),
+                    CadToolTab::OrificePlate => fluid_bodies_ui::draw_orifice_plate_tab(ui, state, &mut tool),
+                    CadToolTab::HydraulicManifold => fluid_bodies_ui::draw_hydraulic_manifold_tab(ui, state, &mut tool),
+                    CadToolTab::ThinWallVessel => fluid_bodies_ui::draw_thin_wall_vessel_tab(ui, &mut tool),
                     CadToolTab::GearTrain => calculators::draw_gear_train_tab(ui, &mut tool),
                     CadToolTab::BeltDrive => calculators::draw_belt_drive_tab(ui, &mut tool),
                     CadToolTab::SheetBend => calculators::draw_sheet_bend_tab(ui, &mut tool),

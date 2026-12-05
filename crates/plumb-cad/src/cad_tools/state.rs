@@ -25,6 +25,10 @@ use geo_kernel::cad_features::{
     InvoluteGearMeshParams,
     HelicalGearParams, BevelGearParams, WaveSpringParams, OldhamCouplingDiscParams,
     ShaftCriticalSpeedParams,
+    PlanetaryCarrierParams, FlexsplineCupParams, TaperLockBushParams,
+    CrossRollerRingParams, PressFitParams,
+    DishedEndCapParams, PipeReducerParams, OrificePlateParams,
+    HydraulicManifoldParams, ThinWallVesselParams,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -172,6 +176,16 @@ pub(crate) struct CadToolsState {
     pub(crate) wave_spring_params: WaveSpringParams,
     pub(crate) oldham_disc_params: OldhamCouplingDiscParams,
     pub(crate) shaft_nc_params: ShaftCriticalSpeedParams,
+    pub(crate) planetary_carrier_params: PlanetaryCarrierParams,
+    pub(crate) flexspline_cup_params: FlexsplineCupParams,
+    pub(crate) taper_lock_bush_params: TaperLockBushParams,
+    pub(crate) cross_roller_ring_params: CrossRollerRingParams,
+    pub(crate) press_fit_params: PressFitParams,
+    pub(crate) dished_end_cap_params: DishedEndCapParams,
+    pub(crate) pipe_reducer_params: PipeReducerParams,
+    pub(crate) orifice_plate_params: OrificePlateParams,
+    pub(crate) hydraulic_manifold_params: HydraulicManifoldParams,
+    pub(crate) thin_wall_vessel_params: ThinWallVesselParams,
 }
 
 impl Default for CadToolsState {
@@ -295,6 +309,16 @@ impl Default for CadToolsState {
             wave_spring_params: WaveSpringParams::default(),
             oldham_disc_params: OldhamCouplingDiscParams::default(),
             shaft_nc_params: ShaftCriticalSpeedParams::default(),
+            planetary_carrier_params: PlanetaryCarrierParams::default(),
+            flexspline_cup_params: FlexsplineCupParams::default(),
+            taper_lock_bush_params: TaperLockBushParams::default(),
+            cross_roller_ring_params: CrossRollerRingParams::default(),
+            press_fit_params: PressFitParams::default(),
+            dished_end_cap_params: DishedEndCapParams::default(),
+            pipe_reducer_params: PipeReducerParams::default(),
+            orifice_plate_params: OrificePlateParams::default(),
+            hydraulic_manifold_params: HydraulicManifoldParams::default(),
+            thin_wall_vessel_params: ThinWallVesselParams::default(),
         }
     }
 }
