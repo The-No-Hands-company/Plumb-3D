@@ -61,6 +61,11 @@ pub enum CadToolTab {
     JawCoupling,
     StepPulley,
     GearMesh,
+    HelicalGear,
+    BevelGear,
+    WaveSpring,
+    OldhamDisc,
+    ShaftCriticalSpeed,
     GearTrain,
     BeltDrive,
     SheetBend,
@@ -78,7 +83,7 @@ pub enum CadToolTab {
 }
 
 impl CadToolTab {
-    pub const ALL: [Self; 73] = [
+    pub const ALL: [Self; 78] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -138,6 +143,11 @@ impl CadToolTab {
         Self::JawCoupling,
         Self::StepPulley,
         Self::GearMesh,
+        Self::HelicalGear,
+        Self::BevelGear,
+        Self::WaveSpring,
+        Self::OldhamDisc,
+        Self::ShaftCriticalSpeed,
         Self::GearTrain,
         Self::BeltDrive,
         Self::SheetBend,
@@ -215,6 +225,11 @@ impl CadToolTab {
             Self::JawCoupling => "Jaw Coupling",
             Self::StepPulley => "Step Pulley",
             Self::GearMesh => "Gear Mesh Calc",
+            Self::HelicalGear => "Helical Gear",
+            Self::BevelGear => "Bevel Gear",
+            Self::WaveSpring => "Wave Spring",
+            Self::OldhamDisc => "Oldham Disc",
+            Self::ShaftCriticalSpeed => "Shaft Nc",
             Self::GearTrain => "Gear Train",
             Self::BeltDrive => "Belt Drive",
             Self::SheetBend => "Sheet Bend",

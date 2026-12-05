@@ -6,6 +6,7 @@ mod solid_ops;
 mod drives_springs_ui;
 mod gear_couplings_ui;
 mod springs_splines_ui;
+mod advanced_drives_ui;
 mod state;
 mod tabs;
 mod window;

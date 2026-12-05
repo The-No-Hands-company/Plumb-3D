@@ -23,6 +23,8 @@ use geo_kernel::cad_features::{
     BearingLifeParams,
     InternalRingGearParams, RatchetWheelParams, JawCouplingParams, StepPulleyParams,
     InvoluteGearMeshParams,
+    HelicalGearParams, BevelGearParams, WaveSpringParams, OldhamCouplingDiscParams,
+    ShaftCriticalSpeedParams,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -165,6 +167,11 @@ pub(crate) struct CadToolsState {
     pub(crate) jaw_coupling_params: JawCouplingParams,
     pub(crate) step_pulley_params: StepPulleyParams,
     pub(crate) involute_mesh_params: InvoluteGearMeshParams,
+    pub(crate) helical_gear_params: HelicalGearParams,
+    pub(crate) bevel_gear_params: BevelGearParams,
+    pub(crate) wave_spring_params: WaveSpringParams,
+    pub(crate) oldham_disc_params: OldhamCouplingDiscParams,
+    pub(crate) shaft_nc_params: ShaftCriticalSpeedParams,
 }
 
 impl Default for CadToolsState {
@@ -283,6 +290,11 @@ impl Default for CadToolsState {
             jaw_coupling_params: JawCouplingParams::default(),
             step_pulley_params: StepPulleyParams::default(),
             involute_mesh_params: InvoluteGearMeshParams::default(),
+            helical_gear_params: HelicalGearParams::default(),
+            bevel_gear_params: BevelGearParams::default(),
+            wave_spring_params: WaveSpringParams::default(),
+            oldham_disc_params: OldhamCouplingDiscParams::default(),
+            shaft_nc_params: ShaftCriticalSpeedParams::default(),
         }
     }
 }
