@@ -1,7 +1,7 @@
 //! Floating window layout and tab dispatch for Plumb CAD Solid Features & BOM.
 
 use app::state::AppState;
-use super::{advanced_drives_ui, bearings_shafts_ui, calculators, drives_springs_ui, fluid_bodies_ui, gear_couplings_ui, linear_motion_ui, optics_vacuum_ui, parts_gen, pneumatics_fixtures_ui, precision_hardware_ui, sheet_metal_chassis_ui, solid_ops, springs_splines_ui, structural_joinery_ui, thermal_valves_ui, CadToolTab};
+use super::{advanced_drives_ui, bearings_shafts_ui, calculators, drives_springs_ui, fluid_bodies_ui, gear_couplings_ui, linear_motion_ui, mechatronics_enclosures_ui, optics_vacuum_ui, parts_gen, pneumatics_fixtures_ui, precision_hardware_ui, sheet_metal_chassis_ui, solid_ops, springs_splines_ui, structural_joinery_ui, thermal_valves_ui, CadToolTab};
 use super::state::CAD_TOOLS;
 
 pub fn draw_cad_tools_window(state: &mut AppState) {
@@ -140,6 +140,11 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
                     CadToolTab::SlottedChannel => sheet_metal_chassis_ui::draw_slotted_channel_tab(ui, state, &mut tool),
                     CadToolTab::GussetPlate => sheet_metal_chassis_ui::draw_gusset_plate_tab(ui, state, &mut tool),
                     CadToolTab::PressBrakeTonnage => sheet_metal_chassis_ui::draw_press_brake_tonnage_tab(ui, &mut tool),
+                    CadToolTab::StepperMotor => mechatronics_enclosures_ui::draw_stepper_motor_tab(ui, state, &mut tool),
+                    CadToolTab::AluminumExtrusion => mechatronics_enclosures_ui::draw_aluminum_extrusion_tab(ui, state, &mut tool),
+                    CadToolTab::DinRailEnclosure => mechatronics_enclosures_ui::draw_din_rail_enclosure_tab(ui, state, &mut tool),
+                    CadToolTab::HeatSinkExtrusion => mechatronics_enclosures_ui::draw_heat_sink_extrusion_tab(ui, state, &mut tool),
+                    CadToolTab::HeatsinkThermalCalc => mechatronics_enclosures_ui::draw_heatsink_thermal_tab(ui, &mut tool),
                     CadToolTab::GearTrain => calculators::draw_gear_train_tab(ui, &mut tool),
                     CadToolTab::BeltDrive => calculators::draw_belt_drive_tab(ui, &mut tool),
                     CadToolTab::SheetBend => calculators::draw_sheet_bend_tab(ui, &mut tool),

@@ -169,7 +169,7 @@ pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
     } else {
         16.0
     };
-    let tr_x = (screen.max.x - right_margin - 375.0).max(left_x + 110.0);
+    let tr_x = (screen.max.x - right_margin - 485.0).max(left_x + 110.0);
     egui::Area::new(egui::Id::new("cad_top_right_viewport_pill"))
         .fixed_pos(egui::pos2(tr_x, 62.0))
         .order(egui::Order::Foreground)
@@ -187,6 +187,10 @@ pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
                             state.window.request_redraw();
                         }
                     }
+                    if ui.small_button("Fit (F)").clicked() {
+                        state.frame_selected();
+                        state.window.request_redraw();
+                    }
                     ui.separator();
                     let is_ortho =
                         state.camera.projection == render_viewport::CameraProjection::Orthographic;
@@ -203,6 +207,15 @@ pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
                         state.window.request_redraw();
                     }
                     if ui.toggle_value(&mut state.show_wireframe, "Wire").changed() {
+                        state.window.request_redraw();
+                    }
+                    ui.separator();
+                    if ui.small_button("Undo").clicked() {
+                        let _ = state.history.undo(&mut state.scene);
+                        state.window.request_redraw();
+                    }
+                    if ui.small_button("Redo").clicked() {
+                        let _ = state.history.redo(&mut state.scene);
                         state.window.request_redraw();
                     }
                     ui.separator();

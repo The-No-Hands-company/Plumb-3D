@@ -111,6 +111,11 @@ pub enum CadToolTab {
     SlottedChannel,
     GussetPlate,
     PressBrakeTonnage,
+    StepperMotor,
+    AluminumExtrusion,
+    DinRailEnclosure,
+    HeatSinkExtrusion,
+    HeatsinkThermalCalc,
     GearTrain,
     BeltDrive,
     SheetBend,
@@ -128,7 +133,7 @@ pub enum CadToolTab {
 }
 
 impl CadToolTab {
-    pub const ALL: [Self; 123] = [
+    pub const ALL: [Self; 128] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -238,6 +243,11 @@ impl CadToolTab {
         Self::SlottedChannel,
         Self::GussetPlate,
         Self::PressBrakeTonnage,
+        Self::StepperMotor,
+        Self::AluminumExtrusion,
+        Self::DinRailEnclosure,
+        Self::HeatSinkExtrusion,
+        Self::HeatsinkThermalCalc,
         Self::GearTrain,
         Self::BeltDrive,
         Self::SheetBend,
@@ -365,6 +375,11 @@ impl CadToolTab {
             Self::SlottedChannel => "C-Channel",
             Self::GussetPlate => "Gusset Plate",
             Self::PressBrakeTonnage => "Brake Tons",
+            Self::StepperMotor => "NEMA Motor",
+            Self::AluminumExtrusion => "T-Slot Beam",
+            Self::DinRailEnclosure => "DIN Box",
+            Self::HeatSinkExtrusion => "Fin Heatsink",
+            Self::HeatsinkThermalCalc => "Thermal Rsa",
             Self::GearTrain => "Gear Train",
             Self::BeltDrive => "Belt Drive",
             Self::SheetBend => "Sheet Bend",

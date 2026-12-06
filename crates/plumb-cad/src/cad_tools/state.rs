@@ -43,6 +43,8 @@ use geo_kernel::cad_features::{
     ClampingCollarParams, ShaftTorsionInput,
     FlangedBracketParams, DinRailClipParams, SlottedChannelParams,
     GussetPlateParams, PressBrakeTonnageInput,
+    StepperMotorParams, AluminumExtrusionParams, DinRailEnclosureParams,
+    HeatSinkExtrusionParams, ThermalResistanceInput,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -235,6 +237,11 @@ pub(crate) struct CadToolsState {
     pub(crate) slotted_channel_params: SlottedChannelParams,
     pub(crate) gusset_plate_params: GussetPlateParams,
     pub(crate) press_brake_input: PressBrakeTonnageInput,
+    pub(crate) stepper_motor_params: StepperMotorParams,
+    pub(crate) aluminum_extrusion_params: AluminumExtrusionParams,
+    pub(crate) din_rail_enclosure_params: DinRailEnclosureParams,
+    pub(crate) heat_sink_extrusion_params: HeatSinkExtrusionParams,
+    pub(crate) thermal_resistance_input: ThermalResistanceInput,
 }
 
 impl Default for CadToolsState {
@@ -403,6 +410,11 @@ impl Default for CadToolsState {
             slotted_channel_params: SlottedChannelParams::default(),
             gusset_plate_params: GussetPlateParams::default(),
             press_brake_input: PressBrakeTonnageInput::default(),
+            stepper_motor_params: StepperMotorParams::default(),
+            aluminum_extrusion_params: AluminumExtrusionParams::default(),
+            din_rail_enclosure_params: DinRailEnclosureParams::default(),
+            heat_sink_extrusion_params: HeatSinkExtrusionParams::default(),
+            thermal_resistance_input: ThermalResistanceInput::default(),
         }
     }
 }

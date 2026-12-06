@@ -334,6 +334,26 @@ pub(super) fn draw_solid_features_menu(ui: &mut egui::Ui) {
                         open_cad_tool_tab(CadToolTab::PressBrakeTonnage);
                         ui.close_menu();
                     }
+                    if ui.button("NEMA Stepper Motor...").clicked() {
+                        open_cad_tool_tab(CadToolTab::StepperMotor);
+                        ui.close_menu();
+                    }
+                    if ui.button("T-Slot Aluminum Extrusion (2020/3030)...").clicked() {
+                        open_cad_tool_tab(CadToolTab::AluminumExtrusion);
+                        ui.close_menu();
+                    }
+                    if ui.button("DIN-Rail Electronics Enclosure...").clicked() {
+                        open_cad_tool_tab(CadToolTab::DinRailEnclosure);
+                        ui.close_menu();
+                    }
+                    if ui.button("Extruded Finned Heatsink...").clicked() {
+                        open_cad_tool_tab(CadToolTab::HeatSinkExtrusion);
+                        ui.close_menu();
+                    }
+                    if ui.button("Heatsink Thermal Resistance (Rsa) Calc...").clicked() {
+                        open_cad_tool_tab(CadToolTab::HeatsinkThermalCalc);
+                        ui.close_menu();
+                    }
                     if ui.button("ISO 286 Limits & Fits Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::IsoFits);
                         ui.close_menu();
