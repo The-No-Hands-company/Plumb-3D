@@ -1,7 +1,7 @@
 //! Floating window layout and tab dispatch for Plumb CAD Solid Features & BOM.
 
 use app::state::AppState;
-use super::{advanced_drives_ui, calculators, drives_springs_ui, fluid_bodies_ui, gear_couplings_ui, parts_gen, precision_hardware_ui, solid_ops, springs_splines_ui, CadToolTab};
+use super::{advanced_drives_ui, calculators, drives_springs_ui, fluid_bodies_ui, gear_couplings_ui, parts_gen, precision_hardware_ui, solid_ops, springs_splines_ui, thermal_valves_ui, CadToolTab};
 use super::state::CAD_TOOLS;
 
 pub fn draw_cad_tools_window(state: &mut AppState) {
@@ -105,6 +105,11 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
                     CadToolTab::OrificePlate => fluid_bodies_ui::draw_orifice_plate_tab(ui, state, &mut tool),
                     CadToolTab::HydraulicManifold => fluid_bodies_ui::draw_hydraulic_manifold_tab(ui, state, &mut tool),
                     CadToolTab::ThinWallVessel => fluid_bodies_ui::draw_thin_wall_vessel_tab(ui, &mut tool),
+                    CadToolTab::ButterflyValve => thermal_valves_ui::draw_butterfly_valve_tab(ui, state, &mut tool),
+                    CadToolTab::FinStack => thermal_valves_ui::draw_fin_stack_tab(ui, state, &mut tool),
+                    CadToolTab::CentrifugalImpeller => thermal_valves_ui::draw_centrifugal_impeller_tab(ui, state, &mut tool),
+                    CadToolTab::DovetailSlide => thermal_valves_ui::draw_dovetail_slide_tab(ui, state, &mut tool),
+                    CadToolTab::PipeFlowLoss => thermal_valves_ui::draw_pipe_flow_tab(ui, &mut tool),
                     CadToolTab::GearTrain => calculators::draw_gear_train_tab(ui, &mut tool),
                     CadToolTab::BeltDrive => calculators::draw_belt_drive_tab(ui, &mut tool),
                     CadToolTab::SheetBend => calculators::draw_sheet_bend_tab(ui, &mut tool),

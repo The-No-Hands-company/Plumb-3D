@@ -11,6 +11,7 @@ mod precision_hardware_ui;
 mod fluid_bodies_ui;
 mod state;
 mod tabs;
+mod thermal_valves_ui;
 mod window;
 
 pub(crate) use state::{

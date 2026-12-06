@@ -29,6 +29,8 @@ use geo_kernel::cad_features::{
     CrossRollerRingParams, PressFitParams,
     DishedEndCapParams, PipeReducerParams, OrificePlateParams,
     HydraulicManifoldParams, ThinWallVesselParams,
+    ButterflyValveParams, FinStackParams, CentrifugalImpellerParams,
+    DovetailSlideParams, PipeFlowInput,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -186,6 +188,11 @@ pub(crate) struct CadToolsState {
     pub(crate) orifice_plate_params: OrificePlateParams,
     pub(crate) hydraulic_manifold_params: HydraulicManifoldParams,
     pub(crate) thin_wall_vessel_params: ThinWallVesselParams,
+    pub(crate) butterfly_valve_params: ButterflyValveParams,
+    pub(crate) fin_stack_params: FinStackParams,
+    pub(crate) impeller_params: CentrifugalImpellerParams,
+    pub(crate) dovetail_slide_params: DovetailSlideParams,
+    pub(crate) pipe_flow_input: PipeFlowInput,
 }
 
 impl Default for CadToolsState {
@@ -319,6 +326,11 @@ impl Default for CadToolsState {
             orifice_plate_params: OrificePlateParams::default(),
             hydraulic_manifold_params: HydraulicManifoldParams::default(),
             thin_wall_vessel_params: ThinWallVesselParams::default(),
+            butterfly_valve_params: ButterflyValveParams::default(),
+            fin_stack_params: FinStackParams::default(),
+            impeller_params: CentrifugalImpellerParams::default(),
+            dovetail_slide_params: DovetailSlideParams::default(),
+            pipe_flow_input: PipeFlowInput::default(),
         }
     }
 }

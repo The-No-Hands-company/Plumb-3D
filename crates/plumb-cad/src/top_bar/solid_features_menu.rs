@@ -194,6 +194,26 @@ pub(super) fn draw_solid_features_menu(ui: &mut egui::Ui) {
                         open_cad_tool_tab(CadToolTab::SpringRate);
                         ui.close_menu();
                     }
+                    if ui.button("Butterfly Valve Disc & Body...").clicked() {
+                        open_cad_tool_tab(CadToolTab::ButterflyValve);
+                        ui.close_menu();
+                    }
+                    if ui.button("Plate-Fin Heat Exchanger Core...").clicked() {
+                        open_cad_tool_tab(CadToolTab::FinStack);
+                        ui.close_menu();
+                    }
+                    if ui.button("Centrifugal Impeller Rotor...").clicked() {
+                        open_cad_tool_tab(CadToolTab::CentrifugalImpeller);
+                        ui.close_menu();
+                    }
+                    if ui.button("Dovetail Optical / Linear Slide...").clicked() {
+                        open_cad_tool_tab(CadToolTab::DovetailSlide);
+                        ui.close_menu();
+                    }
+                    if ui.button("Darcy-Weisbach Pipe Flow Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::PipeFlowLoss);
+                        ui.close_menu();
+                    }
                     if ui.button("ISO 286 Limits & Fits Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::IsoFits);
                         ui.close_menu();

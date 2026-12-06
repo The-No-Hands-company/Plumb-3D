@@ -76,6 +76,11 @@ pub enum CadToolTab {
     OrificePlate,
     HydraulicManifold,
     ThinWallVessel,
+    ButterflyValve,
+    FinStack,
+    CentrifugalImpeller,
+    DovetailSlide,
+    PipeFlowLoss,
     GearTrain,
     BeltDrive,
     SheetBend,
@@ -93,7 +98,7 @@ pub enum CadToolTab {
 }
 
 impl CadToolTab {
-    pub const ALL: [Self; 88] = [
+    pub const ALL: [Self; 93] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -168,6 +173,11 @@ impl CadToolTab {
         Self::OrificePlate,
         Self::HydraulicManifold,
         Self::ThinWallVessel,
+        Self::ButterflyValve,
+        Self::FinStack,
+        Self::CentrifugalImpeller,
+        Self::DovetailSlide,
+        Self::PipeFlowLoss,
         Self::GearTrain,
         Self::BeltDrive,
         Self::SheetBend,
@@ -260,6 +270,11 @@ impl CadToolTab {
             Self::OrificePlate => "Orifice Plate",
             Self::HydraulicManifold => "Manifold",
             Self::ThinWallVessel => "Vessel Calc",
+            Self::ButterflyValve => "Butterfly Valve",
+            Self::FinStack => "Fin Stack",
+            Self::CentrifugalImpeller => "Impeller",
+            Self::DovetailSlide => "Dovetail Slide",
+            Self::PipeFlowLoss => "Pipe Flow Calc",
             Self::GearTrain => "Gear Train",
             Self::BeltDrive => "Belt Drive",
             Self::SheetBend => "Sheet Bend",
