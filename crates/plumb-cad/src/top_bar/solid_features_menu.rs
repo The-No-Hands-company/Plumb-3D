@@ -314,6 +314,26 @@ pub(super) fn draw_solid_features_menu(ui: &mut egui::Ui) {
                         open_cad_tool_tab(CadToolTab::ShaftTorsionCalc);
                         ui.close_menu();
                     }
+                    if ui.button("Flanged Sheet-Metal Bracket...").clicked() {
+                        open_cad_tool_tab(CadToolTab::FlangedBracket);
+                        ui.close_menu();
+                    }
+                    if ui.button("DIN-35 Rail Enclosure Clip...").clicked() {
+                        open_cad_tool_tab(CadToolTab::DinRailClip);
+                        ui.close_menu();
+                    }
+                    if ui.button("Slotted C-Channel Framing Strut...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SlottedChannel);
+                        ui.close_menu();
+                    }
+                    if ui.button("Structural Corner Gusset Plate...").clicked() {
+                        open_cad_tool_tab(CadToolTab::GussetPlate);
+                        ui.close_menu();
+                    }
+                    if ui.button("Press-Brake Air-Bending Tonnage Calc...").clicked() {
+                        open_cad_tool_tab(CadToolTab::PressBrakeTonnage);
+                        ui.close_menu();
+                    }
                     if ui.button("ISO 286 Limits & Fits Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::IsoFits);
                         ui.close_menu();

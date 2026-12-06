@@ -1,7 +1,7 @@
 //! Floating window layout and tab dispatch for Plumb CAD Solid Features & BOM.
 
 use app::state::AppState;
-use super::{advanced_drives_ui, bearings_shafts_ui, calculators, drives_springs_ui, fluid_bodies_ui, gear_couplings_ui, linear_motion_ui, optics_vacuum_ui, parts_gen, pneumatics_fixtures_ui, precision_hardware_ui, solid_ops, springs_splines_ui, structural_joinery_ui, thermal_valves_ui, CadToolTab};
+use super::{advanced_drives_ui, bearings_shafts_ui, calculators, drives_springs_ui, fluid_bodies_ui, gear_couplings_ui, linear_motion_ui, optics_vacuum_ui, parts_gen, pneumatics_fixtures_ui, precision_hardware_ui, sheet_metal_chassis_ui, solid_ops, springs_splines_ui, structural_joinery_ui, thermal_valves_ui, CadToolTab};
 use super::state::CAD_TOOLS;
 
 pub fn draw_cad_tools_window(state: &mut AppState) {
@@ -135,6 +135,11 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
                     CadToolTab::SteppedShaft => bearings_shafts_ui::draw_stepped_shaft_tab(ui, state, &mut tool),
                     CadToolTab::ClampingCollar => bearings_shafts_ui::draw_clamping_collar_tab(ui, state, &mut tool),
                     CadToolTab::ShaftTorsionCalc => bearings_shafts_ui::draw_shaft_torsion_calc_tab(ui, &mut tool),
+                    CadToolTab::FlangedBracket => sheet_metal_chassis_ui::draw_flanged_bracket_tab(ui, state, &mut tool),
+                    CadToolTab::DinRailClip => sheet_metal_chassis_ui::draw_din_rail_clip_tab(ui, state, &mut tool),
+                    CadToolTab::SlottedChannel => sheet_metal_chassis_ui::draw_slotted_channel_tab(ui, state, &mut tool),
+                    CadToolTab::GussetPlate => sheet_metal_chassis_ui::draw_gusset_plate_tab(ui, state, &mut tool),
+                    CadToolTab::PressBrakeTonnage => sheet_metal_chassis_ui::draw_press_brake_tonnage_tab(ui, &mut tool),
                     CadToolTab::GearTrain => calculators::draw_gear_train_tab(ui, &mut tool),
                     CadToolTab::BeltDrive => calculators::draw_belt_drive_tab(ui, &mut tool),
                     CadToolTab::SheetBend => calculators::draw_sheet_bend_tab(ui, &mut tool),

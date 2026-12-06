@@ -2,6 +2,7 @@
 
 pub mod couplers_and_tslots;
 pub mod bearings_shafts;
+pub mod sheet_metal_chassis;
 pub mod gear_drives;
 pub mod linear_motion;
 pub mod enclosures_and_mounts;
@@ -28,6 +29,7 @@ pub mod fluid_bodies;
 
 pub use couplers_and_tslots::*;
 pub use bearings_shafts::*;
+pub use sheet_metal_chassis::*;
 pub use gear_drives::*;
 pub use linear_motion::*;
 pub use drives_and_springs::*;

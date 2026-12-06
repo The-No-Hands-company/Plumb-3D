@@ -106,6 +106,11 @@ pub enum CadToolTab {
     SteppedShaft,
     ClampingCollar,
     ShaftTorsionCalc,
+    FlangedBracket,
+    DinRailClip,
+    SlottedChannel,
+    GussetPlate,
+    PressBrakeTonnage,
     GearTrain,
     BeltDrive,
     SheetBend,
@@ -123,7 +128,7 @@ pub enum CadToolTab {
 }
 
 impl CadToolTab {
-    pub const ALL: [Self; 118] = [
+    pub const ALL: [Self; 123] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -228,6 +233,11 @@ impl CadToolTab {
         Self::SteppedShaft,
         Self::ClampingCollar,
         Self::ShaftTorsionCalc,
+        Self::FlangedBracket,
+        Self::DinRailClip,
+        Self::SlottedChannel,
+        Self::GussetPlate,
+        Self::PressBrakeTonnage,
         Self::GearTrain,
         Self::BeltDrive,
         Self::SheetBend,
@@ -350,6 +360,11 @@ impl CadToolTab {
             Self::SteppedShaft => "Step Shaft",
             Self::ClampingCollar => "Clamp Collar",
             Self::ShaftTorsionCalc => "Shaft Torsion",
+            Self::FlangedBracket => "Flange Brkt",
+            Self::DinRailClip => "DIN Clip",
+            Self::SlottedChannel => "C-Channel",
+            Self::GussetPlate => "Gusset Plate",
+            Self::PressBrakeTonnage => "Brake Tons",
             Self::GearTrain => "Gear Train",
             Self::BeltDrive => "Belt Drive",
             Self::SheetBend => "Sheet Bend",

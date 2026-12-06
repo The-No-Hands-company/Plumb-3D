@@ -41,6 +41,8 @@ use geo_kernel::cad_features::{
     ThumbScrewParams, PneumaticCalcInput,
     BallBearingParams, PillowBlockParams, SteppedShaftParams,
     ClampingCollarParams, ShaftTorsionInput,
+    FlangedBracketParams, DinRailClipParams, SlottedChannelParams,
+    GussetPlateParams, PressBrakeTonnageInput,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -228,6 +230,11 @@ pub(crate) struct CadToolsState {
     pub(crate) stepped_shaft_params: SteppedShaftParams,
     pub(crate) clamping_collar_params: ClampingCollarParams,
     pub(crate) shaft_torsion_input: ShaftTorsionInput,
+    pub(crate) flanged_bracket_params: FlangedBracketParams,
+    pub(crate) din_rail_clip_params: DinRailClipParams,
+    pub(crate) slotted_channel_params: SlottedChannelParams,
+    pub(crate) gusset_plate_params: GussetPlateParams,
+    pub(crate) press_brake_input: PressBrakeTonnageInput,
 }
 
 impl Default for CadToolsState {
@@ -391,6 +398,11 @@ impl Default for CadToolsState {
             stepped_shaft_params: SteppedShaftParams::default(),
             clamping_collar_params: ClampingCollarParams::default(),
             shaft_torsion_input: ShaftTorsionInput::default(),
+            flanged_bracket_params: FlangedBracketParams::default(),
+            din_rail_clip_params: DinRailClipParams::default(),
+            slotted_channel_params: SlottedChannelParams::default(),
+            gusset_plate_params: GussetPlateParams::default(),
+            press_brake_input: PressBrakeTonnageInput::default(),
         }
     }
 }

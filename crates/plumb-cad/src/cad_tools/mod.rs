@@ -9,6 +9,7 @@ mod springs_splines_ui;
 mod advanced_drives_ui;
 mod bearings_shafts_ui;
 mod precision_hardware_ui;
+mod sheet_metal_chassis_ui;
 mod fluid_bodies_ui;
 mod linear_motion_ui;
 mod optics_vacuum_ui;

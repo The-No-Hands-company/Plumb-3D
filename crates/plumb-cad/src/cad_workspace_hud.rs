@@ -169,13 +169,25 @@ pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
     } else {
         16.0
     };
-    let tr_x = (screen.max.x - right_margin - 240.0).max(left_x + 110.0);
+    let tr_x = (screen.max.x - right_margin - 375.0).max(left_x + 110.0);
     egui::Area::new(egui::Id::new("cad_top_right_viewport_pill"))
         .fixed_pos(egui::pos2(tr_x, 62.0))
         .order(egui::Order::Foreground)
         .show(&ctx, |ui| {
             tokens.floating_frame(&ctx, egui::Margin::symmetric(8.0, 4.0)).show(ui, |ui| {
                 ui.horizontal(|ui| {
+                    for (view, lbl) in [
+                        (render_viewport::StandardView::Isometric, "Iso"),
+                        (render_viewport::StandardView::Top, "Top"),
+                        (render_viewport::StandardView::Front, "Front"),
+                        (render_viewport::StandardView::Right, "Right"),
+                    ] {
+                        if ui.small_button(lbl).clicked() {
+                            state.camera.set_standard_view(view);
+                            state.window.request_redraw();
+                        }
+                    }
+                    ui.separator();
                     let is_ortho =
                         state.camera.projection == render_viewport::CameraProjection::Orthographic;
                     let proj_lbl = if is_ortho { "Ortho" } else { "Persp" };
