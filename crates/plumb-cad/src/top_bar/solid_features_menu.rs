@@ -234,6 +234,26 @@ pub(super) fn draw_solid_features_menu(ui: &mut egui::Ui) {
                         open_cad_tool_tab(CadToolTab::LeadScrewCalc);
                         ui.close_menu();
                     }
+                    if ui.button("Structural Angle Gusset Bracket...").clicked() {
+                        open_cad_tool_tab(CadToolTab::AngleGusset);
+                        ui.close_menu();
+                    }
+                    if ui.button("2U Rack-Mount Ear Bracket...").clicked() {
+                        open_cad_tool_tab(CadToolTab::RackEar);
+                        ui.close_menu();
+                    }
+                    if ui.button("T-Slot Hammer-Head Anchor Nut...").clicked() {
+                        open_cad_tool_tab(CadToolTab::TSlotNut);
+                        ui.close_menu();
+                    }
+                    if ui.button("2-Piece Split Tube Clamping Collar...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SplitTubeClamp);
+                        ui.close_menu();
+                    }
+                    if ui.button("Press-Brake Sheet Bending Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SheetBendingCalc);
+                        ui.close_menu();
+                    }
                     if ui.button("ISO 286 Limits & Fits Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::IsoFits);
                         ui.close_menu();

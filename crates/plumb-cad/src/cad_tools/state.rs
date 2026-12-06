@@ -33,6 +33,8 @@ use geo_kernel::cad_features::{
     DovetailSlideParams, PipeFlowInput,
     BallScrewParams, LinearCarriageParams, IdlerBracketParams,
     CycloidalPinWheelParams, LeadScrewCalcInput,
+    AngleGussetParams, RackEarParams, TSlotNutParams,
+    SplitTubeClampParams, SheetBendingCalcInput,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -200,6 +202,11 @@ pub(crate) struct CadToolsState {
     pub(crate) idler_bracket_params: IdlerBracketParams,
     pub(crate) cycloidal_pinwheel_params: CycloidalPinWheelParams,
     pub(crate) lead_screw_calc_input: LeadScrewCalcInput,
+    pub(crate) angle_gusset_params: AngleGussetParams,
+    pub(crate) rack_ear_params: RackEarParams,
+    pub(crate) tslot_nut_params: TSlotNutParams,
+    pub(crate) split_tube_clamp_params: SplitTubeClampParams,
+    pub(crate) sheet_bending_calc_input: SheetBendingCalcInput,
 }
 
 impl Default for CadToolsState {
@@ -343,6 +350,11 @@ impl Default for CadToolsState {
             idler_bracket_params: IdlerBracketParams::default(),
             cycloidal_pinwheel_params: CycloidalPinWheelParams::default(),
             lead_screw_calc_input: LeadScrewCalcInput::default(),
+            angle_gusset_params: AngleGussetParams::default(),
+            rack_ear_params: RackEarParams::default(),
+            tslot_nut_params: TSlotNutParams::default(),
+            split_tube_clamp_params: SplitTubeClampParams::default(),
+            sheet_bending_calc_input: SheetBendingCalcInput::default(),
         }
     }
 }

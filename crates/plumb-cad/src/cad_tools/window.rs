@@ -1,7 +1,7 @@
 //! Floating window layout and tab dispatch for Plumb CAD Solid Features & BOM.
 
 use app::state::AppState;
-use super::{advanced_drives_ui, calculators, drives_springs_ui, fluid_bodies_ui, gear_couplings_ui, linear_motion_ui, parts_gen, precision_hardware_ui, solid_ops, springs_splines_ui, thermal_valves_ui, CadToolTab};
+use super::{advanced_drives_ui, calculators, drives_springs_ui, fluid_bodies_ui, gear_couplings_ui, linear_motion_ui, parts_gen, precision_hardware_ui, solid_ops, springs_splines_ui, structural_joinery_ui, thermal_valves_ui, CadToolTab};
 use super::state::CAD_TOOLS;
 
 pub fn draw_cad_tools_window(state: &mut AppState) {
@@ -115,6 +115,11 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
                     CadToolTab::IdlerBracket => linear_motion_ui::draw_idler_bracket_tab(ui, state, &mut tool),
                     CadToolTab::CycloidalPinWheel => linear_motion_ui::draw_cycloidal_pinwheel_tab(ui, state, &mut tool),
                     CadToolTab::LeadScrewCalc => linear_motion_ui::draw_lead_screw_calc_tab(ui, &mut tool),
+                    CadToolTab::AngleGusset => structural_joinery_ui::draw_angle_gusset_tab(ui, state, &mut tool),
+                    CadToolTab::RackEar => structural_joinery_ui::draw_rack_ear_tab(ui, state, &mut tool),
+                    CadToolTab::TSlotNut => structural_joinery_ui::draw_tslot_nut_tab(ui, state, &mut tool),
+                    CadToolTab::SplitTubeClamp => structural_joinery_ui::draw_split_tube_clamp_tab(ui, state, &mut tool),
+                    CadToolTab::SheetBendingCalc => structural_joinery_ui::draw_sheet_bending_calc_tab(ui, &mut tool),
                     CadToolTab::GearTrain => calculators::draw_gear_train_tab(ui, &mut tool),
                     CadToolTab::BeltDrive => calculators::draw_belt_drive_tab(ui, &mut tool),
                     CadToolTab::SheetBend => calculators::draw_sheet_bend_tab(ui, &mut tool),

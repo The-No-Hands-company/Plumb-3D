@@ -86,6 +86,11 @@ pub enum CadToolTab {
     IdlerBracket,
     CycloidalPinWheel,
     LeadScrewCalc,
+    AngleGusset,
+    RackEar,
+    TSlotNut,
+    SplitTubeClamp,
+    SheetBendingCalc,
     GearTrain,
     BeltDrive,
     SheetBend,
@@ -103,7 +108,7 @@ pub enum CadToolTab {
 }
 
 impl CadToolTab {
-    pub const ALL: [Self; 98] = [
+    pub const ALL: [Self; 103] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -188,6 +193,11 @@ impl CadToolTab {
         Self::IdlerBracket,
         Self::CycloidalPinWheel,
         Self::LeadScrewCalc,
+        Self::AngleGusset,
+        Self::RackEar,
+        Self::TSlotNut,
+        Self::SplitTubeClamp,
+        Self::SheetBendingCalc,
         Self::GearTrain,
         Self::BeltDrive,
         Self::SheetBend,
@@ -290,6 +300,11 @@ impl CadToolTab {
             Self::IdlerBracket => "Idler Bracket",
             Self::CycloidalPinWheel => "Pin-Wheel",
             Self::LeadScrewCalc => "Screw Calc",
+            Self::AngleGusset => "Gusset",
+            Self::RackEar => "Rack Ear",
+            Self::TSlotNut => "T-Slot Nut",
+            Self::SplitTubeClamp => "Split Clamp",
+            Self::SheetBendingCalc => "Press Bend",
             Self::GearTrain => "Gear Train",
             Self::BeltDrive => "Belt Drive",
             Self::SheetBend => "Sheet Bend",
