@@ -254,6 +254,26 @@ pub(super) fn draw_solid_features_menu(ui: &mut egui::Ui) {
                         open_cad_tool_tab(CadToolTab::SheetBendingCalc);
                         ui.close_menu();
                     }
+                    if ui.button("ISO-KF / ConFlat Vacuum Flange...").clicked() {
+                        open_cad_tool_tab(CadToolTab::VacuumFlange);
+                        ui.close_menu();
+                    }
+                    if ui.button("Optical Breadboard Plate...").clicked() {
+                        open_cad_tool_tab(CadToolTab::OpticalPlate);
+                        ui.close_menu();
+                    }
+                    if ui.button("Micrometer Linear Stage...").clicked() {
+                        open_cad_tool_tab(CadToolTab::LinearStage);
+                        ui.close_menu();
+                    }
+                    if ui.button("Kinematic Optics Ring Mount...").clicked() {
+                        open_cad_tool_tab(CadToolTab::OpticsMount);
+                        ui.close_menu();
+                    }
+                    if ui.button("Vacuum Conductance Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::VacuumCalc);
+                        ui.close_menu();
+                    }
                     if ui.button("ISO 286 Limits & Fits Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::IsoFits);
                         ui.close_menu();

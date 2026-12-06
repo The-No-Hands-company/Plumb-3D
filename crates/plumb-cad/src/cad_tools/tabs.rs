@@ -91,6 +91,11 @@ pub enum CadToolTab {
     TSlotNut,
     SplitTubeClamp,
     SheetBendingCalc,
+    VacuumFlange,
+    OpticalPlate,
+    LinearStage,
+    OpticsMount,
+    VacuumCalc,
     GearTrain,
     BeltDrive,
     SheetBend,
@@ -108,7 +113,7 @@ pub enum CadToolTab {
 }
 
 impl CadToolTab {
-    pub const ALL: [Self; 103] = [
+    pub const ALL: [Self; 108] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -198,6 +203,11 @@ impl CadToolTab {
         Self::TSlotNut,
         Self::SplitTubeClamp,
         Self::SheetBendingCalc,
+        Self::VacuumFlange,
+        Self::OpticalPlate,
+        Self::LinearStage,
+        Self::OpticsMount,
+        Self::VacuumCalc,
         Self::GearTrain,
         Self::BeltDrive,
         Self::SheetBend,
@@ -305,6 +315,11 @@ impl CadToolTab {
             Self::TSlotNut => "T-Slot Nut",
             Self::SplitTubeClamp => "Split Clamp",
             Self::SheetBendingCalc => "Press Bend",
+            Self::VacuumFlange => "Vac Flange",
+            Self::OpticalPlate => "Optic Plate",
+            Self::LinearStage => "Linear Stage",
+            Self::OpticsMount => "Optics Mount",
+            Self::VacuumCalc => "Vacuum Calc",
             Self::GearTrain => "Gear Train",
             Self::BeltDrive => "Belt Drive",
             Self::SheetBend => "Sheet Bend",

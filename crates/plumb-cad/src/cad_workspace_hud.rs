@@ -1,0 +1,145 @@
+//! Plasticity-inspired CAD-native viewport workspace HUD (Left CAD Dock + Bottom Selection/Precision Pill).
+//! Keeps CAD tools isolated to `plumb-cad` without cluttering the viewport with Modeler-only tools.
+
+use app::state::AppState;
+use app::types::{InteractionMode, SubElementLevel};
+use app::ui::theme::ThemeTokens;
+use render_viewport::GizmoMode;
+
+use crate::cad_tools::{open_cad_tool_tab, CadToolTab};
+
+/// Renders the Plasticity-inspired CAD-native floating left tool dock and bottom-center precision pill.
+pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
+    let ctx = state.egui_ctx.clone();
+    let tokens = ThemeTokens::from_preset(state.current_theme);
+    let screen = ctx.available_rect();
+    let left_x = if state.show_outliner && !state.docking_state.is_enabled {
+        268.0
+    } else {
+        12.0
+    };
+
+    // 1. Left Compact CAD Command Dock
+    egui::Area::new(egui::Id::new("cad_plasticity_left_dock"))
+        .fixed_pos(egui::pos2(left_x, 62.0))
+        .order(egui::Order::Foreground)
+        .show(&ctx, |ui| {
+            tokens.floating_frame(&ctx, egui::Margin::same(6.0)).show(ui, |ui| {
+                ui.set_width(94.0);
+                ui.vertical(|ui| {
+                    ui.label(egui::RichText::new("TRANSFORM").size(9.5).strong().color(tokens.text_muted));
+                    for (mode, label) in [
+                        (GizmoMode::Translate, "Move (G)"),
+                        (GizmoMode::Rotate, "Rotate (R)"),
+                        (GizmoMode::Scale, "Scale (S)"),
+                    ] {
+                        let active = state.gizmo.mode == mode;
+                        if ui.selectable_label(active, label).clicked() {
+                            state.gizmo.mode = mode;
+                            state.window.request_redraw();
+                        }
+                    }
+
+                    ui.separator();
+                    ui.label(egui::RichText::new("SKETCH / SOLID").size(9.5).strong().color(tokens.text_muted));
+                    let is_sketch = state.interaction_mode == InteractionMode::Sketch;
+                    if ui.selectable_label(is_sketch, "Sketch (K)").clicked() {
+                        state.interaction_mode = if is_sketch {
+                            InteractionMode::Object
+                        } else {
+                            InteractionMode::Sketch
+                        };
+                        state.window.request_redraw();
+                    }
+                    if ui.button("Push-Pull").clicked() {
+                        open_cad_tool_tab(CadToolTab::DraftExtrude);
+                    }
+                    if ui.button("Revolve").clicked() {
+                        open_cad_tool_tab(CadToolTab::Revolve);
+                    }
+                    if ui.button("Sweep").clicked() {
+                        open_cad_tool_tab(CadToolTab::SweepSketch);
+                    }
+
+                    ui.separator();
+                    ui.label(egui::RichText::new("FEATURES").size(9.5).strong().color(tokens.text_muted));
+                    if ui.button("Boolean").clicked() {
+                        open_cad_tool_tab(CadToolTab::Boolean);
+                    }
+                    if ui.button("Fillet/Chamfer").clicked() {
+                        open_cad_tool_tab(CadToolTab::ChamferFillet);
+                    }
+                    if ui.button("Shell").clicked() {
+                        open_cad_tool_tab(CadToolTab::Shell);
+                    }
+                    if ui.button("Split").clicked() {
+                        open_cad_tool_tab(CadToolTab::SplitBody);
+                    }
+                    if ui.button("Pattern").clicked() {
+                        open_cad_tool_tab(CadToolTab::Pattern);
+                    }
+                    if ui.button("Mirror").clicked() {
+                        open_cad_tool_tab(CadToolTab::Mirror);
+                    }
+
+                    ui.separator();
+                    ui.label(egui::RichText::new("INSPECT").size(9.5).strong().color(tokens.text_muted));
+                    if ui.selectable_label(state.measure_tool.active, "Measure").clicked() {
+                        state.measure_tool.active = !state.measure_tool.active;
+                        state.window.request_redraw();
+                    }
+                    if ui.selectable_label(state.section_cut.enabled, "Section Cut").clicked() {
+                        app::ui::overlays::measure_overlay::toggle_section_cut(state);
+                    }
+                });
+            });
+        });
+
+    // 2. Bottom-Center Floating Selection Filter & Precision Readout Pill
+    let pill_width = 500.0_f32;
+    let pill_x = (screen.center().x - pill_width * 0.5).max(left_x + 108.0);
+    let pill_y = (screen.max.y - 58.0).max(120.0);
+
+    egui::Area::new(egui::Id::new("cad_bottom_precision_pill"))
+        .fixed_pos(egui::pos2(pill_x, pill_y))
+        .order(egui::Order::Foreground)
+        .show(&ctx, |ui| {
+            tokens.floating_frame(&ctx, egui::Margin::symmetric(10.0, 5.0)).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let is_obj = state.interaction_mode == InteractionMode::Object;
+                    if ui.selectable_label(is_obj, "Solid").clicked() {
+                        state.interaction_mode = InteractionMode::Object;
+                        state.window.request_redraw();
+                    }
+                    for (lvl, lbl) in [
+                        (SubElementLevel::Vertex, "Vertex"),
+                        (SubElementLevel::Edge, "Edge"),
+                        (SubElementLevel::Face, "Face"),
+                    ] {
+                        let active = state.interaction_mode == InteractionMode::Edit
+                            && state.sub_element_level == lvl;
+                        if ui.selectable_label(active, lbl).clicked() {
+                            state.interaction_mode = InteractionMode::Edit;
+                            state.sub_element_level = lvl;
+                            state.window.request_redraw();
+                        }
+                    }
+                    if ui
+                        .selectable_label(state.interaction_mode == InteractionMode::Sketch, "Sketch")
+                        .clicked()
+                    {
+                        state.interaction_mode = InteractionMode::Sketch;
+                        state.window.request_redraw();
+                    }
+
+                    ui.separator();
+                    ui.toggle_value(&mut state.snap_enabled, "Snap");
+                    ui.label(
+                        egui::RichText::new(format!("Unit: {}", state.unit_suffix()))
+                            .small()
+                            .color(tokens.text_muted),
+                    );
+                });
+            });
+        });
+}

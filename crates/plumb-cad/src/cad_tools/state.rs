@@ -35,6 +35,8 @@ use geo_kernel::cad_features::{
     CycloidalPinWheelParams, LeadScrewCalcInput,
     AngleGussetParams, RackEarParams, TSlotNutParams,
     SplitTubeClampParams, SheetBendingCalcInput,
+    VacuumFlangeParams, OpticalPlateParams, LinearStageParams,
+    OpticsMountParams, VacuumCalcInput,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -207,6 +209,11 @@ pub(crate) struct CadToolsState {
     pub(crate) tslot_nut_params: TSlotNutParams,
     pub(crate) split_tube_clamp_params: SplitTubeClampParams,
     pub(crate) sheet_bending_calc_input: SheetBendingCalcInput,
+    pub(crate) vacuum_flange_params: VacuumFlangeParams,
+    pub(crate) optical_plate_params: OpticalPlateParams,
+    pub(crate) linear_stage_params: LinearStageParams,
+    pub(crate) optics_mount_params: OpticsMountParams,
+    pub(crate) vacuum_calc_input: VacuumCalcInput,
 }
 
 impl Default for CadToolsState {
@@ -355,6 +362,11 @@ impl Default for CadToolsState {
             tslot_nut_params: TSlotNutParams::default(),
             split_tube_clamp_params: SplitTubeClampParams::default(),
             sheet_bending_calc_input: SheetBendingCalcInput::default(),
+            vacuum_flange_params: VacuumFlangeParams::default(),
+            optical_plate_params: OpticalPlateParams::default(),
+            linear_stage_params: LinearStageParams::default(),
+            optics_mount_params: OpticsMountParams::default(),
+            vacuum_calc_input: VacuumCalcInput::default(),
         }
     }
 }

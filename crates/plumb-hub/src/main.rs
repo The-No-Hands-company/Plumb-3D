@@ -217,7 +217,7 @@ impl HubState {
                         if let Some(open_sel) = render_app_card(
                             &mut cols[2],
                             "Plumb CAD",
-                            "v1.21.0",
+                            "v1.22.0",
                             "Parametric 2D/3D Sketcher, Assemblies, Drafting, Sheet Metal, FEA, CAM & Mold.",
                             egui::Color32::from_rgb(100, 220, 185),
                             self.selected_project.as_deref(),

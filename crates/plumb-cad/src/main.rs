@@ -1,6 +1,7 @@
 //! Plumb CAD — Standalone Parametric CAD, Assemblies, Drafting, FEA, CAM & Mold App.
 
 mod cad_tools;
+mod cad_workspace_hud;
 mod top_bar;
 
 use cad_tools::draw_cad_tools_window;
@@ -22,7 +23,7 @@ struct CadAppDelegate;
 
 impl StudioAppDelegate for CadAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb CAD v1.21.0 — Parametric CAD, Assemblies, Drafting & Simulation"
+        "Plumb CAD v1.22.0 — Parametric CAD, Assemblies, Drafting & Simulation"
     }
 
     fn profile(&self) -> AppProfile {
@@ -40,8 +41,8 @@ impl StudioAppDelegate for CadAppDelegate {
         state.show_pro_inspector_tabs = true;
         state.scene_unit = UnitType::Mm;
         state.grid_snap_size = 0.005;
-        state.show_viewport_hud = true;
-        state.show_left_toolbar = true;
+        state.show_viewport_hud = false;
+        state.show_left_toolbar = false;
         state.welcome_hub.show_dialog = false;
         load_default_startup_layout(state);
     }
@@ -153,6 +154,7 @@ fn draw_cad_frame(state: &mut AppState) {
     app::ui::welcome_hub::draw_welcome_hub(state, &mut actions);
     app::ui::preferences::draw_preferences_dialog(state);
     draw_cad_tools_window(state);
+    cad_workspace_hud::draw_cad_workspace_hud(state);
 
     execute_ui_actions(state, actions);
     app::ui::overlays::draw_overlays(state);
