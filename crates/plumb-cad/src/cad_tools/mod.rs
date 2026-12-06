@@ -7,6 +7,7 @@ mod drives_springs_ui;
 mod gear_couplings_ui;
 mod springs_splines_ui;
 mod advanced_drives_ui;
+mod bearings_shafts_ui;
 mod precision_hardware_ui;
 mod fluid_bodies_ui;
 mod linear_motion_ui;

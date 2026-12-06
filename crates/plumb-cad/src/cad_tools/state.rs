@@ -39,6 +39,8 @@ use geo_kernel::cad_features::{
     OpticsMountParams, VacuumCalcInput,
     PneumaticCylinderParams, HoseBarbParams, VBlockParams,
     ThumbScrewParams, PneumaticCalcInput,
+    BallBearingParams, PillowBlockParams, SteppedShaftParams,
+    ClampingCollarParams, ShaftTorsionInput,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -221,6 +223,11 @@ pub(crate) struct CadToolsState {
     pub(crate) v_block_params: VBlockParams,
     pub(crate) thumb_screw_params: ThumbScrewParams,
     pub(crate) pneumatic_calc_input: PneumaticCalcInput,
+    pub(crate) ball_bearing_params: BallBearingParams,
+    pub(crate) pillow_block_params: PillowBlockParams,
+    pub(crate) stepped_shaft_params: SteppedShaftParams,
+    pub(crate) clamping_collar_params: ClampingCollarParams,
+    pub(crate) shaft_torsion_input: ShaftTorsionInput,
 }
 
 impl Default for CadToolsState {
@@ -379,6 +386,11 @@ impl Default for CadToolsState {
             v_block_params: VBlockParams::default(),
             thumb_screw_params: ThumbScrewParams::default(),
             pneumatic_calc_input: PneumaticCalcInput::default(),
+            ball_bearing_params: BallBearingParams::default(),
+            pillow_block_params: PillowBlockParams::default(),
+            stepped_shaft_params: SteppedShaftParams::default(),
+            clamping_collar_params: ClampingCollarParams::default(),
+            shaft_torsion_input: ShaftTorsionInput::default(),
         }
     }
 }

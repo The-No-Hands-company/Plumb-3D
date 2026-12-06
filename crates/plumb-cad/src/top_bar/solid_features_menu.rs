@@ -294,6 +294,26 @@ pub(super) fn draw_solid_features_menu(ui: &mut egui::Ui) {
                         open_cad_tool_tab(CadToolTab::PneumaticCalc);
                         ui.close_menu();
                     }
+                    if ui.button("Deep-Groove Ball Bearing...").clicked() {
+                        open_cad_tool_tab(CadToolTab::DeepGrooveBearing);
+                        ui.close_menu();
+                    }
+                    if ui.button("UCP Pillow Block Bearing...").clicked() {
+                        open_cad_tool_tab(CadToolTab::PillowBlock);
+                        ui.close_menu();
+                    }
+                    if ui.button("Stepped Precision Drive Shaft...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SteppedShaft);
+                        ui.close_menu();
+                    }
+                    if ui.button("Clamping Shaft Collar...").clicked() {
+                        open_cad_tool_tab(CadToolTab::ClampingCollar);
+                        ui.close_menu();
+                    }
+                    if ui.button("Shaft Torsion & Shear Stress Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::ShaftTorsionCalc);
+                        ui.close_menu();
+                    }
                     if ui.button("ISO 286 Limits & Fits Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::IsoFits);
                         ui.close_menu();

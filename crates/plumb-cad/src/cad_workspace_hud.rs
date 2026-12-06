@@ -6,7 +6,7 @@ use app::types::{InteractionMode, SubElementLevel};
 use app::ui::theme::ThemeTokens;
 use render_viewport::GizmoMode;
 
-use crate::cad_tools::{open_cad_tool_tab, CadToolTab};
+use crate::cad_tools::{is_cad_tools_open, open_cad_tool_tab, toggle_cad_tools_open, CadToolTab};
 
 /// Renders the Plasticity-inspired CAD-native floating left tool dock and bottom-center precision pill.
 pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
@@ -158,6 +158,44 @@ pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
                                 );
                             }
                         }
+                    }
+                });
+            });
+        });
+
+    // 3. Top-Right CAD Viewport Quick-Action Pill (Projection / Grid / Wireframe / CAD Tools)
+    let right_margin = if state.show_inspector && !state.docking_state.is_enabled {
+        318.0
+    } else {
+        16.0
+    };
+    let tr_x = (screen.max.x - right_margin - 240.0).max(left_x + 110.0);
+    egui::Area::new(egui::Id::new("cad_top_right_viewport_pill"))
+        .fixed_pos(egui::pos2(tr_x, 62.0))
+        .order(egui::Order::Foreground)
+        .show(&ctx, |ui| {
+            tokens.floating_frame(&ctx, egui::Margin::symmetric(8.0, 4.0)).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let is_ortho =
+                        state.camera.projection == render_viewport::CameraProjection::Orthographic;
+                    let proj_lbl = if is_ortho { "Ortho" } else { "Persp" };
+                    if ui.selectable_label(is_ortho, proj_lbl).clicked() {
+                        state.camera.projection = if is_ortho {
+                            render_viewport::CameraProjection::Perspective
+                        } else {
+                            render_viewport::CameraProjection::Orthographic
+                        };
+                        state.window.request_redraw();
+                    }
+                    if ui.toggle_value(&mut state.show_grid, "Grid").changed() {
+                        state.window.request_redraw();
+                    }
+                    if ui.toggle_value(&mut state.show_wireframe, "Wire").changed() {
+                        state.window.request_redraw();
+                    }
+                    ui.separator();
+                    if ui.selectable_label(is_cad_tools_open(), "CAD Tools").clicked() {
+                        toggle_cad_tools_open();
                     }
                 });
             });

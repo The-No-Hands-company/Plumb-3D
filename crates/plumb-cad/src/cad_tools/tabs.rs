@@ -101,6 +101,11 @@ pub enum CadToolTab {
     VBlock,
     ThumbScrew,
     PneumaticCalc,
+    DeepGrooveBearing,
+    PillowBlock,
+    SteppedShaft,
+    ClampingCollar,
+    ShaftTorsionCalc,
     GearTrain,
     BeltDrive,
     SheetBend,
@@ -118,7 +123,7 @@ pub enum CadToolTab {
 }
 
 impl CadToolTab {
-    pub const ALL: [Self; 113] = [
+    pub const ALL: [Self; 118] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -218,6 +223,11 @@ impl CadToolTab {
         Self::VBlock,
         Self::ThumbScrew,
         Self::PneumaticCalc,
+        Self::DeepGrooveBearing,
+        Self::PillowBlock,
+        Self::SteppedShaft,
+        Self::ClampingCollar,
+        Self::ShaftTorsionCalc,
         Self::GearTrain,
         Self::BeltDrive,
         Self::SheetBend,
@@ -335,6 +345,11 @@ impl CadToolTab {
             Self::VBlock => "V-Block",
             Self::ThumbScrew => "Thumb Screw",
             Self::PneumaticCalc => "Air Calc",
+            Self::DeepGrooveBearing => "Ball Bearing",
+            Self::PillowBlock => "Pillow Block",
+            Self::SteppedShaft => "Step Shaft",
+            Self::ClampingCollar => "Clamp Collar",
+            Self::ShaftTorsionCalc => "Shaft Torsion",
             Self::GearTrain => "Gear Train",
             Self::BeltDrive => "Belt Drive",
             Self::SheetBend => "Sheet Bend",
