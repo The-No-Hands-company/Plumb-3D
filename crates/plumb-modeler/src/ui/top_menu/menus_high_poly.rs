@@ -1,0 +1,73 @@
+//! Dedicated High-Poly & SubD Pipeline menu for `plumb-modeler` (v1.80.0).
+
+use app::state::AppState;
+use geo_kernel::high_poly_pipeline::{FuseRemeshConfig, RetopoProjectConfig};
+use geo_kernel::modifiers::generate::{AutoSmoothMode, BevelModifier, SubdivideModifier};
+use graph_engine::NodeData;
+
+use crate::ui::high_poly_studio::{
+    add_weighted_normals_modifier, apply_edge_crease_or_auto, is_high_poly_studio_open,
+    open_high_poly_studio, run_fuse_visible_primitives, run_retopo_and_project_selected,
+    toggle_high_poly_studio,
+};
+
+pub fn draw_high_poly_menu(state: &mut AppState, ui: &mut egui::Ui) {
+    ui.menu_button("High-Poly / SubD", |ui| {
+        if ui
+            .selectable_label(is_high_poly_studio_open(), "High-Poly & SubD Pipeline Studio...")
+            .clicked()
+        {
+            toggle_high_poly_studio();
+            ui.close_menu();
+        }
+        ui.separator();
+        if ui.button("Fuse Visible Primitives -> Voxel Remesh -> Polish").clicked() {
+            run_fuse_visible_primitives(state, &FuseRemeshConfig::default());
+            ui.close_menu();
+        }
+        if ui.button("Auto-Retopo (QuadriFlow) + Shrinkwrap Project").clicked() {
+            run_retopo_and_project_selected(state, &RetopoProjectConfig::default());
+            ui.close_menu();
+        }
+        ui.separator();
+        if ui.button("Add Live Bevel (Holding Edges)").clicked() {
+            if let Some(id) = state.selected_node {
+                if let Some(node) = state.scene.nodes.get_mut(id) {
+                    if let NodeData::Mesh { modifier_stack, .. } = &mut node.data {
+                        modifier_stack.add_modifier(Box::new(BevelModifier::new(0.04)));
+                        state.sync_gpu_meshes();
+                    }
+                }
+            }
+            ui.close_menu();
+        }
+        if ui.button("Add Live Catmull-Clark SubD (2x)").clicked() {
+            if let Some(id) = state.selected_node {
+                if let Some(node) = state.scene.nodes.get_mut(id) {
+                    if let NodeData::Mesh { modifier_stack, .. } = &mut node.data {
+                        modifier_stack.add_modifier(Box::new(SubdivideModifier::new(2)));
+                        state.sync_gpu_meshes();
+                    }
+                }
+            }
+            ui.close_menu();
+        }
+        if ui.button("Add Weighted Normals (Area-Weighted)").clicked() {
+            add_weighted_normals_modifier(state, AutoSmoothMode::AreaWeighted);
+            ui.close_menu();
+        }
+        ui.separator();
+        if ui.button("Auto-Crease Sharp Edges (35°)").clicked() {
+            apply_edge_crease_or_auto(state, None, 35.0);
+            ui.close_menu();
+        }
+        if ui.button("Crease Selected Edges (1.0)").clicked() {
+            apply_edge_crease_or_auto(state, Some(1.0), 35.0);
+            ui.close_menu();
+        }
+        if ui.button("Open Pipeline Studio...").clicked() {
+            open_high_poly_studio();
+            ui.close_menu();
+        }
+    });
+}

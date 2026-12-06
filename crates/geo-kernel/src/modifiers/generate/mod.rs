@@ -1,4 +1,5 @@
 pub mod array;
+pub mod auto_smooth;
 pub mod bevel;
 pub mod particles;
 pub mod remesh;
@@ -10,6 +11,7 @@ pub mod triangulate;
 pub mod wireframe;
 
 pub use array::*;
+pub use auto_smooth::*;
 pub use bevel::*;
 pub use particles::*;
 pub use remesh::*;

@@ -4,6 +4,7 @@ pub mod align_dialog;
 pub mod collab_dialog;
 pub mod command_palette;
 pub mod context_menu;
+pub mod high_poly_studio;
 pub mod inspector;
 pub mod manual;
 pub mod outliner;
@@ -45,6 +46,7 @@ pub fn draw_modeler_frame(state: &mut AppState) {
     app::ui::bake_dialog::draw_bake_dialog(state);
     collab_dialog::draw_collab_dialog(state);
     manual::draw_modeler_manual(state);
+    high_poly_studio::draw_high_poly_studio_window(state);
     context_menu::draw_modeler_context_menu(state, &mut actions);
 
     if state.preferences.show_viewport_hints {

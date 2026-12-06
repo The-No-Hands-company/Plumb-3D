@@ -1,11 +1,13 @@
 pub mod menus_cad_tools;
 pub mod menus_file_edit;
+pub mod menus_high_poly;
 pub mod menus_view;
 pub mod quick_controls;
 pub mod render_menu;
 
 pub use menus_cad_tools::*;
 pub use menus_file_edit::*;
+pub use menus_high_poly::*;
 pub use menus_view::*;
 pub use quick_controls::*;
 pub use render_menu::*;
@@ -55,6 +57,7 @@ pub fn draw_top_menu(state: &mut AppState, actions: &mut UiActions) {
                     draw_file_menu(state, actions, ui);
                     draw_edit_menu(state, actions, ui);
                     draw_add_menu(state, actions, ui);
+                    draw_high_poly_menu(state, ui);
                     if matches!(
                         state.app_profile,
                         app::types::AppProfile::Cad | app::types::AppProfile::CompleteSuite
