@@ -47,6 +47,8 @@ use geo_kernel::cad_features::{
     HeatSinkExtrusionParams, ThermalResistanceInput,
     BeltConveyorRollerParams, GripperFingerParams, SensorBracketParams,
     CableDragChainLinkParams, ServoTorqueInput,
+    NacaAirfoilWingParams, DroneMotorMountParams, PropellerSpinnerParams,
+    BulkheadFrameParams, WingLiftDragInput,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -249,6 +251,11 @@ pub(crate) struct CadToolsState {
     pub(crate) sensor_bracket_params: SensorBracketParams,
     pub(crate) cable_chain_link_params: CableDragChainLinkParams,
     pub(crate) servo_torque_input: ServoTorqueInput,
+    pub(crate) naca_wing_params: NacaAirfoilWingParams,
+    pub(crate) drone_motor_mount_params: DroneMotorMountParams,
+    pub(crate) propeller_spinner_params: PropellerSpinnerParams,
+    pub(crate) bulkhead_frame_params: BulkheadFrameParams,
+    pub(crate) wing_lift_drag_input: WingLiftDragInput,
 }
 
 impl Default for CadToolsState {
@@ -427,6 +434,11 @@ impl Default for CadToolsState {
             sensor_bracket_params: SensorBracketParams::default(),
             cable_chain_link_params: CableDragChainLinkParams::default(),
             servo_torque_input: ServoTorqueInput::default(),
+            naca_wing_params: NacaAirfoilWingParams::default(),
+            drone_motor_mount_params: DroneMotorMountParams::default(),
+            propeller_spinner_params: PropellerSpinnerParams::default(),
+            bulkhead_frame_params: BulkheadFrameParams::default(),
+            wing_lift_drag_input: WingLiftDragInput::default(),
         }
     }
 }

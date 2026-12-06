@@ -374,6 +374,26 @@ pub(super) fn draw_solid_features_menu(ui: &mut egui::Ui) {
                         open_cad_tool_tab(CadToolTab::ServoTorqueCalc);
                         ui.close_menu();
                     }
+                    if ui.button("NACA 4-Digit Airfoil Wing Segment...").clicked() {
+                        open_cad_tool_tab(CadToolTab::NacaWing);
+                        ui.close_menu();
+                    }
+                    if ui.button("UAV Carbon-Boom Motor Mount...").clicked() {
+                        open_cad_tool_tab(CadToolTab::DroneMotorMount);
+                        ui.close_menu();
+                    }
+                    if ui.button("Aerodynamic Propeller Nose Spinner...").clicked() {
+                        open_cad_tool_tab(CadToolTab::PropellerSpinner);
+                        ui.close_menu();
+                    }
+                    if ui.button("Fuselage Bulkhead Ring Frame...").clicked() {
+                        open_cad_tool_tab(CadToolTab::BulkheadFrame);
+                        ui.close_menu();
+                    }
+                    if ui.button("Aerodynamic Wing Lift/Drag & Stall Calc...").clicked() {
+                        open_cad_tool_tab(CadToolTab::WingLiftDragCalc);
+                        ui.close_menu();
+                    }
                     if ui.button("ISO 286 Limits & Fits Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::IsoFits);
                         ui.close_menu();

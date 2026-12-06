@@ -121,6 +121,11 @@ pub enum CadToolTab {
     SensorBracket,
     CableChainLink,
     ServoTorqueCalc,
+    NacaWing,
+    DroneMotorMount,
+    PropellerSpinner,
+    BulkheadFrame,
+    WingLiftDragCalc,
     GearTrain,
     BeltDrive,
     SheetBend,
@@ -138,7 +143,7 @@ pub enum CadToolTab {
 }
 
 impl CadToolTab {
-    pub const ALL: [Self; 133] = [
+    pub const ALL: [Self; 138] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -258,6 +263,11 @@ impl CadToolTab {
         Self::SensorBracket,
         Self::CableChainLink,
         Self::ServoTorqueCalc,
+        Self::NacaWing,
+        Self::DroneMotorMount,
+        Self::PropellerSpinner,
+        Self::BulkheadFrame,
+        Self::WingLiftDragCalc,
         Self::GearTrain,
         Self::BeltDrive,
         Self::SheetBend,
@@ -395,6 +405,11 @@ impl CadToolTab {
             Self::SensorBracket => "Sensor Brkt",
             Self::CableChainLink => "Drag Chain",
             Self::ServoTorqueCalc => "Joint Torque",
+            Self::NacaWing => "NACA Wing",
+            Self::DroneMotorMount => "UAV Mount",
+            Self::PropellerSpinner => "Prop Spinner",
+            Self::BulkheadFrame => "Bulkhead",
+            Self::WingLiftDragCalc => "Aero L/D",
             Self::GearTrain => "Gear Train",
             Self::BeltDrive => "Belt Drive",
             Self::SheetBend => "Sheet Bend",

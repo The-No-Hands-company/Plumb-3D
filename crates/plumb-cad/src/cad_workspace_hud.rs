@@ -6,7 +6,9 @@ use app::types::{InteractionMode, SubElementLevel};
 use app::ui::theme::ThemeTokens;
 use render_viewport::GizmoMode;
 
-use crate::cad_tools::{is_cad_tools_open, open_cad_tool_tab, toggle_cad_tools_open, CadToolTab};
+use crate::cad_tools::{
+    is_cad_tools_open, open_cad_tool_tab, spawn_cad_mesh, toggle_cad_tools_open, CadToolTab,
+};
 
 /// Renders the Plasticity-inspired CAD-native floating left tool dock and bottom-center precision pill.
 pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
@@ -90,6 +92,17 @@ pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
                     }
                     if ui.selectable_label(state.section_cut.enabled, "Section Cut").clicked() {
                         app::ui::overlays::measure_overlay::toggle_section_cut(state);
+                    }
+
+                    ui.separator();
+                    ui.label(egui::RichText::new("PRIMITIVES").size(9.5).strong().color(tokens.text_muted));
+                    if ui.button("+ Cube").clicked() {
+                        let mesh = geo_kernel::Primitives::create_cube(2.0);
+                        spawn_cad_mesh(state, "CAD_Cube", mesh, "Created CAD Cube");
+                    }
+                    if ui.button("+ Cylinder").clicked() {
+                        let mesh = geo_kernel::Primitives::create_cylinder(1.0, 2.0, 32);
+                        spawn_cad_mesh(state, "CAD_Cylinder", mesh, "Created CAD Cylinder");
                     }
                 });
             });
