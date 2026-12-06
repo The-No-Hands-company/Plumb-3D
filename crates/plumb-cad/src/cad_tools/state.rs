@@ -37,6 +37,8 @@ use geo_kernel::cad_features::{
     SplitTubeClampParams, SheetBendingCalcInput,
     VacuumFlangeParams, OpticalPlateParams, LinearStageParams,
     OpticsMountParams, VacuumCalcInput,
+    PneumaticCylinderParams, HoseBarbParams, VBlockParams,
+    ThumbScrewParams, PneumaticCalcInput,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -214,6 +216,11 @@ pub(crate) struct CadToolsState {
     pub(crate) linear_stage_params: LinearStageParams,
     pub(crate) optics_mount_params: OpticsMountParams,
     pub(crate) vacuum_calc_input: VacuumCalcInput,
+    pub(crate) pneumatic_cyl_params: PneumaticCylinderParams,
+    pub(crate) hose_barb_params: HoseBarbParams,
+    pub(crate) v_block_params: VBlockParams,
+    pub(crate) thumb_screw_params: ThumbScrewParams,
+    pub(crate) pneumatic_calc_input: PneumaticCalcInput,
 }
 
 impl Default for CadToolsState {
@@ -367,6 +374,11 @@ impl Default for CadToolsState {
             linear_stage_params: LinearStageParams::default(),
             optics_mount_params: OpticsMountParams::default(),
             vacuum_calc_input: VacuumCalcInput::default(),
+            pneumatic_cyl_params: PneumaticCylinderParams::default(),
+            hose_barb_params: HoseBarbParams::default(),
+            v_block_params: VBlockParams::default(),
+            thumb_screw_params: ThumbScrewParams::default(),
+            pneumatic_calc_input: PneumaticCalcInput::default(),
         }
     }
 }

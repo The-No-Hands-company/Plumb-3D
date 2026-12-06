@@ -139,6 +139,26 @@ pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
                             .small()
                             .color(tokens.text_muted),
                     );
+                    if let Some(sel_id) = state.selected_node {
+                        if let Some(node) = state.scene.nodes.get(sel_id) {
+                            if let graph_engine::NodeData::Mesh { base_mesh, .. } = &node.data {
+                                let (mn, mx) = base_mesh.bounding_box();
+                                let d = (mx - mn) * state.unit_scale();
+                                ui.separator();
+                                ui.label(
+                                    egui::RichText::new(format!(
+                                        "{:.1}×{:.1}×{:.1}{}",
+                                        d.x,
+                                        d.y,
+                                        d.z,
+                                        state.unit_suffix()
+                                    ))
+                                    .small()
+                                    .color(tokens.text_primary),
+                                );
+                            }
+                        }
+                    }
                 });
             });
         });

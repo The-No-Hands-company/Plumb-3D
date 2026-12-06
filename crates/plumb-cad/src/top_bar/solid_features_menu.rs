@@ -274,6 +274,26 @@ pub(super) fn draw_solid_features_menu(ui: &mut egui::Ui) {
                         open_cad_tool_tab(CadToolTab::VacuumCalc);
                         ui.close_menu();
                     }
+                    if ui.button("ISO 15552 Pneumatic Cylinder...").clicked() {
+                        open_cad_tool_tab(CadToolTab::PneumaticCylinder);
+                        ui.close_menu();
+                    }
+                    if ui.button("Multi-Ridge Hose Barb Fitting...").clicked() {
+                        open_cad_tool_tab(CadToolTab::HoseBarb);
+                        ui.close_menu();
+                    }
+                    if ui.button("Precision Machinist V-Block...").clicked() {
+                        open_cad_tool_tab(CadToolTab::VBlock);
+                        ui.close_menu();
+                    }
+                    if ui.button("Knurled Thumb-Screw...").clicked() {
+                        open_cad_tool_tab(CadToolTab::ThumbScrew);
+                        ui.close_menu();
+                    }
+                    if ui.button("Pneumatic Cylinder Force Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::PneumaticCalc);
+                        ui.close_menu();
+                    }
                     if ui.button("ISO 286 Limits & Fits Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::IsoFits);
                         ui.close_menu();

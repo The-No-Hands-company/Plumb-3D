@@ -1,7 +1,7 @@
 //! Floating window layout and tab dispatch for Plumb CAD Solid Features & BOM.
 
 use app::state::AppState;
-use super::{advanced_drives_ui, calculators, drives_springs_ui, fluid_bodies_ui, gear_couplings_ui, linear_motion_ui, optics_vacuum_ui, parts_gen, precision_hardware_ui, solid_ops, springs_splines_ui, structural_joinery_ui, thermal_valves_ui, CadToolTab};
+use super::{advanced_drives_ui, calculators, drives_springs_ui, fluid_bodies_ui, gear_couplings_ui, linear_motion_ui, optics_vacuum_ui, parts_gen, pneumatics_fixtures_ui, precision_hardware_ui, solid_ops, springs_splines_ui, structural_joinery_ui, thermal_valves_ui, CadToolTab};
 use super::state::CAD_TOOLS;
 
 pub fn draw_cad_tools_window(state: &mut AppState) {
@@ -125,6 +125,11 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
                     CadToolTab::LinearStage => optics_vacuum_ui::draw_linear_stage_tab(ui, state, &mut tool),
                     CadToolTab::OpticsMount => optics_vacuum_ui::draw_optics_mount_tab(ui, state, &mut tool),
                     CadToolTab::VacuumCalc => optics_vacuum_ui::draw_vacuum_calc_tab(ui, &mut tool),
+                    CadToolTab::PneumaticCylinder => pneumatics_fixtures_ui::draw_pneumatic_cylinder_tab(ui, state, &mut tool),
+                    CadToolTab::HoseBarb => pneumatics_fixtures_ui::draw_hose_barb_tab(ui, state, &mut tool),
+                    CadToolTab::VBlock => pneumatics_fixtures_ui::draw_v_block_tab(ui, state, &mut tool),
+                    CadToolTab::ThumbScrew => pneumatics_fixtures_ui::draw_thumb_screw_tab(ui, state, &mut tool),
+                    CadToolTab::PneumaticCalc => pneumatics_fixtures_ui::draw_pneumatic_calc_tab(ui, &mut tool),
                     CadToolTab::GearTrain => calculators::draw_gear_train_tab(ui, &mut tool),
                     CadToolTab::BeltDrive => calculators::draw_belt_drive_tab(ui, &mut tool),
                     CadToolTab::SheetBend => calculators::draw_sheet_bend_tab(ui, &mut tool),

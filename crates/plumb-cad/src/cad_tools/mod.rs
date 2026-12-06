@@ -11,6 +11,7 @@ mod precision_hardware_ui;
 mod fluid_bodies_ui;
 mod linear_motion_ui;
 mod optics_vacuum_ui;
+mod pneumatics_fixtures_ui;
 mod state;
 mod structural_joinery_ui;
 mod tabs;

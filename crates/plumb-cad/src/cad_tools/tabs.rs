@@ -96,6 +96,11 @@ pub enum CadToolTab {
     LinearStage,
     OpticsMount,
     VacuumCalc,
+    PneumaticCylinder,
+    HoseBarb,
+    VBlock,
+    ThumbScrew,
+    PneumaticCalc,
     GearTrain,
     BeltDrive,
     SheetBend,
@@ -113,7 +118,7 @@ pub enum CadToolTab {
 }
 
 impl CadToolTab {
-    pub const ALL: [Self; 108] = [
+    pub const ALL: [Self; 113] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -208,6 +213,11 @@ impl CadToolTab {
         Self::LinearStage,
         Self::OpticsMount,
         Self::VacuumCalc,
+        Self::PneumaticCylinder,
+        Self::HoseBarb,
+        Self::VBlock,
+        Self::ThumbScrew,
+        Self::PneumaticCalc,
         Self::GearTrain,
         Self::BeltDrive,
         Self::SheetBend,
@@ -320,6 +330,11 @@ impl CadToolTab {
             Self::LinearStage => "Linear Stage",
             Self::OpticsMount => "Optics Mount",
             Self::VacuumCalc => "Vacuum Calc",
+            Self::PneumaticCylinder => "Air Cyl",
+            Self::HoseBarb => "Hose Barb",
+            Self::VBlock => "V-Block",
+            Self::ThumbScrew => "Thumb Screw",
+            Self::PneumaticCalc => "Air Calc",
             Self::GearTrain => "Gear Train",
             Self::BeltDrive => "Belt Drive",
             Self::SheetBend => "Sheet Bend",
