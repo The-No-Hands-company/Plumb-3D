@@ -31,6 +31,8 @@ use geo_kernel::cad_features::{
     HydraulicManifoldParams, ThinWallVesselParams,
     ButterflyValveParams, FinStackParams, CentrifugalImpellerParams,
     DovetailSlideParams, PipeFlowInput,
+    BallScrewParams, LinearCarriageParams, IdlerBracketParams,
+    CycloidalPinWheelParams, LeadScrewCalcInput,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -193,6 +195,11 @@ pub(crate) struct CadToolsState {
     pub(crate) impeller_params: CentrifugalImpellerParams,
     pub(crate) dovetail_slide_params: DovetailSlideParams,
     pub(crate) pipe_flow_input: PipeFlowInput,
+    pub(crate) ball_screw_params: BallScrewParams,
+    pub(crate) linear_carriage_params: LinearCarriageParams,
+    pub(crate) idler_bracket_params: IdlerBracketParams,
+    pub(crate) cycloidal_pinwheel_params: CycloidalPinWheelParams,
+    pub(crate) lead_screw_calc_input: LeadScrewCalcInput,
 }
 
 impl Default for CadToolsState {
@@ -331,6 +338,11 @@ impl Default for CadToolsState {
             impeller_params: CentrifugalImpellerParams::default(),
             dovetail_slide_params: DovetailSlideParams::default(),
             pipe_flow_input: PipeFlowInput::default(),
+            ball_screw_params: BallScrewParams::default(),
+            linear_carriage_params: LinearCarriageParams::default(),
+            idler_bracket_params: IdlerBracketParams::default(),
+            cycloidal_pinwheel_params: CycloidalPinWheelParams::default(),
+            lead_screw_calc_input: LeadScrewCalcInput::default(),
         }
     }
 }

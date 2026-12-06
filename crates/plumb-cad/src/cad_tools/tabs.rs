@@ -81,6 +81,11 @@ pub enum CadToolTab {
     CentrifugalImpeller,
     DovetailSlide,
     PipeFlowLoss,
+    BallScrew,
+    LinearCarriage,
+    IdlerBracket,
+    CycloidalPinWheel,
+    LeadScrewCalc,
     GearTrain,
     BeltDrive,
     SheetBend,
@@ -98,7 +103,7 @@ pub enum CadToolTab {
 }
 
 impl CadToolTab {
-    pub const ALL: [Self; 93] = [
+    pub const ALL: [Self; 98] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -178,6 +183,11 @@ impl CadToolTab {
         Self::CentrifugalImpeller,
         Self::DovetailSlide,
         Self::PipeFlowLoss,
+        Self::BallScrew,
+        Self::LinearCarriage,
+        Self::IdlerBracket,
+        Self::CycloidalPinWheel,
+        Self::LeadScrewCalc,
         Self::GearTrain,
         Self::BeltDrive,
         Self::SheetBend,
@@ -275,6 +285,11 @@ impl CadToolTab {
             Self::CentrifugalImpeller => "Impeller",
             Self::DovetailSlide => "Dovetail Slide",
             Self::PipeFlowLoss => "Pipe Flow Calc",
+            Self::BallScrew => "Ball Screw",
+            Self::LinearCarriage => "Carriage",
+            Self::IdlerBracket => "Idler Bracket",
+            Self::CycloidalPinWheel => "Pin-Wheel",
+            Self::LeadScrewCalc => "Screw Calc",
             Self::GearTrain => "Gear Train",
             Self::BeltDrive => "Belt Drive",
             Self::SheetBend => "Sheet Bend",

@@ -214,6 +214,26 @@ pub(super) fn draw_solid_features_menu(ui: &mut egui::Ui) {
                         open_cad_tool_tab(CadToolTab::PipeFlowLoss);
                         ui.close_menu();
                     }
+                    if ui.button("Ball Screw & Flanged Nut...").clicked() {
+                        open_cad_tool_tab(CadToolTab::BallScrew);
+                        ui.close_menu();
+                    }
+                    if ui.button("Linear Guide Carriage Block...").clicked() {
+                        open_cad_tool_tab(CadToolTab::LinearCarriage);
+                        ui.close_menu();
+                    }
+                    if ui.button("Belt Idler Tensioner Bracket...").clicked() {
+                        open_cad_tool_tab(CadToolTab::IdlerBracket);
+                        ui.close_menu();
+                    }
+                    if ui.button("Cycloidal Pin-Wheel Ring...").clicked() {
+                        open_cad_tool_tab(CadToolTab::CycloidalPinWheel);
+                        ui.close_menu();
+                    }
+                    if ui.button("Ball/Lead Screw Mechanics Calculator...").clicked() {
+                        open_cad_tool_tab(CadToolTab::LeadScrewCalc);
+                        ui.close_menu();
+                    }
                     if ui.button("ISO 286 Limits & Fits Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::IsoFits);
                         ui.close_menu();
