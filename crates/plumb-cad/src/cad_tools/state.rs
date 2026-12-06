@@ -45,6 +45,8 @@ use geo_kernel::cad_features::{
     GussetPlateParams, PressBrakeTonnageInput,
     StepperMotorParams, AluminumExtrusionParams, DinRailEnclosureParams,
     HeatSinkExtrusionParams, ThermalResistanceInput,
+    BeltConveyorRollerParams, GripperFingerParams, SensorBracketParams,
+    CableDragChainLinkParams, ServoTorqueInput,
 };
 use geo_kernel::operators::shell::ShellDirection;
 use geo_kernel::Mesh;
@@ -242,6 +244,11 @@ pub(crate) struct CadToolsState {
     pub(crate) din_rail_enclosure_params: DinRailEnclosureParams,
     pub(crate) heat_sink_extrusion_params: HeatSinkExtrusionParams,
     pub(crate) thermal_resistance_input: ThermalResistanceInput,
+    pub(crate) conveyor_roller_params: BeltConveyorRollerParams,
+    pub(crate) gripper_finger_params: GripperFingerParams,
+    pub(crate) sensor_bracket_params: SensorBracketParams,
+    pub(crate) cable_chain_link_params: CableDragChainLinkParams,
+    pub(crate) servo_torque_input: ServoTorqueInput,
 }
 
 impl Default for CadToolsState {
@@ -415,6 +422,11 @@ impl Default for CadToolsState {
             din_rail_enclosure_params: DinRailEnclosureParams::default(),
             heat_sink_extrusion_params: HeatSinkExtrusionParams::default(),
             thermal_resistance_input: ThermalResistanceInput::default(),
+            conveyor_roller_params: BeltConveyorRollerParams::default(),
+            gripper_finger_params: GripperFingerParams::default(),
+            sensor_bracket_params: SensorBracketParams::default(),
+            cable_chain_link_params: CableDragChainLinkParams::default(),
+            servo_torque_input: ServoTorqueInput::default(),
         }
     }
 }

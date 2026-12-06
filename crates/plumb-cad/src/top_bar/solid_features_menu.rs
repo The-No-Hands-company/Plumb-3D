@@ -354,6 +354,26 @@ pub(super) fn draw_solid_features_menu(ui: &mut egui::Ui) {
                         open_cad_tool_tab(CadToolTab::HeatsinkThermalCalc);
                         ui.close_menu();
                     }
+                    if ui.button("Conveyor Idler Roller...").clicked() {
+                        open_cad_tool_tab(CadToolTab::ConveyorRoller);
+                        ui.close_menu();
+                    }
+                    if ui.button("Parallel-Jaw Robot Gripper Finger...").clicked() {
+                        open_cad_tool_tab(CadToolTab::GripperFinger);
+                        ui.close_menu();
+                    }
+                    if ui.button("Proximity Sensor L-Bracket...").clicked() {
+                        open_cad_tool_tab(CadToolTab::SensorBracket);
+                        ui.close_menu();
+                    }
+                    if ui.button("Cable Drag-Chain Link...").clicked() {
+                        open_cad_tool_tab(CadToolTab::CableChainLink);
+                        ui.close_menu();
+                    }
+                    if ui.button("Robot Joint Torque & Inertia Calc...").clicked() {
+                        open_cad_tool_tab(CadToolTab::ServoTorqueCalc);
+                        ui.close_menu();
+                    }
                     if ui.button("ISO 286 Limits & Fits Calculator...").clicked() {
                         open_cad_tool_tab(CadToolTab::IsoFits);
                         ui.close_menu();

@@ -116,6 +116,11 @@ pub enum CadToolTab {
     DinRailEnclosure,
     HeatSinkExtrusion,
     HeatsinkThermalCalc,
+    ConveyorRoller,
+    GripperFinger,
+    SensorBracket,
+    CableChainLink,
+    ServoTorqueCalc,
     GearTrain,
     BeltDrive,
     SheetBend,
@@ -133,7 +138,7 @@ pub enum CadToolTab {
 }
 
 impl CadToolTab {
-    pub const ALL: [Self; 128] = [
+    pub const ALL: [Self; 133] = [
         Self::Boolean,
         Self::ChamferFillet,
         Self::SplitBody,
@@ -248,6 +253,11 @@ impl CadToolTab {
         Self::DinRailEnclosure,
         Self::HeatSinkExtrusion,
         Self::HeatsinkThermalCalc,
+        Self::ConveyorRoller,
+        Self::GripperFinger,
+        Self::SensorBracket,
+        Self::CableChainLink,
+        Self::ServoTorqueCalc,
         Self::GearTrain,
         Self::BeltDrive,
         Self::SheetBend,
@@ -380,6 +390,11 @@ impl CadToolTab {
             Self::DinRailEnclosure => "DIN Box",
             Self::HeatSinkExtrusion => "Fin Heatsink",
             Self::HeatsinkThermalCalc => "Thermal Rsa",
+            Self::ConveyorRoller => "Idler Roller",
+            Self::GripperFinger => "Grip Finger",
+            Self::SensorBracket => "Sensor Brkt",
+            Self::CableChainLink => "Drag Chain",
+            Self::ServoTorqueCalc => "Joint Torque",
             Self::GearTrain => "Gear Train",
             Self::BeltDrive => "Belt Drive",
             Self::SheetBend => "Sheet Bend",

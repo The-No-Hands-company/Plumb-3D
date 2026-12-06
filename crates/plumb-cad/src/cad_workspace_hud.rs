@@ -96,7 +96,7 @@ pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
         });
 
     // 2. Bottom-Center Floating Selection Filter & Precision Readout Pill
-    let pill_width = 500.0_f32;
+    let pill_width = 545.0_f32;
     let pill_x = (screen.center().x - pill_width * 0.5).max(left_x + 108.0);
     let pill_y = (screen.max.y - 58.0).max(120.0);
 
@@ -147,11 +147,12 @@ pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
                                 ui.separator();
                                 ui.label(
                                     egui::RichText::new(format!(
-                                        "{:.1}×{:.1}×{:.1}{}",
+                                        "{:.1}×{:.1}×{:.1}{} ({}F)",
                                         d.x,
                                         d.y,
                                         d.z,
-                                        state.unit_suffix()
+                                        state.unit_suffix(),
+                                        base_mesh.faces.len()
                                     ))
                                     .small()
                                     .color(tokens.text_primary),
