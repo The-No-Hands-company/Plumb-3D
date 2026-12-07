@@ -1,11 +1,9 @@
-pub mod menus_cad_tools;
 pub mod menus_file_edit;
 pub mod menus_high_poly;
 pub mod menus_view;
 pub mod quick_controls;
 pub mod render_menu;
 
-pub use menus_cad_tools::*;
 pub use menus_file_edit::*;
 pub use menus_high_poly::*;
 pub use menus_view::*;
@@ -14,11 +12,12 @@ pub use render_menu::*;
 
 use app::state::AppState;
 use app::ui::actions::UiActions;
+use crate::ui::high_poly_studio::{is_high_poly_studio_open, toggle_high_poly_studio};
 
 pub fn draw_top_menu(state: &mut AppState, actions: &mut UiActions) {
     let ctx = state.egui_ctx.clone();
 
-    // 1. Application Main Menu Bar
+    // 1. Clean, Uncluttered Application Menu Bar
     egui::TopBottomPanel::top("top_app_menu_bar").show(&ctx, |ui| {
         egui::menu::bar(ui, |ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -38,19 +37,11 @@ pub fn draw_top_menu(state: &mut AppState, actions: &mut UiActions) {
                     state.welcome_hub.show_dialog = !state.welcome_hub.show_dialog;
                 }
                 if ui
-                    .selectable_label(state.show_help_dialog, "Help (F1)")
-                    .on_hover_text("Open User Manual & Shortcuts (F1)")
+                    .selectable_label(is_high_poly_studio_open(), "Pipeline Studio")
+                    .on_hover_text("Toggle High-Poly, Meshlet & Mandelbulb Pipeline Studio")
                     .clicked()
                 {
-                    state.show_help_dialog = !state.show_help_dialog;
-                }
-                if ui
-                    .button("Render (F12)")
-                    .on_hover_text("Open Production Path Tracer")
-                    .clicked()
-                {
-                    state.production_render.show_dialog = true;
-                    app::ui::render_dialog::start_production_render(state);
+                    toggle_high_poly_studio();
                 }
 
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -58,20 +49,12 @@ pub fn draw_top_menu(state: &mut AppState, actions: &mut UiActions) {
                     draw_edit_menu(state, actions, ui);
                     draw_add_menu(state, actions, ui);
                     draw_high_poly_menu(state, ui);
-                    if matches!(
-                        state.app_profile,
-                        app::types::AppProfile::Cad | app::types::AppProfile::CompleteSuite
-                    ) {
-                        draw_cad_tools_menu(state, actions, ui);
-                    }
+                    ui.menu_button("Workspace", |ui| {
+                        app::ui::workspaces::draw_workspace_bar(state, ui);
+                    });
                     draw_render_menu(state, ui);
                     draw_window_menu(state, ui);
                     draw_help_menu(state, ui);
-
-                    if state.app_profile != app::types::AppProfile::Sculptor {
-                        ui.separator();
-                        app::ui::workspaces::draw_workspace_bar(state, ui);
-                    }
                 });
             });
         });
