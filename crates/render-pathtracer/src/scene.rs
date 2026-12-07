@@ -291,7 +291,9 @@ impl PathTracerScene {
                                 }
                             };
 
-                            let transmission = if m.base_color[3] < 0.99 {
+                            let transmission = if m.transmission > 0.01 {
+                                m.transmission.clamp(0.0, 1.0)
+                            } else if m.base_color[3] < 0.99 {
                                 1.0 - m.base_color[3]
                             } else {
                                 0.0
@@ -317,15 +319,26 @@ impl PathTracerScene {
                                 None
                             };
 
-                            materials.push(Material::principled_with_normal(
-                                tex_src,
-                                norm_src,
-                                m.metallic,
-                                m.roughness,
-                                1.5,
-                                transmission,
-                                emission,
-                            ));
+                            let pt_mat = if m.subsurface > 0.01 {
+                                Material::subsurface(
+                                    tex_src,
+                                    Vec3::from_array(m.subsurface_color),
+                                    Vec3::new(0.036, 0.014, 0.008),
+                                    m.roughness,
+                                    m.subsurface.clamp(0.0, 1.0),
+                                )
+                            } else {
+                                Material::principled_with_normal(
+                                    tex_src,
+                                    norm_src,
+                                    m.metallic,
+                                    m.roughness,
+                                    m.ior.clamp(1.0, 2.5),
+                                    transmission,
+                                    emission,
+                                )
+                            };
+                            materials.push(pt_mat);
                             mat_offset_map.push(idx);
                         }
                     }

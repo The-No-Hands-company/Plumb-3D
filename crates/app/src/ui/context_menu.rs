@@ -127,6 +127,10 @@ pub fn draw_context_menu(state: &mut AppState, actions: &mut UiActions) {
                                 actions.trigger_duplicate_node = true;
                                 close_menu = true;
                             }
+                            if ui.button("Duplicate Linked (Instance)").on_hover_text("Create a zero-copy instance sharing the source geometry").clicked() {
+                                spawn_linked_duplicate(state, sel_id);
+                                close_menu = true;
+                            }
                             if ui.add_enabled(can_parent, egui::Button::new("Live Boolean Carve (Diff)")).on_hover_text("Carves secondary selected cutter out of active object in real time").clicked() {
                                 actions.trigger_boolean_carve = true;
                                 close_menu = true;
@@ -535,6 +539,23 @@ fn draw_quick_add_menu(
             *close_menu = true;
         }
     });
+}
+
+fn spawn_linked_duplicate(state: &mut AppState, sel_id: graph_engine::NodeId) {
+    let Some(src_node) = state.scene.nodes.get_mut(sel_id) else {
+        return;
+    };
+    let name = format!("{}_Inst", src_node.name);
+    let inst = src_node.instantiate_shared(&name, core_math::Vec3::new(0.5, 0.0, 0.0));
+    if inst.shared_geometry.is_none() {
+        state.set_status_message("Linked Duplicate requires a Mesh or Shared Geometry node");
+        return;
+    }
+    let inst_id = state.scene.add_node(inst);
+    state.scene.mark_dirty(inst_id);
+    state.selected_node = Some(inst_id);
+    state.sync_gpu_meshes();
+    state.set_status_message(format!("Created linked instance '{}'", name));
 }
 
 #[cfg(test)]

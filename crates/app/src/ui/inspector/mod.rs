@@ -14,6 +14,7 @@ mod generative;
 mod groom_panel;
 mod materials;
 mod mechanical;
+pub mod mesh_diagnostics_ui;
 mod mesh_info;
 mod mesh_tools;
 mod meshlet;
@@ -333,6 +334,12 @@ fn draw_tab_panel(
                 ui.separator();
             }
             draw_mesh_tools_panel(ui, state, actions, id);
+            if let Some(mesh_clone) = state.scene.nodes.get(id).and_then(|n| match &n.data {
+                NodeData::Mesh { base_mesh, .. } => Some(base_mesh.clone()),
+                _ => None,
+            }) {
+                mesh_diagnostics_ui::draw_mesh_diagnostics_and_deformers(ui, state, id, &mesh_clone);
+            }
         }
         (
             InspectorTab::Transform

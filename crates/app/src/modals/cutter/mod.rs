@@ -214,6 +214,7 @@ pub fn commit(state: &mut AppState) {
                 albedo_texture_path: None,
                 normal_texture_path: None,
                 roughness_metallic_texture_path: None,
+                ..Default::default()
             });
         }
         let cutter_id = state.scene.add_node(cutter_node);

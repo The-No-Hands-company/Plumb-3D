@@ -21,8 +21,19 @@ impl<T: 'static> AsAny for T {
     }
 }
 
+/// Blanket helper enabling safe runtime cloning on trait-object modifiers.
+pub trait ModifierClone {
+    fn clone_box(&self) -> Box<dyn Modifier>;
+}
+
+impl<T: Modifier + Clone + 'static> ModifierClone for T {
+    fn clone_box(&self) -> Box<dyn Modifier> {
+        Box::new(self.clone())
+    }
+}
+
 /// Trait defining a non-destructive parametric geometric modifier (3ds Max style)
-pub trait Modifier: std::fmt::Debug + Send + Sync + AsAny {
+pub trait Modifier: std::fmt::Debug + Send + Sync + AsAny + ModifierClone {
     fn name(&self) -> &str;
     fn is_enabled(&self) -> bool;
     fn set_enabled(&mut self, enabled: bool);

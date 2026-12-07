@@ -178,6 +178,40 @@ pub fn draw_materials_panel(
                             .add(egui::Slider::new(&mut active_mat.emissive, 0.0..=5.0))
                             .changed();
                     });
+                    ui.collapsing("Advanced Shading (SSS / Clearcoat / Glass)", |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label("Subsurface (SSS):");
+                            mat_changed |= ui
+                                .add(egui::Slider::new(&mut active_mat.subsurface, 0.0..=1.0))
+                                .changed();
+                        });
+                        if active_mat.subsurface > 0.01 {
+                            ui.horizontal(|ui| {
+                                ui.label("SSS Tint:");
+                                mat_changed |= ui
+                                    .color_edit_button_rgb(&mut active_mat.subsurface_color)
+                                    .changed();
+                            });
+                        }
+                        ui.horizontal(|ui| {
+                            ui.label("Clearcoat:");
+                            mat_changed |= ui
+                                .add(egui::Slider::new(&mut active_mat.clearcoat, 0.0..=1.0))
+                                .changed();
+                        });
+                        ui.horizontal(|ui| {
+                            ui.label("Transmission:");
+                            mat_changed |= ui
+                                .add(egui::Slider::new(&mut active_mat.transmission, 0.0..=1.0))
+                                .changed();
+                        });
+                        ui.horizontal(|ui| {
+                            ui.label("IOR:");
+                            mat_changed |= ui
+                                .add(egui::Slider::new(&mut active_mat.ior, 1.0..=2.5))
+                                .changed();
+                        });
+                    });
 
                     // Procedural Texture Pattern Selection
                     let mut pattern = active_mat.texture_pattern;

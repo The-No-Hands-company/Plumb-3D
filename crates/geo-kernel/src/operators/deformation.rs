@@ -207,4 +207,153 @@ impl Mesh {
         self.update_normals();
         Ok(())
     }
+
+    /// Projects `vertices` toward a sphere centered at their centroid (`factor` in `0.0..=1.0`).
+    #[must_use = "handle or propagate the result"]
+    pub fn to_sphere(&mut self, vertices: &[VertexKey], factor: f32) -> Result<(), MeshError> {
+        if vertices.is_empty() || !factor.is_finite() {
+            return Ok(());
+        }
+        let t = factor.clamp(0.0, 1.0);
+        let mut center = Vec3::ZERO;
+        let mut count = 0usize;
+        for &vk in vertices {
+            if let Some(v) = self.vertices.get(vk) {
+                center += v.position;
+                count += 1;
+            }
+        }
+        if count < 2 {
+            return Ok(());
+        }
+        center /= count as f32;
+
+        let mut avg_radius = 0.0_f32;
+        for &vk in vertices {
+            if let Some(v) = self.vertices.get(vk) {
+                avg_radius += (v.position - center).length();
+            }
+        }
+        avg_radius /= count as f32;
+        if avg_radius < 1e-6 {
+            return Ok(());
+        }
+
+        for &vk in vertices {
+            if let Some(v) = self.vertices.get_mut(vk) {
+                let dir = (v.position - center).normalize_or_zero();
+                if dir != Vec3::ZERO {
+                    let target = center + dir * avg_radius;
+                    v.position = v.position.lerp(target, t);
+                }
+            }
+        }
+        self.update_normals();
+        Ok(())
+    }
+
+    /// Flattens `vertices` onto their centroid plane along `axis` (`Some(0/1/2)` for X/Y/Z, or `None` for average normal).
+    #[must_use = "handle or propagate the result"]
+    pub fn flatten_vertices(
+        &mut self,
+        vertices: &[VertexKey],
+        axis: Option<usize>,
+    ) -> Result<(), MeshError> {
+        if vertices.len() < 2 {
+            return Ok(());
+        }
+        let mut center = Vec3::ZERO;
+        let mut avg_normal = Vec3::ZERO;
+        let mut count = 0usize;
+        for &vk in vertices {
+            if let Some(v) = self.vertices.get(vk) {
+                center += v.position;
+                avg_normal += v.normal;
+                count += 1;
+            }
+        }
+        if count < 2 {
+            return Ok(());
+        }
+        center /= count as f32;
+
+        let plane_normal = match axis {
+            Some(0) => Vec3::X,
+            Some(1) => Vec3::Y,
+            Some(2) => Vec3::Z,
+            _ => {
+                let n = avg_normal.normalize_or_zero();
+                if n == Vec3::ZERO {
+                    Vec3::Y
+                } else {
+                    n
+                }
+            }
+        };
+
+        for &vk in vertices {
+            if let Some(v) = self.vertices.get_mut(vk) {
+                let d = (v.position - center).dot(plane_normal);
+                v.position -= plane_normal * d;
+            }
+        }
+        self.update_normals();
+        Ok(())
+    }
+
+    /// Deterministically jitters `vertices` by up to `amplitude` meters using a hash of `(index, seed)`.
+    #[must_use = "handle or propagate the result"]
+    pub fn randomize_vertices(
+        &mut self,
+        vertices: &[VertexKey],
+        amplitude: f32,
+        seed: u64,
+    ) -> Result<(), MeshError> {
+        if vertices.is_empty() || !amplitude.is_finite() || amplitude == 0.0 {
+            return Ok(());
+        }
+        for (i, &vk) in vertices.iter().enumerate() {
+            if let Some(v) = self.vertices.get_mut(vk) {
+                let mut h = (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ seed;
+                let mut next_f = || {
+                    h = h.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    let u = ((h >> 33) as f32) / (u32::MAX as f32);
+                    u * 2.0 - 1.0
+                };
+                let delta = Vec3::new(next_f(), next_f(), next_f()) * amplitude;
+                if delta.is_finite() {
+                    v.position += delta;
+                }
+            }
+        }
+        self.update_normals();
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::Primitives;
+
+    #[test]
+    fn test_to_sphere_when_cube_should_equalize_vertex_radii() {
+        let mut cube = Primitives::create_cube(2.0);
+        let verts: Vec<_> = cube.vertices.keys().collect();
+        cube.to_sphere(&verts, 1.0).expect("to_sphere");
+        let radii: Vec<f32> = cube.vertices.values().map(|v| v.position.length()).collect();
+        let first = radii[0];
+        for r in radii {
+            assert!((r - first).abs() < 1e-4);
+        }
+    }
+
+    #[test]
+    fn test_flatten_vertices_when_y_axis_should_coplanarize_y() {
+        let mut cube = Primitives::create_cube(2.0);
+        let verts: Vec<_> = cube.vertices.keys().collect();
+        cube.flatten_vertices(&verts, Some(1)).expect("flatten Y");
+        for v in cube.vertices.values() {
+            assert!(v.position.y.abs() < 1e-4);
+        }
+    }
 }

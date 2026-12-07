@@ -18,6 +18,11 @@ pub struct Material {
     pub albedo_texture_path: Option<String>,
     pub normal_texture_path: Option<String>,
     pub roughness_metallic_texture_path: Option<String>,
+    pub subsurface: f32,
+    pub subsurface_color: [f32; 3],
+    pub transmission: f32,
+    pub ior: f32,
+    pub clearcoat: f32,
 }
 
 impl Default for Material {
@@ -32,6 +37,11 @@ impl Default for Material {
             albedo_texture_path: None,
             normal_texture_path: None,
             roughness_metallic_texture_path: None,
+            subsurface: 0.0,
+            subsurface_color: [0.95, 0.35, 0.25],
+            transmission: 0.0,
+            ior: 1.45,
+            clearcoat: 0.0,
         }
     }
 }
@@ -55,6 +65,11 @@ impl Material {
             albedo_texture_path: None,
             normal_texture_path: None,
             roughness_metallic_texture_path: None,
+            subsurface: 0.0,
+            subsurface_color: [0.95, 0.35, 0.25],
+            transmission: 0.0,
+            ior: 1.45,
+            clearcoat: 0.0,
         }
     }
 

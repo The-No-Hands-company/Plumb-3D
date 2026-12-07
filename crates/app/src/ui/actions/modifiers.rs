@@ -186,6 +186,26 @@ pub fn handle_modifiers(state: &mut AppState, actions: &mut UiActions) {
         }
     }
 
+    if let Some(idx) = actions.duplicate_modifier_idx.take() {
+        if let Some(sel_id) = state.selected_node {
+            if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+                if let NodeData::Mesh {
+                    modifier_stack,
+                    cached_render_mesh,
+                    ..
+                } = &mut node.data
+                {
+                    if let Some(cloned) = modifier_stack.modifiers().get(idx).map(|m| m.clone_box()) {
+                        modifier_stack.add_modifier(cloned);
+                        *cached_render_mesh = None;
+                        state.scene.mark_dirty(sel_id);
+                        state.set_status_message("Duplicated modifier");
+                    }
+                }
+            }
+        }
+    }
+
     if let Some(idx) = actions.remove_modifier_idx.take() {
         if let Some(sel_id) = state.selected_node {
             if let Some(node) = state.scene.nodes.get_mut(sel_id) {

@@ -123,6 +123,7 @@ pub struct UiActions {
     pub trigger_loft_curves: bool,
     pub spawn_group: bool,
     pub apply_modifier_idx: Option<(usize, String)>,
+    pub duplicate_modifier_idx: Option<usize>,
     pub remove_modifier_idx: Option<usize>,
     pub reorder_modifier: Option<(usize, usize)>,
     pub collapse_modifiers: bool,

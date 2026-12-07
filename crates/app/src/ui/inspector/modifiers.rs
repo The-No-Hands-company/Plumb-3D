@@ -176,6 +176,9 @@ pub fn draw_modifiers_panel(
                                             if ui.small_button("Apply").on_hover_text("Bake modifier into base mesh").clicked() {
                                                 actions.apply_modifier_idx = Some((i, modifier.name().to_string()));
                                             }
+                                            if ui.small_button("Dup").on_hover_text("Duplicate modifier").clicked() {
+                                                actions.duplicate_modifier_idx = Some(i);
+                                            }
                                             if i + 1 < mod_count && ui.small_button("▼").on_hover_text("Move Down").clicked() {
                                                 actions.reorder_modifier = Some((i, i + 1));
                                             }

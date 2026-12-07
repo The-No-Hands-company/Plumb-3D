@@ -40,6 +40,9 @@ pub enum SpawnNodeAction {
     SeparateXyz,
     Value,
     Vector,
+    Position,
+    Normal,
+    Index,
     DistributePoints,
     InstanceOnPoints,
     NoiseTexture,
@@ -187,6 +190,15 @@ impl SpawnNodeAction {
             }
             Self::GroupInput => {
                 graph.add_node(Box::new(GroupInputNode::default()), pos);
+            }
+            Self::Position => {
+                graph.add_node(Box::new(PositionNode), pos);
+            }
+            Self::Normal => {
+                graph.add_node(Box::new(NormalNode), pos);
+            }
+            Self::Index => {
+                graph.add_node(Box::new(IndexNode), pos);
             }
             Self::GroupOutput => {
                 graph.add_node(Box::new(GroupOutputNode), pos);
@@ -394,6 +406,18 @@ pub fn show_add_node_menu(ui: &mut egui::Ui) -> Option<SpawnNodeAction> {
             }
             if ui.button("Vector").clicked() {
                 selected = Some(SpawnNodeAction::Vector);
+                ui.close_menu();
+            }
+            if ui.button("Position (Field)").clicked() {
+                selected = Some(SpawnNodeAction::Position);
+                ui.close_menu();
+            }
+            if ui.button("Normal (Field)").clicked() {
+                selected = Some(SpawnNodeAction::Normal);
+                ui.close_menu();
+            }
+            if ui.button("Index (Field)").clicked() {
+                selected = Some(SpawnNodeAction::Index);
                 ui.close_menu();
             }
             if ui.button("Group Output").clicked() {

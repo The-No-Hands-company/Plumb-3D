@@ -16,6 +16,7 @@ pub mod remesh;
 pub mod remesh_tables;
 pub mod rolling_ball_fillet;
 pub mod selection;
+pub mod selection_queries;
 pub mod separate_join;
 pub mod shell;
 pub mod skin_envelope;
