@@ -56,19 +56,19 @@ fn bilateral_atrous_sample(coord: vec2<i32>, dims_i: vec2<i32>) -> vec3<f32> {
     var sum = center;
     var w_sum = 1.0;
 
-    let offsets = array<vec2<i32>, 8>(
-        vec2<i32>(-1, -1), vec2<i32>(0, -1), vec2<i32>(1, -1),
-        vec2<i32>(-1,  0),                    vec2<i32>(1,  0),
-        vec2<i32>(-1,  1), vec2<i32>(0,  1), vec2<i32>(1,  1),
-    );
-    for (var i = 0; i < 8; i = i + 1) {
-        let sc = clamp(coord + offsets[i] * 2, vec2<i32>(0), dims_i - vec2<i32>(1));
-        let tap = textureLoad(t_accum, sc, 0).rgb;
-        let t_lum = dot(tap, vec3<f32>(0.2126, 0.7152, 0.0722));
-        let d = abs(t_lum - c_lum);
-        let w = exp(-(d * d) / max(0.08 * (c_lum + 0.15), 0.005)) * 0.65;
-        sum += tap * w;
-        w_sum += w;
+    for (var dy = -1; dy <= 1; dy = dy + 1) {
+        for (var dx = -1; dx <= 1; dx = dx + 1) {
+            if (dx == 0 && dy == 0) {
+                continue;
+            }
+            let sc = clamp(coord + vec2<i32>(dx * 2, dy * 2), vec2<i32>(0), dims_i - vec2<i32>(1));
+            let tap = textureLoad(t_accum, sc, 0).rgb;
+            let t_lum = dot(tap, vec3<f32>(0.2126, 0.7152, 0.0722));
+            let d = abs(t_lum - c_lum);
+            let w = exp(-(d * d) / max(0.08 * (c_lum + 0.15), 0.005)) * 0.65;
+            sum += tap * w;
+            w_sum += w;
+        }
     }
     return sum / w_sum;
 }
