@@ -1,7 +1,7 @@
 //! Industry-standard landscape Render View window (`Plumb 3D Render View`).
 
 use core_math::Vec3;
-use render_pathtracer::{PathTracerScene, PathtracerCamera, RenderBuffer};
+use render_pathtracer::{PathTracerScene, PathtracerCamera, RenderBuffer, RenderPassView};
 use std::time::Instant;
 
 use super::sidebar::draw_sidebar_controls;
@@ -120,6 +120,24 @@ fn draw_preview_canvas(state: &mut AppState, ui: &mut egui::Ui, total_h: f32) {
                 if ui.button(pause_text).clicked() {
                     state.production_render.is_paused = !is_paused;
                 }
+            }
+
+            let mut aov_changed = false;
+            for (pv, lbl) in [
+                (RenderPassView::Normal, "Normal"),
+                (RenderPassView::Albedo, "Albedo"),
+                (RenderPassView::Beauty, "Beauty"),
+            ] {
+                if ui
+                    .selectable_label(state.production_render.pass_view == pv, lbl)
+                    .clicked()
+                {
+                    state.production_render.pass_view = pv;
+                    aov_changed = true;
+                }
+            }
+            if aov_changed {
+                refresh_render_preview_texture(state, true);
             }
         });
     });
@@ -399,38 +417,50 @@ fn step_progressive_render(state: &mut AppState) {
             state.production_render.total_elapsed_secs = start.elapsed().as_secs_f32();
         }
 
-        let rgba = if state.production_render.post_process.enabled {
-            let mut post = state.production_render.post_process;
-            if !finished {
-                post.denoise_enabled = false;
-            }
-            buf.to_rgba8_post_processed(&post)
-        } else {
-            buf.to_rgba8_filmic()
-        };
-        let color_image = egui::ColorImage::from_rgba_unmultiplied(
-            [buf.width as usize, buf.height as usize],
-            &rgba,
-        );
-
-        if let Some(tex) = &mut state.production_render.texture_handle {
-            tex.set(color_image, egui::TextureOptions::LINEAR);
-        } else {
-            state.production_render.texture_handle = Some(state.egui_ctx.load_texture(
-                "render_preview_tex",
-                color_image,
-                egui::TextureOptions::LINEAR,
-            ));
-        }
-
+        let samples_done = buf.samples_rendered;
         if finished {
             state.production_render.is_rendering = false;
             state.production_render.status_message = format!(
                 "Completed {} samples in {:.1}s",
-                buf.samples_rendered, state.production_render.total_elapsed_secs
+                samples_done, state.production_render.total_elapsed_secs
             );
         } else {
             state.window.request_redraw();
         }
+    }
+    refresh_render_preview_texture(state, finished);
+}
+
+fn refresh_render_preview_texture(state: &mut AppState, allow_denoise: bool) {
+    let Some(buf) = &state.production_render.buffer else {
+        return;
+    };
+    let rgba = if state.production_render.pass_view != RenderPassView::Beauty {
+        buf.to_rgba8_pass(
+            state.production_render.pass_view,
+            &state.production_render.post_process,
+        )
+    } else if state.production_render.post_process.enabled {
+        let mut post = state.production_render.post_process;
+        if !allow_denoise {
+            post.denoise_enabled = false;
+        }
+        buf.to_rgba8_post_processed(&post)
+    } else {
+        buf.to_rgba8_filmic()
+    };
+
+    let color_image = egui::ColorImage::from_rgba_unmultiplied(
+        [buf.width as usize, buf.height as usize],
+        &rgba,
+    );
+    if let Some(tex) = &mut state.production_render.texture_handle {
+        tex.set(color_image, egui::TextureOptions::LINEAR);
+    } else {
+        state.production_render.texture_handle = Some(state.egui_ctx.load_texture(
+            "render_preview_tex",
+            color_image,
+            egui::TextureOptions::LINEAR,
+        ));
     }
 }

@@ -250,7 +250,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
         let mat = materials[min(hit.mat_id, arrayLength(&materials) - 1u)];
         let hit_pos = ray_orig + ray_dir * hit.t;
-        let n = select(-hit.normal, hit.normal, dot(hit.normal, -ray_dir) > 0.0);
+        let front_face = dot(hit.normal, -ray_dir) > 0.0;
+        let n = select(-hit.normal, hit.normal, front_face);
         let v = -ray_dir;
 
         if (mat.emissive > 0.0) {
@@ -259,23 +260,51 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             break;
         }
 
-        // Direct Sun NEE with shadow ray + GGX BSDF
-        if (dot(n, sun_dir) > 0.0) {
-            let sh = trace_bvh(hit_pos + n * 0.002, sun_dir, 1e19);
+        // Dielectric transmission / glass lobe
+        if (mat.transmission > 0.05 && pcg_next(&rng) < mat.transmission) {
+            let eta = select(mat.ior, 1.0 / max(mat.ior, 1.01), front_face);
+            let cos_t = min(dot(-ray_dir, n), 1.0);
+            let sin_t = sqrt(max(0.0, 1.0 - cos_t * cos_t));
+            let r0 = pow((1.0 - eta) / (1.0 + eta), 2.0);
+            let schlick = r0 + (1.0 - r0) * pow(1.0 - cos_t, 5.0);
+            let tir = eta * sin_t > 1.0;
+            let next_dir = select(
+                refract(ray_dir, n, eta),
+                reflect(ray_dir, n),
+                tir || schlick > pcg_next(&rng),
+            );
+            ray_dir = normalize(next_dir + sample_hemisphere_cosine(n, pcg_next(&rng), pcg_next(&rng)) * (mat.roughness * 0.25));
+            ray_orig = hit_pos + ray_dir * 0.002;
+            throughput *= mat.albedo;
+            continue;
+        }
+
+        // Soft Physical Sun Disk NEE (jittered cone for realistic penumbras)
+        let jitter_sun = normalize(sun_dir + (vec3<f32>(pcg_next(&rng), pcg_next(&rng), pcg_next(&rng)) - 0.5) * 0.045);
+        if (dot(n, jitter_sun) > 0.0) {
+            let sh = trace_bvh(hit_pos + n * 0.002, jitter_sun, 1e19);
             if (sh.t >= 1e19) {
-                let bsdf = eval_ggx_direct(n, v, sun_dir, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0));
+                let bsdf = eval_ggx_direct(n, v, jitter_sun, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0));
                 let direct = throughput * bsdf * vec3<f32>(2.4, 2.3, 2.1);
                 radiance += select(direct, min(direct, vec3<f32>(10.0)), bounce > 0u);
             }
         }
 
-        // Indirect scatter
+        // Indirect scatter + Russian Roulette
         let diff_dir = sample_hemisphere_cosine(n, pcg_next(&rng), pcg_next(&rng));
         let refl_dir = normalize(mix(reflect(ray_dir, n), diff_dir, clamp(mat.roughness * mat.roughness, 0.02, 1.0)));
         let use_spec = pcg_next(&rng) < (0.15 + 0.85 * mat.metallic);
         ray_dir = select(diff_dir, refl_dir, use_spec);
         ray_orig = hit_pos + n * 0.002;
         throughput *= mat.albedo;
+
+        if (bounce >= 2u) {
+            let p_survive = clamp(max(throughput.x, max(throughput.y, throughput.z)), 0.1, 0.95);
+            if (pcg_next(&rng) > p_survive) {
+                break;
+            }
+            throughput /= p_survive;
+        }
     }
 
     let prev = textureLoad(accumulation_tex, vec2<i32>(id.xy));
@@ -467,6 +496,7 @@ mod tests {
         assert!(GPU_PATHTRACER_WGSL.contains("intersect_triangle"));
         assert!(GPU_PATHTRACER_WGSL.contains("trace_bvh"));
         assert!(GPU_PATHTRACER_WGSL.contains("eval_ggx_direct"));
+        assert!(GPU_PATHTRACER_WGSL.contains("refract("));
         assert!(GPU_PATHTRACER_WGSL.contains("accumulation_tex"));
     }
 
