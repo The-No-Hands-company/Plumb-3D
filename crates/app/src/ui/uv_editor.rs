@@ -22,6 +22,7 @@ pub fn draw_uv_editor(state: &mut AppState, actions: &mut UiActions) {
 pub fn draw_uv_editor_inner(state: &mut AppState, actions: &mut UiActions, ui: &mut egui::Ui) {
     let mut normalize_texel = false;
     let mut export_pbr_set = false;
+    let mut toggle_checkerboard = false;
     if let Some(sel_id) = state.selected_node {
         if let Some(node) = state.scene.nodes.get_mut(sel_id) {
             if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
@@ -86,6 +87,9 @@ pub fn draw_uv_editor_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                     }
                     if ui.button("Export PBR Set").on_hover_text("Bakes & exports Normal, AO, Curvature, and Height PNG maps to a folder").clicked() {
                         export_pbr_set = true;
+                    }
+                    if ui.button("Checkerboard").on_hover_text("Toggle UV Checkerboard pattern on active mesh material").clicked() {
+                        toggle_checkerboard = true;
                     }
                 });
 
@@ -292,6 +296,20 @@ pub fn draw_uv_editor_inner(state: &mut AppState, actions: &mut UiActions, ui: &
         }
     } else {
         ui.label("Select a mesh object in the 3D scene to view and edit its UV coordinates.");
+    }
+
+    if toggle_checkerboard {
+        if let Some(sel_id) = state.selected_node {
+            if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+                if let NodeData::Mesh { materials, .. } = &mut node.data {
+                    if let Some(mat) = materials.first_mut() {
+                        mat.texture_pattern = if mat.texture_pattern == 1 { 0 } else { 1 };
+                    }
+                }
+            }
+            state.scene.mark_dirty(sel_id);
+            state.sync_gpu_meshes();
+        }
     }
 
     if normalize_texel {

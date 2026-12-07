@@ -95,6 +95,28 @@ pub fn render_quick_add_menu(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
             state.interaction_mode = InteractionMode::Sketch;
             ui.close_menu();
         }
+        if ui.button("3D Block Text").on_hover_text("Spawn extruded 3D geometric block text.").clicked() {
+            spawn = Some((
+                "Text3D",
+                geo_kernel::primitives::create_block_text("PLUMB 3D", 1.0, 0.2),
+            ));
+            ui.close_menu();
+        }
+        if ui.button("Heightmap Mesh (PNG/JPG)...").on_hover_text("Generate a displaced 3D mesh from a grayscale heightmap image.").clicked() {
+            if let Some(path) = rfd::FileDialog::new()
+                .add_filter("Heightmap Images", &["png", "jpg", "jpeg", "webp"])
+                .pick_file()
+            {
+                if let Ok(img) = image::open(&path) {
+                    let rgba = img.to_rgba8();
+                    let (w, h) = rgba.dimensions();
+                    if let Ok(mesh) = geo_kernel::io::mesh_from_heightmap_rgba(w, h, rgba.as_raw(), 6.0, 1.5, 96) {
+                        spawn = Some(("Heightmap", mesh));
+                    }
+                }
+            }
+            ui.close_menu();
+        }
         ui.separator();
         ui.menu_button("Reference Image", |ui| {
             for (lbl, preset) in [

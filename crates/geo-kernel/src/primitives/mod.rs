@@ -4,6 +4,7 @@ pub mod architectural;
 pub mod box_plane;
 pub mod curved;
 pub mod polyhedral;
+pub mod text_mesh;
 
 pub use architectural::{create_geodesic_dome, create_pipe_thread};
 pub use box_plane::{create_box_parametric, create_cube, create_plane};
@@ -14,6 +15,7 @@ pub use curved::{
 pub use polyhedral::{
     create_plumb_bob, create_plumb_bob_detailed, create_pyramid, create_pyramid_parametric,
 };
+pub use text_mesh::create_block_text;
 
 use crate::mesh::Mesh;
 

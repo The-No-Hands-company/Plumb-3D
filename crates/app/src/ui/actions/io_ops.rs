@@ -43,8 +43,8 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
     if actions.trigger_import_dialog {
         if let Some(path) = rfd::FileDialog::new()
             .add_filter(
-                "Supported 3D Models (*.plmb, *.obj, *.stl, *.ply, *.gltf, *.glb, *.step, *.stp, *.igs, *.iges)",
-                &["plmb", "obj", "stl", "ply", "gltf", "glb", "step", "stp", "igs", "iges"],
+                "Supported 3D Models (*.plmb, *.obj, *.stl, *.ply, *.gltf, *.glb, *.step, *.stp, *.igs, *.iges, *.svg)",
+                &["plmb", "obj", "stl", "ply", "gltf", "glb", "step", "stp", "igs", "iges", "svg"],
             )
             .pick_file()
         {
@@ -694,6 +694,28 @@ pub fn import_model_from_file(state: &mut AppState, path: &Path) {
                     insert_mesh_into_scene(state, &meta.model_name, mesh);
                     state.set_status_message(format!("Loaded .plmb: {}", path.display()));
                 }
+            }
+        }
+        "svg" => {
+            if let Ok(src) = std::fs::read_to_string(path) {
+                let splines = geo_kernel::io::import_svg_paths(&src, 0.01);
+                let count = splines.len();
+                for (idx, sp) in splines.into_iter().enumerate() {
+                    let cname = if count == 1 {
+                        file_stem.to_string()
+                    } else {
+                        format!("{}_{}", file_stem, idx + 1)
+                    };
+                    let curve_node = graph_engine::SceneNode::new_curve(
+                        &cname,
+                        core_math::Transform::IDENTITY,
+                        sp,
+                    );
+                    let id = state.scene.add_node(curve_node);
+                    state.selected_node = Some(id);
+                }
+                state.sync_gpu_meshes();
+                state.set_status_message(format!("Imported {} SVG curve(s): {}", count, path.display()));
             }
         }
         "obj" => {

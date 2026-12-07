@@ -646,6 +646,11 @@ pub fn draw_modifiers_panel(
                                             if ui.add_enabled(can_capture, egui::Button::new("Capture Target from Selection")).clicked() {
                                                 actions.trigger_capture_morph_target = true;
                                             }
+                                            if ui.small_button("Zero All").on_hover_text("Reset all shape key weights to 0.0").clicked() {
+                                                for t in &mut morph_mod.targets {
+                                                    t.weight = 0.0;
+                                                }
+                                            }
                                         });
                                     }
                                 });
