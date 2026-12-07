@@ -4,14 +4,18 @@
 //! retopology + shrinkwrap projection -> SubD + weighted normals.
 
 use std::cell::RefCell;
+use std::sync::Arc;
 
 use app::state::AppState;
-use core_math::Transform;
+use core_math::{Transform, Vec3};
+use geo_kernel::geometry_payload::{GeometryHandle, GeometryPayload, SoaMesh};
 use geo_kernel::high_poly_pipeline::{
     fuse_primitives_remesh_polish, retopo_and_project, FuseRemeshConfig, RetopoProjectConfig,
 };
+use geo_kernel::meshlet::{MeshletDagConfig, MeshletDagCutEvaluator, MeshletViewParams};
 use geo_kernel::modifiers::generate::{
-    AutoSmoothMode, AutoSmoothModifier, BevelModifier, SubdivideModifier,
+    AutoSmoothMode, AutoSmoothModifier, BevelModifier, MicroDetailModifier, MicroDetailPattern,
+    SubdivideModifier,
 };
 use graph_engine::{NodeData, SceneNode};
 
@@ -22,6 +26,11 @@ struct HighPolyStudioState {
     crease_angle_deg: f32,
     subdiv_levels: u32,
     bevel_width: f32,
+    micro_pattern: MicroDetailPattern,
+    micro_freq: f32,
+    micro_amp: f32,
+    micro_octaves: u32,
+    target_error_px: f32,
 }
 
 impl Default for HighPolyStudioState {
@@ -33,6 +42,11 @@ impl Default for HighPolyStudioState {
             crease_angle_deg: 35.0,
             subdiv_levels: 2,
             bevel_width: 0.04,
+            micro_pattern: MicroDetailPattern::FbmNoise,
+            micro_freq: 6.0,
+            micro_amp: 0.03,
+            micro_octaves: 4,
+            target_error_px: 1.0,
         }
     }
 }
@@ -167,6 +181,51 @@ pub fn add_weighted_normals_modifier(state: &mut AppState, mode: AutoSmoothMode)
     }
 }
 
+/// Virtualizes the selected mesh into a Nanite-style hierarchical `MeshletDag` payload.
+pub fn virtualize_selected_to_meshlet_dag(state: &mut AppState) {
+    let Some(sel_id) = state.selected_node else {
+        state.set_status_message("Select a mesh first");
+        return;
+    };
+    let Some(node) = state.scene.nodes.get_mut(sel_id) else {
+        return;
+    };
+    let soa = match &mut node.data {
+        NodeData::Mesh {
+            base_mesh,
+            modifier_stack,
+            ..
+        } => {
+            let evaluated = modifier_stack.evaluate(base_mesh).unwrap_or(base_mesh);
+            SoaMesh::from_half_edge(evaluated)
+        }
+        _ => return,
+    };
+    let dag = soa.build_meshlet_dag(MeshletDagConfig::default());
+    let cluster_count = dag.nodes.len();
+    let level_count = dag.levels.len();
+    node.shared_geometry = Some(GeometryHandle::new(GeometryPayload::Meshlet(Arc::new(dag))));
+    state.set_status_message(format!(
+        "Virtualized mesh into Meshlet DAG ({cluster_count} clusters across {level_count} LOD levels)"
+    ));
+}
+
+/// Creates a zero-copy shared instance of the selected node.
+pub fn instantiate_selected_shared(state: &mut AppState) {
+    let Some(sel_id) = state.selected_node else {
+        state.set_status_message("Select a mesh first");
+        return;
+    };
+    if let Some(new_id) = state
+        .scene
+        .instantiate_shared(sel_id, "Shared_Instance", Vec3::new(2.5, 0.0, 0.0))
+    {
+        state.selected_node = Some(new_id);
+        state.sync_gpu_meshes();
+        state.set_status_message("Created zero-copy shared GeometryHandle instance");
+    }
+}
+
 /// Draws the floating High-Poly & SubD Pipeline Studio window when open.
 pub fn draw_high_poly_studio_window(state: &mut AppState) {
     let open = is_high_poly_studio_open();
@@ -262,6 +321,65 @@ pub fn draw_high_poly_studio_window(state: &mut AppState) {
                 );
                 if ui.button("Auto-Retopo (QuadriFlow) + Shrinkwrap").clicked() {
                     run_retopo_and_project_selected(state, &s.retopo_config);
+                }
+
+                ui.separator();
+                ui.heading("4. Micro-Detail & Billion-Poly Virtualization");
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut s.micro_pattern, MicroDetailPattern::FbmNoise, "FBM");
+                    ui.selectable_value(&mut s.micro_pattern, MicroDetailPattern::RidgedScars, "Ridged");
+                    ui.selectable_value(&mut s.micro_pattern, MicroDetailPattern::CellularVoronoi, "Voronoi");
+                    ui.selectable_value(&mut s.micro_pattern, MicroDetailPattern::SciFiPanels, "Panels");
+                });
+                ui.add(egui::Slider::new(&mut s.micro_freq, 0.5..=30.0).text("Detail Freq"));
+                ui.add(egui::Slider::new(&mut s.micro_amp, 0.001..=0.25).text("Detail Amp"));
+                ui.add(egui::Slider::new(&mut s.micro_octaves, 1..=8).text("Octaves"));
+                if ui.button("+ Micro-Detail Displace (SoA)").clicked() {
+                    if let Some(id) = state.selected_node {
+                        if let Some(node) = state.scene.nodes.get_mut(id) {
+                            if let NodeData::Mesh { modifier_stack, .. } = &mut node.data {
+                                modifier_stack.add_modifier(Box::new(MicroDetailModifier::new(
+                                    s.micro_pattern,
+                                    s.micro_freq,
+                                    s.micro_amp,
+                                    s.micro_octaves,
+                                )));
+                                state.sync_gpu_meshes();
+                            }
+                        }
+                    }
+                }
+
+                ui.add(egui::Slider::new(&mut s.target_error_px, 0.25..=4.0).text("LOD Error (px)"));
+                ui.horizontal(|ui| {
+                    if ui.button("Virtualize Meshlet DAG").clicked() {
+                        virtualize_selected_to_meshlet_dag(state);
+                    }
+                    if ui.button("Instantiate Shared").clicked() {
+                        instantiate_selected_shared(state);
+                    }
+                });
+                if let Some(sel_id) = state.selected_node {
+                    if let Some(node) = state.scene.nodes.get(sel_id) {
+                        if let Some(handle) = &node.shared_geometry {
+                            if let GeometryPayload::Meshlet(dag) = handle.payload() {
+                                let view = MeshletViewParams {
+                                    eye_pos: state.camera.eye_position(),
+                                    fov_y_rad: state.camera.fov_y,
+                                    viewport_height_px: 1080.0,
+                                    target_error_px: s.target_error_px,
+                                };
+                                let cut = MeshletDagCutEvaluator::evaluate_cut(dag, &view);
+                                ui.label(format!(
+                                    "DAG: {} clusters ({} LODs) | Active Cut: {} clusters ({} tris)",
+                                    dag.nodes.len(),
+                                    dag.levels.len(),
+                                    cut.selected_node_ids.len(),
+                                    cut.active_triangles
+                                ));
+                            }
+                        }
+                    }
                 }
             });
         });

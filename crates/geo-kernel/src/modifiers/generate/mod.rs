@@ -1,6 +1,7 @@
 pub mod array;
 pub mod auto_smooth;
 pub mod bevel;
+pub mod micro_detail;
 pub mod particles;
 pub mod remesh;
 pub mod screw;
@@ -13,6 +14,7 @@ pub mod wireframe;
 pub use array::*;
 pub use auto_smooth::*;
 pub use bevel::*;
+pub use micro_detail::*;
 pub use particles::*;
 pub use remesh::*;
 pub use screw::*;

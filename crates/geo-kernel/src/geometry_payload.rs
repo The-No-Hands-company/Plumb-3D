@@ -11,7 +11,7 @@ use std::sync::Arc;
 use core_math::{Vec2, Vec3};
 
 use crate::mesh::{Mesh, MeshError, VertexKey};
-use crate::meshlet::MeshletDag;
+use crate::meshlet::{MeshletDag, MeshletDagBuilder, MeshletDagConfig};
 use crate::openvdb::VdbGrid;
 use crate::sdf::SdfNode;
 
@@ -145,6 +145,13 @@ impl SoaMesh {
             idx.hash(&mut hasher);
         }
         hasher.finish()
+    }
+
+    /// Builds a hierarchical Nanite-style `MeshletDag` directly from flat `SoaMesh` buffers.
+    #[must_use]
+    pub fn build_meshlet_dag(&self, config: MeshletDagConfig) -> MeshletDag {
+        let tris: Vec<[u32; 3]> = self.indices.as_chunks::<3>().0.to_vec();
+        MeshletDagBuilder::build_from_triangles(&self.positions, &tris, config)
     }
 }
 

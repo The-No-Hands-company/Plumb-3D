@@ -6,9 +6,9 @@ use geo_kernel::modifiers::generate::{AutoSmoothMode, BevelModifier, SubdivideMo
 use graph_engine::NodeData;
 
 use crate::ui::high_poly_studio::{
-    add_weighted_normals_modifier, apply_edge_crease_or_auto, is_high_poly_studio_open,
-    open_high_poly_studio, run_fuse_visible_primitives, run_retopo_and_project_selected,
-    toggle_high_poly_studio,
+    add_weighted_normals_modifier, apply_edge_crease_or_auto, instantiate_selected_shared,
+    is_high_poly_studio_open, open_high_poly_studio, run_fuse_visible_primitives,
+    run_retopo_and_project_selected, toggle_high_poly_studio, virtualize_selected_to_meshlet_dag,
 };
 
 pub fn draw_high_poly_menu(state: &mut AppState, ui: &mut egui::Ui) {
@@ -63,6 +63,15 @@ pub fn draw_high_poly_menu(state: &mut AppState, ui: &mut egui::Ui) {
         }
         if ui.button("Crease Selected Edges (1.0)").clicked() {
             apply_edge_crease_or_auto(state, Some(1.0), 35.0);
+            ui.close_menu();
+        }
+        ui.separator();
+        if ui.button("Virtualize Selected to Meshlet DAG (Nanite LOD)").clicked() {
+            virtualize_selected_to_meshlet_dag(state);
+            ui.close_menu();
+        }
+        if ui.button("Instantiate Shared (Zero-Copy)").clicked() {
+            instantiate_selected_shared(state);
             ui.close_menu();
         }
         if ui.button("Open Pipeline Studio...").clicked() {
