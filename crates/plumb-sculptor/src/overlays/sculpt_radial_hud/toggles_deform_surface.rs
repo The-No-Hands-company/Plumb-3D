@@ -1,8 +1,8 @@
-//! Extended sculpt HUD toggles (part B).
+//! Deform, decal, and surface-flow sculpt HUD toggles.
 
 use app::state::AppState;
 
-pub(super) fn draw_extended_toggles_b(ui: &mut egui::Ui, state: &mut AppState) {
+pub(super) fn draw_deform_and_surface_toggles(ui: &mut egui::Ui, state: &mut AppState) {
                             // Cage Deform + Mesh Decal + Edge Flow HUD Toggle
                             let cage_active = state.sculpt_cage_hud_active;
                             let cage_btn = egui::Button::new(

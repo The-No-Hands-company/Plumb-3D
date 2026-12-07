@@ -218,8 +218,12 @@ pub fn render(state: &mut AppState) {
                         super::toggles_primary::draw_primary_toggles(ui, state);
                         ui.add_space(3.0);
                         ui.horizontal(|ui| {
-                            super::toggles_extended_a::draw_extended_toggles_a(ui, state);
-                            super::toggles_extended_b::draw_extended_toggles_b(ui, state);
+                            super::toggles_symmetry_detail::draw_symmetry_and_detail_toggles(
+                                ui, state,
+                            );
+                            super::toggles_deform_surface::draw_deform_and_surface_toggles(
+                                ui, state,
+                            );
                         });
                     });
                 });

@@ -340,7 +340,7 @@ impl Mesh {
                 | SculptBrush::Chamfer
                 | SculptBrush::Pore
         ) {
-            return self.apply_ext_brush_step(hit_point, hit_normal, settings, motion_delta);
+            return self.apply_surface_brush_step(hit_point, hit_normal, settings, motion_delta);
         }
         // Delegate advanced brush variants to sculpt_advanced.rs
         let is_advanced = matches!(

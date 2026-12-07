@@ -6,7 +6,7 @@ use crate::mesh::{Mesh, VertexKey};
 use crate::sculpt::{SculptBrush, SculptSettings};
 
 impl Mesh {
-    pub(crate) fn apply_ext_brush_step(
+    pub(crate) fn apply_surface_brush_step(
         &mut self,
         hit_point: Vec3,
         hit_normal: Vec3,

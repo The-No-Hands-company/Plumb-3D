@@ -26,7 +26,7 @@ pub mod types;
 pub mod un_bevel;
 pub mod variable_bevel;
 pub mod weld_bead;
-pub mod weld_clean;
+pub mod topology_cleanup;
 
 pub use cable::CableGenerator;
 pub use coons_patch::{evaluate_coons_patch, CoonsPatchType};

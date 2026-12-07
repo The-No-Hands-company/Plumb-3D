@@ -1,8 +1,8 @@
-//! Extended sculpt HUD toggles (part A).
+//! Symmetry and surface-detail sculpt HUD toggles.
 
 use app::state::AppState;
 
-pub(super) fn draw_extended_toggles_a(ui: &mut egui::Ui, state: &mut AppState) {
+pub(super) fn draw_symmetry_and_detail_toggles(ui: &mut egui::Ui, state: &mut AppState) {
                             // Symmetry Mirror HUD Toggle
                             let sym_active = state.sculpt_symmetry_hud_active;
                             let any_mirror = state.stroke_mirror.mirror_x
