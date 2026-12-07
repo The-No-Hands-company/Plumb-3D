@@ -2,7 +2,7 @@ use crate::nodes::*;
 use crate::types::*;
 use geo_kernel::Mesh;
 use slotmap::SlotMap;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 /// An instantiated visual node with 2D visual position and dynamic socket states
 #[derive(Debug, Clone)]
@@ -202,7 +202,28 @@ impl GeoNodeGraph {
         Ok(sorted)
     }
 
-    /// Evaluates the entire node graph and produces the output geometry
+    /// Collects all ancestor nodes reachable backwards from `root` (inclusive).
+    fn collect_active_ancestors(&self, root: NodeKey) -> HashSet<NodeKey> {
+        let mut active = HashSet::with_capacity(self.nodes.len());
+        let mut queue = VecDeque::new();
+        if self.nodes.contains_key(root) {
+            active.insert(root);
+            queue.push_back(root);
+        }
+        while let Some(curr) = queue.pop_front() {
+            for link in &self.links {
+                if link.to_node == curr
+                    && self.nodes.contains_key(link.from_node)
+                    && active.insert(link.from_node)
+                {
+                    queue.push_back(link.from_node);
+                }
+            }
+        }
+        active
+    }
+
+    /// Evaluates the active subgraph feeding `Group Output` and produces the output geometry.
     pub fn evaluate(&mut self) -> Result<Option<Mesh>, NodeGraphError> {
         if !self.dirty && self.cached_mesh.is_some() {
             return Ok(self.cached_mesh.clone());
@@ -210,28 +231,58 @@ impl GeoNodeGraph {
 
         let out_key = self.output_node.ok_or(NodeGraphError::MissingOutput)?;
         let sorted_keys = self.topological_sort()?;
+        let active = self.collect_active_ancestors(out_key);
+
+        let mut incoming_map: HashMap<(NodeKey, usize), (NodeKey, usize)> =
+            HashMap::with_capacity(self.links.len());
+        let mut consumer_counts: HashMap<(NodeKey, usize), usize> =
+            HashMap::with_capacity(self.links.len());
+
+        for link in &self.links {
+            if active.contains(&link.to_node) {
+                incoming_map.insert(
+                    (link.to_node, link.to_socket),
+                    (link.from_node, link.from_socket),
+                );
+                *consumer_counts
+                    .entry((link.from_node, link.from_socket))
+                    .or_insert(0) += 1;
+            }
+        }
 
         // Map: (NodeKey, socket_idx) -> SocketValue
-        let mut socket_values: HashMap<(NodeKey, usize), SocketValue> = HashMap::new();
+        let mut socket_values: HashMap<(NodeKey, usize), SocketValue> =
+            HashMap::with_capacity(active.len() * 2);
 
         for node_key in sorted_keys {
+            if !active.contains(&node_key) {
+                continue;
+            }
             let Some(node) = self.nodes.get(node_key) else {
                 continue;
             };
 
-            // Collect input values
+            // Collect input values in O(1) per socket, moving on last consumer
             let mut inputs = Vec::with_capacity(node.input_sockets.len());
             for (idx, socket) in node.input_sockets.iter().enumerate() {
-                // Check if an incoming link feeds this input socket
-                let incoming = self
-                    .links
-                    .iter()
-                    .find(|l| l.to_node == node_key && l.to_socket == idx);
-                let val = if let Some(link) = incoming {
-                    socket_values
-                        .get(&(link.from_node, link.from_socket))
-                        .cloned()
-                        .unwrap_or_else(|| socket.value.clone())
+                let val = if let Some(&src) = incoming_map.get(&(node_key, idx)) {
+                    let is_last = match consumer_counts.get_mut(&src) {
+                        Some(rem) if *rem > 1 => {
+                            *rem -= 1;
+                            false
+                        }
+                        _ => true,
+                    };
+                    if is_last {
+                        socket_values
+                            .remove(&src)
+                            .unwrap_or_else(|| socket.value.clone())
+                    } else {
+                        socket_values
+                            .get(&src)
+                            .cloned()
+                            .unwrap_or_else(|| socket.value.clone())
+                    }
                 } else {
                     socket.value.clone()
                 };

@@ -5,9 +5,17 @@ use std::collections::{HashMap, HashSet};
 impl Mesh {
     #[must_use = "handle or propagate the result"]
     pub fn weld_vertices_by_distance(&self, threshold: f32) -> Result<Mesh, MeshError> {
+        if !threshold.is_finite() || threshold < 0.0 {
+            return Err(MeshError::InvariantFailed(
+                "Weld threshold must be finite and non-negative".into(),
+            ));
+        }
         let sq_threshold = threshold * threshold;
         let v_keys: Vec<VertexKey> = self.vertices.keys().collect();
         let n = v_keys.len();
+        if n == 0 {
+            return Ok(Mesh::new());
+        }
 
         // Disjoint-set / Union-Find for clustering
         let mut parent: Vec<usize> = (0..n).collect();
@@ -28,20 +36,40 @@ impl Mesh {
             }
         }
 
-        // Pairwise distance test (for DCC meshes within interactive limits)
+        // O(N) 3D spatial hash grid for proximity clustering
+        let cell_size = threshold.max(1e-6);
+        let inv_cell = 1.0 / cell_size;
+        let mut grid: HashMap<(i32, i32, i32), Vec<usize>> = HashMap::with_capacity(n);
+
         for i in 0..n {
             let p_i = self.vertices[v_keys[i]].position;
-            for j in (i + 1)..n {
-                let p_j = self.vertices[v_keys[j]].position;
-                if (p_i - p_j).length_squared() <= sq_threshold {
-                    union(&mut parent, i, j);
+            if !p_i.is_finite() {
+                continue;
+            }
+            let cx = (p_i.x * inv_cell).floor().clamp(-1_000_000.0, 1_000_000.0) as i32;
+            let cy = (p_i.y * inv_cell).floor().clamp(-1_000_000.0, 1_000_000.0) as i32;
+            let cz = (p_i.z * inv_cell).floor().clamp(-1_000_000.0, 1_000_000.0) as i32;
+
+            for dx in -1..=1 {
+                for dy in -1..=1 {
+                    for dz in -1..=1 {
+                        let Some(bucket) = grid.get(&(cx + dx, cy + dy, cz + dz)) else {
+                            continue;
+                        };
+                        for &j in bucket {
+                            let p_j = self.vertices[v_keys[j]].position;
+                            if (p_i - p_j).length_squared() <= sq_threshold {
+                                union(&mut parent, i, j);
+                            }
+                        }
+                    }
                 }
             }
+            grid.entry((cx, cy, cz)).or_default().push(i);
         }
 
         // Group into clusters and compute centroids
-        let mut cluster_members: std::collections::HashMap<usize, Vec<usize>> =
-            std::collections::HashMap::new();
+        let mut cluster_members: HashMap<usize, Vec<usize>> = HashMap::with_capacity(n);
         for i in 0..n {
             let root = find(&mut parent, i);
             cluster_members.entry(root).or_default().push(i);
@@ -49,8 +77,7 @@ impl Mesh {
 
         let mut welded = Mesh::new();
         // Map original VertexKey -> new VertexKey in welded mesh
-        let mut old_to_new_v: std::collections::HashMap<VertexKey, VertexKey> =
-            std::collections::HashMap::new();
+        let mut old_to_new_v: HashMap<VertexKey, VertexKey> = HashMap::with_capacity(n);
 
         for members in cluster_members.values() {
             let mut sum_pos = Vec3::ZERO;
@@ -293,5 +320,33 @@ impl Mesh {
 
         self.update_normals();
         Ok(cleaned_count)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_weld_vertices_by_distance_when_negative_threshold_should_return_error() {
+        let mesh = crate::Primitives::create_cube(1.0);
+        assert!(mesh.weld_vertices_by_distance(-0.1).is_err());
+        assert!(mesh.weld_vertices_by_distance(f32::NAN).is_err());
+    }
+
+    #[test]
+    fn test_weld_vertices_by_distance_when_close_vertices_should_cluster_via_spatial_hash() {
+        let mut mesh = Mesh::new();
+        let v0 = mesh.add_vertex(Vec3::new(0.0, 0.0, 0.0));
+        let v1 = mesh.add_vertex(Vec3::new(0.005, 0.0, 0.0));
+        let v2 = mesh.add_vertex(Vec3::new(1.0, 0.0, 0.0));
+        let v3 = mesh.add_vertex(Vec3::new(0.0, 1.0, 0.0));
+        let _ = mesh.add_face(&[v0, v2, v3]);
+        let _ = mesh.add_face(&[v1, v2, v3]);
+
+        let welded = mesh
+            .weld_vertices_by_distance(0.01)
+            .expect("weld should succeed");
+        assert_eq!(welded.vertices.len(), 3);
     }
 }

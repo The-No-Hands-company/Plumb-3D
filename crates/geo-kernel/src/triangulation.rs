@@ -69,9 +69,14 @@ impl Mesh {
         shading: ShadingMode,
         weight_group: Option<&str>,
     ) -> RenderMesh {
-        let mut render_mesh = RenderMesh::default();
+        let est_verts = self.vertices.len().max(self.faces.len() * 4);
+        let mut render_mesh = RenderMesh {
+            vertices: Vec::with_capacity(est_verts),
+            indices: Vec::with_capacity(self.faces.len() * 6),
+            ..Default::default()
+        };
         let mut first_vk_idx: std::collections::HashMap<crate::mesh::VertexKey, u32> =
-            std::collections::HashMap::new();
+            std::collections::HashMap::with_capacity(self.vertices.len());
 
         let get_color = |vk: crate::mesh::VertexKey| -> [f32; 4] {
             if let Some(vg_name) = weight_group {

@@ -59,6 +59,7 @@ impl dyn Modifier {
 struct StageCacheEntry {
     input_hash: u64,
     params_hash: u64,
+    output_hash: u64,
     output: Arc<GeometryPayload>,
 }
 
@@ -175,7 +176,7 @@ impl ModifierStack {
             if let Some(entry) = &self.stage_cache[idx] {
                 if entry.input_hash == current_hash && entry.params_hash == p_hash {
                     current = Arc::clone(&entry.output);
-                    current_hash = current.content_hash();
+                    current_hash = entry.output_hash;
                     continue;
                 }
             }
@@ -185,6 +186,7 @@ impl ModifierStack {
             self.stage_cache[idx] = Some(StageCacheEntry {
                 input_hash: in_hash,
                 params_hash: p_hash,
+                output_hash: current_hash,
                 output: Arc::clone(&next_payload),
             });
             current = next_payload;

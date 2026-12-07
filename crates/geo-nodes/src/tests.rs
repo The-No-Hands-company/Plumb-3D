@@ -412,4 +412,22 @@ mod tests {
             panic!("Expected Geometry output");
         }
     }
+
+    #[test]
+    fn test_evaluate_when_disconnected_branch_exists_should_skip_dead_nodes_and_return_output() {
+        let mut graph = GeoNodeGraph::new();
+        // Add a disconnected Cube -> Subdivide branch that is NOT connected to GroupOutput
+        let dead_cube = graph.add_node(Box::new(CubeNode), [-400.0, -200.0]);
+        let dead_subdiv = graph.add_node(Box::new(SubdivideNode), [-200.0, -200.0]);
+        graph
+            .link(dead_cube, 0, dead_subdiv, 0)
+            .expect("link dead branch");
+
+        let mesh = graph
+            .evaluate()
+            .expect("evaluate")
+            .expect("output mesh");
+        // Default Cube has 8 vertices; dead Subdivide branch must not affect output
+        assert_eq!(mesh.vertices.len(), 8);
+    }
 }
