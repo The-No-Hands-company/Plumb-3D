@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plumb Modeler — Human Female Base Mesh &amp; Studio Realism Guide</title>
+  <style>
+    :root {
+      --bg: #16181d;
+      --panel: #1e2128;
+      --panel-alt: #252932;
+      --border: #313643;
+      --text: #e6e9ef;
+      --muted: #9aa3b2;
+      --accent: #4ea1ff;
+      --accent-soft: rgba(78, 161, 255, 0.14);
+      --green: #3dd68c;
+      --amber: #f5b942;
+      --rose: #f26d7d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      font-size: 14px;
+    }
+    header {
+      padding: 18px 22px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    header .badge {
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(78, 161, 255, 0.35);
+      white-space: nowrap;
+    }
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px 18px 64px;
+      display: grid;
+      gap: 18px;
+    }
+    section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    h3 {
+      margin: 14px 0 6px;
+      font-size: 13.5px;
+      color: var(--accent);
+    }
+    p { margin: 6px 0 10px; color: var(--text); }
+    .muted { color: var(--muted); }
+    .callout {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border-left: 3px solid var(--amber);
+      background: rgba(245, 185, 66, 0.08);
+      font-size: 13px;
+      margin: 8px 0 12px;
+    }
+    .callout.info {
+      border-left-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .ref-grid {
+      display: grid;
+      grid-template-columns: minmax(280px, 360px) 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 780px) {
+      .ref-grid { grid-template-columns: 1fr; }
+    }
+    .svg-wrap {
+      background: #2b2f38;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      background: var(--panel-alt);
+    }
+    kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      background: #121418;
+      border: 1px solid #3c4252;
+      border-radius: 4px;
+      color: #f3f6fc;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      background: #121418;
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #9cdcfe;
+    }
+    .checklist {
+      list-style: none;
+      padding: 0;
+      margin: 6px 0 0;
+      display: grid;
+      gap: 7px;
+    }
+    .checklist li {
+      display: flex;
+      gap: 9px;
+      align-items: flex-start;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+    }
+    .checklist input[type="checkbox"] {
+      margin-top: 3px;
+      accent-color: var(--green);
+      cursor: pointer;
+    }
+    .checklist label { cursor: pointer; flex: 1; }
+    .checklist li.done label {
+      color: var(--muted);
+      text-decoration: line-through;
+    }
+    .stage-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .stage-modeler { background: rgba(78, 161, 255, 0.16); color: var(--accent); }
+    .stage-sculptor { background: rgba(61, 214, 140, 0.16); color: var(--green); }
+    .stage-future { background: rgba(242, 109, 125, 0.16); color: var(--rose); }
+    .reset-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .reset-btn:hover { color: var(--text); border-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Plumb Modeler — Human Female Base Mesh &amp; Realism Guide</h1>
+    <span class="badge">Side-by-Side Companion</span>
+  </header>
+
+  <main>
+    <section>
+      <h2>1. Viewport Setup &amp; Reference Workaround</h2>
+      <div class="callout">
+        <strong>Current Studio Note:</strong> <code>plumb-modeler</code> does not yet have Blender-style translucent Viewport Image Empties. Keep this guide open beside the viewport, or spawn a <strong>Grid Plane</strong> behind your model and assign a reference texture via <code>albedo_texture_path</code> in <strong>Inspector → Material</strong>.
+      </div>
+    </section>
+
+    <section>
+      <h2>2. 8-Head Female A-Pose Proportion Reference (1.70 m Scale)</h2>
+      <div class="ref-grid">
+        <div class="svg-wrap">
+          <svg viewBox="0 0 340 460" width="100%" xmlns="http://www.w3.org/2000/svg" aria-label="8-Head Female A-Pose Orthographic Proportion Diagram">
+            <rect width="340" height="460" fill="#2b2f38" rx="6" />
+            <!-- 8-head horizontal guide lines: y = 30 to 430 (50px per head) -->
+            <g stroke="#454c5c" stroke-width="1" stroke-dasharray="3 3">
+              <line x1="12" y1="30"  x2="328" y2="30" />
+              <line x1="12" y1="80"  x2="328" y2="80" />
+              <line x1="12" y1="130" x2="328" y2="130" />
+              <line x1="12" y1="180" x2="328" y2="180" />
+              <line x1="12" y1="230" x2="328" y2="230" />
+              <line x1="12" y1="280" x2="328" y2="280" />
+              <line x1="12" y1="330" x2="328" y2="330" />
+              <line x1="12" y1="380" x2="328" y2="380" />
+              <line x1="12" y1="430" x2="328" y2="430" stroke-dasharray="none" stroke="#5d667a" />
+            </g>
+            <!-- Labels -->
+            <g fill="#9aa3b2" font-size="9" font-family="ui-monospace, monospace">
+              <text x="10" y="26">0H  1.70m Top</text>
+              <text x="10" y="76">1H  1.49m Chin</text>
+              <text x="10" y="126">2H  1.27m Bust</text>
+              <text x="10" y="176">3H  1.06m Waist</text>
+              <text x="10" y="226">4H  0.85m Hips</text>
+              <text x="10" y="276">5H  0.65m Tips</text>
+              <text x="10" y="326">6H  0.45m Knees</text>
+              <text x="10" y="376">7H  0.22m Calf</text>
+              <text x="10" y="426">8H  0.00m Floor</text>
+            </g>
+
+            <!-- FRONT VIEW (center x = 138) -->
+            <g fill="rgba(78,161,255,0.16)" stroke="#7cb8ff" stroke-width="1.5" stroke-linejoin="round">
+              <!-- Head -->
+              <ellipse cx="138" cy="55" rx="16" ry="24" />
+              <!-- Neck & Shoulders & Torso -->
+              <path d="M 131 78 L 129 94 L 104 102 L 106 124 L 116 140 L 120 176 L 108 212 L 106 230 L 138 238 L 170 230 L 168 212 L 156 176 L 160 140 L 170 124 L 172 102 L 147 94 L 145 78 Z" />
+              <!-- Left Arm (A-pose ~45 deg) -->
+              <path d="M 104 102 L 94 114 L 78 166 L 64 218 L 54 244 L 62 248 L 74 220 L 90 170 L 106 124 Z" />
+              <!-- Right Arm (A-pose ~45 deg) -->
+              <path d="M 172 102 L 182 114 L 198 166 L 212 218 L 222 244 L 214 248 L 202 220 L 186 170 L 170 124 Z" />
+              <!-- Left Leg -->
+              <path d="M 106 230 L 112 290 L 118 330 L 116 372 L 122 414 L 116 430 L 130 430 L 132 414 L 134 370 L 133 330 L 136 278 L 138 238 Z" />
+              <!-- Right Leg -->
+              <path d="M 170 230 L 164 290 L 158 330 L 160 372 L 154 414 L 160 430 L 146 430 L 144 414 L 142 370 L 143 330 L 140 278 L 138 238 Z" />
+            </g>
+            <text x="138" y="449" fill="#9aa3b2" font-size="10" text-anchor="middle">FRONT (A-POSE)</text>
+
+            <!-- SIDE PROFILE VIEW (center x = 278) -->
+            <g fill="rgba(61,214,140,0.14)" stroke="#5ee3a3" stroke-width="1.5" stroke-linejoin="round">
+              <!-- Head -->
+              <ellipse cx="276" cy="54" rx="18" ry="23" />
+              <!-- Neck, Spine S-Curve, Bust, Pelvis, Leg -->
+              <path d="M 271 76 L 269 96 L 258 118 L 255 138 L 264 176 L 255 215 L 262 242 L 266 290 L 270 330 L 264 374 L 270 416 L 266 430 L 298 430 L 288 416 L 284 374 L 284 330 L 291 285 L 294 234 L 288 202 L 287 176 L 297 136 L 290 112 L 281 94 L 283 76 Z" />
+            </g>
+            <text x="278" y="449" fill="#9aa3b2" font-size="10" text-anchor="middle">SIDE PROFILE</text>
+          </svg>
+        </div>
+
+        <div>
+          <table>
+            <thead>
+              <tr><th>Landmark</th><th>Height</th><th>Proportion Notes</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Top of Head</strong></td><td><code>1.70 m</code></td><td><code>~0.15 m</code> wide × <code>~0.19 m</code> deep</td></tr>
+              <tr><td><strong>Chin</strong></td><td><code>1.49 m</code></td><td>1 head down; neck angles slightly forward</td></tr>
+              <tr><td><strong>Shoulders</strong></td><td><code>1.39 m</code></td><td><code>~0.37–0.39 m</code> wide (<code>~1.8</code> heads)</td></tr>
+              <tr><td><strong>Bust Line</strong></td><td><code>1.27 m</code></td><td>2 heads down; ribcage widest</td></tr>
+              <tr><td><strong>Waist / Elbows</strong></td><td><code>1.06 m</code></td><td>3 heads down; <code>~0.23–0.25 m</code> wide</td></tr>
+              <tr><td><strong>Hips (Midpoint)</strong></td><td><code>0.85 m</code></td><td>4 heads down; <code>~0.34–0.36 m</code> wide</td></tr>
+              <tr><td><strong>Wrists / Tips</strong></td><td><code>0.83 / 0.65 m</code></td><td>Arms angled ~45° in A-pose</td></tr>
+              <tr><td><strong>Knees</strong></td><td><code>0.45 m</code></td><td>~6 heads down; add 3 loops for joint bend</td></tr>
+              <tr><td><strong>Ankles / Floor</strong></td><td><code>0.08 / 0.00 m</code></td><td>Feet <code>~0.18–0.22 m</code> apart</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>3. Plumb Modeler Core Shortcuts</h2>
+      <table>
+        <thead>
+          <tr><th>Shortcut / Tool</th><th>Function</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><kbd>Tab</kbd></td><td>Toggle <strong>Object Mode ↔ Edit Mode</strong></td></tr>
+          <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td><strong>Vertex</strong> / <strong>Edge</strong> / <strong>Face</strong> selection</td></tr>
+          <tr><td><kbd>E</kbd> / <kbd>I</kbd> / <kbd>Ctrl+B</kbd></td><td><strong>Extrude</strong> / <strong>Inset</strong> / <strong>Bevel</strong></td></tr>
+          <tr><td><kbd>W</kbd></td><td><strong>Subdivide</strong> selected faces or edges</td></tr>
+          <tr><td><kbd>O</kbd></td><td>Toggle <strong>Proportional Editing (Soft Selection)</strong></td></tr>
+          <tr><td><strong>Loop Cut</strong> / <strong>Knife</strong> / <strong>Crease</strong></td><td>Add topology loops, custom edge flow, and SubD creases (<code>0.0–1.0</code>)</td></tr>
+          <tr><td><strong>Inspector → Modifiers</strong></td><td>Add <code>Mirror (X)</code> above <code>Subdivide (Catmull-Clark)</code></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h2 style="margin:0;">4. Interactive Base Mesh Checklist</h2>
+        <button class="reset-btn" id="resetChecklist" type="button">Reset Checklist</button>
+      </div>
+      <ul class="checklist" id="checklist">
+        <li>
+          <input type="checkbox" id="step1" />
+          <label for="step1"><strong>Symmetry &amp; SubD Stack:</strong> Cut default Cube at <code>X = 0</code>, delete <code>-X</code> half, add <code>Mirror (X)</code> then <code>Subdivide (Catmull-Clark)</code>.</label>
+        </li>
+        <li>
+          <input type="checkbox" id="step2" />
+          <label for="step2"><strong>Torso Blockout (0.85–1.42 m):</strong> Extrude (<kbd>E</kbd>) pelvis → waist (<code>1.06 m</code>) → bust (<code>1.27 m</code>) → shoulders (<code>1.39 m</code>). Shape spine S-curve in side view with <kbd>O</kbd> Soft Selection.</label>
+        </li>
+        <li>
+          <input type="checkbox" id="step3" />
+          <label for="step3"><strong>Legs &amp; Feet (0.85–0.00 m):</strong> Extrude thigh → knee (<code>0.45 m</code>) → calf → ankle (<code>0.08 m</code>) → foot. Add 3 joint loops at each knee.</label>
+        </li>
+        <li>
+          <input type="checkbox" id="step4" />
+          <label for="step4"><strong>Arms &amp; Hands (~45° A-Pose):</strong> Extrude shoulder → elbow → wrist (<code>0.83 m</code>) → palm. Inset (<kbd>I</kbd>) + Extrude (<kbd>E</kbd>) thumb and 4 finger strips.</label>
+        </li>
+        <li>
+          <input type="checkbox" id="step5" />
+          <label for="step5"><strong>Neck &amp; Facial Loops (1.42–1.70 m):</strong> Extrude neck forward, block jaw &amp; cranium, then Inset (<kbd>I</kbd>) concentric eye and mouth loops.</label>
+        </li>
+        <li>
+          <input type="checkbox" id="step6" />
+          <label for="step6"><strong>Audit &amp; Export:</strong> Verify ~1,500–3,500 clean quads, save <code>.plmb</code>, and export <code>.obj</code> / <code>.glb</code> for sculpting.</label>
+        </li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>5. When You MUST Move to Another App for Extreme Realism</h2>
+      <table>
+        <thead>
+          <tr><th>Stage</th><th>Studio App</th><th>Boundary / Why You Switch</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Base Mesh &amp; Edge Flow</strong></td>
+            <td><span class="stage-pill stage-modeler">plumb-modeler</span></td>
+            <td>Clean quad topology, Mirror + Catmull-Clark SubD, UV layout. <strong>Stop here</strong> once proportions and facial loops are clean.</td>
+          </tr>
+          <tr>
+            <td><strong>Anatomy &amp; Skin Micro-Detail</strong></td>
+            <td><span class="stage-pill stage-sculptor">plumb-sculptor</span></td>
+            <td><strong>Must switch here</strong> for clavicles, eyelids, lips, nostrils, ears, knuckles, fat pads, and pores using Clay/Crease/Pinch/Surface brushes, DynaMesh/VDB, Multiresolution, stencils, and Polypaint.</td>
+          </tr>
+          <tr>
+            <td><strong>Photoreal Skin, Hair, Cloth &amp; Rig</strong></td>
+            <td><span class="stage-pill stage-future">Future Character Creator</span></td>
+            <td><code>plumb-painter</code>, <code>plumb-materials</code>, <code>plumb-groom</code>, <code>plumb-tailor</code>, and <code>plumb-animator</code> are currently <em>Coming Soon</em> stubs (though <code>Material::Subsurface</code>, <code>xpbd_cloth</code>, and <code>ik</code> exist in the engine).</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const key = "plumb_female_guide_v1";
+      const saved = JSON.parse(localStorage.getItem(key) || "{}");
+      const boxes = document.querySelectorAll('#checklist input[type="checkbox"]');
+      function sync(cb) {
+        cb.closest("li").classList.toggle("done", cb.checked);
+      }
+      boxes.forEach((cb) => {
+        if (saved[cb.id]) cb.checked = true;
+        sync(cb);
+        cb.addEventListener("change", () => {
+          saved[cb.id] = cb.checked;
+          localStorage.setItem(key, JSON.stringify(saved));
+          sync(cb);
+        });
+      });
+      document.getElementById("resetChecklist").addEventListener("click", () => {
+        localStorage.removeItem(key);
+        boxes.forEach((cb) => { cb.checked = false; sync(cb); });
+      });
+    })();
+  </script>
+</body>
+</html>

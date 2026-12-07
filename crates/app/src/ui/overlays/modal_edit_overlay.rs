@@ -17,6 +17,7 @@ fn evaluate_modal_preview(
     segments: usize,
     selected_faces: &[geo_kernel::FaceKey],
     selected_edges: &[geo_kernel::EdgeKey],
+    selected_vertices: &[geo_kernel::VertexKey],
 ) -> geo_kernel::Mesh {
     match kind {
         ModalEditKind::Bevel => {
@@ -61,6 +62,43 @@ fn evaluate_modal_preview(
             let _ = m.slide_edges(&edges, amount.clamp(-0.95, 0.95));
             m
         }
+        ModalEditKind::ShrinkFatten => {
+            let mut m = old_mesh.clone();
+            let verts = collect_target_vertices(&m, selected_vertices, selected_edges, selected_faces);
+            let safe_amt = if amount.is_finite() { amount } else { 0.0 };
+            let _ = m.shrink_fatten(&verts, safe_amt);
+            m
+        }
+    }
+}
+
+fn collect_target_vertices(
+    mesh: &geo_kernel::Mesh,
+    selected_vertices: &[geo_kernel::VertexKey],
+    selected_edges: &[geo_kernel::EdgeKey],
+    selected_faces: &[geo_kernel::FaceKey],
+) -> Vec<geo_kernel::VertexKey> {
+    if !selected_vertices.is_empty() {
+        return selected_vertices.to_vec();
+    }
+    let mut set = std::collections::HashSet::new();
+    for &ek in selected_edges {
+        if let Some(edge) = mesh.edges.get(ek) {
+            if let Some(he) = mesh.half_edges.get(edge.half_edge) {
+                set.insert(he.origin);
+                set.insert(he.target);
+            }
+        }
+    }
+    for &fk in selected_faces {
+        for vk in mesh.face_vertices(fk) {
+            set.insert(vk);
+        }
+    }
+    if set.is_empty() {
+        mesh.vertices.keys().collect()
+    } else {
+        set.into_iter().collect()
     }
 }
 
@@ -82,6 +120,7 @@ pub fn render(state: &mut AppState) {
         ModalEditKind::Solidify => "Modal Solidify",
         ModalEditKind::LoopCut => "Modal Loop Cut",
         ModalEditKind::EdgeSlide => "Modal Edge Slide",
+        ModalEditKind::ShrinkFatten => "Shrink / Fatten (Alt+S)",
     };
 
     let has_segments = matches!(modal.kind, ModalEditKind::Bevel | ModalEditKind::LoopCut);
@@ -114,7 +153,7 @@ pub fn render(state: &mut AppState) {
                         ui.label(egui::RichText::new(title).strong().color(egui::Color32::from_rgb(100, 185, 255)));
                         ui.separator();
                         let range = match modal.kind {
-                            ModalEditKind::Solidify => -1.5..=1.5,
+                            ModalEditKind::Solidify | ModalEditKind::ShrinkFatten => -1.5..=1.5,
                             ModalEditKind::LoopCut => 0.05..=0.95,
                             ModalEditKind::EdgeSlide => -0.95..=0.95,
                             _ => 0.002..=1.5,
@@ -166,6 +205,7 @@ pub fn render(state: &mut AppState) {
 
     let sel_faces: Vec<_> = state.selected_faces.iter().copied().collect();
     let sel_edges: Vec<_> = state.selected_edges.iter().copied().collect();
+    let sel_verts: Vec<_> = state.selected_vertices.iter().copied().collect();
     if changed || commit {
         let preview = evaluate_modal_preview(
             &modal.old_mesh,
@@ -174,6 +214,7 @@ pub fn render(state: &mut AppState) {
             modal.segments,
             &sel_faces,
             &sel_edges,
+            &sel_verts,
         );
         if commit {
             if let Some(node) = state.scene.nodes.get_mut(modal.node_id) {

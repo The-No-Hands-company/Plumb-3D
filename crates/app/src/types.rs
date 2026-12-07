@@ -402,3 +402,82 @@ pub enum SelectionToolMode {
     /// Continuous circular paint brush selection (Hotkey C / Drag).
     CirclePaint,
 }
+
+/// Transform pivot origin mode in Object and Edit modes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TransformPivotMode {
+    #[default]
+    Median,
+    ActiveElement,
+    IndividualOrigins,
+    Cursor3D,
+}
+
+impl TransformPivotMode {
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Median => "Median",
+            Self::ActiveElement => "Active",
+            Self::IndividualOrigins => "Origins",
+            Self::Cursor3D => "3D Cursor",
+        }
+    }
+}
+
+/// Orientation preset for viewport-only orthographic/perspective reference image planes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ReferenceImagePreset {
+    #[default]
+    Front,
+    Back,
+    Right,
+    Left,
+    Top,
+    Bottom,
+    Custom,
+}
+
+impl ReferenceImagePreset {
+    #[must_use]
+    pub fn default_rotation_deg(self) -> [f32; 3] {
+        match self {
+            Self::Front => [0.0, 0.0, 0.0],
+            Self::Back => [0.0, 180.0, 0.0],
+            Self::Right => [0.0, 90.0, 0.0],
+            Self::Left => [0.0, -90.0, 0.0],
+            Self::Top => [-90.0, 0.0, 0.0],
+            Self::Bottom => [90.0, 0.0, 0.0],
+            Self::Custom => [0.0, 0.0, 0.0],
+        }
+    }
+
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Front => "Front (+Z)",
+            Self::Back => "Back (-Z)",
+            Self::Right => "Right (+X)",
+            Self::Left => "Left (-X)",
+            Self::Top => "Top (+Y)",
+            Self::Bottom => "Bottom (-Y)",
+            Self::Custom => "Custom",
+        }
+    }
+}
+
+/// Viewport-only reference image plane (non-selectable, excluded from F12 renders).
+#[derive(Debug, Clone)]
+pub struct ReferenceImagePlane {
+    pub id: u64,
+    pub name: String,
+    pub path: String,
+    pub preset: ReferenceImagePreset,
+    pub position: [f32; 3],
+    pub rotation_deg: [f32; 3],
+    pub size: [f32; 2],
+    pub opacity: f32,
+    pub ortho_only: bool,
+    pub show_in_front: bool,
+    pub visible: bool,
+}

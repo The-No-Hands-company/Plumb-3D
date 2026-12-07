@@ -775,6 +775,15 @@ pub struct AppState {
     pub autosave: crate::autosave::AutosaveManager,
     pub status_toast: Option<(String, Instant)>,
 
+    // Viewport Reference Images, 3D Cursor, Pivot & Local View
+    pub reference_images: Vec<crate::types::ReferenceImagePlane>,
+    pub selected_reference_image: Option<u64>,
+    pub next_reference_image_id: u64,
+    pub reference_image_textures: HashMap<String, Arc<wgpu::BindGroup>>,
+    pub isolated_hidden_nodes: Option<Vec<NodeId>>,
+    pub cursor_3d: core_math::Vec3,
+    pub transform_pivot_mode: crate::types::TransformPivotMode,
+
     // Timing
     pub last_frame_time: Instant,
     pub fps: f32,
@@ -788,6 +797,7 @@ impl Drop for AppState {
     fn drop(&mut self) {
         // Clear all GPU bind groups and mesh buffers before surface and device teardown
         self.gpu_texture_bind_groups.clear();
+        self.reference_image_textures.clear();
         self.gpu_mesh_cache.clear();
     }
 }

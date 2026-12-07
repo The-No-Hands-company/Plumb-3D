@@ -248,7 +248,62 @@ pub fn render(state: &mut AppState) {
             });
     }
 
+    if state.isolated_hidden_nodes.is_some() {
+        let vp = state.egui_ctx.available_rect();
+        egui::Area::new(egui::Id::new("local_view_badge_area"))
+            .fixed_pos(egui::pos2(vp.min.x + 14.0, vp.min.y + 42.0))
+            .show(&state.egui_ctx, |ui| {
+                egui::Frame::none()
+                    .fill(egui::Color32::from_rgba_premultiplied(35, 95, 165, 220))
+                    .rounding(6.0)
+                    .inner_margin(egui::Margin::symmetric(8.0, 3.0))
+                    .show(ui, |ui| {
+                        ui.label(
+                            egui::RichText::new("LOCAL VIEW  (/ to exit)")
+                                .size(11.0)
+                                .strong()
+                                .color(egui::Color32::WHITE),
+                        );
+                    });
+            });
+    }
+
+    draw_3d_cursor_overlay(state);
     render_navigation_gizmo(state);
+}
+
+fn draw_3d_cursor_overlay(state: &AppState) {
+    let w = state.surface_config.width as f32;
+    let h = state.surface_config.height as f32;
+    if w <= 1.0 || h <= 1.0 {
+        return;
+    }
+    let clip = state.camera.view_projection_matrix() * state.cursor_3d.extend(1.0);
+    if clip.w <= 0.0001 {
+        return;
+    }
+    let ndc = clip.truncate() / clip.w;
+    if ndc.x < -1.05 || ndc.x > 1.05 || ndc.y < -1.05 || ndc.y > 1.05 {
+        return;
+    }
+    let sx = (ndc.x * 0.5 + 0.5) * w;
+    let sy = (0.5 - ndc.y * 0.5) * h;
+    let center = egui::pos2(sx, sy);
+
+    let painter = state
+        .egui_ctx
+        .layer_painter(egui::LayerId::new(egui::Order::Background, egui::Id::new("cursor_3d_layer")));
+    let r = 9.0_f32;
+    painter.circle_stroke(center, r, egui::Stroke::new(2.0_f32, egui::Color32::WHITE));
+    painter.circle_stroke(
+        center,
+        r - 1.5,
+        egui::Stroke::new(1.5_f32, egui::Color32::from_rgb(235, 65, 65)),
+    );
+    let arm = 14.0_f32;
+    let cross_stroke = egui::Stroke::new(1.3_f32, egui::Color32::from_rgb(235, 235, 240));
+    painter.line_segment([center - egui::vec2(arm, 0.0), center + egui::vec2(arm, 0.0)], cross_stroke);
+    painter.line_segment([center - egui::vec2(0.0, arm), center + egui::vec2(0.0, arm)], cross_stroke);
 }
 
 /// Shared 3D Viewport Navigation Orbit Gizmo + Persp/Ortho & Frame controls

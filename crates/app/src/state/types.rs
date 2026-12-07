@@ -49,6 +49,7 @@ pub enum ModalEditKind {
     Solidify,
     LoopCut,
     EdgeSlide,
+    ShrinkFatten,
 }
 
 #[derive(Debug, Clone)]

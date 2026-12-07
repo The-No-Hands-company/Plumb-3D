@@ -281,6 +281,9 @@ pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
         }
     }
 
+    // 3b. Viewport Reference Image Planes (non-selectable, excluded from F12 renders)
+    super::reference_planes::render_reference_planes_pass(state, &view);
+
     // 4. 3D Transform Gizmo Pass (Rendered at object or sub-element origin)
     if let Some(pos) = gizmo_pos {
         let gizmo_orient = state.get_gizmo_orientation();

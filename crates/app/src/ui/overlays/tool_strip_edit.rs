@@ -95,6 +95,19 @@ pub fn render_quick_add_menu(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
             state.interaction_mode = InteractionMode::Sketch;
             ui.close_menu();
         }
+        ui.separator();
+        ui.menu_button("Reference Image", |ui| {
+            for (lbl, preset) in [
+                ("Front (+Z)", crate::types::ReferenceImagePreset::Front),
+                ("Side / Right (+X)", crate::types::ReferenceImagePreset::Right),
+                ("Top (+Y)", crate::types::ReferenceImagePreset::Top),
+            ] {
+                if ui.button(lbl).clicked() {
+                    crate::ui::inspector::reference_images::open_reference_dialog(state, preset);
+                    ui.close_menu();
+                }
+            }
+        });
     })
     .response
     .on_hover_text("Add a new 3D shape (Cube, Plane, Cylinder, Sphere...)");

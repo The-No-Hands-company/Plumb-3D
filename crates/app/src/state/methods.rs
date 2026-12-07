@@ -129,6 +129,7 @@ impl AppState {
             ModalEditKind::Solidify => 0.15,
             ModalEditKind::LoopCut => 0.5,
             ModalEditKind::EdgeSlide => 0.0,
+            ModalEditKind::ShrinkFatten => 0.05,
         };
         self.modal_edit = Some(ModalEditState {
             kind,

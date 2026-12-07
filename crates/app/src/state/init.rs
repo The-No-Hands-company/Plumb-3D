@@ -751,6 +751,13 @@ impl AppState {
             project_file_path: None,
             autosave: crate::autosave::AutosaveManager::default(),
             status_toast: None,
+            reference_images: Vec::new(),
+            selected_reference_image: None,
+            next_reference_image_id: 1,
+            reference_image_textures: HashMap::new(),
+            isolated_hidden_nodes: None,
+            cursor_3d: core_math::Vec3::ZERO,
+            transform_pivot_mode: crate::types::TransformPivotMode::Median,
             last_frame_time: Instant::now(),
             fps: 60.0,
         };

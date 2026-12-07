@@ -35,6 +35,42 @@ pub fn handle_mouse_input(state: &mut AppState, button: MouseButton, is_pressed:
         }
         MouseButton::Right if is_pressed => {
             if let Some((x, y)) = state.last_mouse_pos {
+                if state.shift_pressed {
+                    let ray = state.get_screen_ray(x, y);
+                    let mut best_dist = f32::INFINITY;
+                    let mut best_pos = None;
+                    for node in state.scene.nodes.values() {
+                        if !node.visible {
+                            continue;
+                        }
+                        if let graph_engine::NodeData::Mesh { base_mesh, .. } = &node.data {
+                            if let Some(hit) = base_mesh.raycast(&ray, &node.world_matrix) {
+                                let d = (hit.point - ray.origin).length();
+                                if d < best_dist {
+                                    best_dist = d;
+                                    best_pos = Some(hit.point);
+                                }
+                            }
+                        }
+                    }
+                    let cursor_pos = best_pos.unwrap_or_else(|| {
+                        if ray.direction.y.abs() > 1e-4 {
+                            let t = -ray.origin.y / ray.direction.y;
+                            if t > 0.0 && t < 500.0 {
+                                return ray.origin + ray.direction * t;
+                            }
+                        }
+                        ray.origin + ray.direction * 5.0
+                    });
+                    state.cursor_3d = cursor_pos;
+                    state.show_context_menu = false;
+                    state.set_status_message(format!(
+                        "3D Cursor: ({:.2}, {:.2}, {:.2})",
+                        cursor_pos.x, cursor_pos.y, cursor_pos.z
+                    ));
+                    state.window.request_redraw();
+                    return;
+                }
                 if state.interaction_mode == InteractionMode::Sculpt {
                     state.sculpt_radial_hud_active = !state.sculpt_radial_hud_active;
                     state.sculpt_radial_hud_pos = (x, y);

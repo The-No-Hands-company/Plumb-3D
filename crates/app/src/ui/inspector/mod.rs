@@ -23,6 +23,7 @@ mod motion_panel;
 pub mod paint;
 mod physics;
 mod radial;
+pub mod reference_images;
 mod scene_nodes;
 pub mod sculpt;
 mod sdf;
@@ -284,6 +285,7 @@ fn draw_tab_panel(
                         base_mesh,
                     );
                 }
+                reference_images::draw_reference_images_section(state, ui);
             }
         }
         (InspectorTab::Modifiers, Some(id)) => {
@@ -343,6 +345,9 @@ fn draw_tab_panel(
         ) => {
             let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
             draw_empty_selection_hint(ui, &tokens);
+            if tab == InspectorTab::Transform {
+                reference_images::draw_reference_images_section(state, ui);
+            }
         }
         (InspectorTab::Assembly, s) => draw_assembly_panel(ui, state, actions, s),
         (InspectorTab::Drafting, s) => draw_drafting_panel(ui, state, actions, s),

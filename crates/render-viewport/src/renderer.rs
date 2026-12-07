@@ -25,6 +25,7 @@ pub struct ViewportRenderer {
     grid_vertex_buffer: wgpu::Buffer,
     _shadow_texture: wgpu::Texture,
     shadow_view: wgpu::TextureView,
+    pub(crate) reference_pipeline: crate::reference_render::ReferenceImagePipeline,
 }
 
 impl ViewportRenderer {
@@ -221,6 +222,12 @@ impl ViewportRenderer {
             ],
         });
 
+        let reference_pipeline = crate::reference_render::ReferenceImagePipeline::new(
+            &device,
+            surface_format,
+            &camera_layout,
+        );
+
         Self {
             device,
             queue,
@@ -241,6 +248,7 @@ impl ViewportRenderer {
             grid_vertex_buffer,
             _shadow_texture: shadow_texture,
             shadow_view,
+            reference_pipeline,
         }
     }
 

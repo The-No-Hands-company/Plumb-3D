@@ -232,6 +232,31 @@ pub fn handle_view_camera_key(state: &mut AppState, key_code: KeyCode) -> bool {
             state.window.request_redraw();
             true
         }
+        KeyCode::Slash | KeyCode::NumpadDivide if !state.ctrl_pressed && !state.alt_pressed => {
+            if let Some(hidden) = state.isolated_hidden_nodes.take() {
+                for id in hidden {
+                    if let Some(node) = state.scene.nodes.get_mut(id) {
+                        node.visible = true;
+                    }
+                }
+                state.set_status_message("Exited Local View");
+            } else if let Some(sel_id) = state.selected_node {
+                let mut hidden = Vec::new();
+                for (id, node) in &mut state.scene.nodes {
+                    if id == sel_id || !node.visible {
+                        continue;
+                    }
+                    if !matches!(node.data, graph_engine::NodeData::Light { .. }) {
+                        node.visible = false;
+                        hidden.push(id);
+                    }
+                }
+                state.isolated_hidden_nodes = Some(hidden);
+                state.set_status_message("Local View (/ to exit)");
+            }
+            state.window.request_redraw();
+            true
+        }
         KeyCode::F11 => {
             state.production_render.engine = crate::ui::render_dialog::RenderEngine::DirectPbr;
             state.production_render.show_dialog = true;

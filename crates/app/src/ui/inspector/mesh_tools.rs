@@ -293,6 +293,17 @@ pub fn draw_mesh_tools_panel(
                 if ui.button("Slide (G, G)").clicked() {
                     actions.trigger_slide_edges = true;
                 }
+                if ui.button("Shrink/Fatten (Alt+S)").clicked() {
+                    if let NodeData::Mesh { base_mesh, .. } = &node.data {
+                        state.modal_edit = Some(crate::state::ModalEditState {
+                            kind: crate::state::ModalEditKind::ShrinkFatten,
+                            node_id: sel_id,
+                            old_mesh: base_mesh.clone(),
+                            amount: 0.05,
+                            segments: 1,
+                        });
+                    }
+                }
             });
 
             ui.add_space(5.0);

@@ -79,18 +79,55 @@ pub fn handle_transform_gizmo_key(state: &mut AppState, key_code: KeyCode) -> bo
                 reset_selected_transform(state, TransformResetKind::Rotation);
             } else if !state.ctrl_pressed {
                 state.gizmo.mode = GizmoMode::Scale;
+                if state.interaction_mode == InteractionMode::Object && state.selected_node.is_some()
+                {
+                    state.numeric_transform = Some(crate::state::NumericTransformState {
+                        mode: GizmoMode::Rotate,
+                        axis: None,
+                        buffer: String::new(),
+                    });
+                }
+            }
+            state.window.request_redraw();
+            true
+        }
+        KeyCode::KeyS if state.alt_pressed => {
+            if matches!(
+                state.interaction_mode,
+                InteractionMode::Object | InteractionMode::Pose
+            ) {
+                reset_selected_transform(state, TransformResetKind::Scale);
+            } else if state.interaction_mode == InteractionMode::Edit {
+                if let Some(sel_id) = state.selected_node {
+                    if let Some(node) = state.scene.nodes.get(sel_id) {
+                        if let graph_engine::NodeData::Mesh { base_mesh, .. } = &node.data {
+                            state.modal_edit = Some(crate::state::ModalEditState {
+                                kind: crate::state::ModalEditKind::ShrinkFatten,
+                                node_id: sel_id,
+                                old_mesh: base_mesh.clone(),
+                                amount: 0.05,
+                                segments: 1,
+                            });
+                            state.set_status_message("Shrink/Fatten: drag Amt, Enter to Apply, Esc to Cancel");
+                        }
+                    }
+                }
             }
             state.window.request_redraw();
             true
         }
         KeyCode::KeyS
-            if state.alt_pressed
-                && matches!(
-                    state.interaction_mode,
-                    InteractionMode::Object | InteractionMode::Pose
-                ) =>
+            if !state.ctrl_pressed
+                && !state.alt_pressed
+                && state.interaction_mode == InteractionMode::Object
+                && state.selected_node.is_some() =>
         {
-            reset_selected_transform(state, TransformResetKind::Scale);
+            state.gizmo.mode = GizmoMode::Scale;
+            state.numeric_transform = Some(crate::state::NumericTransformState {
+                mode: GizmoMode::Scale,
+                axis: None,
+                buffer: String::new(),
+            });
             state.window.request_redraw();
             true
         }
