@@ -3,7 +3,7 @@ use core_math::Vec3;
 
 /// Parses `<path d="...">` elements from an SVG string into 3D `Spline` curves on the `XZ` plane.
 ///
-/// Supports `M/m`, `L/l`, `H/h`, `V/v`, and `Z/z` commands.
+/// Supports `M/m`, `L/l`, `H/h`, `V/v`, `C/c` (cubic Bezier), `Q/q` (quadratic Bezier), and `Z/z`.
 #[must_use]
 pub fn import_svg_paths(svg_text: &str, scale: f32) -> Vec<Spline> {
     let s = if scale.is_finite() && scale > 0.0 {
@@ -140,6 +140,59 @@ fn parse_single_path_data(d: &str, scale: f32, out: &mut Vec<Spline>) {
                 cur_z = if cmd == 'v' { cur_z + y } else { y };
                 let p = Vec3::new(cur_x * scale, 0.0, cur_z * scale);
                 current_pts.push(BezierPoint::new(p, p, p));
+            }
+            'C' | 'c' => {
+                let (Some(x1), Some(y1), Some(x2), Some(y2), Some(x), Some(y)) = (
+                    next_f(&mut idx),
+                    next_f(&mut idx),
+                    next_f(&mut idx),
+                    next_f(&mut idx),
+                    next_f(&mut idx),
+                    next_f(&mut idx),
+                ) else {
+                    break;
+                };
+                let (c1x, c1z, c2x, c2z, nx, nz) = if cmd == 'c' {
+                    (cur_x + x1, cur_z + y1, cur_x + x2, cur_z + y2, cur_x + x, cur_z + y)
+                } else {
+                    (x1, y1, x2, y2, x, y)
+                };
+                if let Some(prev) = current_pts.last_mut() {
+                    prev.handle_out = Vec3::new(c1x * scale, 0.0, c1z * scale);
+                }
+                cur_x = nx;
+                cur_z = nz;
+                let p = Vec3::new(cur_x * scale, 0.0, cur_z * scale);
+                let h_in = Vec3::new(c2x * scale, 0.0, c2z * scale);
+                current_pts.push(BezierPoint::new(p, h_in, p));
+            }
+            'Q' | 'q' => {
+                let (Some(qx), Some(qy), Some(x), Some(y)) = (
+                    next_f(&mut idx),
+                    next_f(&mut idx),
+                    next_f(&mut idx),
+                    next_f(&mut idx),
+                ) else {
+                    break;
+                };
+                let (cx, cz, nx, nz) = if cmd == 'q' {
+                    (cur_x + qx, cur_z + qy, cur_x + x, cur_z + y)
+                } else {
+                    (qx, qy, x, y)
+                };
+                // Degree-elevate quadratic Bezier (P0, Q, P2) to cubic handles
+                let h1x = cur_x + (2.0 / 3.0) * (cx - cur_x);
+                let h1z = cur_z + (2.0 / 3.0) * (cz - cur_z);
+                let h2x = nx + (2.0 / 3.0) * (cx - nx);
+                let h2z = nz + (2.0 / 3.0) * (cz - nz);
+                if let Some(prev) = current_pts.last_mut() {
+                    prev.handle_out = Vec3::new(h1x * scale, 0.0, h1z * scale);
+                }
+                cur_x = nx;
+                cur_z = nz;
+                let p = Vec3::new(cur_x * scale, 0.0, cur_z * scale);
+                let h_in = Vec3::new(h2x * scale, 0.0, h2z * scale);
+                current_pts.push(BezierPoint::new(p, h_in, p));
             }
             _ => {
                 idx += 1;

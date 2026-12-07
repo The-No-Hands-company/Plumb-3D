@@ -173,6 +173,8 @@ pub struct UiActions {
     pub export_obj: bool,
     pub export_gltf: bool,
     pub export_glb: bool,
+    pub export_abc: bool,
+    pub export_usda: bool,
     pub export_stl: bool,
     pub export_3mf: bool,
     pub export_ply: bool,

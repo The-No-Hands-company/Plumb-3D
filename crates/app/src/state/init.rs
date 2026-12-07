@@ -758,6 +758,7 @@ impl AppState {
             isolated_hidden_nodes: None,
             cursor_3d: core_math::Vec3::ZERO,
             transform_pivot_mode: crate::types::TransformPivotMode::Median,
+            camera_bookmarks: Vec::new(),
             last_frame_time: Instant::now(),
             fps: 60.0,
         };

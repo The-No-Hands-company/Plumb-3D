@@ -498,6 +498,33 @@ pub const MODELING_COMMANDS: &[PaletteItem] = &[
         }),
     },
     PaletteItem {
+        name: "Export Active Mesh as Autodesk FBX (.fbx)",
+        category: "File",
+        shortcut: "File > Export",
+        keywords: &["export", "fbx", "autodesk", "maya", "unreal", "unity"],
+        action: PaletteAction::TriggerAction(|_, a| {
+            a.export_fbx = true;
+        }),
+    },
+    PaletteItem {
+        name: "Export Active Mesh as Alembic Cache (.abc)",
+        category: "File",
+        shortcut: "File > Export",
+        keywords: &["export", "alembic", "abc", "cache", "vfx"],
+        action: PaletteAction::TriggerAction(|_, a| {
+            a.export_abc = true;
+        }),
+    },
+    PaletteItem {
+        name: "Export Scene as USD ASCII (.usda)",
+        category: "File",
+        shortcut: "File > Export",
+        keywords: &["export", "usd", "usda", "pixar", "scene"],
+        action: PaletteAction::TriggerAction(|_, a| {
+            a.export_usda = true;
+        }),
+    },
+    PaletteItem {
         name: "Export Active Mesh as STL for 3D Printing",
         category: "File",
         shortcut: "Ctrl+Shift+S",

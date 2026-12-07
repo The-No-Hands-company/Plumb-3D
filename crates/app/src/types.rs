@@ -481,3 +481,15 @@ pub struct ReferenceImagePlane {
     pub show_in_front: bool,
     pub visible: bool,
 }
+
+/// Saved viewport camera bookmark for instant angle recall.
+#[derive(Debug, Clone)]
+pub struct CameraBookmark {
+    pub name: String,
+    pub target: [f32; 3],
+    pub distance: f32,
+    pub yaw: f32,
+    pub pitch: f32,
+    pub fov_y: f32,
+    pub is_ortho: bool,
+}

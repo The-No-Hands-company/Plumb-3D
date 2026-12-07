@@ -43,8 +43,8 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
     if actions.trigger_import_dialog {
         if let Some(path) = rfd::FileDialog::new()
             .add_filter(
-                "Supported 3D Models (*.plmb, *.obj, *.stl, *.ply, *.gltf, *.glb, *.step, *.stp, *.igs, *.iges, *.svg)",
-                &["plmb", "obj", "stl", "ply", "gltf", "glb", "step", "stp", "igs", "iges", "svg"],
+                "Supported 3D Models (*.plmb, *.obj, *.stl, *.ply, *.gltf, *.glb, *.fbx, *.abc, *.usda, *.step, *.stp, *.igs, *.iges, *.svg)",
+                &["plmb", "obj", "stl", "ply", "gltf", "glb", "fbx", "abc", "usda", "step", "stp", "igs", "iges", "svg"],
             )
             .pick_file()
         {
@@ -150,6 +150,51 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                     Ok(()) => state.set_status_message(format!("Exported OBJ to: {}", path.display())),
                     Err(e) => state.set_status_message(format!("OBJ export failed: {}", e)),
                 }
+            }
+        }
+    }
+
+    if actions.export_fbx {
+        if let Some((name, mesh)) = get_active_mesh(state) {
+            if let Some(path) = rfd::FileDialog::new()
+                .add_filter("Autodesk FBX ASCII (*.fbx)", &["fbx"])
+                .set_file_name(format!("{}.fbx", name))
+                .save_file()
+            {
+                match mesh.save_fbx(&path, &name) {
+                    Ok(()) => state.set_status_message(format!("Exported FBX to: {}", path.display())),
+                    Err(e) => state.set_status_message(format!("FBX export failed: {}", e)),
+                }
+            }
+        }
+    }
+
+    if actions.export_abc {
+        if let Some((name, mesh)) = get_active_mesh(state) {
+            if let Some(path) = rfd::FileDialog::new()
+                .add_filter("Alembic Cache (*.abc)", &["abc"])
+                .set_file_name(format!("{}.abc", name))
+                .save_file()
+            {
+                let verts: Vec<_> = mesh.vertices.values().map(|v| v.position).collect();
+                let cache = geo_kernel::io::AlembicCache::new(&mesh, &name, 24.0, vec![verts]);
+                match cache.save(&path) {
+                    Ok(()) => state.set_status_message(format!("Exported Alembic to: {}", path.display())),
+                    Err(e) => state.set_status_message(format!("Alembic export failed: {}", e)),
+                }
+            }
+        }
+    }
+
+    if actions.export_usda {
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter("Universal Scene Description (*.usda)", &["usda"])
+            .set_file_name("scene.usda")
+            .save_file()
+        {
+            match graph_engine::usda::export_scene_to_usda_file(&state.scene, &path) {
+                Ok(()) => state.set_status_message(format!("Exported USDA scene to: {}", path.display())),
+                Err(e) => state.set_status_message(format!("USDA export failed: {}", e)),
             }
         }
     }
@@ -756,6 +801,42 @@ pub fn import_model_from_file(state: &mut AppState, path: &Path) {
                     insert_mesh_into_scene(state, file_stem, mesh);
                     state.set_status_message(format!("Imported GLB: {}", path.display()));
                 }
+            }
+        }
+        "fbx" => {
+            match Mesh::load_fbx(path) {
+                Ok(mesh) => {
+                    insert_mesh_into_scene(state, file_stem, mesh);
+                    state.set_status_message(format!("Imported FBX: {}", path.display()));
+                }
+                Err(e) => state.set_status_message(format!("FBX import failed: {}", e)),
+            }
+        }
+        "abc" => {
+            match geo_kernel::io::AlembicCache::load(path)
+                .and_then(|c| c.to_mesh_at_frame(0.0))
+            {
+                Ok(mesh) => {
+                    insert_mesh_into_scene(state, file_stem, mesh);
+                    state.set_status_message(format!("Imported Alembic: {}", path.display()));
+                }
+                Err(e) => state.set_status_message(format!("Alembic import failed: {}", e)),
+            }
+        }
+        "usda" => {
+            match graph_engine::usda::import_scene_from_usda_file(path, &mut state.scene) {
+                Ok(ids) => {
+                    if let Some(&first_id) = ids.first() {
+                        state.selected_node = Some(first_id);
+                    }
+                    state.sync_gpu_meshes();
+                    state.set_status_message(format!(
+                        "Imported {} USD node(s): {}",
+                        ids.len(),
+                        path.display()
+                    ));
+                }
+                Err(e) => state.set_status_message(format!("USDA import failed: {}", e)),
             }
         }
         "step" | "stp" => {

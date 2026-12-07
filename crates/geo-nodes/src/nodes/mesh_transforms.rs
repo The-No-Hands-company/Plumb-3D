@@ -137,6 +137,99 @@ impl GeoNodeOp for FlipFacesNode {
     }
 }
 
+// ---------------------------------------------------------------------------
+// 3. MergeByDistanceNode
+// ---------------------------------------------------------------------------
+
+/// Welds vertices within `Distance` meters using the spatial-hash weld operator.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct MergeByDistanceNode;
+
+impl sealed::Sealed for MergeByDistanceNode {}
+impl GeoNodeOp for MergeByDistanceNode {
+    fn name(&self) -> &str {
+        "Merge by Distance"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::GeometryOps
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::geometry("Geometry"),
+            NodeSocket::float("Distance", 0.001),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Geometry")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let Some(mesh) = inputs.first().and_then(|v| v.as_geometry()) else {
+            return Ok(vec![SocketValue::Geometry(None)]);
+        };
+        let dist = inputs.get(1).map(|v| v.as_float()).unwrap_or(0.001).max(0.0);
+        let welded = mesh
+            .weld_vertices_by_distance(dist)
+            .map_err(|e| NodeGraphError::ExecutionError(e.to_string()))?;
+        Ok(vec![SocketValue::Geometry(Some(welded))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4. TriangulateNode
+// ---------------------------------------------------------------------------
+
+/// Converts all quads and N-gons in a mesh into triangles.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct TriangulateNode;
+
+impl sealed::Sealed for TriangulateNode {}
+impl GeoNodeOp for TriangulateNode {
+    fn name(&self) -> &str {
+        "Triangulate"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::GeometryOps
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Mesh")]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Mesh")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let Some(mesh) = inputs.first().and_then(|v| v.as_geometry()) else {
+            return Ok(vec![SocketValue::Geometry(None)]);
+        };
+        let mut out_mesh = mesh.clone();
+        let all_faces: Vec<_> = out_mesh.faces.keys().collect();
+        out_mesh
+            .triangulate_faces(
+                &all_faces,
+                geo_kernel::QuadMethod::Beauty,
+                geo_kernel::NgonMethod::EarClipping,
+                4,
+            )
+            .map_err(|e| NodeGraphError::ExecutionError(e.to_string()))?;
+        Ok(vec![SocketValue::Geometry(Some(out_mesh))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

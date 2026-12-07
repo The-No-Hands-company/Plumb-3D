@@ -79,6 +79,31 @@ pub fn draw_mesh_diagnostics_and_deformers(
                     state.set_status_message("Select at least 1 face first for Similar Normal");
                 }
             }
+            if ui.small_button("Same Material").clicked() {
+                if let Some(&seed_fk) = state.selected_faces.iter().next() {
+                    let faces = base_mesh.select_faces_by_material(seed_fk);
+                    let count = faces.len();
+                    state.sub_element_level = SubElementLevel::Face;
+                    state.selected_faces = faces.into_iter().collect();
+                    state.set_status_message(format!("Selected {} faces with same material", count));
+                } else {
+                    state.set_status_message("Select at least 1 face first for Same Material");
+                }
+            }
+            if ui.small_button("Interior Faces").clicked() {
+                let faces = base_mesh.select_interior_faces();
+                let count = faces.len();
+                state.sub_element_level = SubElementLevel::Face;
+                state.selected_faces = faces.into_iter().collect();
+                state.set_status_message(format!("Selected {} interior faces", count));
+            }
+            if ui.small_button("Checker 2nd").clicked() {
+                let edges: Vec<_> = state.selected_edges.iter().copied().collect();
+                let filtered = Mesh::checker_deselect_edges(&edges, 2);
+                let count = filtered.len();
+                state.selected_edges = filtered.into_iter().collect();
+                state.set_status_message(format!("Checker deselected to {} edges", count));
+            }
         });
     });
 

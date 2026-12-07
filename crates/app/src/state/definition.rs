@@ -783,6 +783,7 @@ pub struct AppState {
     pub isolated_hidden_nodes: Option<Vec<NodeId>>,
     pub cursor_3d: core_math::Vec3,
     pub transform_pivot_mode: crate::types::TransformPivotMode,
+    pub camera_bookmarks: Vec<crate::types::CameraBookmark>,
 
     // Timing
     pub last_frame_time: Instant,

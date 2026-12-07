@@ -107,6 +107,56 @@ impl Mesh {
         }
         result
     }
+
+    /// Returns all faces sharing the same `material_id` as `seed`.
+    #[must_use]
+    pub fn select_faces_by_material(&self, seed: FaceKey) -> Vec<FaceKey> {
+        let Some(seed_face) = self.faces.get(seed) else {
+            return Vec::new();
+        };
+        let target_mat = seed_face.material_id;
+        self.faces
+            .iter()
+            .filter_map(|(fk, face)| {
+                if face.material_id == target_mat {
+                    Some(fk)
+                } else {
+                    None
+                }
+            })
+            .collect()
+    }
+
+    /// Returns faces whose edges are all non-boundary and share >2 faces (interior pockets).
+    #[must_use]
+    pub fn select_interior_faces(&self) -> Vec<FaceKey> {
+        let nm_edges: std::collections::HashSet<EdgeKey> =
+            self.select_non_manifold_edges().into_iter().collect();
+        if nm_edges.is_empty() {
+            return Vec::new();
+        }
+        self.faces
+            .keys()
+            .filter(|&fk| {
+                let half_edges = self.face_half_edges(fk);
+                !half_edges.is_empty()
+                    && half_edges
+                        .iter()
+                        .all(|&hek| self.half_edges.get(hek).is_some_and(|he| nm_edges.contains(&he.edge)))
+            })
+            .collect()
+    }
+
+    /// Keeps every `step`-th edge from `selected` (Blender Checker Deselect).
+    #[must_use]
+    pub fn checker_deselect_edges(selected: &[EdgeKey], step: usize) -> Vec<EdgeKey> {
+        let stride = step.max(2);
+        selected
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &ek)| if i % stride == 0 { Some(ek) } else { None })
+            .collect()
+    }
 }
 
 #[cfg(test)]

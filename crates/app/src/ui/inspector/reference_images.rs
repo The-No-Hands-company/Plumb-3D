@@ -162,6 +162,52 @@ pub fn draw_reference_images_section(state: &mut AppState, ui: &mut egui::Ui) {
             state.reference_images.remove(idx);
         }
     });
+
+    ui.collapsing("Camera Bookmarks", |ui| {
+        if ui.small_button("+ Save Current View").clicked() {
+            let idx = state.camera_bookmarks.len() + 1;
+            state.camera_bookmarks.push(crate::types::CameraBookmark {
+                name: format!("View {}", idx),
+                target: state.camera.target.to_array(),
+                distance: state.camera.distance,
+                yaw: state.camera.yaw,
+                pitch: state.camera.pitch,
+                fov_y: state.camera.fov_y,
+                is_ortho: state.camera.projection == render_viewport::CameraProjection::Orthographic,
+            });
+            state.set_status_message(format!("Saved Camera Bookmark 'View {}'", idx));
+        }
+
+        let mut remove_bm = None;
+        let mut jump_bm = None;
+        for (i, bm) in state.camera_bookmarks.iter().enumerate() {
+            ui.horizontal(|ui| {
+                if ui.button(&bm.name).clicked() {
+                    jump_bm = Some(i);
+                }
+                if ui.small_button("X").clicked() {
+                    remove_bm = Some(i);
+                }
+            });
+        }
+        if let Some(i) = jump_bm {
+            let bm = &state.camera_bookmarks[i];
+            state.camera.target = core_math::Vec3::from_array(bm.target);
+            state.camera.distance = bm.distance;
+            state.camera.yaw = bm.yaw;
+            state.camera.pitch = bm.pitch;
+            state.camera.fov_y = bm.fov_y;
+            state.camera.projection = if bm.is_ortho {
+                render_viewport::CameraProjection::Orthographic
+            } else {
+                render_viewport::CameraProjection::Perspective
+            };
+            state.set_status_message(format!("Restored '{}'", bm.name));
+        }
+        if let Some(i) = remove_bm {
+            state.camera_bookmarks.remove(i);
+        }
+    });
 }
 
 /// Opens a native file dialog to pick an image and spawn a Viewport Reference Image Plane.

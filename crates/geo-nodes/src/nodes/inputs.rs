@@ -196,3 +196,46 @@ impl GeoNodeOp for IndexNode {
         Box::new(self.clone())
     }
 }
+
+/// Outputs a per-face `Field` (`Float`) containing each face's surface area.
+#[derive(Debug, Clone, Default)]
+pub struct FaceAreaNode;
+
+impl crate::nodes::traits::sealed::Sealed for FaceAreaNode {}
+impl GeoNodeOp for FaceAreaNode {
+    fn name(&self) -> &str {
+        "Face Area"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Inputs
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Geometry")]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::field("Area")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let Some(mesh) = inputs.first().and_then(|v| v.as_geometry()) else {
+            return Ok(vec![SocketValue::Field(AttributeContainer::default())]);
+        };
+        let vals: Vec<f32> = mesh
+            .faces
+            .keys()
+            .map(|fk| mesh.face_area(fk))
+            .collect();
+        Ok(vec![SocketValue::Field(AttributeContainer::new_float(
+            "face_area",
+            AttributeDomain::Face,
+            vals,
+        ))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}

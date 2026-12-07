@@ -21,6 +21,8 @@ pub enum SpawnNodeAction {
     Bevel,
     SetPosition,
     FlipFaces,
+    MergeByDistance,
+    Triangulate,
     Switch,
     JoinGeometry,
     SetMaterial,
@@ -43,6 +45,7 @@ pub enum SpawnNodeAction {
     Position,
     Normal,
     Index,
+    FaceArea,
     DistributePoints,
     InstanceOnPoints,
     NoiseTexture,
@@ -112,6 +115,12 @@ impl SpawnNodeAction {
             }
             Self::FlipFaces => {
                 graph.add_node(Box::new(FlipFacesNode), pos);
+            }
+            Self::MergeByDistance => {
+                graph.add_node(Box::new(MergeByDistanceNode), pos);
+            }
+            Self::Triangulate => {
+                graph.add_node(Box::new(TriangulateNode), pos);
             }
             Self::Switch => {
                 graph.add_node(Box::new(SwitchNode::default()), pos);
@@ -199,6 +208,9 @@ impl SpawnNodeAction {
             }
             Self::Index => {
                 graph.add_node(Box::new(IndexNode), pos);
+            }
+            Self::FaceArea => {
+                graph.add_node(Box::new(FaceAreaNode), pos);
             }
             Self::GroupOutput => {
                 graph.add_node(Box::new(GroupOutputNode), pos);
@@ -290,6 +302,14 @@ pub fn show_add_node_menu(ui: &mut egui::Ui) -> Option<SpawnNodeAction> {
             }
             if ui.button("Flip Faces").clicked() {
                 selected = Some(SpawnNodeAction::FlipFaces);
+                ui.close_menu();
+            }
+            if ui.button("Merge by Distance").clicked() {
+                selected = Some(SpawnNodeAction::MergeByDistance);
+                ui.close_menu();
+            }
+            if ui.button("Triangulate").clicked() {
+                selected = Some(SpawnNodeAction::Triangulate);
                 ui.close_menu();
             }
             if ui.button("Switch").clicked() {
@@ -418,6 +438,10 @@ pub fn show_add_node_menu(ui: &mut egui::Ui) -> Option<SpawnNodeAction> {
             }
             if ui.button("Index (Field)").clicked() {
                 selected = Some(SpawnNodeAction::Index);
+                ui.close_menu();
+            }
+            if ui.button("Face Area (Field)").clicked() {
+                selected = Some(SpawnNodeAction::FaceArea);
                 ui.close_menu();
             }
             if ui.button("Group Output").clicked() {
