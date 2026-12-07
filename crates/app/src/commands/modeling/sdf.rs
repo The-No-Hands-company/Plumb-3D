@@ -44,6 +44,7 @@ impl Command for SpawnSdfPrimitiveCommand {
             SdfPrimitive::Torus { .. } => "SDF_Torus",
             SdfPrimitive::Capsule { .. } => "SDF_Capsule",
             SdfPrimitive::Plane { .. } => "SDF_Plane",
+            SdfPrimitive::Mandelbulb { .. } => "SDF_Mandelbulb",
         };
 
         let node_id = scene.add_node(SceneNode::new_mesh(name, Transform::IDENTITY, mesh));

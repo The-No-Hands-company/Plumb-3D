@@ -249,8 +249,12 @@ pub fn spawn_mandelbulb_fractal(state: &mut AppState, params: &MandelbulbParams)
 
 /// Spawns a live GPU-raymarched Mandelbulb SDF node (rendered via `HybridSdfPass` at infinite res).
 pub fn spawn_live_gpu_mandelbulb(state: &mut AppState, radius: f32) {
-    let sdf = geo_kernel::sdf::SdfNode::Primitive(geo_kernel::sdf::SdfPrimitive::Sphere {
+    let sdf = geo_kernel::sdf::SdfNode::Primitive(geo_kernel::sdf::SdfPrimitive::Mandelbulb {
+        power: 8.0,
+        iterations: 8,
+        bailout: 2.0,
         radius: radius.max(0.1),
+        color: [0.45, 0.72, 0.92],
     });
     let handle = GeometryHandle::new(GeometryPayload::Sdf(Arc::new(sdf)));
     let id = state.scene.add_node(SceneNode::new_shared_instance(

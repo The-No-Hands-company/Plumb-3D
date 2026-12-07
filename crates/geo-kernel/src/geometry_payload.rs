@@ -272,6 +272,64 @@ impl GeometryPayload {
         }
         hasher.finish()
     }
+
+    /// Computes an approximate local-space `(center, radius)` bounding sphere for picking & camera focus.
+    #[must_use]
+    pub fn bounding_sphere(&self) -> (Vec3, f32) {
+        match self {
+            Self::Soa(soa) => {
+                if soa.positions.is_empty() {
+                    return (Vec3::ZERO, 1.0);
+                }
+                let mut min = Vec3::splat(f32::INFINITY);
+                let mut max = Vec3::splat(f32::NEG_INFINITY);
+                for &p in soa.positions.iter() {
+                    min = min.min(p);
+                    max = max.max(p);
+                }
+                let center = (min + max) * 0.5;
+                let radius = ((max - min) * 0.5).length().max(0.25);
+                (center, radius)
+            }
+            Self::HalfEdge(he) => {
+                let aabb = he.compute_aabb();
+                (aabb.center(), (aabb.extents().length() * 0.5).max(0.25))
+            }
+            Self::Sdf(sdf) => match sdf.as_ref() {
+                SdfNode::Primitive(crate::sdf::SdfPrimitive::Mandelbulb { radius, .. }) => {
+                    (Vec3::ZERO, radius.max(0.25))
+                }
+                SdfNode::Primitive(crate::sdf::SdfPrimitive::Sphere { radius }) => {
+                    (Vec3::ZERO, radius.max(0.25))
+                }
+                SdfNode::Primitive(crate::sdf::SdfPrimitive::BoxExact { half_extents }) => {
+                    (Vec3::ZERO, half_extents.length().max(0.25))
+                }
+                SdfNode::Primitive(crate::sdf::SdfPrimitive::Torus {
+                    major_radius,
+                    minor_radius,
+                }) => (Vec3::ZERO, (major_radius + minor_radius).max(0.25)),
+                _ => (Vec3::ZERO, 1.5),
+            },
+            Self::Meshlet(dag) => {
+                if dag.nodes.is_empty() {
+                    return (Vec3::ZERO, 1.5);
+                }
+                let mut min = Vec3::splat(f32::INFINITY);
+                let mut max = Vec3::splat(f32::NEG_INFINITY);
+                for node in &dag.nodes {
+                    let c = node.meshlet.sphere_center();
+                    let r = Vec3::splat(node.meshlet.bounding_sphere.1.max(0.0));
+                    min = min.min(c - r);
+                    max = max.max(c + r);
+                }
+                let center = (min + max) * 0.5;
+                let radius = ((max - min) * 0.5).length().max(0.25);
+                (center, radius)
+            }
+            Self::Vdb(_) => (Vec3::ZERO, 1.5),
+        }
+    }
 }
 
 /// Lightweight, copyable handle to an immutable `GeometryPayload` for zero-copy instancing.
@@ -318,5 +376,20 @@ mod tests {
         assert!(Arc::ptr_eq(&soa.normals, &moved.normals));
         assert!(Arc::ptr_eq(&soa.uvs, &moved.uvs));
         assert!(!Arc::ptr_eq(&soa.positions, &moved.positions));
+    }
+
+    #[test]
+    fn test_bounding_sphere_when_mandelbulb_sdf_should_return_configured_radius() {
+        let sdf = SdfNode::Primitive(crate::sdf::SdfPrimitive::Mandelbulb {
+            power: 8.0,
+            iterations: 8,
+            bailout: 2.0,
+            radius: 2.5,
+            color: [0.45, 0.72, 0.92],
+        });
+        let payload = GeometryPayload::Sdf(Arc::new(sdf));
+        let (center, radius) = payload.bounding_sphere();
+        assert_eq!(center, Vec3::ZERO);
+        assert!((radius - 2.5).abs() < 1e-5);
     }
 }

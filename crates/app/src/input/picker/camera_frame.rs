@@ -97,6 +97,15 @@ impl AppState {
             _ => {}
         }
 
+        if let Some(handle) = &node.shared_geometry {
+            let (local_c, local_r) = handle.payload().bounding_sphere();
+            let center_world = node.world_matrix.transform_point3(local_c);
+            let scale = node.local_transform.scale.max_element().max(0.1);
+            self.camera.focus_on(center_world, (local_r * scale).max(0.5));
+            self.window.request_redraw();
+            return;
+        }
+
         let world_center = node.world_matrix.transform_point3(Vec3::ZERO);
         let radius = match &node.data {
             NodeData::Mesh { base_mesh, .. } => {

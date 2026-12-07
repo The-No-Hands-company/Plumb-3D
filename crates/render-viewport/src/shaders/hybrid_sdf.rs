@@ -8,6 +8,7 @@ struct SdfUniform {
     camera_pos: vec4<f32>,
     center_radius: vec4<f32>,
     color_kind: vec4<f32>,
+    fractal_params: vec4<f32>,
 };
 
 @group(0) @binding(0)
@@ -32,13 +33,14 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
     return out;
 }
 
-fn sdf_mandelbulb(p: vec3<f32>, power: f32) -> f32 {
+fn sdf_mandelbulb(p: vec3<f32>, power: f32, iterations: i32, bailout: f32) -> f32 {
     var z = p;
     var dr = 1.0;
     var r = 0.0;
-    for (var i = 0; i < 8; i = i + 1) {
+    for (var i = 0; i < 16; i = i + 1) {
+        if (i >= iterations) { break; }
         r = length(z);
-        if (r > 2.0) { break; }
+        if (r > bailout) { break; }
         let theta = acos(clamp(z.z / max(r, 1e-5), -1.0, 1.0));
         let phi = atan2(z.y, z.x);
         dr = pow(r, power - 1.0) * power * dr + 1.0;
@@ -61,7 +63,10 @@ fn eval_sdf(world_p: vec3<f32>) -> f32 {
         let q = vec2<f32>(length(p.xz) - r * 0.7, p.y);
         return length(q) - r * 0.25;
     } else if (kind == 3u) {
-        return sdf_mandelbulb(p / r, 8.0) * r;
+        let power = clamp(u_sdf.fractal_params.x, 2.0, 16.0);
+        let iters = clamp(i32(u_sdf.fractal_params.y + 0.5), 1, 16);
+        let bailout = clamp(u_sdf.fractal_params.z, 1.2, 8.0);
+        return sdf_mandelbulb(p / r, power, iters, bailout) * r;
     }
     return length(p) - r;
 }

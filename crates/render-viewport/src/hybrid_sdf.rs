@@ -24,6 +24,7 @@ pub struct SdfViewportUniform {
     pub camera_pos: [f32; 4],
     pub center_radius: [f32; 4],
     pub color_kind: [f32; 4],
+    pub fractal_params: [f32; 4],
 }
 
 impl SdfViewportUniform {
@@ -43,7 +44,17 @@ impl SdfViewportUniform {
             camera_pos: [camera_pos.x, camera_pos.y, camera_pos.z, 1.0],
             center_radius: [center.x, center.y, center.z, radius.max(0.05)],
             color_kind: [color[0], color[1], color[2], (kind as u32) as f32],
+            fractal_params: [8.0, 8.0, 2.0, 0.0],
         }
+    }
+
+    #[must_use]
+    pub fn with_fractal_params(mut self, power: f32, iterations: u32, bailout: f32) -> Self {
+        let p = if power.is_finite() { power.clamp(2.0, 16.0) } else { 8.0 };
+        let iters = iterations.clamp(1, 16) as f32;
+        let b = if bailout.is_finite() { bailout.clamp(1.2, 8.0) } else { 2.0 };
+        self.fractal_params = [p, iters, b, 0.0];
+        self
     }
 }
 

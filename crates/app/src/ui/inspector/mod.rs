@@ -26,6 +26,7 @@ mod radial;
 mod scene_nodes;
 pub mod sculpt;
 mod sdf;
+mod shared_geometry;
 mod sheet_metal;
 pub mod tabs;
 mod topology_cad;
@@ -269,6 +270,7 @@ fn draw_tab_panel(
         (InspectorTab::Transform | InspectorTab::Constraints | InspectorTab::Physics, Some(id)) => {
             draw_transform_panel(ui, state, id);
             if tab == InspectorTab::Transform {
+                shared_geometry::draw_shared_geometry_panel(ui, state, id);
                 draw_scene_nodes_panel(ui, state, actions, id, mesh_ids);
                 if let Some(NodeData::Mesh { base_mesh, .. }) =
                     state.scene.nodes.get(id).map(|n| &n.data)

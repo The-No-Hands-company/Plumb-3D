@@ -26,6 +26,13 @@ pub enum SdfPrimitive {
         normal: Vec3,
         offset: f32,
     },
+    Mandelbulb {
+        power: f32,
+        iterations: u32,
+        bailout: f32,
+        radius: f32,
+        color: [f32; 3],
+    },
 }
 
 impl Default for SdfPrimitive {
@@ -78,6 +85,23 @@ impl SdfPrimitive {
             Self::Plane { normal, offset } => {
                 let n = normal.normalize_or_zero();
                 p.dot(n) + offset
+            }
+
+            Self::Mandelbulb {
+                power,
+                iterations,
+                bailout,
+                radius,
+                ..
+            } => {
+                let params = crate::mandelbulb::MandelbulbParams {
+                    power,
+                    iterations,
+                    bailout,
+                    scale: radius,
+                    resolution: 32,
+                };
+                crate::mandelbulb::evaluate_mandelbulb(p, &params).distance
             }
         }
     }

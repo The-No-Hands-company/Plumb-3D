@@ -251,6 +251,23 @@ impl AppState {
                         }
                     }
                 }
+                NodeData::Transform => {
+                    if let Some(handle) = &node.shared_geometry {
+                        let (local_c, local_r) = handle.payload().bounding_sphere();
+                        let center = node.world_matrix.transform_point3(local_c);
+                        let radius = local_r * node.local_transform.scale.max_element().max(0.1);
+                        let oc = ray.origin - center;
+                        let b = oc.dot(ray.direction);
+                        let c = oc.dot(oc) - radius * radius;
+                        let disc = b * b - c;
+                        if disc >= 0.0 {
+                            let t = (-b - disc.sqrt()).max(0.0);
+                            if t > 0.0 && closest_hit.is_none_or(|(_, _, dist)| t < dist) {
+                                closest_hit = Some((node_id, None, t));
+                            }
+                        }
+                    }
+                }
                 _ => {}
             }
         }

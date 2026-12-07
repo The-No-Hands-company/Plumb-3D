@@ -125,15 +125,17 @@ pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
                 continue;
             }
             if let Some(handle) = &node.shared_geometry {
-                if let geo_kernel::geometry_payload::GeometryPayload::Sdf(_) = handle.payload() {
+                if let geo_kernel::geometry_payload::GeometryPayload::Sdf(sdf_node) =
+                    handle.payload()
+                {
                     let center = node.world_matrix.transform_point3(Vec3::ZERO);
-                    let uniform = render_viewport::SdfViewportUniform::new(
+                    let scale = node.local_transform.scale.max_element().max(0.05);
+                    let uniform = build_sdf_uniform(
+                        sdf_node,
                         view_proj,
                         cam_pos,
                         center,
-                        1.5,
-                        [0.45, 0.72, 0.92],
-                        render_viewport::SdfRaymarchKind::Mandelbulb,
+                        scale,
                     );
                     sdf_pass.render_sdf(
                         &state.renderer.device,
@@ -504,4 +506,70 @@ impl AppState {
     pub fn render(&mut self) {
         render_frame(self);
     }
+}
+
+fn build_sdf_uniform(
+    sdf_node: &geo_kernel::sdf::SdfNode,
+    view_proj: core_math::Mat4,
+    cam_pos: Vec3,
+    center: Vec3,
+    node_scale: f32,
+) -> render_viewport::SdfViewportUniform {
+    use geo_kernel::sdf::{SdfNode, SdfPrimitive};
+    use render_viewport::{SdfRaymarchKind, SdfViewportUniform};
+
+    let (kind, radius, color, power, iterations, bailout) = match sdf_node {
+        SdfNode::Primitive(SdfPrimitive::Mandelbulb {
+            power,
+            iterations,
+            bailout,
+            radius,
+            color,
+        }) => (
+            SdfRaymarchKind::Mandelbulb,
+            *radius * node_scale,
+            *color,
+            *power,
+            *iterations,
+            *bailout,
+        ),
+        SdfNode::Primitive(SdfPrimitive::BoxExact { half_extents }) => (
+            SdfRaymarchKind::RoundedBox,
+            half_extents.max_element() * node_scale,
+            [0.72, 0.74, 0.78],
+            8.0,
+            8,
+            2.0,
+        ),
+        SdfNode::Primitive(SdfPrimitive::Torus {
+            major_radius,
+            minor_radius,
+        }) => (
+            SdfRaymarchKind::Torus,
+            (*major_radius + *minor_radius) * node_scale,
+            [0.72, 0.74, 0.78],
+            8.0,
+            8,
+            2.0,
+        ),
+        SdfNode::Primitive(SdfPrimitive::Sphere { radius }) => (
+            SdfRaymarchKind::Sphere,
+            *radius * node_scale,
+            [0.72, 0.74, 0.78],
+            8.0,
+            8,
+            2.0,
+        ),
+        _ => (
+            SdfRaymarchKind::Mandelbulb,
+            1.5 * node_scale,
+            [0.45, 0.72, 0.92],
+            8.0,
+            8,
+            2.0,
+        ),
+    };
+
+    SdfViewportUniform::new(view_proj, cam_pos, center, radius, color, kind)
+        .with_fractal_params(power, iterations, bailout)
 }

@@ -316,6 +316,20 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                     {
                                         state.sub_element_level = SubElementLevel::Face;
                                     }
+                                    if ui
+                                        .small_button("Crease")
+                                        .on_hover_text("Crease Selected Edges (1.0)\nSets Catmull-Clark semi-sharp crease weight on selected edges (or Shift+E to drag).")
+                                        .clicked()
+                                    {
+                                        crate::ui::high_poly_studio::apply_edge_crease_or_auto(state, Some(1.0), 35.0);
+                                    }
+                                    if ui
+                                        .small_button("High-Poly")
+                                        .on_hover_text("Toggle High-Poly & SubD Pipeline Studio.")
+                                        .clicked()
+                                    {
+                                        crate::ui::high_poly_studio::toggle_high_poly_studio();
+                                    }
                                     ui.separator();
                                 }
 
