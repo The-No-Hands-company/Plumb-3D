@@ -380,6 +380,15 @@ pub fn draw_high_poly_studio_window(state: &mut AppState) {
                         instantiate_selected_shared(state);
                     }
                 });
+                if ui
+                    .button("Bake High-Poly -> Low-Poly Maps (Normal/AO/Curvature)...")
+                    .clicked()
+                {
+                    if state.bake_state.high_poly_node.is_none() {
+                        state.bake_state.high_poly_node = state.selected_node;
+                    }
+                    state.bake_state.show_dialog = true;
+                }
                 if let Some(sel_id) = state.selected_node {
                     if let Some(node) = state.scene.nodes.get(sel_id) {
                         if let Some(handle) = &node.shared_geometry {

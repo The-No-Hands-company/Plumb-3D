@@ -303,6 +303,41 @@ pub fn render_frame(state: &mut AppState) {
                     });
                 }
             }
+            NodeData::Transform if node.shared_geometry.is_some() => {
+                let base_rgb = state
+                    .object_colors
+                    .get(&node_id)
+                    .copied()
+                    .unwrap_or([0.72, 0.73, 0.75]);
+                let color = [base_rgb[0], base_rgb[1], base_rgb[2], 1.0];
+                let mut base_mat = state
+                    .object_materials
+                    .get(&node_id)
+                    .copied()
+                    .unwrap_or([0.0, 0.5, 0.0, 0.0]);
+                let sel_flag = if is_active {
+                    48.0
+                } else if is_selected {
+                    16.0
+                } else {
+                    0.0
+                };
+                base_mat[3] = (base_mat[3].round() as u32 & 15) as f32 + sel_flag;
+
+                if state.enable_meshlet_pipeline && state.meshlet_cache.contains_key(&node_id) {
+                    meshlets_to_render.push((node_id, node.world_matrix, color, base_mat));
+                } else if let Some(gpu_mesh) = state.gpu_mesh_cache.get(&node_id) {
+                    meshes_to_render.push(MeshDrawCall {
+                        mesh: gpu_mesh,
+                        model_matrix: node.world_matrix,
+                        color,
+                        material: base_mat,
+                        show_wireframe: state.show_wireframe,
+                        submesh_materials: &[],
+                        texture_bind_group: None,
+                    });
+                }
+            }
             NodeData::Light {
                 light_type,
                 color,

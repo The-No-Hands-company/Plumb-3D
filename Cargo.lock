@@ -150,7 +150,7 @@ dependencies = [
 
 [[package]]
 name = "app"
-version = "2.36.0"
+version = "2.37.0"
 dependencies = [
  "core-math",
  "egui",
@@ -2687,7 +2687,7 @@ version = "0.1.0"
 
 [[package]]
 name = "plumb-modeler"
-version = "1.82.1"
+version = "1.83.0"
 dependencies = [
  "app",
  "core-math",

@@ -14,6 +14,7 @@ use crate::mesh::{Mesh, MeshError, VertexKey};
 use crate::meshlet::{MeshletDag, MeshletDagBuilder, MeshletDagConfig};
 use crate::openvdb::VdbGrid;
 use crate::sdf::SdfNode;
+use crate::triangulation::{GpuVertex, RenderMesh, SubMeshRange};
 
 /// Flat, contiguous Structure-of-Arrays triangle mesh with Copy-on-Write `Arc` buffers.
 ///
@@ -152,6 +153,39 @@ impl SoaMesh {
     pub fn build_meshlet_dag(&self, config: MeshletDagConfig) -> MeshletDag {
         let tris: Vec<[u32; 3]> = self.indices.as_chunks::<3>().0.to_vec();
         MeshletDagBuilder::build_from_triangles(&self.positions, &tris, config)
+    }
+
+    /// Converts flat `SoaMesh` buffers directly into a GPU-ready `RenderMesh` without Half-Edge allocation.
+    #[must_use]
+    pub fn to_render_mesh(&self) -> RenderMesh {
+        let count = self.positions.len();
+        let mut vertices = Vec::with_capacity(count);
+        for i in 0..count {
+            let p = self.positions[i];
+            let n = self.normals.get(i).copied().unwrap_or(Vec3::Y);
+            let uv = self.uvs.get(i).copied().unwrap_or(Vec2::ZERO);
+            vertices.push(GpuVertex {
+                position: [p.x, p.y, p.z],
+                normal: [n.x, n.y, n.z],
+                uv: [uv.x, uv.y],
+                color: [1.0, 1.0, 1.0, 1.0],
+            });
+        }
+        let mut wireframe_indices = Vec::with_capacity(self.indices.len() * 2);
+        for &[a, b, c] in self.indices.as_chunks::<3>().0 {
+            wireframe_indices.extend_from_slice(&[a, b, b, c, c, a]);
+        }
+        let index_count = self.indices.len() as u32;
+        RenderMesh {
+            vertices,
+            indices: self.indices.to_vec(),
+            wireframe_indices,
+            submeshes: vec![SubMeshRange {
+                material_id: 0,
+                index_start: 0,
+                index_count,
+            }],
+        }
     }
 }
 

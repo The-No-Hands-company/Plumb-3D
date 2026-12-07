@@ -151,7 +151,12 @@ pub fn draw_transform_panel(ui: &mut egui::Ui, state: &mut AppState, sel_id: Nod
         });
         let default_snap_open =
             state.current_workspace == crate::ui::workspaces::WorkspaceTemplate::CadPrecision;
-        egui::CollapsingHeader::new("CAD Snapping & Precision")
+        let snap_header = if state.app_profile == crate::types::AppProfile::Modeler {
+            "Snapping & Precision"
+        } else {
+            "CAD Snapping & Precision"
+        };
+        egui::CollapsingHeader::new(snap_header)
             .default_open(default_snap_open)
             .show(ui, |ui| {
                 ui.horizontal(|ui| {

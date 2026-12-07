@@ -81,6 +81,16 @@ pub fn draw_high_poly_menu(state: &mut AppState, ui: &mut egui::Ui) {
             spawn_mandelbulb_fractal(state, &MandelbulbParams::default());
             ui.close_menu();
         }
+        if ui
+            .button("Bake High-Poly -> Low-Poly Maps (Normal/AO/Curvature)...")
+            .clicked()
+        {
+            if state.bake_state.high_poly_node.is_none() {
+                state.bake_state.high_poly_node = state.selected_node;
+            }
+            state.bake_state.show_dialog = true;
+            ui.close_menu();
+        }
         if ui.button("Open Pipeline Studio...").clicked() {
             open_high_poly_studio();
             ui.close_menu();

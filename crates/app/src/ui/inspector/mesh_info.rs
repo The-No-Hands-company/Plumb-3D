@@ -11,7 +11,7 @@ pub fn draw_mesh_info(
     selected_faces: &HashSet<FaceKey>,
     base_mesh: &Mesh,
 ) {
-    ui.collapsing("CAD Dimensions & Measurement", |ui| {
+    ui.collapsing("Dimensions & Topology", |ui| {
         // Overall Bounding Box & Element Metrics
         ui.horizontal(|ui| {
             ui.label(format!("Verts: {}", base_mesh.vertices.len()));

@@ -177,28 +177,32 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
                 }
 
                 ui.separator();
-                ui.label(
-                    egui::RichText::new("CAD / DIRECT")
-                        .size(9.5)
-                        .strong()
-                        .color(tokens.text_muted),
-                );
+                if matches!(
+                    state.app_profile,
+                    crate::types::AppProfile::Cad | crate::types::AppProfile::CompleteSuite
+                ) {
+                    ui.label(
+                        egui::RichText::new("CAD / DIRECT")
+                            .size(9.5)
+                            .strong()
+                            .color(tokens.text_muted),
+                    );
 
-                // 4. Direct & Pro / CAD Tools (tucked cleanly so beginners aren't overwhelmed)
-                if icon_strip_button(
-                    ui,
-                    btn_w,
-                    IconType::PushPull,
-                    "Push-Pull",
-                    state.push_pull_tool,
-                    "Direct Push-Pull (Shift+E)\nClick and drag any face in/out along its surface normal.",
-                )
-                .clicked()
-                {
-                    toggle_push_pull = true;
-                }
+                    // 4. Direct & Pro / CAD Tools (tucked cleanly so beginners aren't overwhelmed)
+                    if icon_strip_button(
+                        ui,
+                        btn_w,
+                        IconType::PushPull,
+                        "Push-Pull",
+                        state.push_pull_tool,
+                        "Direct Push-Pull (Shift+E)\nClick and drag any face in/out along its surface normal.",
+                    )
+                    .clicked()
+                    {
+                        toggle_push_pull = true;
+                    }
 
-                ui.collapsing("Pro / CAD", |ui| {
+                    ui.collapsing("Pro / CAD", |ui| {
                     let sub_w = ui.available_width();
                     if ui
                         .add_sized(
@@ -282,6 +286,66 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
                         state.show_script_console = !state.show_script_console;
                     }
                 });
+                } else {
+                    ui.label(
+                        egui::RichText::new("SUBD / POLY")
+                            .size(9.5)
+                            .strong()
+                            .color(tokens.text_muted),
+                    );
+                    if ui
+                        .add_sized([btn_w, 22.0], egui::Button::new("SubD (2x)"))
+                        .on_hover_text("Add non-destructive Catmull-Clark Subdivision modifier")
+                        .clicked()
+                    {
+                        if let Some(id) = state.selected_node {
+                            if let Some(node) = state.scene.nodes.get_mut(id) {
+                                if let graph_engine::NodeData::Mesh { modifier_stack, cached_render_mesh, .. } = &mut node.data {
+                                    modifier_stack.add_modifier(Box::new(geo_kernel::SubdivideModifier::new(2)));
+                                    *cached_render_mesh = None;
+                                }
+                            }
+                            state.sync_gpu_meshes();
+                        }
+                    }
+                    if ui
+                        .add_sized([btn_w, 22.0], egui::Button::new("Bevel"))
+                        .on_hover_text("Add non-destructive Bevel holding-edge modifier")
+                        .clicked()
+                    {
+                        if let Some(id) = state.selected_node {
+                            if let Some(node) = state.scene.nodes.get_mut(id) {
+                                if let graph_engine::NodeData::Mesh { modifier_stack, cached_render_mesh, .. } = &mut node.data {
+                                    modifier_stack.add_modifier(Box::new(geo_kernel::BevelModifier::new(0.04)));
+                                    *cached_render_mesh = None;
+                                }
+                            }
+                            state.sync_gpu_meshes();
+                        }
+                    }
+                    if ui
+                        .add_sized([btn_w, 22.0], egui::Button::new("Remesh"))
+                        .on_hover_text("Add Voxel Remesh modifier")
+                        .clicked()
+                    {
+                        if let Some(id) = state.selected_node {
+                            if let Some(node) = state.scene.nodes.get_mut(id) {
+                                if let graph_engine::NodeData::Mesh { modifier_stack, cached_render_mesh, .. } = &mut node.data {
+                                    modifier_stack.add_modifier(Box::new(geo_kernel::RemeshModifier::new(0.08)));
+                                    *cached_render_mesh = None;
+                                }
+                            }
+                            state.sync_gpu_meshes();
+                        }
+                    }
+                    if ui
+                        .add_sized([btn_w, 22.0], egui::Button::new("Bake Maps"))
+                        .on_hover_text("Open High-Poly -> Low-Poly Normal/AO/Curvature Baker")
+                        .clicked()
+                    {
+                        state.bake_state.show_dialog = true;
+                    }
+                }
             });
         });
 

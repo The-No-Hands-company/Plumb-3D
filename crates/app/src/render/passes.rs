@@ -117,6 +117,36 @@ pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
     }
 
     // 2. Scene Actor Glyphs Pass (Lights, Cameras, Bones, Curves)
+    if let Some(sdf_pass) = &state.hybrid_sdf_pass {
+        let view_proj = state.camera.projection_matrix() * state.camera.view_matrix();
+        let cam_pos = state.camera.eye_position();
+        for node in state.scene.nodes.values() {
+            if !node.visible {
+                continue;
+            }
+            if let Some(handle) = &node.shared_geometry {
+                if let geo_kernel::geometry_payload::GeometryPayload::Sdf(_) = handle.payload() {
+                    let center = node.world_matrix.transform_point3(Vec3::ZERO);
+                    let uniform = render_viewport::SdfViewportUniform::new(
+                        view_proj,
+                        cam_pos,
+                        center,
+                        1.5,
+                        [0.45, 0.72, 0.92],
+                        render_viewport::SdfRaymarchKind::Mandelbulb,
+                    );
+                    sdf_pass.render_sdf(
+                        &state.renderer.device,
+                        &state.renderer.queue,
+                        &view,
+                        &state.depth_view,
+                        &uniform,
+                    );
+                }
+            }
+        }
+    }
+
     state.renderer.render_actor_glyphs(
         &view,
         &state.depth_view,
@@ -415,6 +445,55 @@ impl AppState {
                     self.gpu_mesh_cache.insert(node_id, gpu_mesh);
                 } else {
                     self.gpu_mesh_cache.remove(&node_id);
+                }
+            }
+
+            // Sync shared_geometry (SoaMesh / MeshletDag) for zero-copy instances & Nanite LODs
+            if let Some(handle) = self
+                .scene
+                .nodes
+                .get(node_id)
+                .and_then(|n| n.shared_geometry.clone())
+            {
+                match handle.payload() {
+                    geo_kernel::geometry_payload::GeometryPayload::Soa(soa)
+                        if !self.gpu_mesh_cache.contains_key(&node_id) =>
+                    {
+                        let rm = soa.to_render_mesh();
+                        let gpu_mesh = self.renderer.upload_mesh(&rm);
+                        self.gpu_mesh_cache.insert(node_id, gpu_mesh);
+                    }
+                    geo_kernel::geometry_payload::GeometryPayload::Meshlet(dag)
+                        if !self.meshlet_dag_cache.contains_key(&node_id) =>
+                    {
+                        self.meshlet_dag_cache.insert(node_id, (**dag).clone());
+                        if let Some(render_mesh) =
+                            self.scene.evaluate_mesh_with_weights(node_id, None)
+                        {
+                            let cluster_mesh = geo_kernel::MeshletBuilder::build_from_triangles(
+                                &render_mesh
+                                    .vertices
+                                    .iter()
+                                    .map(|v| Vec3::from_array(v.position))
+                                    .collect::<Vec<_>>(),
+                                &render_mesh
+                                    .indices
+                                    .as_chunks::<3>()
+                                    .0
+                                    .iter()
+                                    .map(|&[a, b, c]| [a, b, c])
+                                    .collect::<Vec<_>>(),
+                                geo_kernel::MeshletConfig::default(),
+                            );
+                            let gpu_meshlet = render_viewport::GpuMeshletMesh::new(
+                                &self.renderer.device,
+                                render_mesh,
+                                &cluster_mesh,
+                            );
+                            self.meshlet_cache.insert(node_id, gpu_meshlet);
+                        }
+                    }
+                    _ => {}
                 }
             }
         }

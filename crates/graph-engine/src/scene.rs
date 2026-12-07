@@ -157,15 +157,25 @@ impl SceneGraph {
                 ..
             } => {
                 if cached_render_mesh.is_none() {
-                    modifier_stack.mark_dirty();
-                    let final_mesh = modifier_stack.evaluate(base_mesh).ok()?;
-                    let render_mesh = final_mesh.to_render_mesh_with_weights(
-                        match shading_mode {
-                            ShadingMode::Flat => ShadingMode::Flat,
-                            ShadingMode::Smooth => ShadingMode::Smooth,
-                        },
-                        weight_group,
-                    );
+                    let render_mesh = if weight_group.is_none() && !modifier_stack.modifiers().is_empty() {
+                        let base_payload =
+                            geo_kernel::geometry_payload::GeometryPayload::HalfEdge(
+                                std::sync::Arc::new(base_mesh.clone()),
+                            );
+                        let evaluated = modifier_stack.evaluate_payload(&base_payload).ok()?;
+                        match evaluated.as_ref() {
+                            geo_kernel::geometry_payload::GeometryPayload::Soa(soa) => {
+                                soa.to_render_mesh()
+                            }
+                            geo_kernel::geometry_payload::GeometryPayload::HalfEdge(he) => {
+                                he.to_render_mesh_with_weights(*shading_mode, None)
+                            }
+                            _ => base_mesh.to_render_mesh_with_weights(*shading_mode, None),
+                        }
+                    } else {
+                        let final_mesh = modifier_stack.evaluate(base_mesh).ok()?;
+                        final_mesh.to_render_mesh_with_weights(*shading_mode, weight_group)
+                    };
                     *cached_render_mesh = Some(render_mesh);
                 }
                 cached_render_mesh.as_ref()

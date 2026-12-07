@@ -123,6 +123,11 @@ impl AppState {
 
         let gaussian_pipeline = Some(renderer.create_gaussian_pipeline(surface_format));
         let meshlet_pipeline = Some(renderer.create_meshlet_pipeline(surface_format));
+        let hybrid_sdf_pass = Some(render_viewport::HybridSdfPass::new(
+            &renderer.device,
+            surface_format,
+            wgpu::TextureFormat::Depth32Float,
+        ));
 
         let mut app_state = Self {
             window,
@@ -145,6 +150,7 @@ impl AppState {
             gaussian_opacity_scale: 1.0,
             gaussian_depth_sort: true,
             meshlet_pipeline,
+            hybrid_sdf_pass,
             meshlet_cache: HashMap::new(),
             meshlet_dag_cache: HashMap::new(),
             enable_meshlet_pipeline: false,
