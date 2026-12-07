@@ -542,3 +542,25 @@ fn test_cylinder_collision_shape_and_impulse() {
         "Tower should drift in +X direction following impulse"
     );
 }
+
+#[test]
+fn test_zero_copy_shared_instancing_shares_geometry_arc() {
+    use std::sync::Arc;
+
+    let mut scene = SceneGraph::new();
+    let cube = Primitives::create_cube(2.0);
+    let src_id = scene.add_node(SceneNode::new_mesh("Master", Transform::IDENTITY, cube));
+    let inst_id = scene
+        .instantiate_shared(src_id, "Inst_1", vec3(4.0, 0.0, 0.0))
+        .expect("shared instance created");
+
+    let src_handle = scene.nodes[src_id]
+        .shared_geometry
+        .as_ref()
+        .expect("source handle populated");
+    let inst_handle = scene.nodes[inst_id]
+        .shared_geometry
+        .as_ref()
+        .expect("instance handle populated");
+    assert!(Arc::ptr_eq(&src_handle.0, &inst_handle.0));
+}

@@ -1,6 +1,8 @@
+use crate::geometry_payload::GeometryPayload;
 use crate::mesh::{Mesh, MeshError};
 use crate::modifiers::deform::types::{DeformAxis, SimpleDeformMethod};
 use crate::modifiers::stack::Modifier;
+use std::sync::Arc;
 
 #[derive(Debug, Clone)]
 pub struct SimpleDeformModifier {
@@ -21,6 +23,61 @@ impl SimpleDeformModifier {
             factor,
             limits: (0.0, 1.0),
             vertex_group: None,
+        }
+    }
+
+    fn axis_coord(&self, pos: core_math::Vec3) -> f32 {
+        match self.axis {
+            DeformAxis::X => pos.x,
+            DeformAxis::Y => pos.y,
+            DeformAxis::Z => pos.z,
+        }
+    }
+
+    fn deform_point(
+        &self,
+        pos: core_math::Vec3,
+        min_val: f32,
+        range: f32,
+        mid_val: f32,
+    ) -> core_math::Vec3 {
+        let (primary, ortho1, ortho2) = match self.axis {
+            DeformAxis::Z => (pos.z, pos.x, pos.y),
+            DeformAxis::Y => (pos.y, pos.z, pos.x),
+            DeformAxis::X => (pos.x, pos.y, pos.z),
+        };
+        let t = ((primary - min_val) / range).clamp(self.limits.0, self.limits.1);
+        let (new_primary, new_o1, new_o2) = match self.method {
+            SimpleDeformMethod::Twist => {
+                let angle = self.factor * (t - 0.5);
+                let (sin_a, cos_a) = angle.sin_cos();
+                (primary, ortho1 * cos_a - ortho2 * sin_a, ortho1 * sin_a + ortho2 * cos_a)
+            }
+            SimpleDeformMethod::Bend => {
+                let theta = self.factor;
+                if theta.abs() < 1e-4 {
+                    (primary, ortho1, ortho2)
+                } else {
+                    let radius = range / theta;
+                    let alpha = (t - 0.5) * theta;
+                    let r = radius - ortho1;
+                    (mid_val + r * alpha.sin(), radius - r * alpha.cos(), ortho2)
+                }
+            }
+            SimpleDeformMethod::Taper => {
+                let scale = (1.0 + (t - 0.5) * self.factor).max(0.001);
+                (primary, ortho1 * scale, ortho2 * scale)
+            }
+            SimpleDeformMethod::Stretch => {
+                let k = (1.0 + self.factor).max(0.01);
+                let inv_sqrt = 1.0 / k.sqrt();
+                (mid_val + (primary - mid_val) * k, ortho1 * inv_sqrt, ortho2 * inv_sqrt)
+            }
+        };
+        match self.axis {
+            DeformAxis::Z => core_math::vec3(new_o1, new_o2, new_primary),
+            DeformAxis::Y => core_math::vec3(new_o2, new_primary, new_o1),
+            DeformAxis::X => core_math::vec3(new_primary, new_o1, new_o2),
         }
     }
 }
@@ -87,61 +144,43 @@ impl Modifier for SimpleDeformModifier {
             if weight <= 0.0 {
                 continue;
             }
-
-            let pos = v.position;
-            let (primary, ortho1, ortho2) = match self.axis {
-                DeformAxis::Z => (pos.z, pos.x, pos.y),
-                DeformAxis::Y => (pos.y, pos.z, pos.x),
-                DeformAxis::X => (pos.x, pos.y, pos.z),
-            };
-
-            let raw_t = (primary - min_val) / range;
-            let t = raw_t.clamp(self.limits.0, self.limits.1);
-
-            let (new_primary, new_o1, new_o2) = match self.method {
-                SimpleDeformMethod::Twist => {
-                    let angle = self.factor * (t - 0.5);
-                    let cos_a = angle.cos();
-                    let sin_a = angle.sin();
-                    let no1 = ortho1 * cos_a - ortho2 * sin_a;
-                    let no2 = ortho1 * sin_a + ortho2 * cos_a;
-                    (primary, no1, no2)
-                }
-                SimpleDeformMethod::Bend => {
-                    let theta = self.factor;
-                    if theta.abs() < 1e-4 {
-                        (primary, ortho1, ortho2)
-                    } else {
-                        let radius = range / theta;
-                        let alpha = (t - 0.5) * theta;
-                        let r = radius - ortho1;
-                        let no1 = radius - r * alpha.cos();
-                        let np = mid_val + r * alpha.sin();
-                        (np, no1, ortho2)
-                    }
-                }
-                SimpleDeformMethod::Taper => {
-                    let scale = (1.0 + (t - 0.5) * self.factor).max(0.001);
-                    (primary, ortho1 * scale, ortho2 * scale)
-                }
-                SimpleDeformMethod::Stretch => {
-                    let k = (1.0 + self.factor).max(0.01);
-                    let np = mid_val + (primary - mid_val) * k;
-                    let inv_sqrt = 1.0 / k.sqrt();
-                    (np, ortho1 * inv_sqrt, ortho2 * inv_sqrt)
-                }
-            };
-
-            let deformed_pos = match self.axis {
-                DeformAxis::Z => core_math::vec3(new_o1, new_o2, new_primary),
-                DeformAxis::Y => core_math::vec3(new_o2, new_primary, new_o1),
-                DeformAxis::X => core_math::vec3(new_primary, new_o1, new_o2),
-            };
-
-            v.position = pos.lerp(deformed_pos, weight);
+            let deformed_pos = self.deform_point(v.position, min_val, range, mid_val);
+            v.position = v.position.lerp(deformed_pos, weight);
         }
 
         output.update_normals();
         Ok(output)
+    }
+
+    fn evaluate_payload(&self, input: &GeometryPayload) -> Result<GeometryPayload, MeshError> {
+        if self.vertex_group.is_none() {
+            if let Some(soa) = input.as_soa() {
+                if !self.enabled || soa.positions.is_empty() {
+                    return Ok(input.clone());
+                }
+                let mut min_val = f32::MAX;
+                let mut max_val = f32::MIN;
+                for &p in soa.positions.iter() {
+                    let v = self.axis_coord(p);
+                    min_val = min_val.min(v);
+                    max_val = max_val.max(v);
+                }
+                let range = max_val - min_val;
+                if range <= 1e-5 {
+                    return Ok(input.clone());
+                }
+                let mid_val = (min_val + max_val) * 0.5;
+                let new_pos: Vec<core_math::Vec3> = soa
+                    .positions
+                    .iter()
+                    .map(|&p| self.deform_point(p, min_val, range, mid_val))
+                    .collect();
+                return Ok(GeometryPayload::from_soa(
+                    soa.with_positions(Arc::from(new_pos)),
+                ));
+            }
+        }
+        let mesh = input.to_half_edge_cow()?;
+        Ok(GeometryPayload::from_half_edge(self.apply(&mesh)?))
     }
 }

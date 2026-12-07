@@ -1,7 +1,9 @@
+use crate::geometry_payload::GeometryPayload;
 use crate::mesh::{Mesh, MeshError};
 use crate::modifiers::stack::Modifier;
 use core_math::{Transform, Vec3};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 #[derive(Debug, Clone)]
 pub struct TransformModifier {
@@ -38,6 +40,21 @@ impl Modifier for TransformModifier {
         }
         output.update_normals();
         Ok(output)
+    }
+
+    fn evaluate_payload(&self, input: &GeometryPayload) -> Result<GeometryPayload, MeshError> {
+        if let Some(soa) = input.as_soa() {
+            let new_pos: Vec<Vec3> = soa
+                .positions
+                .iter()
+                .map(|&p| self.transform.transform_point(p))
+                .collect();
+            return Ok(GeometryPayload::from_soa(
+                soa.with_positions(Arc::from(new_pos)),
+            ));
+        }
+        let mesh = input.to_half_edge_cow()?;
+        Ok(GeometryPayload::from_half_edge(self.apply(&mesh)?))
     }
 }
 
@@ -104,6 +121,28 @@ impl Modifier for DisplaceModifier {
         output.update_normals();
         Ok(output)
     }
+
+    fn evaluate_payload(&self, input: &GeometryPayload) -> Result<GeometryPayload, MeshError> {
+        if self.vertex_group.is_none() {
+            if let Some(soa) = input.as_soa() {
+                let new_pos: Vec<Vec3> = soa
+                    .positions
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &p)| {
+                        let n = Self::procedural_noise(p, self.frequency);
+                        let norm = soa.normals.get(i).copied().unwrap_or(Vec3::Y);
+                        p + norm * (n * self.strength)
+                    })
+                    .collect();
+                return Ok(GeometryPayload::from_soa(
+                    soa.with_positions(Arc::from(new_pos)),
+                ));
+            }
+        }
+        let mesh = input.to_half_edge_cow()?;
+        Ok(GeometryPayload::from_half_edge(self.apply(&mesh)?))
+    }
 }
 
 /// Classic 3ds Max Taper Modifier (scales cross-section along an axis)
@@ -149,6 +188,32 @@ impl Modifier for TaperModifier {
         }
         output.update_normals();
         Ok(output)
+    }
+
+    fn evaluate_payload(&self, input: &GeometryPayload) -> Result<GeometryPayload, MeshError> {
+        if let Some(soa) = input.as_soa() {
+            let mut min_y = f32::MAX;
+            let mut max_y = f32::MIN;
+            for &p in soa.positions.iter() {
+                min_y = min_y.min(p.y);
+                max_y = max_y.max(p.y);
+            }
+            let height = (max_y - min_y).max(0.001);
+            let new_pos: Vec<Vec3> = soa
+                .positions
+                .iter()
+                .map(|&p| {
+                    let t = ((p.y - min_y) / height).clamp(0.0, 1.0);
+                    let factor = (1.0 + self.amount * t).max(0.01);
+                    Vec3::new(p.x * factor, p.y, p.z * factor)
+                })
+                .collect();
+            return Ok(GeometryPayload::from_soa(
+                soa.with_positions(Arc::from(new_pos)),
+            ));
+        }
+        let mesh = input.to_half_edge_cow()?;
+        Ok(GeometryPayload::from_half_edge(self.apply(&mesh)?))
     }
 }
 

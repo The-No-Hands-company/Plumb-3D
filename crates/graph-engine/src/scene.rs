@@ -525,4 +525,15 @@ impl SceneGraph {
             Err("Node is not a mesh".into())
         }
     }
+
+    /// Creates a zero-copy instance node sharing the `Arc<GeometryPayload>` of `source_id`.
+    pub fn instantiate_shared(
+        &mut self,
+        source_id: NodeId,
+        name: impl Into<String>,
+        offset: Vec3,
+    ) -> Option<NodeId> {
+        let instance = self.nodes.get_mut(source_id)?.instantiate_shared(name, offset);
+        Some(self.add_node(instance))
+    }
 }

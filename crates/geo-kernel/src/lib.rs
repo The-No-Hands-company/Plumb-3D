@@ -105,6 +105,7 @@ pub mod polygroup_ops;
 pub mod polygroup_filter;
 pub mod polypaint_generators;
 pub mod polypaint_tools;
+pub mod geometry_payload;
 pub mod high_poly_pipeline;
 pub mod imm_library;
 pub mod insert_mesh;

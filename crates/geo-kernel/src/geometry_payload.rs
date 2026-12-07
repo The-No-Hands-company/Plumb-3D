@@ -1,0 +1,281 @@
+//! Multi-Representation Copy-on-Write Geometry Payloads (Phase A — 2026/2027 Kernel).
+//!
+//! Separates flat GPU/SIMD-friendly Structure-of-Arrays (`SoaMesh`) from on-demand
+//! topological `HalfEdge` (`Mesh`), sparse `VdbGrid`, implicit `SdfNode`, and `MeshletDag`.
+//! Immutable `Arc` slices enable structural sharing across modifier stages and scene instances.
+
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+use std::sync::Arc;
+
+use core_math::{Vec2, Vec3};
+
+use crate::mesh::{Mesh, MeshError, VertexKey};
+use crate::meshlet::MeshletDag;
+use crate::openvdb::VdbGrid;
+use crate::sdf::SdfNode;
+
+/// Flat, contiguous Structure-of-Arrays triangle mesh with Copy-on-Write `Arc` buffers.
+///
+/// Used as the default resting geometry representation for static/dense/instanced meshes,
+/// position-only deformers, and zero-copy GPU uploads.
+#[derive(Debug, Clone, Default)]
+pub struct SoaMesh {
+    pub positions: Arc<[Vec3]>,
+    pub normals: Arc<[Vec3]>,
+    pub uvs: Arc<[Vec2]>,
+    pub indices: Arc<[u32]>,
+}
+
+impl SoaMesh {
+    /// Creates a `SoaMesh` from owned attribute vectors.
+    #[must_use]
+    pub fn new(
+        positions: Vec<Vec3>,
+        normals: Vec<Vec3>,
+        uvs: Vec<Vec2>,
+        indices: Vec<u32>,
+    ) -> Self {
+        Self {
+            positions: Arc::from(positions),
+            normals: Arc::from(normals),
+            uvs: Arc::from(uvs),
+            indices: Arc::from(indices),
+        }
+    }
+
+    #[must_use]
+    pub fn vertex_count(&self) -> usize {
+        self.positions.len()
+    }
+
+    #[must_use]
+    pub fn triangle_count(&self) -> usize {
+        self.indices.len() / 3
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.positions.is_empty() || self.indices.is_empty()
+    }
+
+    /// Returns a new `SoaMesh` sharing `normals`, `uvs`, and `indices` with zero duplication.
+    #[must_use]
+    pub fn with_positions(&self, positions: Arc<[Vec3]>) -> Self {
+        Self {
+            positions,
+            normals: Arc::clone(&self.normals),
+            uvs: Arc::clone(&self.uvs),
+            indices: Arc::clone(&self.indices),
+        }
+    }
+
+    /// Converts an on-demand Half-Edge `Mesh` into a flat `SoaMesh` via fan triangulation.
+    #[must_use]
+    pub fn from_half_edge(mesh: &Mesh) -> Self {
+        let mut positions = Vec::with_capacity(mesh.vertices.len());
+        let mut normals = Vec::with_capacity(mesh.vertices.len());
+        let mut uvs = Vec::with_capacity(mesh.vertices.len());
+        let mut indices = Vec::with_capacity(mesh.faces.len() * 3);
+
+        let mut key_to_idx = std::collections::HashMap::with_capacity(mesh.vertices.len());
+        for (vk, v) in &mesh.vertices {
+            let idx = positions.len() as u32;
+            key_to_idx.insert(vk, idx);
+            positions.push(v.position);
+            normals.push(v.normal);
+            uvs.push(v.uv);
+        }
+
+        for fk in mesh.faces.keys() {
+            let fverts = mesh.face_vertices(fk);
+            if fverts.len() < 3 {
+                continue;
+            }
+            let Some(&i0) = key_to_idx.get(&fverts[0]) else {
+                continue;
+            };
+            for pair in fverts[1..].windows(2) {
+                if let (Some(&i1), Some(&i2)) = (key_to_idx.get(&pair[0]), key_to_idx.get(&pair[1]))
+                {
+                    indices.push(i0);
+                    indices.push(i1);
+                    indices.push(i2);
+                }
+            }
+        }
+
+        Self::new(positions, normals, uvs, indices)
+    }
+
+    /// Lazily constructs an editable Half-Edge `Mesh` from flat `SoaMesh` buffers.
+    pub fn to_half_edge(&self) -> Result<Mesh, MeshError> {
+        let mut mesh = Mesh::new();
+        let mut vkeys: Vec<VertexKey> = Vec::with_capacity(self.positions.len());
+        for i in 0..self.positions.len() {
+            let uv = self.uvs.get(i).copied().unwrap_or(Vec2::ZERO);
+            let vk = mesh.add_vertex_with_uv(self.positions[i], uv);
+            if let (Some(n), Some(v)) = (self.normals.get(i), mesh.vertices.get_mut(vk)) {
+                v.normal = *n;
+            }
+            vkeys.push(vk);
+        }
+
+        for &[i0, i1, i2] in self.indices.as_chunks::<3>().0 {
+            let (a, b, c) = (i0 as usize, i1 as usize, i2 as usize);
+            if a < vkeys.len() && b < vkeys.len() && c < vkeys.len() {
+                let _ = mesh.add_face(&[vkeys[a], vkeys[b], vkeys[c]]);
+            }
+        }
+        Ok(mesh)
+    }
+
+    /// Computes a deterministic content hash for stage-cache invalidation.
+    #[must_use]
+    pub fn compute_content_hash(&self) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        self.positions.len().hash(&mut hasher);
+        self.indices.len().hash(&mut hasher);
+        for p in self.positions.iter() {
+            p.x.to_bits().hash(&mut hasher);
+            p.y.to_bits().hash(&mut hasher);
+            p.z.to_bits().hash(&mut hasher);
+        }
+        for &idx in self.indices.iter() {
+            idx.hash(&mut hasher);
+        }
+        hasher.finish()
+    }
+}
+
+/// Typed, Copy-on-Write geometry payload supporting multiple domain representations.
+#[derive(Debug, Clone)]
+pub enum GeometryPayload {
+    Soa(Arc<SoaMesh>),
+    HalfEdge(Arc<Mesh>),
+    Vdb(Arc<VdbGrid>),
+    Sdf(Arc<SdfNode>),
+    Meshlet(Arc<MeshletDag>),
+}
+
+impl GeometryPayload {
+    /// Wraps a `SoaMesh` in an `Arc`-shared `GeometryPayload`.
+    #[must_use]
+    pub fn from_soa(mesh: SoaMesh) -> Self {
+        Self::Soa(Arc::new(mesh))
+    }
+
+    /// Wraps a Half-Edge `Mesh` in an `Arc`-shared `GeometryPayload`.
+    #[must_use]
+    pub fn from_half_edge(mesh: Mesh) -> Self {
+        Self::HalfEdge(Arc::new(mesh))
+    }
+
+    #[must_use]
+    pub fn as_soa(&self) -> Option<&Arc<SoaMesh>> {
+        match self {
+            Self::Soa(m) => Some(m),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub fn as_half_edge(&self) -> Option<&Arc<Mesh>> {
+        match self {
+            Self::HalfEdge(m) => Some(m),
+            _ => None,
+        }
+    }
+
+    /// Returns an `Arc<Mesh>`, converting `SoaMesh` lazily on-demand if needed.
+    pub fn to_half_edge_cow(&self) -> Result<Arc<Mesh>, MeshError> {
+        match self {
+            Self::HalfEdge(m) => Ok(Arc::clone(m)),
+            Self::Soa(soa) => Ok(Arc::new(soa.to_half_edge()?)),
+            Self::Vdb(_) | Self::Sdf(_) | Self::Meshlet(_) => Err(MeshError::InvariantFailed(
+                "Payload is not directly convertible to HalfEdge without extraction".to_string(),
+            )),
+        }
+    }
+
+    /// Returns an `Arc<SoaMesh>`, converting `HalfEdge` on-demand if needed.
+    #[must_use]
+    pub fn to_soa_cow(&self) -> Option<Arc<SoaMesh>> {
+        match self {
+            Self::Soa(soa) => Some(Arc::clone(soa)),
+            Self::HalfEdge(he) => Some(Arc::new(SoaMesh::from_half_edge(he))),
+            _ => None,
+        }
+    }
+
+    /// Computes a deterministic hash of the payload's identity/contents for stage caching.
+    #[must_use]
+    pub fn content_hash(&self) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        std::mem::discriminant(self).hash(&mut hasher);
+        match self {
+            Self::Soa(soa) => soa.compute_content_hash().hash(&mut hasher),
+            Self::HalfEdge(he) => {
+                he.vertices.len().hash(&mut hasher);
+                he.edges.len().hash(&mut hasher);
+                he.faces.len().hash(&mut hasher);
+                for v in he.vertices.values() {
+                    v.position.x.to_bits().hash(&mut hasher);
+                    v.position.y.to_bits().hash(&mut hasher);
+                    v.position.z.to_bits().hash(&mut hasher);
+                }
+            }
+            Self::Vdb(vdb) => (Arc::as_ptr(vdb) as usize).hash(&mut hasher),
+            Self::Sdf(sdf) => (Arc::as_ptr(sdf) as usize).hash(&mut hasher),
+            Self::Meshlet(dag) => (Arc::as_ptr(dag) as usize).hash(&mut hasher),
+        }
+        hasher.finish()
+    }
+}
+
+/// Lightweight, copyable handle to an immutable `GeometryPayload` for zero-copy instancing.
+#[derive(Debug, Clone)]
+pub struct GeometryHandle(pub Arc<GeometryPayload>);
+
+impl GeometryHandle {
+    #[must_use]
+    pub fn new(payload: GeometryPayload) -> Self {
+        Self(Arc::new(payload))
+    }
+
+    #[must_use]
+    pub fn payload(&self) -> &GeometryPayload {
+        &self.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::primitives::Primitives;
+
+    #[test]
+    fn test_soa_roundtrip_preserves_cube_geometry() {
+        let cube = Primitives::create_cube(2.0);
+        let soa = SoaMesh::from_half_edge(&cube);
+        assert_eq!(soa.vertex_count(), 8);
+        assert_eq!(soa.triangle_count(), 12);
+
+        let rebuilt = soa.to_half_edge().expect("rebuild half-edge");
+        assert_eq!(rebuilt.vertices.len(), 8);
+        assert_eq!(rebuilt.faces.len(), 12);
+    }
+
+    #[test]
+    fn test_soa_cow_with_positions_shares_indices_and_uvs() {
+        let cube = Primitives::create_cube(2.0);
+        let soa = SoaMesh::from_half_edge(&cube);
+        let new_pos: Vec<Vec3> = soa.positions.iter().map(|&p| p + Vec3::Y).collect();
+        let moved = soa.with_positions(Arc::from(new_pos));
+
+        assert!(Arc::ptr_eq(&soa.indices, &moved.indices));
+        assert!(Arc::ptr_eq(&soa.normals, &moved.normals));
+        assert!(Arc::ptr_eq(&soa.uvs, &moved.uvs));
+        assert!(!Arc::ptr_eq(&soa.positions, &moved.positions));
+    }
+}

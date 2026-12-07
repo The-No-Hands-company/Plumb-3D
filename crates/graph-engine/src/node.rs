@@ -1,4 +1,5 @@
 use core_math::{Mat4, Transform, Vec3};
+use geo_kernel::geometry_payload::{GeometryHandle, GeometryPayload, SoaMesh};
 use geo_kernel::{Mesh, ModifierStack, ProfileShape, RenderMesh, ShadingMode, Sketch, Spline};
 use slotmap::new_key_type;
 
@@ -62,6 +63,8 @@ pub struct SceneNode {
     pub parent: Option<NodeId>,
     pub children: Vec<NodeId>,
     pub data: NodeData,
+    /// Optional Copy-on-Write shared geometry handle for zero-copy instancing & hybrid payloads.
+    pub shared_geometry: Option<GeometryHandle>,
     /// Maya-style dirty bit for caching world transforms and geometry evaluation
     pub is_dirty: bool,
     pub visible: bool,
@@ -76,6 +79,7 @@ impl SceneNode {
             parent: None,
             children: Vec::new(),
             data: NodeData::Transform,
+            shared_geometry: None,
             is_dirty: true,
             visible: true,
         }
@@ -95,6 +99,7 @@ impl SceneNode {
                 cached_render_mesh: None,
                 materials: vec![Material::default()],
             },
+            shared_geometry: None,
             is_dirty: true,
             visible: true,
         }
@@ -120,6 +125,7 @@ impl SceneNode {
                 orthographic: false,
                 ortho_size: 10.0,
             },
+            shared_geometry: None,
             is_dirty: true,
             visible: true,
         }
@@ -145,6 +151,7 @@ impl SceneNode {
                 spot_inner_angle_radians: 0.0,
                 spot_outer_angle_radians: 0.0,
             },
+            shared_geometry: None,
             is_dirty: true,
             visible: true,
         }
@@ -171,6 +178,7 @@ impl SceneNode {
                 spot_inner_angle_radians: 0.0,
                 spot_outer_angle_radians: 0.0,
             },
+            shared_geometry: None,
             is_dirty: true,
             visible: true,
         }
@@ -199,6 +207,7 @@ impl SceneNode {
                 spot_inner_angle_radians: inner_angle,
                 spot_outer_angle_radians: outer_angle,
             },
+            shared_geometry: None,
             is_dirty: true,
             visible: true,
         }
@@ -220,6 +229,7 @@ impl SceneNode {
                 length: length.max(0.01),
                 radius: radius.max(0.005),
             },
+            shared_geometry: None,
             is_dirty: true,
             visible: true,
         }
@@ -239,6 +249,7 @@ impl SceneNode {
                 cached_render_mesh: None,
                 profile_shape: ProfileShape::Circle,
             },
+            shared_geometry: None,
             is_dirty: true,
             visible: true,
         }
@@ -255,6 +266,7 @@ impl SceneNode {
                 sketch,
                 cached_render_mesh: None,
             },
+            shared_geometry: None,
             is_dirty: true,
             visible: true,
         }
@@ -338,6 +350,51 @@ impl SceneNode {
             parent: self.parent,
             children: Vec::new(),
             data,
+            shared_geometry: self.shared_geometry.clone(),
+            is_dirty: true,
+            visible: self.visible,
+        }
+    }
+
+    /// Creates a lightweight zero-copy instance node backed by a shared `GeometryHandle`.
+    #[must_use]
+    pub fn new_shared_instance(
+        name: impl Into<String>,
+        transform: Transform,
+        handle: GeometryHandle,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            local_transform: transform,
+            world_matrix: transform.to_matrix(),
+            parent: None,
+            children: Vec::new(),
+            data: NodeData::Transform,
+            shared_geometry: Some(handle),
+            is_dirty: true,
+            visible: true,
+        }
+    }
+
+    /// Ensures this node has a `GeometryHandle` (converting `base_mesh` to `SoaMesh` lazily if
+    /// needed) and returns a new zero-copy instance sharing the exact same `Arc<GeometryPayload>`.
+    pub fn instantiate_shared(&mut self, name: impl Into<String>, offset: Vec3) -> Self {
+        if self.shared_geometry.is_none() {
+            if let NodeData::Mesh { base_mesh, .. } = &self.data {
+                let soa = SoaMesh::from_half_edge(base_mesh);
+                self.shared_geometry = Some(GeometryHandle::new(GeometryPayload::from_soa(soa)));
+            }
+        }
+        let mut t = self.local_transform;
+        t.translation += offset;
+        Self {
+            name: name.into(),
+            local_transform: t,
+            world_matrix: t.to_matrix(),
+            parent: self.parent,
+            children: Vec::new(),
+            data: NodeData::Transform,
+            shared_geometry: self.shared_geometry.clone(),
             is_dirty: true,
             visible: self.visible,
         }
