@@ -46,6 +46,8 @@ pub struct AppState {
     // GPU-Driven Meshlet Cluster Pipeline & Virtualized Geometry
     pub meshlet_pipeline: Option<render_viewport::MeshletPipeline>,
     pub hybrid_sdf_pass: Option<render_viewport::HybridSdfPass>,
+    pub rendered_blit_pass: Option<render_viewport::RenderedBlitPass>,
+    pub pathtracer_delegate: render_pathtracer::PathTracerDelegate,
     pub meshlet_cache: HashMap<NodeId, render_viewport::GpuMeshletMesh>,
     pub meshlet_dag_cache: HashMap<NodeId, geo_kernel::MeshletDag>,
     pub enable_meshlet_pipeline: bool,

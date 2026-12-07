@@ -106,6 +106,7 @@ pub mod polygroup_filter;
 pub mod polypaint_generators;
 pub mod polypaint_tools;
 pub mod geometry_payload;
+pub mod render_delegate;
 pub mod high_poly_pipeline;
 pub mod mandelbulb;
 pub mod imm_library;

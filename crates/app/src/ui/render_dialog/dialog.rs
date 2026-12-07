@@ -54,18 +54,26 @@ fn draw_sidebar_controls(state: &mut AppState, ui: &mut egui::Ui) {
         ui.selectable_value(
             &mut state.production_render.engine,
             super::types::RenderEngine::PathTracer,
-            "Path Tracer",
+            "Plumb Ray (GI)",
         );
         ui.selectable_value(
             &mut state.production_render.engine,
             super::types::RenderEngine::DirectPbr,
-            "Instant Direct PBR",
+            "RealTime PBR",
+        );
+        ui.selectable_value(
+            &mut state.production_render.engine,
+            super::types::RenderEngine::Draft,
+            "Draft",
         );
     });
     let desc = match state.production_render.engine {
-        super::types::RenderEngine::PathTracer => "Monte Carlo Ray Tracing & Multi-Bounce GI",
+        super::types::RenderEngine::PathTracer => "Monte Carlo Ray Tracing & Multi-Bounce GI (Cycles+)",
         super::types::RenderEngine::DirectPbr => {
-            "Direct PBR Evaluation (Instant / Zero Noise / Space & Celestial)"
+            "Direct PBR Evaluation (EEVEE+ / Instant / Zero Noise)"
+        }
+        super::types::RenderEngine::Draft => {
+            "Fast Modeling & CAD Diagnostics (Workbench)"
         }
     };
     ui.label(
@@ -703,7 +711,10 @@ pub fn start_production_render(state: &mut AppState) {
     };
 
     // 4. Initialize render buffer / execute Direct PBR if selected
-    if state.production_render.engine == super::types::RenderEngine::DirectPbr {
+    if matches!(
+        state.production_render.engine,
+        super::types::RenderEngine::DirectPbr | super::types::RenderEngine::Draft
+    ) {
         let mut buffer = RenderBuffer::new(width, height);
         // Multi-pass stratified sampling (4 passes) with active wavelet denoising for instant, silky-smooth beauty shot
         for _ in 0..4 {

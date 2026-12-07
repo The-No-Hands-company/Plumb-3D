@@ -71,17 +71,30 @@ impl SamplePreset {
 /// Selected rendering engine in Plumb 3D
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RenderEngine {
-    /// Progressive Monte Carlo Path Tracer with physical global illumination & multi-bounce BVH
-    PathTracer,
-    /// Direct PBR Hardware evaluation (instant, zero Monte Carlo noise, ideal for space / LookDev)
+    /// Fast modeling/CAD diagnostics & MatCap shading (Workbench equivalent)
+    Draft,
+    /// Direct PBR Hardware evaluation (EEVEE+ RealTime equivalent: instant, zero Monte Carlo noise)
     DirectPbr,
+    /// Progressive Monte Carlo Path Tracer with physical global illumination & multi-bounce BVH (Cycles+ equivalent)
+    PathTracer,
 }
 
 impl RenderEngine {
+    #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Self::PathTracer => "Production Path Tracer (Ray Tracing GI)",
-            Self::DirectPbr => "Direct PBR / Viewport (Instant / Zero Noise)",
+            Self::Draft => "Plumb Draft (Workbench / Diagnostics)",
+            Self::DirectPbr => "Plumb RealTime (Direct PBR / EEVEE+)",
+            Self::PathTracer => "Plumb Ray (Path Tracer GI / Cycles+)",
+        }
+    }
+
+    #[must_use]
+    pub fn kind(self) -> geo_kernel::render_delegate::RenderEngineKind {
+        match self {
+            Self::Draft => geo_kernel::render_delegate::RenderEngineKind::Draft,
+            Self::DirectPbr => geo_kernel::render_delegate::RenderEngineKind::RealTime,
+            Self::PathTracer => geo_kernel::render_delegate::RenderEngineKind::PathTracer,
         }
     }
 }

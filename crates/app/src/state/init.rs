@@ -128,6 +128,11 @@ impl AppState {
             surface_format,
             wgpu::TextureFormat::Depth32Float,
         ));
+        let rendered_blit_pass = Some(render_viewport::RenderedBlitPass::new(
+            &renderer.device,
+            surface_format,
+        ));
+        let pathtracer_delegate = render_pathtracer::PathTracerDelegate::new(4, 32);
 
         let mut app_state = Self {
             window,
@@ -151,6 +156,8 @@ impl AppState {
             gaussian_depth_sort: true,
             meshlet_pipeline,
             hybrid_sdf_pass,
+            rendered_blit_pass,
+            pathtracer_delegate,
             meshlet_cache: HashMap::new(),
             meshlet_dag_cache: HashMap::new(),
             enable_meshlet_pipeline: false,

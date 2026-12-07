@@ -149,6 +149,11 @@ pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
         }
     }
 
+    // 2b. Live Progressive Path-Traced Viewport (`ViewportShadingMode::Rendered`)
+    if state.viewport_shading == render_viewport::ViewportShadingMode::Rendered {
+        crate::render::snapshot::run_progressive_viewport_pass(state, &view);
+    }
+
     state.renderer.render_actor_glyphs(
         &view,
         &state.depth_view,

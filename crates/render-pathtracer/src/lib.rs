@@ -19,6 +19,7 @@ pub mod bevel_normal;
 pub mod bsdf;
 pub mod bvh;
 pub mod camera;
+pub mod delegate;
 pub mod denoiser;
 pub mod env_map;
 pub mod gpu_pathtracer;
@@ -36,6 +37,7 @@ pub use baker::{bake_texture, BakeMapType, BakeSettings};
 pub use bevel_normal::compute_beveled_normal;
 pub use bvh::{BvhNode, RayHit, Triangle};
 pub use camera::PathtracerCamera;
+pub use delegate::PathTracerDelegate;
 pub use denoiser::{denoise_radiance, denoise_radiance_guided, DenoiseSettings};
 pub use env_map::EnvImportanceTable;
 pub use gpu_pathtracer::{
