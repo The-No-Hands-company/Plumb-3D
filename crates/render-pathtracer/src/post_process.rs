@@ -15,6 +15,7 @@ pub struct PostProcessSettings {
     pub contrast: f32,
     pub saturation: f32,
     pub filmic_tonemap: bool,
+    pub agx_tonemap: bool,
     pub denoise_enabled: bool,
     pub denoise_settings: crate::denoiser::DenoiseSettings,
 }
@@ -34,10 +35,42 @@ impl Default for PostProcessSettings {
             contrast: 1.08,
             saturation: 1.12,
             filmic_tonemap: true,
+            agx_tonemap: true,
             denoise_enabled: true,
             denoise_settings: crate::denoiser::DenoiseSettings::default(),
         }
     }
+}
+
+/// AgX cinematic tone mapper (Blender 4.x+ / 2026 standard): preserves hue linearity in highlights.
+#[must_use]
+pub fn agx_tonemap(col: Vec3) -> Vec3 {
+    let c = col.max(Vec3::splat(1e-6));
+    let mut v = vec3(
+        0.84247906 * c.x + 0.078_433_6 * c.y + 0.07922375 * c.z,
+        0.04232824 * c.x + 0.87846864 * c.y + 0.07916613 * c.z,
+        0.04237565 * c.x + 0.078_433_6 * c.y + 0.879_143 * c.z,
+    );
+    let min_ev = -12.47393_f32;
+    let max_ev = 4.026069_f32;
+    v = vec3(
+        v.x.max(1e-6).log2().clamp(min_ev, max_ev),
+        v.y.max(1e-6).log2().clamp(min_ev, max_ev),
+        v.z.max(1e-6).log2().clamp(min_ev, max_ev),
+    );
+    let t = (v - Vec3::splat(min_ev)) / (max_ev - min_ev);
+    let t2 = t * t;
+    let t4 = t2 * t2;
+    let s = 15.5 * t4 * t2 - 40.14 * t4 * t + 31.96 * t4 - 6.868 * t2 * t + 0.4298 * t2
+        + 0.1191 * t
+        - Vec3::splat(0.00232);
+    let out = vec3(
+        1.196_879 * s.x - 0.09802088 * s.y - 0.09902974 * s.z,
+        -0.05289685 * s.x + 1.151_903_2 * s.y - 0.09896118 * s.z,
+        -0.05297163 * s.x - 0.09804345 * s.y + 1.151_073_7 * s.z,
+    )
+    .max(Vec3::ZERO);
+    vec3(out.x.powf(2.2), out.y.powf(2.2), out.z.powf(2.2)).clamp(Vec3::ZERO, Vec3::ONE)
 }
 
 /// Applies high-end post-production (bloom, vignette, color grading, ACES filmic) to linear radiance.
@@ -247,7 +280,9 @@ fn apply_post_processing_impl(
             }
 
             // Tone Mapping
-            let mapped = if settings.filmic_tonemap {
+            let mapped = if settings.filmic_tonemap && settings.agx_tonemap {
+                agx_tonemap(color)
+            } else if settings.filmic_tonemap {
                 // ACES Filmic curve
                 let a = 2.51_f32;
                 let b = 0.03_f32;
@@ -274,4 +309,20 @@ fn apply_post_processing_impl(
     }
 
     out_bytes
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_agx_tonemap_when_hdr_input_should_compress_safely_in_unit_range() {
+        let hdr = vec3(12.0, 2.5, 0.4);
+        let mapped = agx_tonemap(hdr);
+        assert!(mapped.is_finite());
+        assert!(mapped.x >= 0.0 && mapped.x <= 1.0);
+        assert!(mapped.y >= 0.0 && mapped.y <= 1.0);
+        assert!(mapped.z >= 0.0 && mapped.z <= 1.0);
+        assert!(mapped.x > mapped.y && mapped.y > mapped.z);
+    }
 }

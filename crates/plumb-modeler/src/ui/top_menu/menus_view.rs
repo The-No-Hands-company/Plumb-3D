@@ -102,6 +102,7 @@ pub fn draw_viewport_menu(state: &mut AppState, actions: &mut UiActions, ui: &mu
         ui.add(egui::Slider::new(&mut state.exposure, 0.1..=4.0).text("Exposure"));
         ui.horizontal(|ui| {
             ui.label("Tonemap:");
+            ui.selectable_value(&mut state.tonemapping, TonemappingMode::AgX, "AgX");
             ui.selectable_value(&mut state.tonemapping, TonemappingMode::Aces, "ACES");
             ui.selectable_value(
                 &mut state.tonemapping,

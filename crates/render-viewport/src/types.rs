@@ -53,13 +53,14 @@ impl ViewportLightingMode {
     }
 }
 
-/// Viewport Tonemapping Operator (Filmic ACES / Reinhard / None)
+/// Viewport Tonemapping Operator (AgX / Filmic ACES / Reinhard / None)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TonemappingMode {
     None = 0,
     Reinhard = 1,
-    #[default]
     Aces = 2,
+    #[default]
+    AgX = 3,
 }
 
 impl TonemappingMode {

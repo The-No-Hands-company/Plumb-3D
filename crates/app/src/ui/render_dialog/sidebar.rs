@@ -284,7 +284,10 @@ fn draw_post_process_section(state: &mut AppState, ui: &mut egui::Ui) {
             if !post.enabled {
                 return;
             }
-            ui.checkbox(&mut post.filmic_tonemap, "ACES Filmic Tone Mapping");
+            ui.checkbox(&mut post.filmic_tonemap, "Filmic Tone Mapping");
+            if post.filmic_tonemap {
+                ui.checkbox(&mut post.agx_tonemap, "AgX (Highlight Preserving)");
+            }
             ui.checkbox(&mut post.denoise_enabled, "Wavelet Denoiser");
             if post.denoise_enabled {
                 ui.add(egui::Slider::new(&mut post.denoise_settings.passes, 1..=4).text("Passes"));

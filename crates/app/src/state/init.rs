@@ -547,7 +547,7 @@ impl AppState {
             show_vertex_normals: false,
             normal_display_length: 0.25,
             exposure: 1.0,
-            tonemapping: TonemappingMode::Aces,
+            tonemapping: TonemappingMode::AgX,
             show_cavity: true,
             cavity_intensity: 0.5,
             ssr: SsrSettings::default(),

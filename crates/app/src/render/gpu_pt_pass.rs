@@ -27,21 +27,59 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
 @group(0) @binding(0)
 var t_accum: texture_2d<f32>;
 
-fn aces_filmic(x: vec3<f32>) -> vec3<f32> {
-    let a = 2.51;
-    let b = 0.03;
-    let c = 2.43;
-    let d = 0.59;
-    let e = 0.14;
-    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+fn agx_tonemap(col: vec3<f32>) -> vec3<f32> {
+    let agx_mat = mat3x3<f32>(
+        vec3<f32>(0.84247906, 0.04232824, 0.04237565),
+        vec3<f32>(0.07843360, 0.87846864, 0.07843360),
+        vec3<f32>(0.07922375, 0.07916613, 0.87914297),
+    );
+    let agx_outset = mat3x3<f32>(
+        vec3<f32>( 1.19687900, -0.05289685, -0.05297163),
+        vec3<f32>(-0.09802088,  1.15190313, -0.09804345),
+        vec3<f32>(-0.09902974, -0.09896118,  1.15107368),
+    );
+    var v = agx_mat * max(col, vec3<f32>(1e-6));
+    let min_ev = -12.47393;
+    let max_ev = 4.026069;
+    v = clamp(log2(max(v, vec3<f32>(1e-6))), vec3<f32>(min_ev), vec3<f32>(max_ev));
+    let t = (v - min_ev) / (max_ev - min_ev);
+    let t2 = t * t;
+    let t4 = t2 * t2;
+    let s = 15.5 * t4 * t2 - 40.14 * t4 * t + 31.96 * t4 - 6.868 * t2 * t + 0.4298 * t2 + 0.1191 * t - 0.00232;
+    let out = agx_outset * s;
+    return clamp(pow(max(out, vec3<f32>(0.0)), vec3<f32>(2.2)), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+fn bilateral_atrous_sample(coord: vec2<i32>, dims_i: vec2<i32>) -> vec3<f32> {
+    let center = textureLoad(t_accum, coord, 0).rgb;
+    let c_lum = dot(center, vec3<f32>(0.2126, 0.7152, 0.0722));
+    var sum = center;
+    var w_sum = 1.0;
+
+    let offsets = array<vec2<i32>, 8>(
+        vec2<i32>(-1, -1), vec2<i32>(0, -1), vec2<i32>(1, -1),
+        vec2<i32>(-1,  0),                    vec2<i32>(1,  0),
+        vec2<i32>(-1,  1), vec2<i32>(0,  1), vec2<i32>(1,  1),
+    );
+    for (var i = 0; i < 8; i = i + 1) {
+        let sc = clamp(coord + offsets[i] * 2, vec2<i32>(0), dims_i - vec2<i32>(1));
+        let tap = textureLoad(t_accum, sc, 0).rgb;
+        let t_lum = dot(tap, vec3<f32>(0.2126, 0.7152, 0.0722));
+        let d = abs(t_lum - c_lum);
+        let w = exp(-(d * d) / max(0.08 * (c_lum + 0.15), 0.005)) * 0.65;
+        sum += tap * w;
+        w_sum += w;
+    }
+    return sum / w_sum;
 }
 
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let dims = vec2<f32>(textureDimensions(t_accum));
-    let coord = clamp(vec2<i32>(in.uv * dims), vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1));
-    let hdr = textureLoad(t_accum, coord, 0).rgb;
-    let mapped = aces_filmic(hdr);
+    let dims_i = vec2<i32>(dims);
+    let coord = clamp(vec2<i32>(in.uv * dims), vec2<i32>(0), dims_i - vec2<i32>(1));
+    let hdr = bilateral_atrous_sample(coord, dims_i);
+    let mapped = agx_tonemap(hdr);
     let srgb = pow(mapped, vec3<f32>(1.0 / 2.2));
     return vec4<f32>(srgb, 1.0);
 }

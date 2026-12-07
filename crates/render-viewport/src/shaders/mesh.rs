@@ -138,12 +138,18 @@ fn eval_pbr_ibl(
 ) -> vec3<f32> {
     let f_ibl = fresnel_schlick_roughness(n_dot_v, f0, roughness);
     let k_d = (vec3<f32>(1.0) - f_ibl) * (1.0 - metallic);
-    let irradiance = sample_studio_env(normal, 1.0);
-    let diffuse = irradiance * albedo * 0.52;
+    let hemi = clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);
+    let gi_bounce = mix(vec3<f32>(0.14, 0.13, 0.12), vec3<f32>(0.28, 0.34, 0.44), hemi);
+    let irradiance = sample_studio_env(normal, 1.0) * 0.65 + gi_bounce * 0.35;
+    let diffuse = irradiance * albedo * 0.56;
     let refl = reflect(-v, normal);
     let prefiltered = sample_studio_env(refl, roughness);
     let spec_brdf = env_brdf_approx(f0, roughness, n_dot_v);
-    return k_d * diffuse + prefiltered * spec_brdf;
+    // Multi-scattering energy compensation (Fdez-Aguera) so rough metals retain energy
+    let f_avg = f0 + (vec3<f32>(1.0) - f0) / 21.0;
+    let ess = clamp(max(spec_brdf.r, max(spec_brdf.g, spec_brdf.b)), 0.05, 1.0);
+    let multi_scatter = vec3<f32>(1.0) + f_avg * ((1.0 - ess) / ess) * roughness * 0.65;
+    return k_d * diffuse + prefiltered * spec_brdf * multi_scatter;
 }
 
 fn eval_pbr_direct(
@@ -215,6 +221,33 @@ fn compute_selection_rim(normal: vec3<f32>, view_dir: vec3<f32>, raw_mat_w: u32)
     return rim_col * (fres * select(0.55, 0.85, is_active));
 }
 
+fn agx_default_contrast(x: vec3<f32>) -> vec3<f32> {
+    let x2 = x * x;
+    let x4 = x2 * x2;
+    return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
+}
+
+fn agx_tonemap(col: vec3<f32>) -> vec3<f32> {
+    let agx_mat = mat3x3<f32>(
+        vec3<f32>(0.84247906, 0.04232824, 0.04237565),
+        vec3<f32>(0.07843360, 0.87846864, 0.07843360),
+        vec3<f32>(0.07922375, 0.07916613, 0.87914297),
+    );
+    let agx_outset = mat3x3<f32>(
+        vec3<f32>( 1.19687900, -0.05289685, -0.05297163),
+        vec3<f32>(-0.09802088,  1.15190313, -0.09804345),
+        vec3<f32>(-0.09902974, -0.09896118,  1.15107368),
+    );
+    var v = agx_mat * max(col, vec3<f32>(1e-6));
+    let min_ev = -12.47393;
+    let max_ev = 4.026069;
+    v = clamp(log2(max(v, vec3<f32>(1e-6))), vec3<f32>(min_ev), vec3<f32>(max_ev));
+    v = (v - min_ev) / (max_ev - min_ev);
+    v = agx_default_contrast(v);
+    v = agx_outset * v;
+    return clamp(pow(max(v, vec3<f32>(0.0)), vec3<f32>(2.2)), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 fn apply_tonemapping(color: vec3<f32>, normal: vec3<f32>, exposure: f32, tonemap_mode: u32, cavity: f32) -> vec3<f32> {
     var c = color;
     if (cavity > 0.01) {
@@ -227,6 +260,8 @@ fn apply_tonemapping(color: vec3<f32>, normal: vec3<f32>, exposure: f32, tonemap
     } else if (tonemap_mode == 2u) {
         let a = 2.51; let b = 0.03; let c_k = 2.43; let d = 0.59; let e = 0.14;
         return clamp((exp_col * (a * exp_col + b)) / (exp_col * (c_k * exp_col + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+    } else if (tonemap_mode == 3u) {
+        return agx_tonemap(exp_col);
     }
     return exp_col;
 }
