@@ -45,6 +45,7 @@ pub mod kitbash;
 pub mod lsystem;
 pub mod mechanical;
 pub mod mesh;
+pub mod mesh_bvh;
 pub mod meshlet;
 pub mod modifiers;
 pub mod mold;

@@ -1,6 +1,8 @@
+use crate::geometry_payload::GeometryPayload;
 use crate::mesh::{Mesh, MeshError};
 use crate::modifiers::stack::Modifier;
 use core_math::Vec3;
+use std::sync::Arc;
 
 fn bernstein(n: usize, i: usize, t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
@@ -177,5 +179,51 @@ impl Modifier for LatticeModifier {
 
         output.update_normals();
         Ok(output)
+    }
+
+    fn evaluate_payload(&self, input: &GeometryPayload) -> Result<GeometryPayload, MeshError> {
+        if !self.enabled || self.vertex_group.is_some() {
+            let mesh = input.to_half_edge_cow()?;
+            return Ok(GeometryPayload::from_half_edge(self.apply(&mesh)?));
+        }
+        if let GeometryPayload::Soa(soa) = input {
+            let (rx, ry, rz) = self.resolution;
+            let (deg_x, deg_y, deg_z) = (
+                rx.saturating_sub(1),
+                ry.saturating_sub(1),
+                rz.saturating_sub(1),
+            );
+            let extent = self.bbox_max - self.bbox_min;
+            let inv_extent = Vec3::new(
+                if extent.x.abs() > 1e-5 { 1.0 / extent.x } else { 1.0 },
+                if extent.y.abs() > 1e-5 { 1.0 / extent.y } else { 1.0 },
+                if extent.z.abs() > 1e-5 { 1.0 / extent.z } else { 1.0 },
+            );
+            let mut positions = soa.positions.to_vec();
+            for pos in &mut positions {
+                let s = ((pos.x - self.bbox_min.x) * inv_extent.x).clamp(0.0, 1.0);
+                let t = ((pos.y - self.bbox_min.y) * inv_extent.y).clamp(0.0, 1.0);
+                let u = ((pos.z - self.bbox_min.z) * inv_extent.z).clamp(0.0, 1.0);
+                let mut deformed = Vec3::ZERO;
+                for i in 0..rx {
+                    let bx = bernstein(deg_x, i, s);
+                    for j in 0..ry {
+                        let by = bernstein(deg_y, j, t);
+                        let bxy = bx * by;
+                        for k in 0..rz {
+                            let bz = bernstein(deg_z, k, u);
+                            let idx = i * (ry * rz) + j * rz + k;
+                            deformed += self.control_points[idx] * (bxy * bz);
+                        }
+                    }
+                }
+                *pos = deformed;
+            }
+            return Ok(GeometryPayload::Soa(Arc::new(
+                soa.with_positions(Arc::from(positions)),
+            )));
+        }
+        let mesh = input.to_half_edge_cow()?;
+        Ok(GeometryPayload::from_half_edge(self.apply(&mesh)?))
     }
 }

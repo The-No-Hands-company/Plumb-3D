@@ -79,6 +79,27 @@ impl Mesh {
         let aabb = self.compute_aabb();
         aabb.intersects_ray(&local_ray)?;
 
+        if self.faces.len() > 256 {
+            let bvh = crate::mesh_bvh::MeshBvh::build(self);
+            return bvh
+                .raycast_local(local_origin, local_dir, cull_backfaces)
+                .map(|(t_local, raw_n, face_key)| {
+                    let hit_point_local = local_origin + local_dir * t_local;
+                    let hit_point_world = model_matrix.transform_point3(hit_point_local);
+                    let dist = (hit_point_world - world_ray.origin).length();
+                    let world_normal = inv_model
+                        .transpose()
+                        .transform_vector3(raw_n)
+                        .normalize_or_zero();
+                    RaycastHit {
+                        distance: dist,
+                        point: hit_point_world,
+                        normal: world_normal,
+                        face_key,
+                    }
+                });
+        }
+
         let mut closest_hit: Option<RaycastHit> = None;
         let mut min_dist = f32::INFINITY;
 

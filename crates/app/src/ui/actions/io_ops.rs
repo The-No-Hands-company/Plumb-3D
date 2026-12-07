@@ -183,10 +183,7 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                 ..
             } = &mut node.data
             {
-                let mut m = modifier_stack
-                    .evaluate(base_mesh)
-                    .unwrap_or(base_mesh)
-                    .clone();
+                let mut m = evaluate_mesh_for_export(base_mesh, modifier_stack);
                 for (_, v) in m.vertices.iter_mut() {
                     v.position = node.world_matrix.transform_point3(v.position);
                 }
@@ -287,7 +284,7 @@ pub fn handle_io_ops(state: &mut AppState, actions: &mut UiActions) {
                 ..
             } = &mut node.data
             {
-                let eval = modifier_stack.evaluate(base_mesh).unwrap_or(base_mesh);
+                let eval = evaluate_mesh_for_export(base_mesh, modifier_stack);
                 let mut vmap = std::collections::HashMap::with_capacity(eval.vertices.len());
                 for (vk, v) in &eval.vertices {
                     let wp = node.world_matrix.transform_point3(v.position);
@@ -800,4 +797,20 @@ fn handle_direct_memory_imports(state: &mut AppState, actions: &mut UiActions) {
             insert_mesh_into_scene(state, &meta.model_name, mesh);
         }
     }
+}
+
+fn evaluate_mesh_for_export(
+    base_mesh: &Mesh,
+    modifier_stack: &mut geo_kernel::ModifierStack,
+) -> Mesh {
+    if modifier_stack.modifiers().is_empty() {
+        return base_mesh.clone();
+    }
+    let input = geo_kernel::geometry_payload::GeometryPayload::from_half_edge(base_mesh.clone());
+    if let Ok(payload) = modifier_stack.evaluate_payload(&input) {
+        if let Ok(he) = payload.to_half_edge_cow() {
+            return (*he).clone();
+        }
+    }
+    modifier_stack.evaluate(base_mesh).unwrap_or(base_mesh).clone()
 }

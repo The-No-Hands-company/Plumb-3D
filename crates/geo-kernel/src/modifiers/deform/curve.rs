@@ -1,8 +1,10 @@
+use crate::geometry_payload::GeometryPayload;
 use crate::mesh::{Mesh, MeshError};
 use crate::modifiers::deform::types::DeformAxis;
 use crate::modifiers::stack::Modifier;
 use crate::spline::Spline;
 use core_math::Vec3;
+use std::sync::Arc;
 
 /// Deforms a mesh along a 3D Bézier spline (Blender Curve Modifier / 3ds Max PathDeform)
 #[derive(Debug, Clone)]
@@ -105,5 +107,64 @@ impl Modifier for CurveModifier {
 
         output.update_normals();
         Ok(output)
+    }
+
+    fn evaluate_payload(&self, input: &GeometryPayload) -> Result<GeometryPayload, MeshError> {
+        if !self.enabled || self.spline.points.len() < 2 || self.vertex_group.is_some() {
+            let mesh = input.to_half_edge_cow()?;
+            return Ok(GeometryPayload::from_half_edge(self.apply(&mesh)?));
+        }
+        if let GeometryPayload::Soa(soa) = input {
+            let mut min_coord = f32::INFINITY;
+            let mut max_coord = f32::NEG_INFINITY;
+            for &p in soa.positions.iter() {
+                let c = match self.deform_axis {
+                    DeformAxis::X => p.x,
+                    DeformAxis::Y => p.y,
+                    DeformAxis::Z => p.z,
+                };
+                min_coord = min_coord.min(c);
+                max_coord = max_coord.max(c);
+            }
+            let range = (max_coord - min_coord).max(1e-4);
+            let world_up = Vec3::Y;
+            let mut positions = soa.positions.to_vec();
+            for p in &mut positions {
+                let coord = match self.deform_axis {
+                    DeformAxis::X => p.x,
+                    DeformAxis::Y => p.y,
+                    DeformAxis::Z => p.z,
+                };
+                let u = ((coord - min_coord) / range).clamp(0.0, 1.0);
+                let (pos, tangent) = self.spline.eval(u);
+                let (offset_a, offset_b) = match self.deform_axis {
+                    DeformAxis::X => (p.y, p.z),
+                    DeformAxis::Y => (p.x, p.z),
+                    DeformAxis::Z => (p.x, p.y),
+                };
+                let forward = if tangent.length_squared() > 1e-4 {
+                    tangent.normalize()
+                } else {
+                    Vec3::Z
+                };
+                let right = forward.cross(world_up).normalize_or_zero();
+                let up = if right.length_squared() > 1e-4 {
+                    right.cross(forward).normalize()
+                } else {
+                    world_up
+                };
+                let normal = if right.length_squared() > 1e-4 {
+                    right
+                } else {
+                    Vec3::X
+                };
+                *p = pos + normal * offset_a + up * offset_b;
+            }
+            return Ok(GeometryPayload::Soa(Arc::new(
+                soa.with_positions(Arc::from(positions)),
+            )));
+        }
+        let mesh = input.to_half_edge_cow()?;
+        Ok(GeometryPayload::from_half_edge(self.apply(&mesh)?))
     }
 }

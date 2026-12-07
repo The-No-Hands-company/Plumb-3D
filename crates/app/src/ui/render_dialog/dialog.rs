@@ -18,18 +18,23 @@ pub fn draw_render_dialog(state: &mut AppState) {
 
     let ctx = state.egui_ctx.clone();
     let mut show = state.production_render.show_dialog;
+    let screen = ctx.screen_rect();
+    let max_win = (screen.size() - egui::vec2(24.0, 48.0)).max(egui::vec2(480.0, 360.0));
+    let default_win = egui::vec2(960.0, 600.0).min(max_win);
 
     egui::Window::new("Plumb 3D Render View")
         .open(&mut show)
-        .default_pos(egui::pos2(60.0, 48.0))
-        .default_size(egui::vec2(1020.0, 640.0))
-        .min_width(700.0)
-        .min_height(440.0)
+        .constrain_to(screen)
+        .default_pos(screen.left_top() + egui::vec2(12.0, 36.0))
+        .default_size(default_win)
+        .max_size(max_win)
+        .min_width(480.0_f32.min(max_win.x))
+        .min_height(360.0_f32.min(max_win.y))
         .resizable(true)
         .show(&ctx, |ui| {
-            let total_h = ui.available_height().max(380.0);
-            let sidebar_w = 300.0_f32;
-            let canvas_w = (ui.available_width() - sidebar_w - 14.0).max(320.0);
+            let total_h = ui.available_height().max(280.0);
+            let sidebar_w = (285.0_f32).min(ui.available_width() * 0.36).max(200.0);
+            let canvas_w = (ui.available_width() - sidebar_w - 16.0).max(220.0);
 
             ui.horizontal_top(|ui| {
                 ui.allocate_ui_with_layout(
