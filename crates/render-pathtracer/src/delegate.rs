@@ -51,6 +51,38 @@ impl PathTracerDelegate {
     pub fn samples_accumulated(&self) -> u32 {
         self.buffer.as_ref().map_or(0, |b| b.samples_rendered)
     }
+
+    #[must_use]
+    pub fn last_scene_hash(&self) -> u64 {
+        self.last_scene_hash
+    }
+
+    /// Packs the synced `PathTracerScene` into GPU-aligned BVH, triangle, and material buffers.
+    #[must_use]
+    pub fn pack_for_gpu(
+        &self,
+    ) -> Option<(
+        Vec<crate::gpu_pathtracer::GpuBvhNode>,
+        Vec<crate::gpu_pathtracer::GpuTriangle>,
+        Vec<crate::gpu_pathtracer::GpuMaterial>,
+    )> {
+        let scene = self.scene.as_ref()?;
+        Some(crate::gpu_pathtracer::pack_scene_for_gpu(scene))
+    }
+
+    /// Packs the synced `PathTracerScene` into raw byte slices for zero-dependency GPU buffer upload.
+    #[must_use]
+    pub fn pack_for_gpu_bytes(&self) -> Option<(Vec<u8>, Vec<u8>, Vec<u8>)> {
+        let (bvh, tris, mats) = self.pack_for_gpu()?;
+        if bvh.is_empty() || tris.is_empty() || mats.is_empty() {
+            return None;
+        }
+        Some((
+            bytemuck::cast_slice(&bvh).to_vec(),
+            bytemuck::cast_slice(&tris).to_vec(),
+            bytemuck::cast_slice(&mats).to_vec(),
+        ))
+    }
 }
 
 impl RenderDelegate for PathTracerDelegate {

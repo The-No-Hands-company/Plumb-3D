@@ -123,11 +123,34 @@ pub fn build_render_scene_snapshot(state: &mut AppState) -> RenderSceneSnapshot 
     )
 }
 
-/// Runs one progressive `PathTracerDelegate` step and blits the result onto `view`
+/// Runs one progressive GPU Compute (or CPU BVH fallback) path-tracing step and blits onto `view`
 /// when `ViewportShadingMode::Rendered` is active.
 pub(super) fn run_progressive_viewport_pass(state: &mut AppState, view: &wgpu::TextureView) {
     let snapshot = build_render_scene_snapshot(state);
     state.pathtracer_delegate.sync_snapshot(&snapshot);
+    let max_samples = state.live_pathtracer_max_samples.max(1);
+
+    if let Some(gpu_pt) = &mut state.gpu_pathtracer_pass {
+        let rw = (state.surface_config.width / 2).clamp(240, 960);
+        let rh = (state.surface_config.height / 2).clamp(135, 540);
+        if let Some(samples) = gpu_pt.dispatch_and_blit(
+            &state.renderer.device,
+            &state.renderer.queue,
+            view,
+            rw,
+            rh,
+            &snapshot.camera,
+            &state.pathtracer_delegate,
+            max_samples,
+        ) {
+            state.live_rendered_samples = samples;
+            state.live_rendered_backend = "GPU Compute";
+            if samples < max_samples {
+                state.window.request_redraw();
+            }
+            return;
+        }
+    }
 
     let rw = (state.surface_config.width / 3).clamp(160, 640);
     let rh = (state.surface_config.height / 3).clamp(90, 360);
@@ -142,7 +165,9 @@ pub(super) fn run_progressive_viewport_pass(state: &mut AppState, view: &wgpu::T
                 &frame_out.rgba8,
             );
         }
-        if frame_out.samples_accumulated < 32 {
+        state.live_rendered_samples = frame_out.samples_accumulated;
+        state.live_rendered_backend = "CPU BVH";
+        if frame_out.samples_accumulated < max_samples {
             state.window.request_redraw();
         }
     }

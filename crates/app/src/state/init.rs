@@ -44,10 +44,18 @@ impl AppState {
         }))
         .expect("Failed to find suitable GPU adapter");
 
+        let mut required_features = wgpu::Features::empty();
+        if adapter
+            .features()
+            .contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES)
+        {
+            required_features |= wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES;
+        }
+
         let (raw_device, raw_queue) = pollster::block_on(adapter.request_device(
             &wgpu::DeviceDescriptor {
                 label: Some("DCC Device"),
-                required_features: wgpu::Features::empty(),
+                required_features,
                 required_limits: wgpu::Limits::default(),
                 memory_hints: Default::default(),
             },
@@ -132,6 +140,10 @@ impl AppState {
             &renderer.device,
             surface_format,
         ));
+        let gpu_pathtracer_pass = crate::render::gpu_pt_pass::GpuPathTracerPass::try_new(
+            &renderer.device,
+            surface_format,
+        );
         let pathtracer_delegate = render_pathtracer::PathTracerDelegate::new(4, 32);
 
         let mut app_state = Self {
@@ -157,7 +169,10 @@ impl AppState {
             meshlet_pipeline,
             hybrid_sdf_pass,
             rendered_blit_pass,
+            gpu_pathtracer_pass,
             pathtracer_delegate,
+            live_rendered_samples: 0,
+            live_rendered_backend: "CPU BVH",
             meshlet_cache: HashMap::new(),
             meshlet_dag_cache: HashMap::new(),
             enable_meshlet_pipeline: false,

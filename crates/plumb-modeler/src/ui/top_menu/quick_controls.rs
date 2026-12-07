@@ -330,6 +330,17 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                     {
                                         crate::ui::high_poly_studio::toggle_high_poly_studio();
                                     }
+                                    ui.toggle_value(&mut state.proportional_editing, "Soft (O)")
+                                        .on_hover_text("Proportional Editing / Soft Selection (O)\nSmoothly fall off vertex transforms within radius.");
+                                    if state.proportional_editing {
+                                        ui.add(
+                                            egui::DragValue::new(&mut state.proportional_radius)
+                                                .speed(0.05)
+                                                .range(0.1..=10.0)
+                                                .prefix("R "),
+                                        )
+                                        .on_hover_text("Proportional Editing Falloff Radius");
+                                    }
                                     ui.separator();
                                 }
 

@@ -1,6 +1,7 @@
 //! Viewport frame orchestration and GPU render passes.
 
 mod frame;
+pub mod gpu_pt_pass;
 mod passes;
 pub mod snapshot;
 

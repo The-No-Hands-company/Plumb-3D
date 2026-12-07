@@ -56,6 +56,13 @@ pub struct GpuCameraUniform {
     pub sample_seed: u32,
 }
 
+impl GpuCameraUniform {
+    #[must_use]
+    pub fn as_bytes(&self) -> &[u8] {
+        bytemuck::bytes_of(self)
+    }
+}
+
 /// WebGPU Compute Shader for multi-bounce Monte Carlo progressive path tracing with BVH traversal,
 /// Cook-Torrance GGX PBR, NEE shadow rays, and indirect firefly clamping.
 pub const GPU_PATHTRACER_WGSL: &str = r#"
