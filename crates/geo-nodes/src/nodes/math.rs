@@ -26,6 +26,21 @@ pub enum MathOp {
     Max,
     Sin,
     Cos,
+    Tan,
+    Atan2,
+    Abs,
+    Floor,
+    Ceil,
+    Round,
+    Fract,
+    Modulo,
+    Sqrt,
+    Sign,
+    Snap,
+    Wrap,
+    PingPong,
+    SmoothMin,
+    SmoothMax,
 }
 
 impl crate::nodes::traits::sealed::Sealed for MathNode {}
@@ -41,6 +56,21 @@ impl GeoNodeOp for MathNode {
             MathOp::Max => "Math: Maximum",
             MathOp::Sin => "Math: Sine",
             MathOp::Cos => "Math: Cosine",
+            MathOp::Tan => "Math: Tangent",
+            MathOp::Atan2 => "Math: Atan2",
+            MathOp::Abs => "Math: Absolute",
+            MathOp::Floor => "Math: Floor",
+            MathOp::Ceil => "Math: Ceil",
+            MathOp::Round => "Math: Round",
+            MathOp::Fract => "Math: Fraction",
+            MathOp::Modulo => "Math: Modulo",
+            MathOp::Sqrt => "Math: Sqrt",
+            MathOp::Sign => "Math: Sign",
+            MathOp::Snap => "Math: Snap",
+            MathOp::Wrap => "Math: Wrap",
+            MathOp::PingPong => "Math: Ping-Pong",
+            MathOp::SmoothMin => "Math: Smooth Min",
+            MathOp::SmoothMax => "Math: Smooth Max",
         }
     }
 
@@ -64,18 +94,42 @@ impl GeoNodeOp for MathNode {
             MathOp::Add => a + b,
             MathOp::Subtract => a - b,
             MathOp::Multiply => a * b,
-            MathOp::Divide => {
-                if b.abs() > 1e-6 {
-                    a / b
-                } else {
-                    0.0
-                }
-            }
+            MathOp::Divide => if b.abs() > 1e-6 { a / b } else { 0.0 },
             MathOp::Power => a.powf(b),
             MathOp::Min => a.min(b),
             MathOp::Max => a.max(b),
             MathOp::Sin => a.sin(),
             MathOp::Cos => a.cos(),
+            MathOp::Tan => a.tan(),
+            MathOp::Atan2 => a.atan2(b),
+            MathOp::Abs => a.abs(),
+            MathOp::Floor => a.floor(),
+            MathOp::Ceil => a.ceil(),
+            MathOp::Round => a.round(),
+            MathOp::Fract => a.fract(),
+            MathOp::Modulo => if b.abs() > 1e-6 { a.rem_euclid(b) } else { 0.0 },
+            MathOp::Sqrt => if a >= 0.0 { a.sqrt() } else { 0.0 },
+            MathOp::Sign => if a > 0.0 { 1.0 } else if a < 0.0 { -1.0 } else { 0.0 },
+            MathOp::Snap => if b.abs() > 1e-6 { (a / b).floor() * b } else { a },
+            MathOp::Wrap => if b.abs() > 1e-6 { a - b * (a / b).floor() } else { 0.0 },
+            MathOp::PingPong => {
+                if b.abs() > 1e-6 {
+                    let t = a.rem_euclid(2.0 * b);
+                    if t > b { 2.0 * b - t } else { t }
+                } else {
+                    0.0
+                }
+            }
+            MathOp::SmoothMin => {
+                let k = b.abs().max(1e-4);
+                let h = (0.5 + 0.5 * (b - a) / k).clamp(0.0, 1.0);
+                a * h + b * (1.0 - h) - k * h * (1.0 - h)
+            }
+            MathOp::SmoothMax => {
+                let k = b.abs().max(1e-4);
+                let h = (0.5 - 0.5 * (b - a) / k).clamp(0.0, 1.0);
+                a * h + b * (1.0 - h) + k * h * (1.0 - h)
+            }
         };
 
         Ok(vec![SocketValue::Float(res)])

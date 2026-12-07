@@ -209,3 +209,120 @@ impl GeoNodeOp for TorusNode {
         Box::new(self.clone())
     }
 }
+
+#[derive(Debug, Clone)]
+pub struct ConeNode;
+
+impl crate::nodes::traits::sealed::Sealed for ConeNode {}
+impl GeoNodeOp for ConeNode {
+    fn name(&self) -> &str {
+        "Cone"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Primitives
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::float("Radius", 1.0),
+            NodeSocket::float("Height", 2.0),
+            NodeSocket::int("Segments", 24),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Mesh")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let radius = inputs.first().map(|v| v.as_float()).unwrap_or(1.0).max(0.01);
+        let height = inputs.get(1).map(|v| v.as_float()).unwrap_or(2.0).max(0.01);
+        let segs = inputs.get(2).map(|v| v.as_int()).unwrap_or(24).clamp(3, 128) as u32;
+        Ok(vec![SocketValue::Geometry(Some(Primitives::create_cone(
+            radius, height, segs,
+        )))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct IcoSphereNode;
+
+impl crate::nodes::traits::sealed::Sealed for IcoSphereNode {}
+impl GeoNodeOp for IcoSphereNode {
+    fn name(&self) -> &str {
+        "Ico Sphere"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Primitives
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::float("Radius", 1.0),
+            NodeSocket::int("Subdivisions", 2),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Mesh")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let radius = inputs.first().map(|v| v.as_float()).unwrap_or(1.0).max(0.01);
+        let subdiv = inputs.get(1).map(|v| v.as_int()).unwrap_or(2).clamp(0, 5) as u32;
+        Ok(vec![SocketValue::Geometry(Some(
+            Primitives::create_icosphere(radius, subdiv),
+        ))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct CapsuleNode;
+
+impl crate::nodes::traits::sealed::Sealed for CapsuleNode {}
+impl GeoNodeOp for CapsuleNode {
+    fn name(&self) -> &str {
+        "Capsule"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Primitives
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::float("Radius", 0.5),
+            NodeSocket::float("Height", 2.0),
+            NodeSocket::int("Segments", 16),
+            NodeSocket::int("Rings", 8),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Mesh")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let radius = inputs.first().map(|v| v.as_float()).unwrap_or(0.5).max(0.01);
+        let height = inputs.get(1).map(|v| v.as_float()).unwrap_or(2.0).max(0.02);
+        let segs = inputs.get(2).map(|v| v.as_int()).unwrap_or(16).clamp(4, 64) as u32;
+        let rings = inputs.get(3).map(|v| v.as_int()).unwrap_or(8).clamp(2, 32) as u32;
+        Ok(vec![SocketValue::Geometry(Some(
+            Primitives::create_capsule(radius, height, segs, rings),
+        ))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}

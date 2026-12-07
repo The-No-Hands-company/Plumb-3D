@@ -1,6 +1,7 @@
 use crate::graph::GeoNodeGraph;
 use crate::nodes::GroupInputNode;
-use geo_kernel::{modifiers::Modifier, Mesh, MeshError};
+use geo_kernel::{geometry_payload::GeometryPayload, modifiers::Modifier, Mesh, MeshError};
+use std::sync::Arc;
 
 /// Non-destructive procedural modifier that evaluates a `GeoNodeGraph`
 /// dynamically inside a scene object's `ModifierStack`.
@@ -54,5 +55,11 @@ impl Modifier for GeometryNodesModifier {
                 e
             ))),
         }
+    }
+
+    fn evaluate_payload(&self, input: &GeometryPayload) -> Result<GeometryPayload, MeshError> {
+        let mesh = input.to_half_edge_cow()?;
+        let out = self.apply(&mesh)?;
+        Ok(GeometryPayload::HalfEdge(Arc::new(out)))
     }
 }

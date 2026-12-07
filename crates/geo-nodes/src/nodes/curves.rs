@@ -221,3 +221,59 @@ impl GeoNodeOp for CurveRevolveNode {
         Box::new(self.clone())
     }
 }
+
+/// Sweeps a circular profile along an open or closed parametric spline path (`Curve to Mesh`).
+#[derive(Debug, Clone)]
+pub struct CurveToMeshNode;
+
+impl crate::nodes::traits::sealed::Sealed for CurveToMeshNode {}
+impl GeoNodeOp for CurveToMeshNode {
+    fn name(&self) -> &str {
+        "Curve to Mesh"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::CurveOps
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::vector("Start", Vec3::new(-2.0, 0.0, 0.0)),
+            NodeSocket::vector("Mid", Vec3::new(0.0, 1.5, 0.0)),
+            NodeSocket::vector("End", Vec3::new(2.0, 0.0, 0.0)),
+            NodeSocket::float("Profile Radius", 0.15),
+            NodeSocket::int("Profile Sides", 12),
+            NodeSocket::int("Path Resolution", 24),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Mesh")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let p0 = inputs.first().map(|v| v.as_vec3()).unwrap_or(Vec3::new(-2.0, 0.0, 0.0));
+        let p1 = inputs.get(1).map(|v| v.as_vec3()).unwrap_or(Vec3::new(0.0, 1.5, 0.0));
+        let p2 = inputs.get(2).map(|v| v.as_vec3()).unwrap_or(Vec3::new(2.0, 0.0, 0.0));
+        let radius = inputs.get(3).map(|v| v.as_float()).unwrap_or(0.15).max(0.005);
+        let sides = inputs.get(4).map(|v| v.as_int()).unwrap_or(12).clamp(3, 64) as usize;
+        let res = inputs.get(5).map(|v| v.as_int()).unwrap_or(24).clamp(4, 128) as usize;
+
+        let spline = Spline::with_points(
+            vec![
+                geo_kernel::BezierPoint::smooth(p0, Vec3::ZERO),
+                geo_kernel::BezierPoint::smooth(p1, (p2 - p0) * 0.2),
+                geo_kernel::BezierPoint::smooth(p2, Vec3::ZERO),
+            ],
+            false,
+        );
+        let mesh = spline
+            .to_pipe_mesh(radius, res, sides)
+            .map_err(|e| NodeGraphError::ExecutionError(e.to_string()))?;
+        Ok(vec![SocketValue::Geometry(Some(mesh))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}

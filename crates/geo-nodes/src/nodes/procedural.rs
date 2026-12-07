@@ -235,3 +235,116 @@ fn grad_dot(ix: i32, iy: i32, iz: i32, fx: f32, fy: f32, fz: f32) -> f32 {
 
     gx * fx + gy * fy + gz * fz
 }
+
+/// 3D Voronoi cellular texture (F1 distance + cell ID color).
+#[derive(Debug, Clone)]
+pub struct VoronoiTextureNode;
+
+impl crate::nodes::traits::sealed::Sealed for VoronoiTextureNode {}
+impl GeoNodeOp for VoronoiTextureNode {
+    fn name(&self) -> &str {
+        "Voronoi Texture"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Math
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::vector("Vector", Vec3::ZERO),
+            NodeSocket::float("Scale", 5.0),
+            NodeSocket::float("Randomness", 1.0),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::float("Distance", 0.0),
+            NodeSocket::vector("Color", Vec3::ZERO),
+        ]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let p = inputs.first().map(|v| v.as_vec3()).unwrap_or(Vec3::ZERO);
+        let scale = inputs.get(1).map(|v| v.as_float()).unwrap_or(5.0).max(0.001);
+        let randomness = inputs.get(2).map(|v| v.as_float()).unwrap_or(1.0).clamp(0.0, 1.0);
+        let sp = p * scale;
+        let cell = sp.floor();
+        let mut min_dist = f32::INFINITY;
+        let mut best_col = Vec3::ZERO;
+        for dz in -1..=1 {
+            for dy in -1..=1 {
+                for dx in -1..=1 {
+                    let nb = cell + Vec3::new(dx as f32, dy as f32, dz as f32);
+                    let jitter = hash_vec3(nb) * randomness;
+                    let feat = nb + jitter;
+                    let d = (sp - feat).length();
+                    if d < min_dist {
+                        min_dist = d;
+                        best_col = hash_vec3(nb + Vec3::splat(13.7));
+                    }
+                }
+            }
+        }
+        Ok(vec![
+            SocketValue::Float(min_dist),
+            SocketValue::Vector3(best_col),
+        ])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+/// 3D Wave / Checker procedural textures.
+#[derive(Debug, Clone)]
+pub struct WaveTextureNode;
+
+impl crate::nodes::traits::sealed::Sealed for WaveTextureNode {}
+impl GeoNodeOp for WaveTextureNode {
+    fn name(&self) -> &str {
+        "Wave Texture"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Math
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::vector("Vector", Vec3::ZERO),
+            NodeSocket::float("Scale", 5.0),
+            NodeSocket::float("Distortion", 0.0),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::float("Fac", 0.0)]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let p = inputs.first().map(|v| v.as_vec3()).unwrap_or(Vec3::ZERO);
+        let scale = inputs.get(1).map(|v| v.as_float()).unwrap_or(5.0).max(0.001);
+        let dist = inputs.get(2).map(|v| v.as_float()).unwrap_or(0.0);
+        let phase = (p.x + p.y + p.z) * scale + fbm_noise_3d(p * scale, 2, 0.5) * dist;
+        let fac = 0.5 + 0.5 * phase.sin();
+        Ok(vec![SocketValue::Float(fac)])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+fn hash_vec3(p: Vec3) -> Vec3 {
+    let mut h = ((p.x as i32 as u32).wrapping_mul(374761393))
+        ^ ((p.y as i32 as u32).wrapping_mul(668265263))
+        ^ ((p.z as i32 as u32).wrapping_mul(2147483647));
+    h = h.wrapping_mul(1274126177);
+    let r = ((h & 0xFF) as f32) / 255.0;
+    let g = (((h >> 8) & 0xFF) as f32) / 255.0;
+    let b = (((h >> 16) & 0xFF) as f32) / 255.0;
+    Vec3::new(r, g, b)
+}

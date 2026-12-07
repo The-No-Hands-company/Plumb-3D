@@ -7,6 +7,9 @@ pub enum SpawnNodeAction {
     Cylinder,
     Plane,
     Torus,
+    Cone,
+    IcoSphere,
+    Capsule,
     Transform,
     Subdivide,
     Extrude,
@@ -16,6 +19,9 @@ pub enum SpawnNodeAction {
     VoxelRemesh,
     Mirror,
     Bevel,
+    SetPosition,
+    FlipFaces,
+    Switch,
     JoinGeometry,
     SetMaterial,
     MeshToPoints,
@@ -23,8 +29,13 @@ pub enum SpawnNodeAction {
     SplineSpiral,
     CurveFillet,
     CurveRevolve,
+    CurveToMesh,
     Math,
     VectorMath,
+    Clamp,
+    MapRange,
+    Compare,
+    BooleanMath,
     CombineXyz,
     SeparateXyz,
     Value,
@@ -32,6 +43,8 @@ pub enum SpawnNodeAction {
     DistributePoints,
     InstanceOnPoints,
     NoiseTexture,
+    VoronoiTexture,
+    WaveTexture,
     DisplaceGeometry,
     GroupInput,
     GroupOutput,
@@ -54,6 +67,15 @@ impl SpawnNodeAction {
             }
             Self::Torus => {
                 graph.add_node(Box::new(TorusNode), pos);
+            }
+            Self::Cone => {
+                graph.add_node(Box::new(ConeNode), pos);
+            }
+            Self::IcoSphere => {
+                graph.add_node(Box::new(IcoSphereNode), pos);
+            }
+            Self::Capsule => {
+                graph.add_node(Box::new(CapsuleNode), pos);
             }
             Self::Transform => {
                 graph.add_node(Box::new(TransformGeometryNode), pos);
@@ -82,6 +104,15 @@ impl SpawnNodeAction {
             Self::Bevel => {
                 graph.add_node(Box::new(BevelNode), pos);
             }
+            Self::SetPosition => {
+                graph.add_node(Box::new(SetPositionNode::default()), pos);
+            }
+            Self::FlipFaces => {
+                graph.add_node(Box::new(FlipFacesNode), pos);
+            }
+            Self::Switch => {
+                graph.add_node(Box::new(SwitchNode::default()), pos);
+            }
             Self::JoinGeometry => {
                 graph.add_node(Box::new(JoinGeometryNode), pos);
             }
@@ -103,11 +134,26 @@ impl SpawnNodeAction {
             Self::CurveRevolve => {
                 graph.add_node(Box::new(CurveRevolveNode), pos);
             }
+            Self::CurveToMesh => {
+                graph.add_node(Box::new(CurveToMeshNode), pos);
+            }
             Self::Math => {
                 graph.add_node(Box::new(MathNode::default()), pos);
             }
             Self::VectorMath => {
                 graph.add_node(Box::new(VectorMathNode::default()), pos);
+            }
+            Self::Clamp => {
+                graph.add_node(Box::new(ClampNode::default()), pos);
+            }
+            Self::MapRange => {
+                graph.add_node(Box::new(MapRangeNode::default()), pos);
+            }
+            Self::Compare => {
+                graph.add_node(Box::new(CompareNode::default()), pos);
+            }
+            Self::BooleanMath => {
+                graph.add_node(Box::new(BooleanMathNode::default()), pos);
             }
             Self::CombineXyz => {
                 graph.add_node(Box::new(CombineXyzNode), pos);
@@ -129,6 +175,12 @@ impl SpawnNodeAction {
             }
             Self::NoiseTexture => {
                 graph.add_node(Box::new(NoiseTextureNode), pos);
+            }
+            Self::VoronoiTexture => {
+                graph.add_node(Box::new(VoronoiTextureNode), pos);
+            }
+            Self::WaveTexture => {
+                graph.add_node(Box::new(WaveTextureNode), pos);
             }
             Self::DisplaceGeometry => {
                 graph.add_node(Box::new(DisplaceGeometryNode), pos);
@@ -169,6 +221,18 @@ pub fn show_add_node_menu(ui: &mut egui::Ui) -> Option<SpawnNodeAction> {
                 selected = Some(SpawnNodeAction::Torus);
                 ui.close_menu();
             }
+            if ui.button("Cone").clicked() {
+                selected = Some(SpawnNodeAction::Cone);
+                ui.close_menu();
+            }
+            if ui.button("Ico Sphere").clicked() {
+                selected = Some(SpawnNodeAction::IcoSphere);
+                ui.close_menu();
+            }
+            if ui.button("Capsule").clicked() {
+                selected = Some(SpawnNodeAction::Capsule);
+                ui.close_menu();
+            }
         });
 
         ui.menu_button("Geometry Ops", |ui| {
@@ -206,6 +270,18 @@ pub fn show_add_node_menu(ui: &mut egui::Ui) -> Option<SpawnNodeAction> {
             }
             if ui.button("Bevel Geometry").clicked() {
                 selected = Some(SpawnNodeAction::Bevel);
+                ui.close_menu();
+            }
+            if ui.button("Set Position").clicked() {
+                selected = Some(SpawnNodeAction::SetPosition);
+                ui.close_menu();
+            }
+            if ui.button("Flip Faces").clicked() {
+                selected = Some(SpawnNodeAction::FlipFaces);
+                ui.close_menu();
+            }
+            if ui.button("Switch").clicked() {
+                selected = Some(SpawnNodeAction::Switch);
                 ui.close_menu();
             }
             if ui.button("Displace Geometry").clicked() {
@@ -254,6 +330,10 @@ pub fn show_add_node_menu(ui: &mut egui::Ui) -> Option<SpawnNodeAction> {
                 selected = Some(SpawnNodeAction::CurveRevolve);
                 ui.close_menu();
             }
+            if ui.button("Curve to Mesh").clicked() {
+                selected = Some(SpawnNodeAction::CurveToMesh);
+                ui.close_menu();
+            }
         });
 
         ui.menu_button("Math & Procedural", |ui| {
@@ -263,6 +343,22 @@ pub fn show_add_node_menu(ui: &mut egui::Ui) -> Option<SpawnNodeAction> {
             }
             if ui.button("Vector Math").clicked() {
                 selected = Some(SpawnNodeAction::VectorMath);
+                ui.close_menu();
+            }
+            if ui.button("Clamp").clicked() {
+                selected = Some(SpawnNodeAction::Clamp);
+                ui.close_menu();
+            }
+            if ui.button("Map Range").clicked() {
+                selected = Some(SpawnNodeAction::MapRange);
+                ui.close_menu();
+            }
+            if ui.button("Compare").clicked() {
+                selected = Some(SpawnNodeAction::Compare);
+                ui.close_menu();
+            }
+            if ui.button("Boolean Math").clicked() {
+                selected = Some(SpawnNodeAction::BooleanMath);
                 ui.close_menu();
             }
             if ui.button("Combine XYZ").clicked() {
@@ -275,6 +371,14 @@ pub fn show_add_node_menu(ui: &mut egui::Ui) -> Option<SpawnNodeAction> {
             }
             if ui.button("Noise Texture (3D)").clicked() {
                 selected = Some(SpawnNodeAction::NoiseTexture);
+                ui.close_menu();
+            }
+            if ui.button("Voronoi Texture (3D)").clicked() {
+                selected = Some(SpawnNodeAction::VoronoiTexture);
+                ui.close_menu();
+            }
+            if ui.button("Wave Texture (3D)").clicked() {
+                selected = Some(SpawnNodeAction::WaveTexture);
                 ui.close_menu();
             }
         });

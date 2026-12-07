@@ -1,0 +1,442 @@
+use crate::nodes::traits::{sealed, GeoNodeOp};
+use crate::types::*;
+use core_math::Vec3;
+use serde::{Deserialize, Serialize};
+
+// ---------------------------------------------------------------------------
+// 1. ClampNode
+// ---------------------------------------------------------------------------
+
+/// Clamps a float value between `Min` and `Max`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ClampNode {
+    pub default_value: f32,
+    pub default_min: f32,
+    pub default_max: f32,
+}
+
+impl ClampNode {
+    #[must_use]
+    pub fn new(default_value: f32, default_min: f32, default_max: f32) -> Self {
+        Self {
+            default_value,
+            default_min,
+            default_max,
+        }
+    }
+}
+
+impl sealed::Sealed for ClampNode {}
+impl GeoNodeOp for ClampNode {
+    fn name(&self) -> &str {
+        "Clamp"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Math
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::float("Value", self.default_value),
+            NodeSocket::float("Min", self.default_min),
+            NodeSocket::float("Max", self.default_max),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::float("Result", 0.0)]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let val = inputs
+            .first()
+            .map(|v| v.as_float())
+            .unwrap_or(self.default_value);
+        let min_v = inputs.get(1).map(|v| v.as_float()).unwrap_or(self.default_min);
+        let max_v = inputs.get(2).map(|v| v.as_float()).unwrap_or(self.default_max);
+        let (lo, hi) = if min_v <= max_v {
+            (min_v, max_v)
+        } else {
+            (max_v, min_v)
+        };
+        Ok(vec![SocketValue::Float(val.clamp(lo, hi))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 2. MapRangeNode
+// ---------------------------------------------------------------------------
+
+/// Remaps a scalar value from `[From Min, From Max]` to `[To Min, To Max]`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MapRangeNode {
+    pub clamp: bool,
+}
+
+impl Default for MapRangeNode {
+    fn default() -> Self {
+        Self { clamp: true }
+    }
+}
+
+impl sealed::Sealed for MapRangeNode {}
+impl GeoNodeOp for MapRangeNode {
+    fn name(&self) -> &str {
+        "Map Range"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Math
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::float("Value", 0.5),
+            NodeSocket::float("From Min", 0.0),
+            NodeSocket::float("From Max", 1.0),
+            NodeSocket::float("To Min", 0.0),
+            NodeSocket::float("To Max", 1.0),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::float("Result", 0.5)]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let value = inputs.first().map(|v| v.as_float()).unwrap_or(0.5);
+        let from_min = inputs.get(1).map(|v| v.as_float()).unwrap_or(0.0);
+        let from_max = inputs.get(2).map(|v| v.as_float()).unwrap_or(1.0);
+        let to_min = inputs.get(3).map(|v| v.as_float()).unwrap_or(0.0);
+        let to_max = inputs.get(4).map(|v| v.as_float()).unwrap_or(1.0);
+
+        let denom = from_max - from_min;
+        if denom.abs() < 1e-8 {
+            return Ok(vec![SocketValue::Float(to_min)]);
+        }
+
+        let mut t = (value - from_min) / denom;
+        if self.clamp {
+            t = t.clamp(0.0, 1.0);
+        }
+        let mapped = to_min + t * (to_max - to_min);
+        Ok(vec![SocketValue::Float(mapped)])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3. CompareNode
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum CompareOp {
+    #[default]
+    GreaterThan,
+    LessThan,
+    GreaterOrEqual,
+    LessOrEqual,
+    Equal,
+    NotEqual,
+}
+
+impl CompareOp {
+    #[must_use]
+    pub fn evaluate(self, a: f32, b: f32, epsilon: f32) -> bool {
+        match self {
+            CompareOp::GreaterThan => a > b,
+            CompareOp::LessThan => a < b,
+            CompareOp::GreaterOrEqual => a >= b,
+            CompareOp::LessOrEqual => a <= b,
+            CompareOp::Equal => (a - b).abs() <= epsilon.max(0.0),
+            CompareOp::NotEqual => (a - b).abs() > epsilon.max(0.0),
+        }
+    }
+}
+
+/// Compares two floats and outputs a boolean result.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct CompareNode {
+    pub op: CompareOp,
+}
+
+impl CompareNode {
+    #[must_use]
+    pub fn new(op: CompareOp) -> Self {
+        Self { op }
+    }
+}
+
+impl sealed::Sealed for CompareNode {}
+impl GeoNodeOp for CompareNode {
+    fn name(&self) -> &str {
+        "Compare"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Math
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::float("A", 0.0),
+            NodeSocket::float("B", 0.0),
+            NodeSocket::float("Epsilon", 0.001),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::boolean("Result", false)]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let a = inputs.first().map(|v| v.as_float()).unwrap_or(0.0);
+        let b = inputs.get(1).map(|v| v.as_float()).unwrap_or(0.0);
+        let eps = inputs.get(2).map(|v| v.as_float()).unwrap_or(0.001);
+        Ok(vec![SocketValue::Boolean(self.op.evaluate(a, b, eps))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4. BooleanMathNode
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum BooleanOp {
+    #[default]
+    And,
+    Or,
+    Not,
+    Xor,
+    Nand,
+    Nor,
+}
+
+impl BooleanOp {
+    #[must_use]
+    pub fn evaluate(self, a: bool, b: bool) -> bool {
+        match self {
+            BooleanOp::And => a && b,
+            BooleanOp::Or => a || b,
+            BooleanOp::Not => !a,
+            BooleanOp::Xor => a ^ b,
+            BooleanOp::Nand => !(a && b),
+            BooleanOp::Nor => !(a || b),
+        }
+    }
+}
+
+/// Performs boolean logic operations (`And`, `Or`, `Not`, `Xor`, `Nand`, `Nor`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct BooleanMathNode {
+    pub op: BooleanOp,
+}
+
+impl BooleanMathNode {
+    #[must_use]
+    pub fn new(op: BooleanOp) -> Self {
+        Self { op }
+    }
+}
+
+impl sealed::Sealed for BooleanMathNode {}
+impl GeoNodeOp for BooleanMathNode {
+    fn name(&self) -> &str {
+        "Boolean Math"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Math
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::boolean("A", false),
+            NodeSocket::boolean("B", false),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::boolean("Boolean", false)]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let a = inputs.first().map(|v| v.as_bool()).unwrap_or(false);
+        let b = inputs.get(1).map(|v| v.as_bool()).unwrap_or(false);
+        Ok(vec![SocketValue::Boolean(self.op.evaluate(a, b))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 5. SwitchNode
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum SwitchDataType {
+    #[default]
+    Geometry,
+    Float,
+    Vector3,
+    Boolean,
+}
+
+/// Selects between `False` and `True` inputs based on a boolean `Switch` condition.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SwitchNode {
+    pub data_type: SwitchDataType,
+}
+
+impl SwitchNode {
+    #[must_use]
+    pub fn new(data_type: SwitchDataType) -> Self {
+        Self { data_type }
+    }
+}
+
+impl sealed::Sealed for SwitchNode {}
+impl GeoNodeOp for SwitchNode {
+    fn name(&self) -> &str {
+        "Switch"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::GeometryOps
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        let (false_sock, true_sock) = match self.data_type {
+            SwitchDataType::Geometry => {
+                (NodeSocket::geometry("False"), NodeSocket::geometry("True"))
+            }
+            SwitchDataType::Float => (
+                NodeSocket::float("False", 0.0),
+                NodeSocket::float("True", 1.0),
+            ),
+            SwitchDataType::Vector3 => (
+                NodeSocket::vector("False", Vec3::ZERO),
+                NodeSocket::vector("True", Vec3::ONE),
+            ),
+            SwitchDataType::Boolean => (
+                NodeSocket::boolean("False", false),
+                NodeSocket::boolean("True", true),
+            ),
+        };
+        vec![NodeSocket::boolean("Switch", false), false_sock, true_sock]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        let out_sock = match self.data_type {
+            SwitchDataType::Geometry => NodeSocket::geometry("Output"),
+            SwitchDataType::Float => NodeSocket::float("Output", 0.0),
+            SwitchDataType::Vector3 => NodeSocket::vector("Output", Vec3::ZERO),
+            SwitchDataType::Boolean => NodeSocket::boolean("Output", false),
+        };
+        vec![out_sock]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let condition = inputs.first().map(|v| v.as_bool()).unwrap_or(false);
+        let selected = if condition {
+            inputs.get(2).cloned()
+        } else {
+            inputs.get(1).cloned()
+        };
+
+        let fallback = match self.data_type {
+            SwitchDataType::Geometry => SocketValue::Geometry(None),
+            SwitchDataType::Float => SocketValue::Float(0.0),
+            SwitchDataType::Vector3 => SocketValue::Vector3(Vec3::ZERO),
+            SwitchDataType::Boolean => SocketValue::Boolean(false),
+        };
+
+        Ok(vec![selected.unwrap_or(fallback)])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_clamp_node_when_out_of_bounds_should_clamp_to_range() {
+        let node = ClampNode::default();
+        let out = node
+            .execute(&[
+                SocketValue::Float(2.5),
+                SocketValue::Float(0.0),
+                SocketValue::Float(1.0),
+            ])
+            .expect("clamp execute");
+        assert!((out[0].as_float() - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_map_range_node_when_clamped_should_remap_linearly() {
+        let node = MapRangeNode::default();
+        let out = node
+            .execute(&[
+                SocketValue::Float(0.5),
+                SocketValue::Float(0.0),
+                SocketValue::Float(1.0),
+                SocketValue::Float(10.0),
+                SocketValue::Float(20.0),
+            ])
+            .expect("map range execute");
+        assert!((out[0].as_float() - 15.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_compare_node_when_equal_within_epsilon_should_return_true() {
+        let node = CompareNode::new(CompareOp::Equal);
+        let out = node
+            .execute(&[
+                SocketValue::Float(1.0005),
+                SocketValue::Float(1.0),
+                SocketValue::Float(0.01),
+            ])
+            .expect("compare execute");
+        assert!(out[0].as_bool());
+    }
+
+    #[test]
+    fn test_boolean_math_node_when_xor_should_return_exclusive_or() {
+        let node = BooleanMathNode::new(BooleanOp::Xor);
+        let out = node
+            .execute(&[SocketValue::Boolean(true), SocketValue::Boolean(false)])
+            .expect("boolean math execute");
+        assert!(out[0].as_bool());
+    }
+
+    #[test]
+    fn test_switch_node_when_true_should_select_true_branch() {
+        let node = SwitchNode::new(SwitchDataType::Float);
+        let out = node
+            .execute(&[
+                SocketValue::Boolean(true),
+                SocketValue::Float(10.0),
+                SocketValue::Float(42.0),
+            ])
+            .expect("switch execute");
+        assert!((out[0].as_float() - 42.0).abs() < 1e-6);
+    }
+}
