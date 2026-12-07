@@ -3,7 +3,6 @@ use crate::mesh::{Mesh, MeshError};
 use crate::modifiers::stack::Modifier;
 use core_math::{Transform, Vec3};
 use std::collections::HashMap;
-use std::sync::Arc;
 
 #[derive(Debug, Clone)]
 pub struct TransformModifier {
@@ -50,7 +49,7 @@ impl Modifier for TransformModifier {
                 .map(|&p| self.transform.transform_point(p))
                 .collect();
             return Ok(GeometryPayload::from_soa(
-                soa.with_positions(Arc::from(new_pos)),
+                soa.with_deformed_positions(new_pos),
             ));
         }
         let mesh = input.to_half_edge_cow()?;
@@ -136,7 +135,7 @@ impl Modifier for DisplaceModifier {
                     })
                     .collect();
                 return Ok(GeometryPayload::from_soa(
-                    soa.with_positions(Arc::from(new_pos)),
+                    soa.with_deformed_positions(new_pos),
                 ));
             }
         }
@@ -209,7 +208,7 @@ impl Modifier for TaperModifier {
                 })
                 .collect();
             return Ok(GeometryPayload::from_soa(
-                soa.with_positions(Arc::from(new_pos)),
+                soa.with_deformed_positions(new_pos),
             ));
         }
         let mesh = input.to_half_edge_cow()?;
@@ -297,5 +296,49 @@ impl Modifier for SmoothModifier {
 
         output.update_normals();
         Ok(output)
+    }
+
+    fn evaluate_payload(&self, input: &GeometryPayload) -> Result<GeometryPayload, MeshError> {
+        if self.vertex_group.is_none() {
+            if let Some(soa) = input.as_soa() {
+                if !self.enabled
+                    || self.factor <= 0.0
+                    || self.iterations == 0
+                    || soa.positions.is_empty()
+                {
+                    return Ok(input.clone());
+                }
+                let mut positions = soa.positions.to_vec();
+                let mut accum = vec![(Vec3::ZERO, 0u32); positions.len()];
+                for _ in 0..self.iterations {
+                    accum.fill((Vec3::ZERO, 0));
+                    for &[i0_u, i1_u, i2_u] in soa.indices.as_chunks::<3>().0 {
+                        let (i0, i1, i2) = (i0_u as usize, i1_u as usize, i2_u as usize);
+                        if i0 >= positions.len() || i1 >= positions.len() || i2 >= positions.len() {
+                            continue;
+                        }
+                        let (p0, p1, p2) = (positions[i0], positions[i1], positions[i2]);
+                        accum[i0].0 += p1 + p2;
+                        accum[i0].1 += 2;
+                        accum[i1].0 += p0 + p2;
+                        accum[i1].1 += 2;
+                        accum[i2].0 += p0 + p1;
+                        accum[i2].1 += 2;
+                    }
+                    for (idx, pos) in positions.iter_mut().enumerate() {
+                        let (sum, count) = accum[idx];
+                        if count > 0 {
+                            let centroid = sum / count as f32;
+                            *pos = pos.lerp(centroid, self.factor);
+                        }
+                    }
+                }
+                return Ok(GeometryPayload::from_soa(
+                    soa.with_deformed_positions(positions),
+                ));
+            }
+        }
+        let mesh = input.to_half_edge_cow()?;
+        Ok(GeometryPayload::from_half_edge(self.apply(&mesh)?))
     }
 }

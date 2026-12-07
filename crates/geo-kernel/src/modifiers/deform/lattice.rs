@@ -220,7 +220,7 @@ impl Modifier for LatticeModifier {
                 *pos = deformed;
             }
             return Ok(GeometryPayload::Soa(Arc::new(
-                soa.with_positions(Arc::from(positions)),
+                soa.with_deformed_positions(positions),
             )));
         }
         let mesh = input.to_half_edge_cow()?;

@@ -71,6 +71,19 @@ impl SoaMesh {
         }
     }
 
+    /// Returns a new `SoaMesh` with updated `positions` and freshly recomputed area-weighted
+    /// smooth vertex normals, while sharing `uvs` and `indices` with zero duplication.
+    #[must_use]
+    pub fn with_deformed_positions(&self, positions: Vec<Vec3>) -> Self {
+        let normals = compute_smooth_normals(&positions, &self.indices);
+        Self {
+            positions: Arc::from(positions),
+            normals,
+            uvs: Arc::clone(&self.uvs),
+            indices: Arc::clone(&self.indices),
+        }
+    }
+
     /// Converts an on-demand Half-Edge `Mesh` into a flat `SoaMesh` via fan triangulation.
     #[must_use]
     pub fn from_half_edge(mesh: &Mesh) -> Self {
@@ -187,6 +200,37 @@ impl SoaMesh {
             }],
         }
     }
+}
+
+/// Computes area-weighted smooth vertex normals from flat `positions` and triangle `indices`.
+#[must_use]
+pub fn compute_smooth_normals(positions: &[Vec3], indices: &[u32]) -> Arc<[Vec3]> {
+    use rayon::prelude::*;
+
+    let mut accum = vec![Vec3::ZERO; positions.len()];
+    for &[i0_u, i1_u, i2_u] in indices.as_chunks::<3>().0 {
+        let (i0, i1, i2) = (i0_u as usize, i1_u as usize, i2_u as usize);
+        let (Some(&p0), Some(&p1), Some(&p2)) =
+            (positions.get(i0), positions.get(i1), positions.get(i2))
+        else {
+            continue;
+        };
+        let face_n = (p1 - p0).cross(p2 - p0);
+        accum[i0] += face_n;
+        accum[i1] += face_n;
+        accum[i2] += face_n;
+    }
+
+    if accum.len() >= 2048 {
+        accum.par_iter_mut().for_each(|n| {
+            *n = n.normalize_or(Vec3::Y);
+        });
+    } else {
+        for n in &mut accum {
+            *n = n.normalize_or(Vec3::Y);
+        }
+    }
+    Arc::from(accum)
 }
 
 /// Typed, Copy-on-Write geometry payload supporting multiple domain representations.
@@ -391,5 +435,19 @@ mod tests {
         let (center, radius) = payload.bounding_sphere();
         assert_eq!(center, Vec3::ZERO);
         assert!((radius - 2.5).abs() < 1e-5);
+    }
+
+    #[test]
+    fn test_with_deformed_positions_when_skewed_should_recompute_normals() {
+        let cube = Primitives::create_cube(2.0);
+        let soa = SoaMesh::from_half_edge(&cube);
+        let mut deformed_pos = soa.positions.to_vec();
+        for p in &mut deformed_pos {
+            p.y += p.x * 0.5;
+        }
+        let updated = soa.with_deformed_positions(deformed_pos);
+        assert!(Arc::ptr_eq(&soa.indices, &updated.indices));
+        assert!(!Arc::ptr_eq(&soa.normals, &updated.normals));
+        assert!(updated.normals.iter().all(|n| n.is_finite() && n.length() > 0.9));
     }
 }

@@ -2,7 +2,6 @@ use crate::geometry_payload::GeometryPayload;
 use crate::mesh::{Mesh, MeshError};
 use crate::modifiers::deform::types::{DeformAxis, SimpleDeformMethod};
 use crate::modifiers::stack::Modifier;
-use std::sync::Arc;
 
 #[derive(Debug, Clone)]
 pub struct SimpleDeformModifier {
@@ -170,13 +169,20 @@ impl Modifier for SimpleDeformModifier {
                     return Ok(input.clone());
                 }
                 let mid_val = (min_val + max_val) * 0.5;
-                let new_pos: Vec<core_math::Vec3> = soa
-                    .positions
-                    .iter()
-                    .map(|&p| self.deform_point(p, min_val, range, mid_val))
-                    .collect();
+                let new_pos: Vec<core_math::Vec3> = if soa.positions.len() >= 2048 {
+                    use rayon::prelude::*;
+                    soa.positions
+                        .par_iter()
+                        .map(|&p| self.deform_point(p, min_val, range, mid_val))
+                        .collect()
+                } else {
+                    soa.positions
+                        .iter()
+                        .map(|&p| self.deform_point(p, min_val, range, mid_val))
+                        .collect()
+                };
                 return Ok(GeometryPayload::from_soa(
-                    soa.with_positions(Arc::from(new_pos)),
+                    soa.with_deformed_positions(new_pos),
                 ));
             }
         }

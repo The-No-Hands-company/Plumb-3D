@@ -8,7 +8,6 @@ use crate::mesh::{Mesh, MeshError};
 use crate::modifiers::stack::Modifier;
 use core_math::Vec3;
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
 
 /// Micro-detail procedural displacement pattern.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -167,17 +166,28 @@ impl Modifier for MicroDetailModifier {
 
     fn evaluate_payload(&self, input: &GeometryPayload) -> Result<GeometryPayload, MeshError> {
         if let Some(soa) = input.as_soa() {
-            let new_pos: Vec<Vec3> = soa
-                .positions
-                .iter()
-                .enumerate()
-                .map(|(i, &p)| {
-                    let norm = soa.normals.get(i).copied().unwrap_or(Vec3::Y);
-                    p + norm * self.sample_displacement(p)
-                })
-                .collect();
+            let new_pos: Vec<Vec3> = if soa.positions.len() >= 2048 {
+                use rayon::prelude::*;
+                soa.positions
+                    .par_iter()
+                    .enumerate()
+                    .map(|(i, &p)| {
+                        let norm = soa.normals.get(i).copied().unwrap_or(Vec3::Y);
+                        p + norm * self.sample_displacement(p)
+                    })
+                    .collect()
+            } else {
+                soa.positions
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &p)| {
+                        let norm = soa.normals.get(i).copied().unwrap_or(Vec3::Y);
+                        p + norm * self.sample_displacement(p)
+                    })
+                    .collect()
+            };
             return Ok(GeometryPayload::from_soa(
-                soa.with_positions(Arc::from(new_pos)),
+                soa.with_deformed_positions(new_pos),
             ));
         }
         let mesh = input.to_half_edge_cow()?;
@@ -190,6 +200,7 @@ mod tests {
     use super::*;
     use crate::geometry_payload::SoaMesh;
     use crate::primitives::Primitives;
+    use std::sync::Arc;
 
     #[test]
     fn test_micro_detail_displaces_soa_without_losing_index_sharing() {

@@ -1,7 +1,6 @@
 //! 3D Mandelbulb Fractal Distance Estimator, Orbit-Trap Look-Dev Masking,
 //! Sparse VDB Level-Set Sampling, Surface-Nets Mesh Extraction, and SoA Displacer (v1.82.0).
 
-use std::sync::Arc;
 
 use core_math::Vec3;
 use serde::{Deserialize, Serialize};
@@ -197,18 +196,30 @@ impl Modifier for MandelbulbDisplaceModifier {
 
     fn evaluate_payload(&self, input: &GeometryPayload) -> Result<GeometryPayload, MeshError> {
         if let Some(soa) = input.as_soa() {
-            let new_pos: Vec<Vec3> = soa
-                .positions
-                .iter()
-                .enumerate()
-                .map(|(i, &p)| {
-                    let s = evaluate_mandelbulb(p, &self.params);
-                    let norm = soa.normals.get(i).copied().unwrap_or(Vec3::Y);
-                    p + norm * ((s.orbit_trap * 2.0 - 1.0) * self.strength)
-                })
-                .collect();
+            let new_pos: Vec<Vec3> = if soa.positions.len() >= 2048 {
+                use rayon::prelude::*;
+                soa.positions
+                    .par_iter()
+                    .enumerate()
+                    .map(|(i, &p)| {
+                        let s = evaluate_mandelbulb(p, &self.params);
+                        let norm = soa.normals.get(i).copied().unwrap_or(Vec3::Y);
+                        p + norm * ((s.orbit_trap * 2.0 - 1.0) * self.strength)
+                    })
+                    .collect()
+            } else {
+                soa.positions
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &p)| {
+                        let s = evaluate_mandelbulb(p, &self.params);
+                        let norm = soa.normals.get(i).copied().unwrap_or(Vec3::Y);
+                        p + norm * ((s.orbit_trap * 2.0 - 1.0) * self.strength)
+                    })
+                    .collect()
+            };
             return Ok(GeometryPayload::from_soa(
-                soa.with_positions(Arc::from(new_pos)),
+                soa.with_deformed_positions(new_pos),
             ));
         }
         let mesh = input.to_half_edge_cow()?;
@@ -221,6 +232,7 @@ mod tests {
     use super::*;
     use crate::geometry_payload::SoaMesh;
     use crate::primitives::Primitives;
+    use std::sync::Arc;
 
     #[test]
     fn test_evaluate_mandelbulb_origin_is_inside_and_far_is_positive() {

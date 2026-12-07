@@ -161,7 +161,7 @@ impl Modifier for CurveModifier {
                 *p = pos + normal * offset_a + up * offset_b;
             }
             return Ok(GeometryPayload::Soa(Arc::new(
-                soa.with_positions(Arc::from(positions)),
+                soa.with_deformed_positions(positions),
             )));
         }
         let mesh = input.to_half_edge_cow()?;
