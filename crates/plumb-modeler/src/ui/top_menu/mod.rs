@@ -2,6 +2,7 @@ pub mod menus_file_edit;
 pub mod menus_high_poly;
 pub mod menus_view;
 pub mod quick_controls;
+pub mod quick_controls_menus;
 pub mod render_menu;
 
 pub use menus_file_edit::*;

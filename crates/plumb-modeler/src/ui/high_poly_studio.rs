@@ -247,6 +247,22 @@ pub fn spawn_mandelbulb_fractal(state: &mut AppState, params: &MandelbulbParams)
     ));
 }
 
+/// Spawns a live GPU-raymarched Mandelbulb SDF node (rendered via `HybridSdfPass` at infinite res).
+pub fn spawn_live_gpu_mandelbulb(state: &mut AppState, radius: f32) {
+    let sdf = geo_kernel::sdf::SdfNode::Primitive(geo_kernel::sdf::SdfPrimitive::Sphere {
+        radius: radius.max(0.1),
+    });
+    let handle = GeometryHandle::new(GeometryPayload::Sdf(Arc::new(sdf)));
+    let id = state.scene.add_node(SceneNode::new_shared_instance(
+        "GPU_Mandelbulb_SDF",
+        Transform::IDENTITY,
+        handle,
+    ));
+    state.selected_node = Some(id);
+    state.sync_gpu_meshes();
+    state.set_status_message("Spawned Live GPU-Raymarched Mandelbulb (HybridSdfPass)");
+}
+
 /// Draws the floating High-Poly & SubD Pipeline Studio window when open.
 pub fn draw_high_poly_studio_window(state: &mut AppState) {
     let open = is_high_poly_studio_open();
@@ -438,24 +454,27 @@ pub fn draw_high_poly_studio_window(state: &mut AppState) {
                     if ui.button("Spawn Mandelbulb Mesh").clicked() {
                         spawn_mandelbulb_fractal(state, &s.mandelbulb_params);
                     }
-                    if ui.button("+ Mandelbulb Displace (SoA)").clicked() {
-                        if let Some(id) = state.selected_node {
-                            if let Some(node) = state.scene.nodes.get_mut(id) {
-                                if let NodeData::Mesh { modifier_stack, .. } = &mut node.data {
-                                    modifier_stack.add_modifier(Box::new(
-                                        MandelbulbDisplaceModifier::new(
-                                            s.mandelbulb_params.power,
-                                            s.mandelbulb_params.iterations,
-                                            s.mandelbulb_params.scale,
-                                            s.mandelbulb_disp_strength,
-                                        ),
-                                    ));
-                                    state.sync_gpu_meshes();
-                                }
+                    if ui.button("Spawn Live GPU SDF").clicked() {
+                        spawn_live_gpu_mandelbulb(state, s.mandelbulb_params.scale);
+                    }
+                });
+                if ui.button("+ Mandelbulb Displace (SoA)").clicked() {
+                    if let Some(id) = state.selected_node {
+                        if let Some(node) = state.scene.nodes.get_mut(id) {
+                            if let NodeData::Mesh { modifier_stack, .. } = &mut node.data {
+                                modifier_stack.add_modifier(Box::new(
+                                    MandelbulbDisplaceModifier::new(
+                                        s.mandelbulb_params.power,
+                                        s.mandelbulb_params.iterations,
+                                        s.mandelbulb_params.scale,
+                                        s.mandelbulb_disp_strength,
+                                    ),
+                                ));
+                                state.sync_gpu_meshes();
                             }
                         }
                     }
-                });
+                }
             });
         });
 
