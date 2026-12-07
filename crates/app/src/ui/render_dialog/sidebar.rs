@@ -1,0 +1,413 @@
+//! Scrollable right-hand settings sidebar for the Plumb 3D Render View.
+
+use core_math::Vec3;
+use render_pathtracer::{PathTracerScene, PathtracerCamera, RenderBuffer};
+
+use super::dialog::start_production_render;
+use super::types::{RenderEngine, RenderEnvironmentPreset, ResolutionPreset, SamplePreset};
+use crate::state::AppState;
+
+/// Draws all production render settings, environment controls, post-processing, and export tools.
+pub fn draw_sidebar_controls(state: &mut AppState, ui: &mut egui::Ui) {
+    ui.heading("Render Settings");
+    ui.horizontal_wrapped(|ui| {
+        ui.selectable_value(
+            &mut state.production_render.engine,
+            RenderEngine::PathTracer,
+            "Plumb Ray (GI)",
+        );
+        ui.selectable_value(
+            &mut state.production_render.engine,
+            RenderEngine::DirectPbr,
+            "RealTime PBR",
+        );
+        ui.selectable_value(
+            &mut state.production_render.engine,
+            RenderEngine::Draft,
+            "Draft",
+        );
+    });
+    let desc = match state.production_render.engine {
+        RenderEngine::PathTracer => "Monte Carlo Ray Tracing & Multi-Bounce GI (Cycles+)",
+        RenderEngine::DirectPbr => "Direct PBR Evaluation (EEVEE+ / Instant / Zero Noise)",
+        RenderEngine::Draft => "Fast Modeling & CAD Diagnostics (Workbench)",
+    };
+    ui.label(
+        egui::RichText::new(desc)
+            .size(10.5)
+            .color(egui::Color32::GRAY),
+    );
+    ui.add_space(6.0);
+
+    draw_resolution_section(state, ui);
+    draw_sampling_section(state, ui);
+    draw_environment_section(state, ui);
+    draw_camera_dof_section(state, ui);
+    draw_post_process_section(state, ui);
+    draw_export_section(state, ui);
+
+    ui.add_space(6.0);
+    ui.label(
+        egui::RichText::new(&state.production_render.status_message)
+            .size(11.0)
+            .color(egui::Color32::GOLD),
+    );
+}
+
+fn draw_resolution_section(state: &mut AppState, ui: &mut egui::Ui) {
+    egui::CollapsingHeader::new("Resolution")
+        .default_open(true)
+        .show(ui, |ui| {
+            let current_preset = state.production_render.resolution_preset;
+            egui::ComboBox::from_label("Preset")
+                .selected_text(current_preset.label())
+                .show_ui(ui, |ui| {
+                    for preset in [
+                        ResolutionPreset::Preview360p,
+                        ResolutionPreset::Hd720p,
+                        ResolutionPreset::FullHd1080p,
+                        ResolutionPreset::Qhd1440p,
+                        ResolutionPreset::Custom,
+                    ] {
+                        if ui
+                            .selectable_value(
+                                &mut state.production_render.resolution_preset,
+                                preset,
+                                preset.label(),
+                            )
+                            .clicked()
+                            && preset != ResolutionPreset::Custom
+                        {
+                            let (w, h) = preset.dimensions();
+                            state.production_render.settings.width = w;
+                            state.production_render.settings.height = h;
+                        }
+                    }
+                });
+
+            ui.horizontal(|ui| {
+                ui.label("W:");
+                if ui
+                    .add(
+                        egui::DragValue::new(&mut state.production_render.settings.width)
+                            .range(160..=3840)
+                            .suffix(" px"),
+                    )
+                    .changed()
+                {
+                    state.production_render.resolution_preset = ResolutionPreset::Custom;
+                }
+                ui.label("H:");
+                if ui
+                    .add(
+                        egui::DragValue::new(&mut state.production_render.settings.height)
+                            .range(90..=2160)
+                            .suffix(" px"),
+                    )
+                    .changed()
+                {
+                    state.production_render.resolution_preset = ResolutionPreset::Custom;
+                }
+            });
+        });
+}
+
+fn draw_sampling_section(state: &mut AppState, ui: &mut egui::Ui) {
+    egui::CollapsingHeader::new("Quality & Sampling")
+        .default_open(true)
+        .show(ui, |ui| {
+            let current_sample_preset = state.production_render.sample_preset;
+            egui::ComboBox::from_label("Samples")
+                .selected_text(current_sample_preset.label())
+                .show_ui(ui, |ui| {
+                    for preset in [
+                        SamplePreset::Draft16,
+                        SamplePreset::Preview64,
+                        SamplePreset::Medium128,
+                        SamplePreset::High256,
+                        SamplePreset::Ultra512,
+                        SamplePreset::Custom,
+                    ] {
+                        if ui
+                            .selectable_value(
+                                &mut state.production_render.sample_preset,
+                                preset,
+                                preset.label(),
+                            )
+                            .clicked()
+                            && preset != SamplePreset::Custom
+                        {
+                            state.production_render.settings.target_samples =
+                                preset.target_samples();
+                        }
+                    }
+                });
+
+            ui.horizontal(|ui| {
+                ui.label("Target SPP:");
+                if ui
+                    .add(
+                        egui::DragValue::new(&mut state.production_render.settings.target_samples)
+                            .range(1..=4096),
+                    )
+                    .changed()
+                {
+                    state.production_render.sample_preset = SamplePreset::Custom;
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label("Max Bounces:");
+                ui.add(egui::Slider::new(
+                    &mut state.production_render.settings.max_bounces,
+                    1..=12,
+                ));
+            });
+        });
+}
+
+fn draw_environment_section(state: &mut AppState, ui: &mut egui::Ui) {
+    egui::CollapsingHeader::new("Environment & Floor")
+        .default_open(true)
+        .show(ui, |ui| {
+            let current_env = state.production_render.env_preset;
+            egui::ComboBox::from_label("World")
+                .selected_text(current_env.label())
+                .show_ui(ui, |ui| {
+                    for preset in [
+                        RenderEnvironmentPreset::StudioNeutral,
+                        RenderEnvironmentPreset::PhysicalSky,
+                        RenderEnvironmentPreset::DarkBackdrop,
+                        RenderEnvironmentPreset::CustomHdri,
+                    ] {
+                        ui.selectable_value(
+                            &mut state.production_render.env_preset,
+                            preset,
+                            preset.label(),
+                        );
+                    }
+                });
+
+            if state.production_render.env_preset == RenderEnvironmentPreset::CustomHdri {
+                ui.horizontal(|ui| {
+                    if ui.button("Browse HDRI / Env...").clicked() {
+                        if let Some(path) = rfd::FileDialog::new()
+                            .add_filter("Environment Image", &["hdr", "exr", "png", "jpg", "jpeg"])
+                            .pick_file()
+                        {
+                            state.production_render.custom_hdri_path =
+                                Some(path.to_string_lossy().to_string());
+                        }
+                    }
+                    if state.production_render.custom_hdri_path.is_some()
+                        && ui.small_button("Clear").clicked()
+                    {
+                        state.production_render.custom_hdri_path = None;
+                    }
+                });
+                let label = state
+                    .production_render
+                    .custom_hdri_path
+                    .as_deref()
+                    .unwrap_or("No HDRI loaded (using Studio Neutral)");
+                ui.label(egui::RichText::new(label).small().weak());
+            }
+
+            ui.checkbox(
+                &mut state.production_render.include_studio_floor,
+                "Include Studio Floor Plane",
+            )
+            .on_hover_text("Adds an optional ground pedestal below scene geometry.");
+        });
+}
+
+fn draw_camera_dof_section(state: &mut AppState, ui: &mut egui::Ui) {
+    egui::CollapsingHeader::new("Camera & Depth of Field")
+        .default_open(false)
+        .show(ui, |ui| {
+            let has_scene_camera = state.active_camera_node.is_some();
+            ui.radio_value(
+                &mut state.production_render.use_scene_camera,
+                false,
+                "Viewport Orbit Camera",
+            );
+            let scene_cam_resp = ui.add_enabled(
+                has_scene_camera,
+                egui::RadioButton::new(
+                    state.production_render.use_scene_camera,
+                    "Active Scene Camera Node",
+                ),
+            );
+            if scene_cam_resp.clicked() {
+                state.production_render.use_scene_camera = true;
+            }
+
+            ui.separator();
+            ui.checkbox(
+                &mut state.production_render.dof_enabled,
+                "Enable Optical Blur (DoF)",
+            );
+            if state.production_render.dof_enabled {
+                ui.add(
+                    egui::Slider::new(&mut state.production_render.aperture, 0.01..=0.8)
+                        .logarithmic(true)
+                        .text("Aperture"),
+                );
+                ui.add(
+                    egui::DragValue::new(&mut state.production_render.focus_distance)
+                        .range(0.1..=100.0)
+                        .speed(0.1)
+                        .prefix("Focus: ")
+                        .suffix(" m"),
+                );
+                if ui.button("Autofocus to Target").clicked() {
+                    let eye = state.camera.eye_position();
+                    state.production_render.focus_distance =
+                        (eye - state.camera.target).length().max(0.1);
+                }
+            }
+
+            ui.separator();
+            ui.add(
+                egui::Slider::new(&mut state.production_render.bevel_radius, 0.0..=0.08)
+                    .suffix(" m")
+                    .text("Edge Bevel"),
+            );
+        });
+}
+
+fn draw_post_process_section(state: &mut AppState, ui: &mut egui::Ui) {
+    egui::CollapsingHeader::new("Post-Processing & Denoiser")
+        .default_open(false)
+        .show(ui, |ui| {
+            let post = &mut state.production_render.post_process;
+            ui.checkbox(&mut post.enabled, "Enable Post-Processing");
+            if !post.enabled {
+                return;
+            }
+            ui.checkbox(&mut post.filmic_tonemap, "ACES Filmic Tone Mapping");
+            ui.checkbox(&mut post.denoise_enabled, "Wavelet Denoiser");
+            if post.denoise_enabled {
+                ui.add(egui::Slider::new(&mut post.denoise_settings.passes, 1..=4).text("Passes"));
+            }
+            ui.checkbox(&mut post.bloom_enabled, "Optical Bloom");
+            if post.bloom_enabled {
+                ui.add(egui::Slider::new(&mut post.bloom_intensity, 0.0..=1.0).text("Intensity"));
+                ui.add(egui::Slider::new(&mut post.bloom_threshold, 0.5..=3.0).text("Threshold"));
+            }
+            ui.add(egui::Slider::new(&mut post.exposure, 0.2..=3.0).text("Exposure EV"));
+            ui.add(egui::Slider::new(&mut post.contrast, 0.7..=1.5).text("Contrast"));
+            ui.add(egui::Slider::new(&mut post.saturation, 0.0..=2.0).text("Saturation"));
+            ui.add(egui::Slider::new(&mut post.temperature, -1.0..=1.0).text("Temperature"));
+            ui.add(egui::Slider::new(&mut post.vignette_intensity, 0.0..=0.8).text("Vignette"));
+            ui.add(
+                egui::Slider::new(&mut post.chromatic_aberration, 0.0..=1.0).text("Chromatic"),
+            );
+        });
+}
+
+fn draw_export_section(state: &mut AppState, ui: &mut egui::Ui) {
+    egui::CollapsingHeader::new("Export & Turntable")
+        .default_open(true)
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Path:");
+                ui.text_edit_singleline(&mut state.production_render.export_path);
+            });
+            let can_save = state
+                .production_render
+                .buffer
+                .as_ref()
+                .is_some_and(|b| b.samples_rendered > 0);
+            if ui
+                .add_enabled(can_save, egui::Button::new("Save Image as PNG"))
+                .clicked()
+            {
+                if let Some(buf) = &state.production_render.buffer {
+                    let path = state.production_render.export_path.clone();
+                    let res = if state.production_render.post_process.enabled {
+                        buf.save_png_post_processed(&path, &state.production_render.post_process)
+                    } else {
+                        buf.save_png_filmic(&path, true)
+                    };
+                    state.production_render.status_message = match res {
+                        Ok(()) => format!("Saved successfully to {}", path),
+                        Err(e) => format!("Error: {}", e),
+                    };
+                }
+            }
+
+            let tt_id = ui.make_persistent_id("turntable_frame_count");
+            let mut frames = ui
+                .data_mut(|d| d.get_temp::<usize>(tt_id))
+                .unwrap_or(16);
+            ui.horizontal(|ui| {
+                ui.label("Turntable:");
+                ui.add(egui::DragValue::new(&mut frames).range(4..=72));
+                if ui.button("Export PNGs...").clicked() {
+                    export_turntable_sequence(state, frames);
+                }
+            });
+            ui.data_mut(|d| d.insert_temp(tt_id, frames));
+        });
+
+    ui.add_space(6.0);
+    if !state.production_render.is_rendering {
+        let btn_text = if state.production_render.buffer.is_some() {
+            "Re-render (F12)"
+        } else {
+            "Start Render (F12)"
+        };
+        if ui
+            .add_sized(
+                [ui.available_width(), 30.0],
+                egui::Button::new(egui::RichText::new(btn_text).strong().size(13.5)),
+            )
+            .clicked()
+        {
+            start_production_render(state);
+        }
+    }
+}
+
+fn export_turntable_sequence(state: &mut AppState, frames: usize) {
+    let Some(folder) = rfd::FileDialog::new().pick_folder() else {
+        return;
+    };
+    let w = state.production_render.settings.width.max(128);
+    let h = state.production_render.settings.height.max(128);
+    let samples = state.production_render.settings.target_samples.clamp(1, 16);
+    let bounces = state.production_render.settings.max_bounces;
+    let scene = PathTracerScene::from_scene_graph_with_floor(
+        &state.scene,
+        state.production_render.include_studio_floor,
+    );
+    let eye0 = state.camera.eye_position();
+    let target = state.camera.target;
+    let rel = eye0 - target;
+    let aspect = w as f32 / h as f32;
+    for idx in 0..frames {
+        let ang = (idx as f32 / frames as f32) * std::f32::consts::TAU;
+        let (s, c) = ang.sin_cos();
+        let rotated = Vec3::new(rel.x * c - rel.z * s, rel.y, rel.x * s + rel.z * c);
+        let cam = PathtracerCamera::new_thin_lens(
+            target + rotated,
+            target,
+            Vec3::Y,
+            state.camera.fov_y,
+            aspect,
+            0.0,
+            state.production_render.focus_distance,
+        );
+        let mut buf = RenderBuffer::new(w, h);
+        for _ in 0..samples {
+            buf.render_sample_pass(&scene, &cam, bounces, None);
+        }
+        let out_file = folder.join(format!("turntable_{:03}.png", idx));
+        let _ = buf.save_png_filmic(&out_file.to_string_lossy(), true);
+    }
+    state.production_render.status_message = format!(
+        "Exported {} turntable frames to {}",
+        frames,
+        folder.display()
+    );
+}

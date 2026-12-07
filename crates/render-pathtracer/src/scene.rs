@@ -38,6 +38,7 @@ pub struct PathTracerScene {
     pub environment_intensity: f32,
     pub env_table: Option<crate::env_map::EnvImportanceTable>,
     pub bevel_radius: f32,
+    pub enable_starfield: bool,
 }
 
 impl PathTracerScene {
@@ -70,6 +71,7 @@ impl PathTracerScene {
             environment_intensity: 1.0,
             env_table: None,
             bevel_radius: 0.0,
+            enable_starfield: false,
         }
     }
 
@@ -120,6 +122,7 @@ impl PathTracerScene {
         self.background_zenith = Some(Vec3::new(0.001, 0.002, 0.004));
         self.background_horizon = Some(Vec3::new(0.002, 0.003, 0.006));
         self.background_ground = Some(Vec3::splat(0.0005));
+        self.enable_starfield = true;
         self
     }
 
@@ -136,8 +139,13 @@ impl PathTracerScene {
         self.bvh.intersect(ray, t_min, t_max)
     }
 
-    /// Builds a path tracer scene directly from the DCC SceneGraph
+    /// Builds a path tracer scene directly from the DCC SceneGraph (no synthetic floor or skybox).
     pub fn from_scene_graph(scene: &SceneGraph) -> Self {
+        Self::from_scene_graph_with_floor(scene, false)
+    }
+
+    /// Builds a path tracer scene from the DCC SceneGraph, optionally adding a studio ground plane.
+    pub fn from_scene_graph_with_floor(scene: &SceneGraph, include_studio_floor: bool) -> Self {
         let mut triangles = Vec::new();
         let mut materials = Vec::new();
         let mut directional_lights = Vec::new();
@@ -428,7 +436,7 @@ impl PathTracerScene {
                 .iter()
                 .any(|t| t.n0.y > 0.95 && (t.v0.y - min_y).abs() < 0.05 && t.v0.x.abs() > 5.0);
 
-            if min_y.is_finite() && !triangles.is_empty() && !has_ground {
+            if include_studio_floor && min_y.is_finite() && !triangles.is_empty() && !has_ground {
                 let floor_y = min_y - 0.005;
                 let floor_size = (max_r * 3.5).clamp(15.0, 100.0);
                 let mat_floor = materials.len();
@@ -485,17 +493,6 @@ impl PathTracerScene {
             pt_scene = pt_scene.with_night_sky();
         }
 
-        let env_candidates = [
-            "assets/textures/skydome/eso_milky_way_360.jpg",
-            "crates/app/assets/textures/skydome/eso_milky_way_360.jpg",
-        ];
-        for path in env_candidates {
-            if std::path::Path::new(path).exists() {
-                pt_scene = pt_scene.with_environment_map_path(path);
-                break;
-            }
-        }
-
         pt_scene
     }
 
@@ -512,16 +509,15 @@ impl PathTracerScene {
 
         let y = ray_dir.y.clamp(-1.0, 1.0);
         let t = 0.5 * (y + 1.0);
-        let is_custom_bg = self.background_zenith.is_some();
         let zenith = self
             .background_zenith
-            .unwrap_or(Vec3::new(0.35, 0.55, 0.95) * 0.9);
+            .unwrap_or(Vec3::new(0.22, 0.24, 0.28));
         let horizon = self
             .background_horizon
-            .unwrap_or(Vec3::new(0.85, 0.88, 0.95));
+            .unwrap_or(Vec3::new(0.34, 0.36, 0.40));
         let ground = self
             .background_ground
-            .unwrap_or(Vec3::new(0.18, 0.19, 0.22) * 0.5);
+            .unwrap_or(Vec3::new(0.12, 0.13, 0.15));
 
         let mut ambient = if y >= 0.0 {
             horizon * (1.0 - t) + zenith * t
@@ -529,7 +525,7 @@ impl PathTracerScene {
             ground * (-y) + horizon * (1.0 + y)
         };
 
-        if is_custom_bg {
+        if self.enable_starfield {
             // Stable celestial starfield: discretize spherical coordinates to avoid spatial aliasing
             let theta = ray_dir.z.atan2(ray_dir.x);
             let phi = ray_dir.y.asin();

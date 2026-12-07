@@ -1,4 +1,5 @@
 pub mod dialog;
+pub mod sidebar;
 #[cfg(test)]
 mod tests;
 pub mod types;

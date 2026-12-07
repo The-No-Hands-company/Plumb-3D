@@ -99,6 +99,28 @@ impl RenderEngine {
     }
 }
 
+/// Industry-standard still-render environment background preset.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RenderEnvironmentPreset {
+    #[default]
+    StudioNeutral,
+    PhysicalSky,
+    DarkBackdrop,
+    CustomHdri,
+}
+
+impl RenderEnvironmentPreset {
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::StudioNeutral => "Studio Neutral (Default)",
+            Self::PhysicalSky => "Physical Daylight Sky",
+            Self::DarkBackdrop => "Dark LookDev Backdrop",
+            Self::CustomHdri => "Custom HDRI / Equirectangular",
+        }
+    }
+}
+
 /// State for the offline Production Path Tracer dialog and execution
 pub struct ProductionRenderState {
     pub engine: RenderEngine,
@@ -106,6 +128,9 @@ pub struct ProductionRenderState {
     pub settings: RenderSettings,
     pub resolution_preset: ResolutionPreset,
     pub sample_preset: SamplePreset,
+    pub env_preset: RenderEnvironmentPreset,
+    pub include_studio_floor: bool,
+    pub custom_hdri_path: Option<String>,
     pub buffer: Option<RenderBuffer>,
     pub scene: Option<PathTracerScene>,
     pub camera: Option<PathtracerCamera>,
@@ -135,6 +160,9 @@ impl Default for ProductionRenderState {
             settings: RenderSettings::default(),
             resolution_preset: ResolutionPreset::Preview360p,
             sample_preset: SamplePreset::Preview64,
+            env_preset: RenderEnvironmentPreset::StudioNeutral,
+            include_studio_floor: false,
+            custom_hdri_path: None,
             buffer: None,
             scene: None,
             camera: None,
