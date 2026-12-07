@@ -12,6 +12,9 @@ use geo_kernel::geometry_payload::{GeometryHandle, GeometryPayload, SoaMesh};
 use geo_kernel::high_poly_pipeline::{
     fuse_primitives_remesh_polish, retopo_and_project, FuseRemeshConfig, RetopoProjectConfig,
 };
+use geo_kernel::mandelbulb::{
+    generate_mandelbulb_mesh, MandelbulbDisplaceModifier, MandelbulbParams,
+};
 use geo_kernel::meshlet::{MeshletDagConfig, MeshletDagCutEvaluator, MeshletViewParams};
 use geo_kernel::modifiers::generate::{
     AutoSmoothMode, AutoSmoothModifier, BevelModifier, MicroDetailModifier, MicroDetailPattern,
@@ -31,6 +34,8 @@ struct HighPolyStudioState {
     micro_amp: f32,
     micro_octaves: u32,
     target_error_px: f32,
+    mandelbulb_params: MandelbulbParams,
+    mandelbulb_disp_strength: f32,
 }
 
 impl Default for HighPolyStudioState {
@@ -47,6 +52,8 @@ impl Default for HighPolyStudioState {
             micro_amp: 0.03,
             micro_octaves: 4,
             target_error_px: 1.0,
+            mandelbulb_params: MandelbulbParams::default(),
+            mandelbulb_disp_strength: 0.08,
         }
     }
 }
@@ -226,6 +233,20 @@ pub fn instantiate_selected_shared(state: &mut AppState) {
     }
 }
 
+/// Spawns a 3D Mandelbulb fractal mesh with orbit-trap vertex colors.
+pub fn spawn_mandelbulb_fractal(state: &mut AppState, params: &MandelbulbParams) {
+    let mesh = generate_mandelbulb_mesh(params);
+    let id = state
+        .scene
+        .add_node(SceneNode::new_mesh("Mandelbulb_Fractal", Transform::IDENTITY, mesh));
+    state.selected_node = Some(id);
+    state.sync_gpu_meshes();
+    state.set_status_message(format!(
+        "Generated Mandelbulb (power {:.1}, {} iters, res {})",
+        params.power, params.iterations, params.resolution
+    ));
+}
+
 /// Draws the floating High-Poly & SubD Pipeline Studio window when open.
 pub fn draw_high_poly_studio_window(state: &mut AppState) {
     let open = is_high_poly_studio_open();
@@ -381,6 +402,51 @@ pub fn draw_high_poly_studio_window(state: &mut AppState) {
                         }
                     }
                 }
+
+                ui.separator();
+                ui.heading("5. 3D Mandelbulb Fractal Lab");
+                ui.add(
+                    egui::Slider::new(&mut s.mandelbulb_params.power, 2.0..=16.0)
+                        .text("Power (n)"),
+                );
+                ui.add(
+                    egui::Slider::new(&mut s.mandelbulb_params.iterations, 2..=16)
+                        .text("Iterations"),
+                );
+                ui.add(
+                    egui::Slider::new(&mut s.mandelbulb_params.scale, 0.3..=5.0)
+                        .text("Scale"),
+                );
+                ui.add(
+                    egui::Slider::new(&mut s.mandelbulb_params.resolution, 24..=96)
+                        .text("Bake Res"),
+                );
+                ui.add(
+                    egui::Slider::new(&mut s.mandelbulb_disp_strength, -0.3..=0.3)
+                        .text("Displace Amp"),
+                );
+                ui.horizontal(|ui| {
+                    if ui.button("Spawn Mandelbulb Mesh").clicked() {
+                        spawn_mandelbulb_fractal(state, &s.mandelbulb_params);
+                    }
+                    if ui.button("+ Mandelbulb Displace (SoA)").clicked() {
+                        if let Some(id) = state.selected_node {
+                            if let Some(node) = state.scene.nodes.get_mut(id) {
+                                if let NodeData::Mesh { modifier_stack, .. } = &mut node.data {
+                                    modifier_stack.add_modifier(Box::new(
+                                        MandelbulbDisplaceModifier::new(
+                                            s.mandelbulb_params.power,
+                                            s.mandelbulb_params.iterations,
+                                            s.mandelbulb_params.scale,
+                                            s.mandelbulb_disp_strength,
+                                        ),
+                                    ));
+                                    state.sync_gpu_meshes();
+                                }
+                            }
+                        }
+                    }
+                });
             });
         });
 

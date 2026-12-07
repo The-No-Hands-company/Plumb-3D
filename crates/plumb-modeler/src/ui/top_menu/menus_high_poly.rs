@@ -5,10 +5,13 @@ use geo_kernel::high_poly_pipeline::{FuseRemeshConfig, RetopoProjectConfig};
 use geo_kernel::modifiers::generate::{AutoSmoothMode, BevelModifier, SubdivideModifier};
 use graph_engine::NodeData;
 
+use geo_kernel::mandelbulb::MandelbulbParams;
+
 use crate::ui::high_poly_studio::{
     add_weighted_normals_modifier, apply_edge_crease_or_auto, instantiate_selected_shared,
     is_high_poly_studio_open, open_high_poly_studio, run_fuse_visible_primitives,
-    run_retopo_and_project_selected, toggle_high_poly_studio, virtualize_selected_to_meshlet_dag,
+    run_retopo_and_project_selected, spawn_mandelbulb_fractal, toggle_high_poly_studio,
+    virtualize_selected_to_meshlet_dag,
 };
 
 pub fn draw_high_poly_menu(state: &mut AppState, ui: &mut egui::Ui) {
@@ -72,6 +75,10 @@ pub fn draw_high_poly_menu(state: &mut AppState, ui: &mut egui::Ui) {
         }
         if ui.button("Instantiate Shared (Zero-Copy)").clicked() {
             instantiate_selected_shared(state);
+            ui.close_menu();
+        }
+        if ui.button("Spawn 3D Mandelbulb Fractal (Power-8)").clicked() {
+            spawn_mandelbulb_fractal(state, &MandelbulbParams::default());
             ui.close_menu();
         }
         if ui.button("Open Pipeline Studio...").clicked() {
