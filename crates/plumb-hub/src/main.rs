@@ -1,11 +1,23 @@
 //! Plumb Studio Hub — Central Project Browser & Studio Launcher.
 
-use std::path::{Path, PathBuf};
+mod launcher;
+mod projects;
+mod ui;
+
 use std::sync::Arc;
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::{Window, WindowId};
+
+use launcher::{
+    launch_studio_app, open_url, primary_studio_apps, resolve_app_executable,
+};
+use projects::{
+    create_starter_plmb, delete_project, open_containing_folder, rename_project,
+    save_recent_project, scan_projects,
+};
+use ui::{draw_hub_ui, HubUiAction, HubUiState};
 
 fn main() {
     env_logger::init();
@@ -37,10 +49,7 @@ struct HubState {
     egui_ctx: egui::Context,
     egui_state: egui_winit::State,
     egui_renderer: egui_wgpu::Renderer,
-    projects: Vec<PathBuf>,
-    selected_project: Option<PathBuf>,
-    new_project_name: String,
-    status_message: String,
+    ui_state: HubUiState,
 }
 
 impl HubState {
@@ -68,19 +77,30 @@ impl HubState {
         .map_err(|e| format!("Failed to request GPU device: {e}"))?;
 
         let caps = surface.get_capabilities(&adapter);
+        let fallback_format = caps
+            .formats
+            .first()
+            .copied()
+            .ok_or_else(|| "No supported surface formats available".to_string())?;
         let format = caps
             .formats
             .iter()
             .copied()
             .find(|f| f.is_srgb())
-            .unwrap_or(caps.formats[0]);
+            .unwrap_or(fallback_format);
+        let alpha_mode = caps
+            .alpha_modes
+            .first()
+            .copied()
+            .ok_or_else(|| "No supported surface alpha modes available".to_string())?;
+
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format,
             width: size.width.max(1),
             height: size.height.max(1),
             present_mode: wgpu::PresentMode::Fifo,
-            alpha_mode: caps.alpha_modes[0],
+            alpha_mode,
             view_formats: vec![],
             desired_maximum_frame_latency: 2,
         };
@@ -96,8 +116,13 @@ impl HubState {
             None,
         );
         let egui_renderer = egui_wgpu::Renderer::new(&device, format, None, 1, false);
-        let projects = scan_plmb_projects();
-        let selected_project = projects.first().cloned();
+        let projects = scan_projects();
+        let apps = primary_studio_apps();
+        let installed_flags = [
+            resolve_app_executable(apps[0].bin_name).is_some(),
+            resolve_app_executable(apps[1].bin_name).is_some(),
+            resolve_app_executable(apps[2].bin_name).is_some(),
+        ];
 
         Ok(Self {
             window,
@@ -108,10 +133,7 @@ impl HubState {
             egui_ctx,
             egui_state,
             egui_renderer,
-            projects,
-            selected_project,
-            new_project_name: "MyScene".to_string(),
-            status_message: "Ready. Click any studio button or project below to launch.".to_string(),
+            ui_state: HubUiState::new(projects, installed_flags),
         })
     }
 
@@ -123,277 +145,85 @@ impl HubState {
         }
     }
 
+    fn refresh_projects(&mut self) {
+        self.ui_state.projects = scan_projects();
+        if let Some(sel) = &self.ui_state.selected_project {
+            if !self.ui_state.projects.iter().any(|p| &p.path == sel) {
+                self.ui_state.selected_project = self.ui_state.projects.first().map(|p| p.path.clone());
+            }
+        }
+    }
+
+    fn handle_action(&mut self, action: HubUiAction) {
+        match action {
+            HubUiAction::Refresh => {
+                self.refresh_projects();
+                self.ui_state.status_message =
+                    format!("Found {} .plmb project(s).", self.ui_state.projects.len());
+            }
+            HubUiAction::Browse => {
+                if let Some(path) = rfd::FileDialog::new()
+                    .add_filter("Plumb 3D Project (*.plmb)", &["plmb"])
+                    .pick_file()
+                {
+                    save_recent_project(&path);
+                    self.refresh_projects();
+                    self.ui_state.selected_project = Some(path);
+                }
+            }
+            HubUiAction::CreateAndOpen(bin_name) => {
+                if let Some(created) = create_starter_plmb(&self.ui_state.new_project_name) {
+                    self.refresh_projects();
+                    self.ui_state.selected_project = Some(created.clone());
+                    self.ui_state.status_message = launch_studio_app(bin_name, Some(&created));
+                } else {
+                    self.ui_state.status_message =
+                        "Failed to create starter .plmb file.".to_string();
+                }
+            }
+            HubUiAction::OpenDocs => {
+                open_url("https://plumb3d.tnhc.dev/docs.html");
+                self.ui_state.status_message =
+                    "Opened Plumb 3D Docs Portal in browser.".to_string();
+            }
+            HubUiAction::Launch(bin_name, proj) => {
+                if let Some(p) = &proj {
+                    save_recent_project(p);
+                }
+                self.ui_state.status_message = launch_studio_app(bin_name, proj.as_deref());
+            }
+            HubUiAction::OpenFolder(path) => {
+                open_containing_folder(&path);
+                self.ui_state.status_message = "Opened project folder.".to_string();
+            }
+            HubUiAction::RenameProject(path, new_name) => match rename_project(&path, &new_name) {
+                Ok(new_path) => {
+                    self.refresh_projects();
+                    self.ui_state.selected_project = Some(new_path);
+                    self.ui_state.status_message = "Renamed project.".to_string();
+                }
+                Err(err) => self.ui_state.status_message = err,
+            },
+            HubUiAction::DeleteProject(path) => match delete_project(&path) {
+                Ok(()) => {
+                    self.refresh_projects();
+                    self.ui_state.status_message = "Deleted project.".to_string();
+                }
+                Err(err) => self.ui_state.status_message = err,
+            },
+        }
+    }
+
     fn render(&mut self) {
         let raw_input = self.egui_state.take_egui_input(&self.window);
-        let mut launch_target: Option<(&'static str, Option<PathBuf>)> = None;
-        let mut do_refresh = false;
-        let mut do_browse = false;
-        let mut do_create_new = false;
-        let mut do_open_docs = false;
+        let mut emitted: Option<HubUiAction> = None;
 
         let full_output = self.egui_ctx.run(raw_input, |ctx| {
-            egui::CentralPanel::default()
-                .frame(
-                    egui::Frame::none()
-                        .fill(egui::Color32::from_rgb(16, 18, 23))
-                        .inner_margin(egui::Margin::same(22.0)),
-                )
-                .show(ctx, |ui| {
-                    egui::ScrollArea::vertical()
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.vertical(|ui| {
-                            ui.label(
-                                egui::RichText::new("PLUMB STUDIO HUB")
-                                    .size(22.0)
-                                    .strong()
-                                    .color(egui::Color32::from_rgb(226, 179, 87)),
-                            );
-                            ui.label(
-                                egui::RichText::new(
-                                    "The No Hands Company  |  Choose an app or open a shared .plmb project",
-                                )
-                                .size(12.0)
-                                .color(egui::Color32::from_rgb(155, 165, 185)),
-                            );
-                        });
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui
-                                .add(egui::Button::new("Docs Portal"))
-                                .on_hover_text("Open Plumb 3D Documentation in your browser")
-                                .clicked()
-                            {
-                                do_open_docs = true;
-                            }
-                            if ui.add(egui::Button::new("Refresh")).clicked() {
-                                do_refresh = true;
-                            }
-                            if ui.add(egui::Button::new("Browse .plmb...")).clicked() {
-                                do_browse = true;
-                            }
-                        });
-                    });
-
-                    ui.add_space(14.0);
-                    ui.separator();
-                    ui.add_space(14.0);
-
-                    ui.columns(3, |cols| {
-                        if let Some(open_sel) = render_app_card(
-                            &mut cols[0],
-                            "Plumb Modeler",
-                            "v1.85.0",
-                            "Polygon, SubD, Curves, Retopo & UV modeling. Clean interface without CAD or sculpting clutter.",
-                            egui::Color32::from_rgb(110, 185, 255),
-                            self.selected_project.as_deref(),
-                        ) {
-                            launch_target = Some((
-                                "plumb-modeler",
-                                if open_sel {
-                                    self.selected_project.clone()
-                                } else {
-                                    None
-                                },
-                            ));
-                        }
-                        if let Some(open_sel) = render_app_card(
-                            &mut cols[1],
-                            "Plumb Sculptor",
-                            "v2.73.0",
-                            "Dedicated digital clay studio with DynTopo, MatCap shading, and organic brush tools.",
-                            egui::Color32::from_rgb(226, 179, 87),
-                            self.selected_project.as_deref(),
-                        ) {
-                            launch_target = Some((
-                                "plumb-sculptor",
-                                if open_sel {
-                                    self.selected_project.clone()
-                                } else {
-                                    None
-                                },
-                            ));
-                        }
-                        if let Some(open_sel) = render_app_card(
-                            &mut cols[2],
-                            "Plumb CAD",
-                            "v1.28.0",
-                            "Parametric 2D/3D Sketcher, Assemblies, Drafting, Sheet Metal, FEA, CAM & Mold.",
-                            egui::Color32::from_rgb(100, 220, 185),
-                            self.selected_project.as_deref(),
-                        ) {
-                            launch_target = Some((
-                                "plumb-cad",
-                                if open_sel {
-                                    self.selected_project.clone()
-                                } else {
-                                    None
-                                },
-                            ));
-                        }
-                    });
-
-                    ui.add_space(14.0);
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            egui::RichText::new("New Project:")
-                                .strong()
-                                .color(egui::Color32::WHITE),
-                        );
-                        ui.add(
-                            egui::TextEdit::singleline(&mut self.new_project_name)
-                                .desired_width(180.0),
-                        );
-                        if ui.button("+ Create .plmb & Open in Modeler").clicked() {
-                            do_create_new = true;
-                        }
-                    });
-
-                    ui.add_space(14.0);
-                    ui.label(
-                        egui::RichText::new("Recent & Shared .plmb Projects")
-                            .strong()
-                            .size(14.0)
-                            .color(egui::Color32::WHITE),
-                    );
-                    ui.add_space(6.0);
-
-                    egui::Frame::none()
-                        .fill(egui::Color32::from_rgb(22, 25, 32))
-                        .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(45, 52, 66)))
-                        .rounding(egui::Rounding::same(8.0))
-                        .inner_margin(egui::Margin::same(10.0))
-                        .show(ui, |ui| {
-                            egui::ScrollArea::vertical().max_height(155.0).show(ui, |ui| {
-                                if self.projects.is_empty() {
-                                    ui.label(
-                                        egui::RichText::new(
-                                            "No .plmb files found yet. Create one above or click Browse .plmb...",
-                                        )
-                                        .color(egui::Color32::from_rgb(140, 150, 170)),
-                                    );
-                                } else {
-                                    for path in &self.projects {
-                                        let selected = self.selected_project.as_ref() == Some(path);
-                                        let name = path
-                                            .file_name()
-                                            .and_then(|s| s.to_str())
-                                            .unwrap_or("project.plmb");
-                                        ui.horizontal(|ui| {
-                                            if ui.selectable_label(selected, name).clicked() {
-                                                self.selected_project = Some(path.clone());
-                                            }
-                                            ui.with_layout(
-                                                egui::Layout::right_to_left(egui::Align::Center),
-                                                |ui| {
-                                                    if ui.small_button("CAD").clicked() {
-                                                        launch_target =
-                                                            Some(("plumb-cad", Some(path.clone())));
-                                                    }
-                                                    if ui.small_button("Sculpt").clicked() {
-                                                        launch_target =
-                                                            Some(("plumb-sculptor", Some(path.clone())));
-                                                    }
-                                                    if ui.small_button("Model").clicked() {
-                                                        launch_target =
-                                                            Some(("plumb-modeler", Some(path.clone())));
-                                                    }
-                                                },
-                                            );
-                                        });
-                                    }
-                                }
-                            });
-                        });
-
-                    ui.add_space(14.0);
-                    ui.label(
-                        egui::RichText::new("Plumb Studio Suite — Coming Soon (15 Specialized Apps)")
-                            .strong()
-                            .size(14.0)
-                            .color(egui::Color32::from_rgb(226, 179, 87)),
-                    );
-                    ui.add_space(6.0);
-
-                    const COMING_SOON_APPS: &[(&str, &str, (u8, u8, u8))] = &[
-                        ("Plumb Print", "Additive Manufacturing, Supports, Hollowing, Wall-Thickness & Slicer", (120, 220, 170)),
-                        ("Plumb Painter", "3D PBR Brush Painting, Layer Stacks, Smart Masks & Map Baking", (255, 165, 100)),
-                        ("Plumb Materials", "2D Procedural Texture & MaterialX / WGSL Shader Graph", (245, 130, 165)),
-                        ("Plumb Animator", "Rigging, Weights, Keyframes, F-Curves, Blendshapes & Lip-Sync", (165, 145, 255)),
-                        ("Plumb Motion", "Mocap Cleanup, Skeleton Retargeting, Motion Matching & Crowds", (135, 175, 255)),
-                        ("Plumb Simulator", "Rigid Body Dynamics, Voronoi Fracture, Fluids, Smoke & Particles", (255, 120, 120)),
-                        ("Plumb Tailor", "2D-Pattern Garment Design, Sewing Seams & Cloth Draping", (235, 160, 220)),
-                        ("Plumb Groom", "Hair, Fur & Feather Grooming, Guide Curves & Strand Physics", (215, 185, 125)),
-                        ("Plumb Nodes", "Procedural Geometry Nodes, Scattering & MoGraph Effectors", (110, 225, 210)),
-                        ("Plumb Terrain", "Hydraulic/Thermal Erosion, Biomes, Splatmaps, Roads & Foliage", (130, 215, 120)),
-                        ("Plumb Stage", "World Layout, Lighting, Cameras, Path Tracer & Web Configurator", (255, 205, 95)),
-                        ("Plumb Scan", "Photogrammetry, LiDAR Point-Cloud Cleanup, Delighting & Splats", (140, 210, 240)),
-                        ("Plumb Compositor", "Render-Pass Node Compositing, Color Grading, Matchmove & Sequencer", (195, 155, 245)),
-                        ("Plumb Grease", "2D-in-3D Grease Pencil Sketching, Storyboarding & Animatics", (255, 185, 150)),
-                        ("Plumb XR", "6-DoF VR Sculpting, Posing & Tracked Virtual Camera Scouting", (120, 235, 235)),
-                    ];
-
-                    for row in COMING_SOON_APPS.chunks(4) {
-                        ui.columns(4, |cols| {
-                            for (idx, &(title, desc, (r, g, b))) in row.iter().enumerate() {
-                                if render_coming_soon_card(
-                                    &mut cols[idx],
-                                    title,
-                                    desc,
-                                    egui::Color32::from_rgb(r, g, b),
-                                ) {
-                                    self.status_message = format!(
-                                        "{} is in active development (stubbed in workspace) — Coming Soon!",
-                                        title
-                                    );
-                                }
-                            }
-                        });
-                        ui.add_space(6.0);
-                    }
-
-                    ui.add_space(8.0);
-                    ui.label(
-                        egui::RichText::new(&self.status_message)
-                            .small()
-                            .color(egui::Color32::from_rgb(160, 175, 195)),
-                    );
-                    });
-                });
+            emitted = draw_hub_ui(ctx, &mut self.ui_state);
         });
 
-        if do_refresh {
-            self.projects = scan_plmb_projects();
-            self.status_message = format!("Found {} .plmb project(s).", self.projects.len());
-        }
-        if do_browse {
-            if let Some(path) = rfd::FileDialog::new()
-                .add_filter("Plumb 3D Project (*.plmb)", &["plmb"])
-                .pick_file()
-            {
-                if !self.projects.contains(&path) {
-                    self.projects.insert(0, path.clone());
-                }
-                self.selected_project = Some(path);
-            }
-        }
-        if do_create_new {
-            if let Some(created) = create_starter_plmb(&self.new_project_name) {
-                if !self.projects.contains(&created) {
-                    self.projects.insert(0, created.clone());
-                }
-                self.selected_project = Some(created.clone());
-                launch_target = Some(("plumb-modeler", Some(created)));
-            } else {
-                self.status_message = "Failed to create starter .plmb file.".to_string();
-            }
-        }
-        if do_open_docs {
-            open_url("https://plumb3d.tnhc.dev/docs.html");
-            self.status_message = "Opened Plumb 3D Docs Portal in browser.".to_string();
-        }
-        if let Some((bin, proj)) = launch_target {
-            self.status_message = launch_studio_app(bin, proj.as_deref());
+        if let Some(action) = emitted {
+            self.handle_action(action);
         }
 
         self.egui_state
@@ -464,195 +294,34 @@ impl HubState {
         for id in &full_output.textures_delta.free {
             self.egui_renderer.free_texture(id);
         }
-        self.queue.submit(Some(encoder.finish()));
+
+        self.queue.submit(std::iter::once(encoder.finish()));
         frame.present();
     }
 }
 
-fn render_app_card(
-    ui: &mut egui::Ui,
-    title: &str,
-    version: &str,
-    desc: &str,
-    accent: egui::Color32,
-    selected_project: Option<&Path>,
-) -> Option<bool> {
-    let mut action = None;
-    egui::Frame::none()
-        .fill(egui::Color32::from_rgb(24, 28, 36))
-        .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(52, 60, 76)))
-        .rounding(egui::Rounding::same(10.0))
-        .inner_margin(egui::Margin::same(14.0))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(title).size(16.0).strong().color(accent));
-                ui.label(
-                    egui::RichText::new(version)
-                        .small()
-                        .color(egui::Color32::from_rgb(160, 170, 190)),
-                );
-            });
-            ui.add_space(6.0);
-            ui.label(
-                egui::RichText::new(desc)
-                    .size(12.0)
-                    .color(egui::Color32::from_rgb(205, 215, 230)),
-            );
-            ui.add_space(10.0);
-            ui.horizontal(|ui| {
-                if ui
-                    .add(egui::Button::new(
-                        egui::RichText::new("Launch App").strong().color(accent),
-                    ))
-                    .clicked()
-                {
-                    action = Some(false);
-                }
-                if let Some(proj) = selected_project {
-                    let name = proj
-                        .file_name()
-                        .and_then(|s| s.to_str())
-                        .unwrap_or("Selected");
-                    if ui.button(format!("Open {}", name)).clicked() {
-                        action = Some(true);
-                    }
-                }
-            });
-        });
-    action
-}
-
-fn render_coming_soon_card(
-    ui: &mut egui::Ui,
-    title: &str,
-    desc: &str,
-    accent: egui::Color32,
-) -> bool {
-    let mut clicked = false;
-    egui::Frame::none()
-        .fill(egui::Color32::from_rgb(20, 23, 30))
-        .stroke(egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(42, 48, 62)))
-        .rounding(egui::Rounding::same(8.0))
-        .inner_margin(egui::Margin::same(10.0))
-        .show(ui, |ui| {
-            ui.set_min_height(92.0);
-            ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(title).size(13.5).strong().color(accent));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui
-                        .small_button(
-                            egui::RichText::new("COMING SOON")
-                                .size(9.5)
-                                .color(egui::Color32::from_rgb(200, 210, 225)),
-                        )
-                        .clicked()
-                    {
-                        clicked = true;
-                    }
-                });
-            });
-            ui.add_space(4.0);
-            ui.label(
-                egui::RichText::new(desc)
-                    .size(11.0)
-                    .color(egui::Color32::from_rgb(155, 165, 185)),
-            );
-        });
-    clicked
-}
-
-fn create_starter_plmb(raw_name: &str) -> Option<PathBuf> {
-    let clean: String = raw_name
-        .chars()
-        .filter(|c| c.is_alphanumeric() || *c == '_' || *c == '-')
-        .collect();
-    let stem = if clean.is_empty() { "MyScene" } else { &clean };
-    let home = std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .unwrap_or_else(|_| ".".to_string());
-    let dir = PathBuf::from(home).join("Documents").join("Plumb3D");
-    std::fs::create_dir_all(&dir).ok()?;
-    let path = dir.join(format!("{}.plmb", stem));
-    let mesh = geo_kernel::Primitives::create_cube(2.0);
-    std::fs::write(&path, mesh.to_plmb(stem)).ok()?;
-    Some(path)
-}
-
-fn scan_plmb_projects() -> Vec<PathBuf> {
-    let home = std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .unwrap_or_else(|_| ".".to_string());
-    let home_path = PathBuf::from(home);
-    let dirs = [
-        home_path.join("Documents").join("Plumb3D"),
-        home_path.join(".plumb3d").join("handoff"),
-        home_path.join(".plumb3d").join("autosave"),
-    ];
-    let mut found = Vec::new();
-    for dir in dirs {
-        if let Ok(entries) = std::fs::read_dir(dir) {
-            for entry in entries.flatten() {
-                let p = entry.path();
-                if p.extension().and_then(|e| e.to_str()) == Some("plmb") {
-                    found.push(p);
-                }
-            }
-        }
-    }
-    found
-}
-
-fn launch_studio_app(bin_name: &str, project: Option<&Path>) -> String {
-    let sibling_exe = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|d| d.join(bin_name)))
-        .filter(|p| p.exists());
-    let program = sibling_exe
-        .as_deref()
-        .unwrap_or_else(|| Path::new(bin_name));
-
-    let mut cmd = std::process::Command::new(program);
-    if let Some(p) = project {
-        cmd.arg("--open").arg(p);
-    }
-    match cmd.spawn() {
-        Ok(_) => format!("Launched {}!", bin_name),
-        Err(e) => format!("Failed to launch {}: {}", bin_name, e),
-    }
-}
-
-fn open_url(url: &str) {
-    #[cfg(target_os = "linux")]
-    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
-    #[cfg(target_os = "macos")]
-    let _ = std::process::Command::new("open").arg(url).spawn();
-    #[cfg(target_os = "windows")]
-    let _ = std::process::Command::new("cmd")
-        .args(["/C", "start", "", url])
-        .spawn();
-}
-
 impl ApplicationHandler for HubApp {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.state.is_none() {
-            let window_attributes = Window::default_attributes()
-                .with_title(concat!("Plumb Studio Hub v", env!("CARGO_PKG_VERSION")))
-                .with_inner_size(winit::dpi::LogicalSize::new(920, 720));
-            let window = match event_loop.create_window(window_attributes) {
-                Ok(w) => Arc::new(w),
-                Err(err) => {
-                    eprintln!("Failed to create hub window: {err}");
-                    event_loop.exit();
-                    return;
-                }
-            };
-            window.request_redraw();
-            match HubState::new(window) {
-                Ok(state) => self.state = Some(state),
-                Err(err) => {
-                    eprintln!("Failed to initialize Plumb Hub: {err}");
-                    event_loop.exit();
-                }
+        if self.state.is_some() {
+            return;
+        }
+        let window_attributes = Window::default_attributes()
+            .with_title(concat!("Plumb Studio Hub v", env!("CARGO_PKG_VERSION")))
+            .with_inner_size(winit::dpi::LogicalSize::new(960, 760));
+        let window = match event_loop.create_window(window_attributes) {
+            Ok(w) => Arc::new(w),
+            Err(err) => {
+                eprintln!("Failed to create hub window: {err}");
+                event_loop.exit();
+                return;
+            }
+        };
+        window.request_redraw();
+        match HubState::new(window) {
+            Ok(state) => self.state = Some(state),
+            Err(err) => {
+                eprintln!("Failed to initialize Plumb Hub: {err}");
+                event_loop.exit();
             }
         }
     }
