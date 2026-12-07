@@ -160,10 +160,79 @@ impl PathTracerScene {
         let _mat_gold = materials.len();
         materials.push(Material::metal(Vec3::new(1.0, 0.78, 0.34), 0.2));
 
-        // Iterate all mesh, curve, and light nodes in the scene graph
+        // Iterate all visible mesh, shared_geometry, curve, and light nodes in the scene graph
         for node in scene.nodes.values() {
+            if !node.visible {
+                continue;
+            }
             let world_mat = node.world_matrix;
             let normal_mat = world_mat.inverse().transpose();
+
+            if let Some(shared) = &node.shared_geometry {
+                use geo_kernel::geometry_payload::{GeometryPayload, SoaMesh};
+                use geo_kernel::mandelbulb::{generate_mandelbulb_mesh, MandelbulbParams};
+                use geo_kernel::sdf::{SdfNode, SdfPrimitive};
+                match shared.payload() {
+                    GeometryPayload::Soa(soa) => {
+                        append_soa_triangles_to_scene(
+                            soa,
+                            world_mat,
+                            normal_mat,
+                            mat_white,
+                            &mut triangles,
+                        );
+                        continue;
+                    }
+                    GeometryPayload::HalfEdge(he) => {
+                        let soa = SoaMesh::from_half_edge(he);
+                        append_soa_triangles_to_scene(
+                            &soa,
+                            world_mat,
+                            normal_mat,
+                            mat_white,
+                            &mut triangles,
+                        );
+                        continue;
+                    }
+                    GeometryPayload::Sdf(sdf) => {
+                        if let SdfNode::Primitive(SdfPrimitive::Mandelbulb {
+                            power,
+                            iterations,
+                            bailout,
+                            radius,
+                            color,
+                        }) = sdf.as_ref()
+                        {
+                            let mat_id = materials.len();
+                            materials.push(Material::principled(
+                                Vec3::from_array(*color),
+                                0.15,
+                                0.35,
+                                1.45,
+                                0.0,
+                                Vec3::ZERO,
+                            ));
+                            let baked = generate_mandelbulb_mesh(&MandelbulbParams {
+                                power: *power,
+                                iterations: *iterations,
+                                bailout: *bailout,
+                                scale: *radius,
+                                resolution: 48,
+                            });
+                            let soa = SoaMesh::from_half_edge(&baked);
+                            append_soa_triangles_to_scene(
+                                &soa,
+                                world_mat,
+                                normal_mat,
+                                mat_id,
+                                &mut triangles,
+                            );
+                            continue;
+                        }
+                    }
+                    GeometryPayload::Meshlet(_) | GeometryPayload::Vdb(_) => {}
+                }
+            }
 
             match &node.data {
                 NodeData::Mesh {
@@ -757,5 +826,40 @@ fn append_light_geometry(
             Vec2::ONE,
             mat_id,
         ));
+    }
+}
+
+fn append_soa_triangles_to_scene(
+    soa: &geo_kernel::geometry_payload::SoaMesh,
+    world_mat: Mat4,
+    normal_mat: Mat4,
+    mat_id: usize,
+    triangles: &mut Vec<Triangle>,
+) {
+    for &[i0_u, i1_u, i2_u] in soa.indices.as_chunks::<3>().0 {
+        let (i0, i1, i2) = (i0_u as usize, i1_u as usize, i2_u as usize);
+        let (Some(&lp0), Some(&lp1), Some(&lp2)) = (
+            soa.positions.get(i0),
+            soa.positions.get(i1),
+            soa.positions.get(i2),
+        ) else {
+            continue;
+        };
+        let p0 = world_mat.transform_point3(lp0);
+        let p1 = world_mat.transform_point3(lp1);
+        let p2 = world_mat.transform_point3(lp2);
+        let n0 = normal_mat
+            .transform_vector3(soa.normals.get(i0).copied().unwrap_or(Vec3::Y))
+            .normalize_or_zero();
+        let n1 = normal_mat
+            .transform_vector3(soa.normals.get(i1).copied().unwrap_or(Vec3::Y))
+            .normalize_or_zero();
+        let n2 = normal_mat
+            .transform_vector3(soa.normals.get(i2).copied().unwrap_or(Vec3::Y))
+            .normalize_or_zero();
+        let uv0 = soa.uvs.get(i0).copied().unwrap_or(Vec2::ZERO);
+        let uv1 = soa.uvs.get(i1).copied().unwrap_or(Vec2::ZERO);
+        let uv2 = soa.uvs.get(i2).copied().unwrap_or(Vec2::ZERO);
+        triangles.push(Triangle::new(p0, p1, p2, n0, n1, n2, uv0, uv1, uv2, mat_id));
     }
 }
