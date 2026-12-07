@@ -15,7 +15,7 @@ use crate::ui::high_poly_studio::{
 };
 
 pub fn draw_high_poly_menu(state: &mut AppState, ui: &mut egui::Ui) {
-    ui.menu_button("High-Poly / SubD", |ui| {
+    ui.menu_button("Mesh", |ui| {
         if ui
             .selectable_label(is_high_poly_studio_open(), "High-Poly & SubD Pipeline Studio...")
             .clicked()

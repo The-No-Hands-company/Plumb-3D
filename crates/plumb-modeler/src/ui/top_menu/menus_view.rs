@@ -424,6 +424,9 @@ pub fn draw_window_menu(state: &mut AppState, ui: &mut egui::Ui) {
                 }
             }
         });
+        ui.menu_button("Workspaces", |ui| {
+            app::ui::workspaces::draw_workspace_bar(state, ui);
+        });
         ui.separator();
         if state.app_profile != AppProfile::Sculptor {
             ui.checkbox(
