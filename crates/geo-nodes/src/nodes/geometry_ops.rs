@@ -566,6 +566,71 @@ impl GeoNodeOp for RaycastNode {
     }
 }
 
+/// Converts each face centroid into a dual vertex and connects centroids around each
+/// original vertex (`Dual Mesh`).
+#[derive(Debug, Clone)]
+pub struct DualMeshNode;
+
+impl crate::nodes::traits::sealed::Sealed for DualMeshNode {}
+impl GeoNodeOp for DualMeshNode {
+    fn name(&self) -> &str {
+        "Dual Mesh"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::GeometryOps
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Mesh")]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Dual Mesh")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let Some(mesh) = inputs.first().and_then(SocketValue::as_geometry) else {
+            return Ok(vec![SocketValue::Geometry(None)]);
+        };
+
+        let mut dual = geo_kernel::Mesh::new();
+        let mut face_dual_vk = std::collections::HashMap::with_capacity(mesh.faces.len());
+        for fk in mesh.faces.keys() {
+            let fverts = mesh.face_vertices(fk);
+            if fverts.is_empty() {
+                continue;
+            }
+            let centroid = fverts
+                .iter()
+                .filter_map(|&vk| mesh.vertices.get(vk).map(|v| v.position))
+                .fold(Vec3::ZERO, |acc, p| acc + p)
+                / (fverts.len() as f32);
+            face_dual_vk.insert(fk, dual.add_vertex(centroid));
+        }
+
+        for vk in mesh.vertices.keys() {
+            let faces = mesh.vertex_faces(vk);
+            if faces.len() < 3 {
+                continue;
+            }
+            let dual_verts: Vec<_> = faces
+                .into_iter()
+                .filter_map(|fk| face_dual_vk.get(&fk).copied())
+                .collect();
+            if dual_verts.len() >= 3 {
+                let _ = dual.add_face(&dual_verts);
+            }
+        }
+        dual.update_normals();
+        Ok(vec![SocketValue::Geometry(Some(dual))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

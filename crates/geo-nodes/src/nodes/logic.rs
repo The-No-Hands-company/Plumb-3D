@@ -454,6 +454,76 @@ impl GeoNodeOp for ColorRampNode {
     }
 }
 
+/// Procedural Repeat Zone executing an embedded `GeoNodeGraph` `Iterations` times,
+/// feeding each iteration's output geometry into the next iteration's `GroupInputNode`.
+#[derive(Debug, Clone, Default)]
+pub struct RepeatZoneNode {
+    pub body: Option<crate::graph::GeoNodeGraph>,
+}
+
+impl RepeatZoneNode {
+    #[must_use]
+    pub fn with_body(body: crate::graph::GeoNodeGraph) -> Self {
+        Self { body: Some(body) }
+    }
+}
+
+impl sealed::Sealed for RepeatZoneNode {}
+impl GeoNodeOp for RepeatZoneNode {
+    fn name(&self) -> &str {
+        "Repeat Zone"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::GeometryOps
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::geometry("Geometry"),
+            NodeSocket::int("Iterations", 1),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Geometry")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let Some(mut current) = inputs.first().and_then(SocketValue::as_geometry).cloned() else {
+            return Ok(vec![SocketValue::Geometry(None)]);
+        };
+        let iterations = inputs.get(1).map(SocketValue::as_int).unwrap_or(1).clamp(0, 64) as usize;
+        let Some(body_template) = &self.body else {
+            return Ok(vec![SocketValue::Geometry(Some(current))]);
+        };
+
+        for _ in 0..iterations {
+            let mut body = body_template.clone();
+            for (_, node) in &mut body.nodes {
+                if let Some(any) = node.op.as_any_mut() {
+                    if let Some(group_in) = any.downcast_mut::<crate::nodes::GroupInputNode>() {
+                        group_in.input_mesh = Some(current.clone());
+                    }
+                }
+            }
+            if let Some(next_mesh) = body.evaluate()? {
+                current = next_mesh;
+            }
+        }
+
+        Ok(vec![SocketValue::Geometry(Some(current))])
+    }
+
+    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+        Some(self)
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
