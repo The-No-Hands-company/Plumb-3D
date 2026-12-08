@@ -18,6 +18,7 @@ All development across **every crate** in this workspace (`core-math`, `geo-kern
 
 ## 2. Lexical, Structural & Type Discipline
 - **Verb-Noun Grammar:** Functions start with unambiguous active verbs (`get_*`, `compute_*`, `generate_*`, `extract_*`, `export_*`, `format_*`, `validate_*`). Avoid vague names like `Utils`, `Manager`, `Helper`, `Processor`, or `Handler`.
+- **File & Module Naming Standard:** Name every new `.rs` file and module after its exact domain responsibility (e.g., `glb_scene.rs`, `id_pick_pass.rs`, `normals_multires.rs`). **Never** use vague adjectives or junk-drawer suffixes (`*_rich.rs`, `*_clean.rs`, `*_extra.rs`, `*_extras.rs`, `*_helpers.rs`, `*_utils.rs`, `*_misc.rs`, `*_new.rs`, `*_v2.rs`).
 - **Guard Clause Standard (Max Indentation: 2 Levels):** Validate preconditions and fail fast at the top of functions using early returns (`if !valid { return ...; }`). Never nest happy paths inside deep `if-else` pyramids.
 - **Make Illegal States Unrepresentable:** Use exhaustive Rust `enum`s instead of "boolean soup" (`is_a`, `is_b`, `is_error`), and use strong newtypes across domain boundaries (`NodeId`, `FaceKey`, `EdgeKey`, `VertexKey`). Add `#[must_use]` to pure constructors, validators, and query functions whose return values must not be silently dropped.
 - **Two-Tier Error Architecture & Zero Non-Test `.unwrap()`:** Return `Result<T, E>` (typed `thiserror` enums in library crates) for expected domain/I/O failures, sanitize untrusted inputs (NaN/Inf coordinates, control characters, quotes, oversized counts), and never swallow errors or call `.unwrap()` in non-test production paths. Use `#[serde(deny_unknown_fields)]` on external config/schema boundaries where appropriate.
@@ -36,8 +37,8 @@ cargo test --workspace -- --quiet
 - **Unit Test Naming:** Prefer descriptive condition/expectation names (`test_<fn>_when_<condition>_should_<expected_outcome>`) and keep all tests deterministic and self-contained.
 
 ## 5. Versioning, Binary Install & GitHub Release Checklist
-When releasing any studio app (`plumb-modeler`, `plumb-cad`, `plumb-sculptor`, `plumb-hub`, etc.):
-1. **SemVer Sync:** Update the app's version consistently across:
+**Every** wave or feature commit must include a SemVer bump before building `--release`, tagging, or installing. When releasing any studio app (`plumb-modeler`, `plumb-cad`, `plumb-sculptor`, `plumb-hub`, etc.):
+1. **SemVer Sync (Never Skip):** Update the app's version consistently across all 5 locations:
    - `crates/<app>/Cargo.toml`
    - `crates/<app>/src/main.rs`
    - `crates/plumb-hub/src/main.rs`

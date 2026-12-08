@@ -29,7 +29,7 @@ pub mod shaders;
 pub mod spatial_xr;
 pub mod ssr_dof;
 pub mod types;
-pub mod viewport_extras;
+pub mod id_pick_pass;
 
 pub use camera::{CameraProjection, StandardView, ViewportCamera};
 pub use floating_origin::{stream_dirty_slice, FloatingOriginScratch};
@@ -51,4 +51,4 @@ pub use types::{
     GpuLight, GpuMesh, LightsUniform, MeshDrawCall, SubMeshMaterial, TonemappingMode,
     ViewportLightingMode, ViewportShadingMode, MAX_SCENE_LIGHTS,
 };
-pub use viewport_extras::{compute_camera_relative_origins, IdPickPass};
+pub use id_pick_pass::{compute_camera_relative_origins, IdPickPass};
