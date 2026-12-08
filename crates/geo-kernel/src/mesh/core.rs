@@ -180,6 +180,8 @@ impl Mesh {
                     next: HalfEdgeKey::default(),
                     prev: HalfEdgeKey::default(),
                     twin: HalfEdgeKey::default(),
+                    loop_uv: None,
+                    custom_normal: None,
                 });
 
                 let twin_key = self.half_edges.insert_with_key(|_tk| HalfEdge {
@@ -190,6 +192,8 @@ impl Mesh {
                     next: HalfEdgeKey::default(),
                     prev: HalfEdgeKey::default(),
                     twin: he_key,
+                    loop_uv: None,
+                    custom_normal: None,
                 });
 
                 self.half_edges[he_key].twin = twin_key;
@@ -254,6 +258,8 @@ impl Mesh {
             next: HalfEdgeKey::default(),
             prev: HalfEdgeKey::default(),
             twin: HalfEdgeKey::default(),
+            loop_uv: None,
+            custom_normal: None,
         });
         let twin_key = self.half_edges.insert_with_key(|_tk| HalfEdge {
             origin: target,
@@ -263,6 +269,8 @@ impl Mesh {
             next: HalfEdgeKey::default(),
             prev: HalfEdgeKey::default(),
             twin: he_key,
+            loop_uv: None,
+            custom_normal: None,
         });
 
         self.half_edges[he_key].twin = twin_key;

@@ -153,6 +153,10 @@ pub struct HalfEdge {
     pub prev: HalfEdgeKey,
     /// The opposite (twin) half-edge running in the reverse direction.
     pub twin: HalfEdgeKey,
+    /// Optional per-loop (face-corner) UV coordinate overriding `Vertex::uv` across seams.
+    pub loop_uv: Option<Vec2>,
+    /// Optional per-loop (face-corner) custom split normal overriding `Vertex::normal`.
+    pub custom_normal: Option<Vec3>,
 }
 
 /// A named vertex weight group (e.g. for rigging, deformation, modifier masking)
@@ -194,4 +198,56 @@ pub struct Mesh {
     pub half_edges: SlotMap<HalfEdgeKey, HalfEdge>,
     pub vertex_groups: Vec<VertexGroup>,
     pub stashed_normals: Option<Vec<(Vec3, Vec3)>>,
+}
+
+impl Mesh {
+    /// Sets a per-loop (face-corner) UV coordinate on a half-edge, enabling split UVs across seams.
+    pub fn set_loop_uv(&mut self, hek: HalfEdgeKey, uv: Vec2) {
+        if !uv.is_finite() {
+            return;
+        }
+        if let Some(he) = self.half_edges.get_mut(hek) {
+            he.loop_uv = Some(uv);
+        }
+    }
+
+    /// Returns the per-loop UV if set, falling back to `Vertex::uv`.
+    #[must_use]
+    pub fn get_loop_uv(&self, hek: HalfEdgeKey) -> Vec2 {
+        let Some(he) = self.half_edges.get(hek) else {
+            return Vec2::ZERO;
+        };
+        if let Some(uv) = he.loop_uv {
+            return uv;
+        }
+        self.vertices
+            .get(he.origin)
+            .map(|v| v.uv)
+            .unwrap_or(Vec2::ZERO)
+    }
+
+    /// Sets a per-loop (face-corner) custom split normal on a half-edge.
+    pub fn set_loop_normal(&mut self, hek: HalfEdgeKey, normal: Vec3) {
+        if !normal.is_finite() || normal.length_squared() <= 1e-12 {
+            return;
+        }
+        if let Some(he) = self.half_edges.get_mut(hek) {
+            he.custom_normal = Some(normal.normalize());
+        }
+    }
+
+    /// Returns the per-loop custom split normal if set, falling back to `Vertex::normal`.
+    #[must_use]
+    pub fn get_loop_normal(&self, hek: HalfEdgeKey) -> Vec3 {
+        let Some(he) = self.half_edges.get(hek) else {
+            return Vec3::Y;
+        };
+        if let Some(n) = he.custom_normal {
+            return n;
+        }
+        self.vertices
+            .get(he.origin)
+            .map(|v| v.normal)
+            .unwrap_or(Vec3::Y)
+    }
 }
