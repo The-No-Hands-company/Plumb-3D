@@ -65,7 +65,37 @@ impl Modifier for CurveModifier {
             .vertex_group
             .as_ref()
             .and_then(|name| input.get_vertex_group(name));
-        let world_up = Vec3::Y;
+
+        // Precompute a gimbal-free Parallel-Transport (Bishop) frame table along the spline
+        const FRAME_STEPS: usize = 64;
+        let mut frames = Vec::with_capacity(FRAME_STEPS + 1);
+        let (_, t0) = self.spline.eval(0.0);
+        let mut prev_fwd = if t0.length_squared() > 1e-4 {
+            t0.normalize()
+        } else {
+            Vec3::Z
+        };
+        let seed_ref = if prev_fwd.y.abs() < 0.9 {
+            Vec3::Y
+        } else {
+            Vec3::X
+        };
+        let mut prev_normal = prev_fwd.cross(seed_ref).normalize_or_zero();
+        for s in 0..=FRAME_STEPS {
+            let u = s as f32 / FRAME_STEPS as f32;
+            let (pos, tan) = self.spline.eval(u);
+            let fwd = if tan.length_squared() > 1e-4 {
+                tan.normalize()
+            } else {
+                prev_fwd
+            };
+            let rot = core_math::Quat::from_rotation_arc(prev_fwd, fwd);
+            let normal = (rot * prev_normal).normalize_or_zero();
+            let up = fwd.cross(normal).normalize_or_zero();
+            frames.push((pos, normal, up));
+            prev_fwd = fwd;
+            prev_normal = normal;
+        }
 
         for (vk, v) in &mut output.vertices {
             let coord = match self.deform_axis {
@@ -74,30 +104,19 @@ impl Modifier for CurveModifier {
                 DeformAxis::Z => v.position.z,
             };
             let u = ((coord - min_coord) / range).clamp(0.0, 1.0);
-            let (pos, tangent) = self.spline.eval(u);
+            let f_idx = u * FRAME_STEPS as f32;
+            let i0 = (f_idx.floor() as usize).min(FRAME_STEPS - 1);
+            let frac = f_idx - i0 as f32;
+            let (p0, n0, u0) = frames[i0];
+            let (p1, n1, u1) = frames[i0 + 1];
+            let pos = p0.lerp(p1, frac);
+            let normal = n0.lerp(n1, frac).normalize_or_zero();
+            let up = u0.lerp(u1, frac).normalize_or_zero();
 
             let (offset_a, offset_b) = match self.deform_axis {
                 DeformAxis::X => (v.position.y, v.position.z),
                 DeformAxis::Y => (v.position.x, v.position.z),
                 DeformAxis::Z => (v.position.x, v.position.y),
-            };
-
-            let forward = if tangent.length_squared() > 1e-4 {
-                tangent.normalize()
-            } else {
-                Vec3::Z
-            };
-
-            let right = forward.cross(world_up).normalize_or_zero();
-            let up = if right.length_squared() > 1e-4 {
-                right.cross(forward).normalize()
-            } else {
-                world_up
-            };
-            let normal = if right.length_squared() > 1e-4 {
-                right
-            } else {
-                Vec3::X
             };
 
             let deformed = pos + normal * offset_a + up * offset_b;

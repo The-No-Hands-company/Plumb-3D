@@ -1,5 +1,6 @@
 pub mod attributes;
 pub mod composition;
+pub mod curve_attributes;
 pub mod curves;
 pub mod geometry_ops;
 pub mod inputs;
@@ -16,6 +17,7 @@ pub mod traits;
 
 pub use attributes::*;
 pub use composition::*;
+pub use curve_attributes::*;
 pub use curves::*;
 pub use geometry_ops::*;
 pub use inputs::*;
