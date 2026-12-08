@@ -537,6 +537,7 @@ impl AppState {
             select_through: false,
             show_mesh_diagnostics: false,
             show_subd_cage: true,
+            on_cage_subd: false,
             show_curvature_combs: false,
             curvature_comb_scale: 0.5,
             curvature_comb_density: 12,

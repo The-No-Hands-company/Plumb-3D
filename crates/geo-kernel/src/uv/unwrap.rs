@@ -336,6 +336,81 @@ impl Mesh {
         }
         uv_map
     }
+
+    /// Angle-Based Flattening++ (ABF++) chart unwrapping: starts from LSCM parameterization
+    /// and iteratively minimizes 3D-vs-2D corner angle distortion while preserving pinned vertices.
+    #[must_use]
+    pub fn unwrap_chart_abf(&self, chart: &[FaceKey]) -> HashMap<VertexKey, Vec2> {
+        let mut uv_map = self.unwrap_chart_lscm(chart);
+        if uv_map.len() < 3 {
+            return uv_map;
+        }
+
+        // Collect triangle corners and their target 3D interior angles
+        let mut tris: Vec<([VertexKey; 3], [f32; 3])> = Vec::new();
+        for &fk in chart {
+            let fv = self.face_vertices(fk);
+            if fv.len() < 3 {
+                continue;
+            }
+            for i in 1..(fv.len() - 1) {
+                let (va, vb, vc) = (fv[0], fv[i], fv[i + 1]);
+                let (pa, pb, pc) = (
+                    self.vertices[va].position,
+                    self.vertices[vb].position,
+                    self.vertices[vc].position,
+                );
+                let angle = |u: core_math::Vec3, v: core_math::Vec3| -> f32 {
+                    let un = u.normalize_or_zero();
+                    let vn = v.normalize_or_zero();
+                    un.dot(vn).clamp(-0.9999, 0.9999).acos()
+                };
+                let target_angles = [
+                    angle(pb - pa, pc - pa),
+                    angle(pa - pb, pc - pb),
+                    angle(pa - pc, pb - pc),
+                ];
+                tris.push(([va, vb, vc], target_angles));
+            }
+        }
+
+        // 16 ABF++ angular-gradient relaxation passes
+        for _ in 0..16 {
+            let mut forces: HashMap<VertexKey, Vec2> = HashMap::new();
+            for &(vks, target_a) in &tris {
+                let uvs = [
+                    uv_map.get(&vks[0]).copied().unwrap_or(Vec2::ZERO),
+                    uv_map.get(&vks[1]).copied().unwrap_or(Vec2::ZERO),
+                    uv_map.get(&vks[2]).copied().unwrap_or(Vec2::ZERO),
+                ];
+                for c in 0..3 {
+                    let prev = (c + 2) % 3;
+                    let next = (c + 1) % 3;
+                    let e1 = uvs[next] - uvs[c];
+                    let e2 = uvs[prev] - uvs[c];
+                    let l1 = e1.length().max(1e-5);
+                    let l2 = e2.length().max(1e-5);
+                    let cur_ang = (e1 / l1).dot(e2 / l2).clamp(-0.9999, 0.9999).acos();
+                    let err = cur_ang - target_a[c];
+                    let perp1 = Vec2::new(-e1.y, e1.x) / l1;
+                    let perp2 = Vec2::new(e2.y, -e2.x) / l2;
+                    *forces.entry(vks[next]).or_default() += perp1 * (err * 0.08);
+                    *forces.entry(vks[prev]).or_default() += perp2 * (err * 0.08);
+                }
+            }
+            for (vk, f) in forces {
+                if self.vertices.get(vk).is_some_and(|v| v.uv_pinned) {
+                    continue;
+                }
+                if let Some(uv) = uv_map.get_mut(&vk) {
+                    if f.is_finite() {
+                        *uv += f;
+                    }
+                }
+            }
+        }
+        uv_map
+    }
 }
 
 #[cfg(test)]

@@ -502,6 +502,7 @@ pub struct AppState {
     pub select_through: bool,
     pub show_mesh_diagnostics: bool,
     pub show_subd_cage: bool,
+    pub on_cage_subd: bool,
     pub show_curvature_combs: bool,
     pub curvature_comb_scale: f32,
     pub curvature_comb_density: usize,
