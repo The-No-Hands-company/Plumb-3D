@@ -143,6 +143,82 @@ impl Mesh {
         pixels.into_iter().flat_map(|p| p.into_iter()).collect()
     }
 
+    /// Bakes a high-poly to low-poly object-space normal map (`RGBA8`) by rasterizing
+    /// `self` (low-poly) UV triangles and sampling the nearest surface normal on `high_mesh`
+    /// via `MeshBvh` within `max_ray_dist`.
+    #[must_use]
+    pub fn bake_normal_map_high_to_low(
+        &self,
+        high_mesh: &Mesh,
+        width: u32,
+        height: u32,
+        max_ray_dist: f32,
+        dilation: u32,
+    ) -> Vec<u8> {
+        let w = width.clamp(1, 4096) as usize;
+        let h = height.clamp(1, 4096) as usize;
+        let max_d2 = if max_ray_dist.is_finite() && max_ray_dist > 0.0 {
+            max_ray_dist * max_ray_dist
+        } else {
+            f32::MAX
+        };
+        let bvh = crate::mesh_bvh::MeshBvh::build(high_mesh);
+        let mut pixels = vec![[128_u8, 128_u8, 255_u8, 0_u8]; w * h];
+
+        for face in self.faces.values() {
+            let vks = self.face_verts_uv(face.half_edge);
+            if vks.len() < 3 {
+                continue;
+            }
+            for i in 1..(vks.len() - 1) {
+                let (k0, uv0) = vks[0];
+                let (k1, uv1) = vks[i];
+                let (k2, uv2) = vks[i + 1];
+                let (Some(v0), Some(v1), Some(v2)) = (
+                    self.vertices.get(k0),
+                    self.vertices.get(k1),
+                    self.vertices.get(k2),
+                ) else {
+                    continue;
+                };
+
+                let min_x = ((uv0[0].min(uv1[0]).min(uv2[0]) * w as f32).floor() as isize).max(0) as usize;
+                let max_x = ((uv0[0].max(uv1[0]).max(uv2[0]) * w as f32).ceil() as isize).min(w as isize - 1) as usize;
+                let min_y = (((1.0 - uv0[1].max(uv1[1]).max(uv2[1])) * h as f32).floor() as isize).max(0) as usize;
+                let max_y = (((1.0 - uv0[1].min(uv1[1]).min(uv2[1])) * h as f32).ceil() as isize).min(h as isize - 1) as usize;
+
+                for py in min_y..=max_y {
+                    for px in min_x..=max_x {
+                        let u = (px as f32 + 0.5) / w as f32;
+                        let v = 1.0 - (py as f32 + 0.5) / h as f32;
+                        let bary = barycentric(uv0, uv1, uv2, [u, v]);
+                        if bary[0] < -1e-4 || bary[1] < -1e-4 || bary[2] < -1e-4 {
+                            continue;
+                        }
+                        let world_pos = v0.position * bary[0] + v1.position * bary[1] + v2.position * bary[2];
+                        let low_n = (v0.normal * bary[0] + v1.normal * bary[1] + v2.normal * bary[2]).normalize_or_zero();
+                        let sampled_n = match bvh.closest_point_local(world_pos) {
+                            Some((_, hn, d2)) if d2 <= max_d2 => hn.normalize_or_zero(),
+                            _ => low_n,
+                        };
+                        let enc = [
+                            ((sampled_n.x * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0) as u8,
+                            ((sampled_n.y * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0) as u8,
+                            ((sampled_n.z * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0) as u8,
+                            255_u8,
+                        ];
+                        pixels[py * w + px] = enc;
+                    }
+                }
+            }
+        }
+
+        if dilation > 0 {
+            dilate_pixels(&mut pixels, w, h, dilation);
+        }
+        pixels.into_iter().flat_map(|p| p.into_iter()).collect()
+    }
+
     // ── Internal helpers ─────────────────────────────────────────────────────
 
     fn face_verts_uv(&self, start_hek: crate::mesh::HalfEdgeKey)

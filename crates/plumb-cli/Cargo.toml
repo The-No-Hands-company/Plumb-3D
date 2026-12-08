@@ -7,4 +7,8 @@ edition = "2021"
 workspace = true
 
 [dependencies]
+core-math = { workspace = true }
 geo-kernel = { workspace = true }
+graph-engine = { workspace = true }
+image = { workspace = true }
+render-pathtracer = { workspace = true }

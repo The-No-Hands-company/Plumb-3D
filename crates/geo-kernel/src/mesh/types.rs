@@ -250,4 +250,61 @@ impl Mesh {
             .map(|v| v.normal)
             .unwrap_or(Vec3::Y)
     }
+
+    /// Computes a concise topology & geometry quality report for generated/exported meshes.
+    #[must_use]
+    pub fn quality_report(&self) -> MeshQualityReport {
+        let mut boundary_edges = 0_usize;
+        let mut non_manifold_edges = 0_usize;
+        for (_, edge) in &self.edges {
+            let he = &self.half_edges[edge.half_edge];
+            let twin = &self.half_edges[he.twin];
+            match (he.face, twin.face) {
+                (None, None) => non_manifold_edges += 1,
+                (Some(_), None) | (None, Some(_)) => boundary_edges += 1,
+                (Some(_), Some(_)) => {}
+            }
+        }
+
+        let mut degenerate_faces = 0_usize;
+        let mut ngons = 0_usize;
+        for (fk, _) in &self.faces {
+            let verts = self.face_vertices(fk);
+            if verts.len() > 4 {
+                ngons += 1;
+            }
+            if verts.len() < 3 {
+                degenerate_faces += 1;
+                continue;
+            }
+            let p0 = self.vertices[verts[0]].position;
+            let p1 = self.vertices[verts[1]].position;
+            let p2 = self.vertices[verts[2]].position;
+            if (p1 - p0).cross(p2 - p0).length_squared() < 1e-12 {
+                degenerate_faces += 1;
+            }
+        }
+
+        MeshQualityReport {
+            vertex_count: self.vertices.len(),
+            edge_count: self.edges.len(),
+            face_count: self.faces.len(),
+            boundary_edges,
+            non_manifold_edges,
+            degenerate_faces,
+            ngons,
+        }
+    }
+}
+
+/// Summary of mesh topology and triangle quality diagnostics.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MeshQualityReport {
+    pub vertex_count: usize,
+    pub edge_count: usize,
+    pub face_count: usize,
+    pub boundary_edges: usize,
+    pub non_manifold_edges: usize,
+    pub degenerate_faces: usize,
+    pub ngons: usize,
 }

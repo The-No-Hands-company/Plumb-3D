@@ -1,14 +1,18 @@
+mod render_cmd;
+
 use geo_kernel::io::{write_bytes_atomic, write_str_atomic};
 use geo_kernel::Mesh;
 use std::path::Path;
 use std::process::ExitCode;
 
 fn print_usage() {
-    eprintln!("plumb-cli — Headless Code-CAD & CI Pipeline Tool");
+    eprintln!("plumb-cli — Headless Code-CAD & Asset Pipeline Tool");
     eprintln!("Usage:");
-    eprintln!("  plumb-cli info <mesh.(obj|stl|ply|step)>");
-    eprintln!("  plumb-cli check <mesh.(obj|stl|ply|step)>");
-    eprintln!("  plumb-cli convert <input> <output.(obj|stl|step)>");
+    eprintln!("  plumb-cli info <mesh.(glb|plmb|obj|stl|ply|step)>");
+    eprintln!("  plumb-cli check <mesh.(glb|plmb|obj|stl|ply|step)>");
+    eprintln!("  plumb-cli convert <input> <output.(glb|obj|stl|step)>");
+    eprintln!("  plumb-cli render <mesh> [--views 8] [--samples 16] [--size 320] --out <sheet.png>");
+    eprintln!("  plumb-cli lod <input> <out_prefix> [--levels 3]");
 }
 
 fn load_mesh(path: &Path) -> Result<Mesh, String> {
@@ -31,6 +35,16 @@ fn load_mesh(path: &Path) -> Result<Mesh, String> {
             let bytes = std::fs::read(path).map_err(|e| format!("Read error: {e}"))?;
             Mesh::from_ply(&bytes).map_err(|e| format!("PLY load error: {e}"))
         }
+        "glb" => {
+            let bytes = std::fs::read(path).map_err(|e| format!("Read error: {e}"))?;
+            Mesh::from_glb(&bytes).map_err(|e| format!("GLB load error: {e}"))
+        }
+        "plmb" => {
+            let bytes = std::fs::read(path).map_err(|e| format!("Read error: {e}"))?;
+            Mesh::from_plmb(&bytes)
+                .map(|(m, _)| m)
+                .map_err(|e| format!("PLMB load error: {e}"))
+        }
         "step" | "stp" => Mesh::from_step_file(path).map_err(|e| format!("STEP load error: {e}")),
         _ => Err(format!("Unsupported input extension: .{ext}")),
     }
@@ -48,6 +62,8 @@ fn save_mesh(mesh: &Mesh, path: &Path) -> Result<(), String> {
             .map_err(|e| format!("OBJ export error: {e}")),
         "stl" => write_bytes_atomic(path, &mesh.to_stl_binary())
             .map_err(|e| format!("STL export error: {e}")),
+        "glb" => write_bytes_atomic(path, &mesh.to_glb("PlumbMesh"))
+            .map_err(|e| format!("GLB export error: {e}")),
         "step" | "stp" => mesh
             .export_step_file(path)
             .map_err(|e| format!("STEP export error: {e}")),
@@ -99,6 +115,82 @@ fn run(args: &[String]) -> Result<(), String> {
             let mesh = load_mesh(Path::new(in_path))?;
             save_mesh(&mesh, Path::new(out_path))?;
             println!("Converted {in_path} -> {out_path}");
+            Ok(())
+        }
+        "render" => {
+            let in_path = args.get(2).ok_or("Missing <mesh> path")?;
+            let mut views = 8_usize;
+            let mut samples = 16_u32;
+            let mut size = 320_u32;
+            let mut out_path: Option<String> = None;
+            let mut i = 3;
+            while i < args.len() {
+                match args[i].as_str() {
+                    "--views" => {
+                        i += 1;
+                        views = args
+                            .get(i)
+                            .ok_or("Missing value for --views")?
+                            .parse()
+                            .map_err(|_| "Invalid --views integer")?;
+                    }
+                    "--samples" => {
+                        i += 1;
+                        samples = args
+                            .get(i)
+                            .ok_or("Missing value for --samples")?
+                            .parse()
+                            .map_err(|_| "Invalid --samples integer")?;
+                    }
+                    "--size" => {
+                        i += 1;
+                        size = args
+                            .get(i)
+                            .ok_or("Missing value for --size")?
+                            .parse()
+                            .map_err(|_| "Invalid --size integer")?;
+                    }
+                    "--out" | "-o" => {
+                        i += 1;
+                        out_path = Some(args.get(i).ok_or("Missing value for --out")?.clone());
+                    }
+                    other => return Err(format!("Unknown render flag: {other}")),
+                }
+                i += 1;
+            }
+            let out = out_path.ok_or("Missing --out <sheet.png>")?;
+            let mesh = load_mesh(Path::new(in_path))?;
+            render_cmd::render_contact_sheet(&mesh, Path::new(&out), views, size, samples)?;
+            println!("Rendered {views}-view contact sheet -> {out}");
+            Ok(())
+        }
+        "lod" => {
+            let in_path = args.get(2).ok_or("Missing <input> path")?;
+            let prefix = args.get(3).ok_or("Missing <out_prefix>")?;
+            let mut levels = 3_usize;
+            if args.get(4).map(String::as_str) == Some("--levels") {
+                levels = args
+                    .get(5)
+                    .ok_or("Missing value for --levels")?
+                    .parse()
+                    .map_err(|_| "Invalid --levels integer")?;
+            }
+            let base = load_mesh(Path::new(in_path))?;
+            let ratios = [1.0_f32, 0.5, 0.25, 0.125];
+            for (lvl, &ratio) in ratios.iter().take(levels.clamp(1, 4)).enumerate() {
+                let lod_mesh = if (ratio - 1.0).abs() < 1e-6 {
+                    base.clone()
+                } else {
+                    base.decimate(ratio)
+                        .map_err(|e| format!("LOD{lvl} decimate error: {e}"))?
+                };
+                let out_file = format!("{prefix}_LOD{lvl}.glb");
+                save_mesh(&lod_mesh, Path::new(&out_file))?;
+                println!(
+                    "LOD{lvl}: {} faces -> {out_file}",
+                    lod_mesh.face_count()
+                );
+            }
             Ok(())
         }
         "--help" | "-h" => {

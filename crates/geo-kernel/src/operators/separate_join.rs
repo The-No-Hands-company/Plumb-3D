@@ -9,17 +9,24 @@ impl Mesh {
         for (other_vk, other_v) in &other.vertices {
             let world_pos = transform.transform_point3(other_v.position);
             let self_vk = self.add_vertex_with_uv(world_pos, other_v.uv);
+            if let Some(sv) = self.vertices.get_mut(self_vk) {
+                sv.color = other_v.color;
+                sv.sculpt_mask = other_v.sculpt_mask;
+            }
             if other_v.crease_weight > 0.0 {
                 self.set_vertex_crease(self_vk, other_v.crease_weight);
             }
             other_to_self_v.insert(other_vk, self_vk);
         }
 
-        for (other_fk, _) in &other.faces {
+        for (other_fk, other_face) in &other.faces {
             let other_verts = other.face_vertices(other_fk);
             let self_verts: Vec<VertexKey> =
                 other_verts.iter().map(|k| other_to_self_v[k]).collect();
-            self.add_face(&self_verts)?;
+            let new_fk = self.add_face(&self_verts)?;
+            if let Some(nf) = self.faces.get_mut(new_fk) {
+                nf.material_id = other_face.material_id;
+            }
         }
 
         // Transfer edge creases & sharpness

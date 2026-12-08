@@ -175,7 +175,25 @@ pub fn merge_meshes(parts: &[Mesh]) -> Mesh {
                 if next == face.half_edge { break; }
                 hek = next;
             }
-            if ring.len() >= 3 { let _ = out.add_face(&ring); }
+            if ring.len() >= 3 {
+                if let Ok(new_fk) = out.add_face(&ring) {
+                    if let Some(nf) = out.faces.get_mut(new_fk) {
+                        nf.material_id = face.material_id;
+                    }
+                }
+            }
+        }
+        for src_vg in &part.vertex_groups {
+            let dst_idx = if let Some(idx) = out.vertex_groups.iter().position(|vg| vg.name == src_vg.name) {
+                idx
+            } else {
+                out.add_vertex_group(&src_vg.name)
+            };
+            for (&src_vk, &w) in &src_vg.weights {
+                if let Some(&dst_vk) = vk_map.get(&src_vk) {
+                    out.vertex_groups[dst_idx].set_weight(dst_vk, w);
+                }
+            }
         }
     }
     out.update_normals();
