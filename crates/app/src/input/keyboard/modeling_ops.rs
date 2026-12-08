@@ -157,6 +157,24 @@ pub fn handle_modeling_key(state: &mut AppState, key_code: KeyCode) -> bool {
             true
         }
         KeyCode::KeyB => {
+            if state.alt_pressed && !state.shift_pressed && !state.ctrl_pressed {
+                if state.renderer.clip_region.is_some() {
+                    state.renderer.clip_region = None;
+                    state.set_status_message("Viewport Clipping Region cleared (Alt+B)");
+                } else {
+                    let c = state.camera.target;
+                    let half = (state.camera.distance * 0.35).max(0.5);
+                    state.renderer.clip_region = Some((
+                        [c.x - half, c.y - half, c.z - half],
+                        [c.x + half, c.y + half, c.z + half],
+                    ));
+                    state.set_status_message(format!(
+                        "Viewport Clipping Region active (±{half:.2}m around focus — Alt+B to clear)"
+                    ));
+                }
+                state.window.request_redraw();
+                return true;
+            }
             if state.alt_pressed
                 && state.shift_pressed
                 && state.interaction_mode == InteractionMode::Edit

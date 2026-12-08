@@ -105,7 +105,9 @@ impl Default for GpuLight {
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct LightsUniform {
     pub lights: [GpuLight; MAX_SCENE_LIGHTS],
-    pub light_count: [u32; 4], // x = count, yzw = padding
+    pub light_count: [u32; 4], // x = count, y = lighting_mode, zw = padding
+    pub clip_min: [f32; 4],    // xyz = world min, w > 0.5 enables clipping
+    pub clip_max: [f32; 4],    // xyz = world max, w = unused
 }
 
 impl Default for LightsUniform {
@@ -113,6 +115,8 @@ impl Default for LightsUniform {
         Self {
             lights: [GpuLight::default(); MAX_SCENE_LIGHTS],
             light_count: [0; 4],
+            clip_min: [0.0; 4],
+            clip_max: [0.0; 4],
         }
     }
 }

@@ -22,7 +22,9 @@ struct GpuLight {
 
 struct LightsUniform {
     lights: array<GpuLight, 8>,
-    light_count: vec4<u32>, // x = count, yzw = padding
+    light_count: vec4<u32>, // x = count, y = lighting_mode, zw = padding
+    clip_min: vec4<f32>,    // xyz = world min, w > 0.5 enables clipping
+    clip_max: vec4<f32>,    // xyz = world max
 };
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
@@ -268,6 +270,11 @@ fn apply_tonemapping(color: vec3<f32>, normal: vec3<f32>, exposure: f32, tonemap
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    if (scene_lights.clip_min.w > 0.5) {
+        if (any(in.world_pos < scene_lights.clip_min.xyz) || any(in.world_pos > scene_lights.clip_max.xyz)) {
+            discard;
+        }
+    }
     let view_dir = normalize(camera.eye_pos.xyz - in.world_pos);
     let n = normalize(in.world_normal);
 

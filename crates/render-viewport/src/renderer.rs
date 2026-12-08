@@ -28,6 +28,7 @@ pub struct ViewportRenderer {
     pub(crate) reference_pipeline: crate::reference_render::ReferenceImagePipeline,
     model_uniform_pool: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
     pub floating_origin_scratch: crate::FloatingOriginScratch,
+    pub clip_region: Option<([f32; 3], [f32; 3])>,
 }
 
 impl ViewportRenderer {
@@ -253,6 +254,7 @@ impl ViewportRenderer {
             reference_pipeline,
             model_uniform_pool: Vec::with_capacity(64),
             floating_origin_scratch: crate::FloatingOriginScratch::with_capacity(64),
+            clip_region: None,
         }
     }
 
@@ -428,6 +430,10 @@ impl ViewportRenderer {
         lights_data.light_count[1] = lighting_mode.as_shader_id();
         for (i, &l) in lights.iter().take(MAX_SCENE_LIGHTS).enumerate() {
             lights_data.lights[i] = l;
+        }
+        if let Some((c_min, c_max)) = self.clip_region {
+            lights_data.clip_min = [c_min[0], c_min[1], c_min[2], 1.0];
+            lights_data.clip_max = [c_max[0], c_max[1], c_max[2], 1.0];
         }
         self.queue
             .write_buffer(&self.lights_buffer, 0, bytemuck::bytes_of(&lights_data));

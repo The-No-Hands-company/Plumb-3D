@@ -461,6 +461,56 @@ impl GeoNodeOp for TrimCurveNode {
     }
 }
 
+/// Fills a planar point curve loop into a triangulated polygon `Mesh`.
+#[derive(Debug, Clone)]
+pub struct FillCurveNode;
+
+impl crate::nodes::traits::sealed::Sealed for FillCurveNode {}
+impl GeoNodeOp for FillCurveNode {
+    fn name(&self) -> &str {
+        "Fill Curve"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::CurveOps
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::points("Points")]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Mesh")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let Some(pts) = inputs.first().and_then(|v| v.as_points()) else {
+            return Ok(vec![SocketValue::Geometry(None)]);
+        };
+        if pts.len() < 3 {
+            return Ok(vec![SocketValue::Geometry(None)]);
+        }
+        let mut mesh = geo_kernel::Mesh::new();
+        let mut centroid = Vec3::ZERO;
+        for p in pts {
+            centroid += p.position;
+        }
+        centroid /= pts.len() as f32;
+        let c_vk = mesh.add_vertex(centroid);
+        let ring_vks: Vec<_> = pts.iter().map(|p| mesh.add_vertex(p.position)).collect();
+        for i in 0..ring_vks.len() {
+            let next = (i + 1) % ring_vks.len();
+            let _ = mesh.add_face(&[c_vk, ring_vks[i], ring_vks[next]]);
+        }
+        mesh.update_normals();
+        Ok(vec![SocketValue::Geometry(Some(mesh))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -16,11 +16,40 @@ pub struct BspVertex {
     pub pos: Vec3,
     pub normal: Vec3,
     pub uv: Vec2,
+    pub color: [f32; 4],
+    pub sculpt_mask: f32,
+    pub crease_weight: f32,
 }
 
 impl BspVertex {
     pub fn new(pos: Vec3, normal: Vec3, uv: Vec2) -> Self {
-        Self { pos, normal, uv }
+        Self {
+            pos,
+            normal,
+            uv,
+            color: [1.0, 1.0, 1.0, 1.0],
+            sculpt_mask: 0.0,
+            crease_weight: 0.0,
+        }
+    }
+
+    #[must_use]
+    pub fn with_attributes(
+        pos: Vec3,
+        normal: Vec3,
+        uv: Vec2,
+        color: [f32; 4],
+        sculpt_mask: f32,
+        crease_weight: f32,
+    ) -> Self {
+        Self {
+            pos,
+            normal,
+            uv,
+            color,
+            sculpt_mask,
+            crease_weight,
+        }
     }
 
     pub fn lerp(&self, other: &Self, t: f32) -> Self {
@@ -28,6 +57,14 @@ impl BspVertex {
             pos: self.pos + (other.pos - self.pos) * t,
             normal: (self.normal + (other.normal - self.normal) * t).normalize(),
             uv: self.uv + (other.uv - self.uv) * t,
+            color: [
+                self.color[0] + (other.color[0] - self.color[0]) * t,
+                self.color[1] + (other.color[1] - self.color[1]) * t,
+                self.color[2] + (other.color[2] - self.color[2]) * t,
+                self.color[3] + (other.color[3] - self.color[3]) * t,
+            ],
+            sculpt_mask: self.sculpt_mask + (other.sculpt_mask - self.sculpt_mask) * t,
+            crease_weight: self.crease_weight + (other.crease_weight - self.crease_weight) * t,
         }
     }
 
@@ -124,12 +161,14 @@ impl BspPlane {
                     }
                 }
                 if f_verts.len() >= 3 {
-                    if let Some(p) = BspPolygon::from_vertices(f_verts) {
+                    if let Some(mut p) = BspPolygon::from_vertices(f_verts) {
+                        p.material_id = polygon.material_id;
                         front.push(p);
                     }
                 }
                 if b_verts.len() >= 3 {
-                    if let Some(p) = BspPolygon::from_vertices(b_verts) {
+                    if let Some(mut p) = BspPolygon::from_vertices(b_verts) {
+                        p.material_id = polygon.material_id;
                         back.push(p);
                     }
                 }
@@ -143,6 +182,7 @@ impl BspPlane {
 pub struct BspPolygon {
     pub vertices: Vec<BspVertex>,
     pub plane: BspPlane,
+    pub material_id: u32,
 }
 
 impl BspPolygon {
@@ -165,7 +205,11 @@ impl BspPolygon {
         if Self::polygon_area(&vertices) < 1e-7 {
             return None;
         }
-        Some(Self { vertices, plane })
+        Some(Self {
+            vertices,
+            plane,
+            material_id: 0,
+        })
     }
 
     pub fn polygon_area(vertices: &[BspVertex]) -> f32 {
@@ -375,7 +419,7 @@ impl Mesh {
     /// Convert mesh into a list of planar BSP polygons (preserving convex quads).
     pub fn to_bsp_polygons(&self) -> Vec<BspPolygon> {
         let mut polygons = Vec::new();
-        for (fk, _) in &self.faces {
+        for (fk, face) in &self.faces {
             let v_keys = self.face_vertices(fk);
             if v_keys.len() < 3 {
                 continue;
@@ -384,19 +428,28 @@ impl Mesh {
                 .iter()
                 .map(|&vk| {
                     let v = &self.vertices[vk];
-                    BspVertex::new(v.position, v.normal, v.uv)
+                    BspVertex::with_attributes(
+                        v.position,
+                        v.normal,
+                        v.uv,
+                        v.color,
+                        v.sculpt_mask,
+                        v.crease_weight,
+                    )
                 })
                 .collect();
 
             if verts.len() <= 4 {
-                if let Some(poly) = BspPolygon::from_vertices(verts.clone()) {
+                if let Some(mut poly) = BspPolygon::from_vertices(verts.clone()) {
+                    poly.material_id = face.material_id;
                     polygons.push(poly);
                     continue;
                 }
             }
             for i in 1..(verts.len() - 1) {
                 let tri = vec![verts[0], verts[i], verts[i + 1]];
-                if let Some(poly) = BspPolygon::from_vertices(tri) {
+                if let Some(mut poly) = BspPolygon::from_vertices(tri) {
+                    poly.material_id = face.material_id;
                     polygons.push(poly);
                 }
             }
@@ -425,9 +478,15 @@ impl Mesh {
                 let mut vks = Vec::with_capacity(poly.vertices.len());
                 for v in &poly.vertices {
                     let key = quantize(v.pos);
-                    let vk = *pos_map
-                        .entry(key)
-                        .or_insert_with(|| mesh.add_vertex_with_uv(v.pos, v.uv));
+                    let vk = *pos_map.entry(key).or_insert_with(|| {
+                        let k = mesh.add_vertex_with_uv(v.pos, v.uv);
+                        if let Some(mv) = mesh.vertices.get_mut(k) {
+                            mv.color = v.color;
+                            mv.sculpt_mask = v.sculpt_mask;
+                            mv.crease_weight = v.crease_weight;
+                        }
+                        k
+                    });
                     if vks.last().copied() != Some(vk) {
                         vks.push(vk);
                     }
@@ -446,7 +505,11 @@ impl Mesh {
                         }
                     }
                     if unique {
-                        let _ = mesh.add_face(&vks);
+                        if let Ok(fk) = mesh.add_face(&vks) {
+                            if let Some(f) = mesh.faces.get_mut(fk) {
+                                f.material_id = poly.material_id;
+                            }
+                        }
                         continue;
                     }
                 }
@@ -458,9 +521,15 @@ impl Mesh {
                 let mut tri_keys = Vec::with_capacity(3);
                 for v in &tri {
                     let key = quantize(v.pos);
-                    let vk = *pos_map
-                        .entry(key)
-                        .or_insert_with(|| mesh.add_vertex_with_uv(v.pos, v.uv));
+                    let vk = *pos_map.entry(key).or_insert_with(|| {
+                        let k = mesh.add_vertex_with_uv(v.pos, v.uv);
+                        if let Some(mv) = mesh.vertices.get_mut(k) {
+                            mv.color = v.color;
+                            mv.sculpt_mask = v.sculpt_mask;
+                            mv.crease_weight = v.crease_weight;
+                        }
+                        k
+                    });
                     if tri_keys.last().copied() != Some(vk) {
                         tri_keys.push(vk);
                     }
@@ -470,7 +539,11 @@ impl Mesh {
                     let p1 = mesh.vertices[tri_keys[1]].position;
                     let p2 = mesh.vertices[tri_keys[2]].position;
                     if (p1 - p0).cross(p2 - p0).length_squared() > 1e-10 {
-                        let _ = mesh.add_face(&tri_keys);
+                        if let Ok(fk) = mesh.add_face(&tri_keys) {
+                            if let Some(f) = mesh.faces.get_mut(fk) {
+                                f.material_id = poly.material_id;
+                            }
+                        }
                     }
                 }
             }

@@ -524,6 +524,93 @@ impl GeoNodeOp for RepeatZoneNode {
     }
 }
 
+/// Stateful Simulation Zone node that steps vertex integration over `Steps` iterations
+/// with configurable `Delta Time`, `Acceleration` (gravity/wind), and `Damping`.
+#[derive(Debug, Clone)]
+pub struct SimulationZoneNode {
+    pub steps: i64,
+    pub delta_time: f32,
+    pub damping: f32,
+}
+
+impl Default for SimulationZoneNode {
+    fn default() -> Self {
+        Self {
+            steps: 10,
+            delta_time: 1.0 / 60.0,
+            damping: 0.98,
+        }
+    }
+}
+
+impl sealed::Sealed for SimulationZoneNode {}
+impl GeoNodeOp for SimulationZoneNode {
+    fn name(&self) -> &str {
+        "Simulation Zone"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::GeometryOps
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::geometry("Geometry"),
+            NodeSocket::int("Steps", self.steps),
+            NodeSocket::float("Delta Time", self.delta_time),
+            NodeSocket::vector("Acceleration", core_math::Vec3::new(0.0, -9.81, 0.0)),
+            NodeSocket::float("Damping", self.damping),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Geometry")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let Some(mut mesh) = inputs.first().and_then(|v| v.as_geometry()).cloned() else {
+            return Ok(vec![SocketValue::Geometry(None)]);
+        };
+        let steps = inputs.get(1).map(|v| v.as_int()).unwrap_or(self.steps).clamp(0, 500) as usize;
+        let dt = inputs
+            .get(2)
+            .map(|v| v.as_float())
+            .unwrap_or(self.delta_time)
+            .clamp(0.0, 0.2);
+        let accel = inputs
+            .get(3)
+            .map(|v| v.as_vec3())
+            .unwrap_or(core_math::Vec3::new(0.0, -9.81, 0.0));
+        let damping = inputs
+            .get(4)
+            .map(|v| v.as_float())
+            .unwrap_or(self.damping)
+            .clamp(0.0, 1.0);
+
+        if steps == 0 || dt <= 0.0 || !accel.is_finite() {
+            return Ok(vec![SocketValue::Geometry(Some(mesh))]);
+        }
+
+        let keys: Vec<_> = mesh.vertices.keys().collect();
+        let mut velocities = vec![core_math::Vec3::ZERO; keys.len()];
+        for _ in 0..steps {
+            for (idx, &vk) in keys.iter().enumerate() {
+                if let Some(v) = mesh.vertices.get_mut(vk) {
+                    let pin_weight = 1.0 - v.sculpt_mask.clamp(0.0, 1.0);
+                    velocities[idx] = (velocities[idx] + accel * dt) * damping;
+                    v.position += velocities[idx] * (dt * pin_weight);
+                }
+            }
+        }
+        mesh.update_normals();
+        Ok(vec![SocketValue::Geometry(Some(mesh))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
