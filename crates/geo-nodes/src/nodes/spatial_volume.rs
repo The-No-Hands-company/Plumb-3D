@@ -249,6 +249,166 @@ impl GeoNodeOp for DistributePointsInVolumeNode {
     }
 }
 
+/// Remaps a scalar `Float` input in `[0, 1]` along piecewise-linear control points.
+#[derive(Debug, Clone)]
+pub struct FloatCurveNode {
+    pub points: Vec<(f32, f32)>,
+}
+
+impl Default for FloatCurveNode {
+    fn default() -> Self {
+        Self {
+            points: vec![(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)],
+        }
+    }
+}
+
+impl crate::nodes::traits::sealed::Sealed for FloatCurveNode {}
+impl GeoNodeOp for FloatCurveNode {
+    fn name(&self) -> &str {
+        "Float Curve"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Math
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::float("Factor", 1.0),
+            NodeSocket::float("Value", 0.5),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::float("Value", 0.5)]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let factor = inputs.first().map(|v| v.as_float()).unwrap_or(1.0).clamp(0.0, 1.0);
+        let val = inputs.get(1).map(|v| v.as_float()).unwrap_or(0.5);
+        let t = val.clamp(0.0, 1.0);
+        let curved = if self.points.is_empty() {
+            t
+        } else if t <= self.points[0].0 {
+            self.points[0].1
+        } else if t >= self.points[self.points.len() - 1].0 {
+            self.points[self.points.len() - 1].1
+        } else {
+            let mut res = t;
+            for w in self.points.windows(2) {
+                let (x0, y0) = w[0];
+                let (x1, y1) = w[1];
+                if t >= x0 && t <= x1 {
+                    let span = (x1 - x0).max(1e-6);
+                    let u = ((t - x0) / span).clamp(0.0, 1.0);
+                    res = y0 + (y1 - y0) * u;
+                    break;
+                }
+            }
+            res
+        };
+        Ok(vec![SocketValue::Float(val + (curved - val) * factor)])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+/// Deterministic hash-based White Noise generator producing `Value` in `[0, 1]` and `Color` `Vec3`.
+#[derive(Debug, Clone)]
+pub struct WhiteNoiseNode;
+
+impl crate::nodes::traits::sealed::Sealed for WhiteNoiseNode {}
+impl GeoNodeOp for WhiteNoiseNode {
+    fn name(&self) -> &str {
+        "White Noise"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Math
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::vector("Vector", core_math::Vec3::ZERO),
+            NodeSocket::float("W", 0.0),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::float("Value", 0.0),
+            NodeSocket::vector("Color", core_math::Vec3::ZERO),
+        ]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let v = inputs
+            .first()
+            .map(|s| s.as_vec3())
+            .unwrap_or(core_math::Vec3::ZERO);
+        let w = inputs.get(1).map(|s| s.as_float()).unwrap_or(0.0);
+        let hash_u32 = |x: f32, y: f32, z: f32, salt: u32| -> f32 {
+            let mut h = x.to_bits()
+                ^ y.to_bits().rotate_left(11)
+                ^ z.to_bits().rotate_left(23)
+                ^ salt;
+            h = h.wrapping_mul(0x27d4_eb2d);
+            h ^= h >> 15;
+            h = h.wrapping_mul(0x85eb_ca6b);
+            (h & 0x00ff_ffff) as f32 / 16_777_215.0
+        };
+        let r = hash_u32(v.x, v.y, v.z, w.to_bits() ^ 0x1357_9bdf);
+        let g = hash_u32(v.x, v.y, v.z, w.to_bits() ^ 0x2468_ace0);
+        let b = hash_u32(v.x, v.y, v.z, w.to_bits() ^ 0x9e37_79b9);
+        Ok(vec![
+            SocketValue::Float(r),
+            SocketValue::Vector3(core_math::Vec3::new(r, g, b)),
+        ])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+/// Pass-through Viewer node for inspecting intermediate geometry and fields in a node graph.
+#[derive(Debug, Clone)]
+pub struct ViewerNode;
+
+impl crate::nodes::traits::sealed::Sealed for ViewerNode {}
+impl GeoNodeOp for ViewerNode {
+    fn name(&self) -> &str {
+        "Viewer"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Output
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::geometry("Geometry"),
+            NodeSocket::float("Value", 0.0),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Geometry")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let geom = inputs.first().and_then(|v| v.as_geometry()).cloned();
+        Ok(vec![SocketValue::Geometry(geom)])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

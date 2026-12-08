@@ -246,12 +246,14 @@ pub fn render_frame(state: &mut AppState) {
                     let has_subdiv = modifier_stack.modifiers().iter().any(|m| {
                         m.is_enabled() && (m.name() == "Subdivide" || m.name() == "Catmull-Clark")
                     });
-                    let show_wf = if state.optimal_display && has_subdiv {
-                        false
-                    } else {
-                        state.show_wireframe
-                            || (is_active && state.interaction_mode == InteractionMode::Edit)
-                    };
+                    let show_wf = node.wireframe_override.unwrap_or_else(|| {
+                        if state.optimal_display && has_subdiv {
+                            false
+                        } else {
+                            state.show_wireframe
+                                || (is_active && state.interaction_mode == InteractionMode::Edit)
+                        }
+                    });
                     let base_rgb = state
                         .object_colors
                         .get(&node_id)

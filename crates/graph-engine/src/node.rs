@@ -68,6 +68,8 @@ pub struct SceneNode {
     /// Maya-style dirty bit for caching world transforms and geometry evaluation
     pub is_dirty: bool,
     pub visible: bool,
+    /// Per-object wireframe display override (`None` = use global viewport setting).
+    pub wireframe_override: Option<bool>,
 }
 
 impl SceneNode {
@@ -82,6 +84,7 @@ impl SceneNode {
             shared_geometry: None,
             is_dirty: true,
             visible: true,
+            wireframe_override: None,
         }
     }
 
@@ -102,6 +105,7 @@ impl SceneNode {
             shared_geometry: None,
             is_dirty: true,
             visible: true,
+            wireframe_override: None,
         }
     }
 
@@ -128,6 +132,7 @@ impl SceneNode {
             shared_geometry: None,
             is_dirty: true,
             visible: true,
+            wireframe_override: None,
         }
     }
 
@@ -154,6 +159,7 @@ impl SceneNode {
             shared_geometry: None,
             is_dirty: true,
             visible: true,
+            wireframe_override: None,
         }
     }
 
@@ -181,6 +187,7 @@ impl SceneNode {
             shared_geometry: None,
             is_dirty: true,
             visible: true,
+            wireframe_override: None,
         }
     }
 
@@ -210,6 +217,7 @@ impl SceneNode {
             shared_geometry: None,
             is_dirty: true,
             visible: true,
+            wireframe_override: None,
         }
     }
 
@@ -232,6 +240,7 @@ impl SceneNode {
             shared_geometry: None,
             is_dirty: true,
             visible: true,
+            wireframe_override: None,
         }
     }
 
@@ -252,6 +261,7 @@ impl SceneNode {
             shared_geometry: None,
             is_dirty: true,
             visible: true,
+            wireframe_override: None,
         }
     }
 
@@ -269,6 +279,7 @@ impl SceneNode {
             shared_geometry: None,
             is_dirty: true,
             visible: true,
+            wireframe_override: None,
         }
     }
 
@@ -353,6 +364,7 @@ impl SceneNode {
             shared_geometry: self.shared_geometry.clone(),
             is_dirty: true,
             visible: self.visible,
+            wireframe_override: self.wireframe_override,
         }
     }
 
@@ -373,6 +385,7 @@ impl SceneNode {
             shared_geometry: Some(handle),
             is_dirty: true,
             visible: true,
+            wireframe_override: None,
         }
     }
 
@@ -397,6 +410,7 @@ impl SceneNode {
             shared_geometry: self.shared_geometry.clone(),
             is_dirty: true,
             visible: self.visible,
+            wireframe_override: self.wireframe_override,
         }
     }
 }
