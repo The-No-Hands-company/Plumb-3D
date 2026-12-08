@@ -117,15 +117,20 @@ impl Mesh {
                         let normal = face.normal.to_array();
                         let base_idx = render_mesh.vertices.len() as u32;
 
+                        let mut hek = face.half_edge;
                         for &vk in &v_keys {
                             let v = &self.vertices[vk];
                             let idx = render_mesh.vertices.len() as u32;
                             first_vk_idx.entry(vk).or_insert(idx);
+                            let uv = self.get_loop_uv(hek).to_array();
+                            if let Some(he) = self.half_edges.get(hek) {
+                                hek = he.next;
+                            }
 
                             render_mesh.vertices.push(GpuVertex {
                                 position: v.position.to_array(),
                                 normal,
-                                uv: v.uv.to_array(),
+                                uv,
                                 color: get_color(vk),
                             });
                         }
@@ -149,7 +154,11 @@ impl Mesh {
             }
             ShadingMode::Smooth => {
                 let has_sharp = self.edges.values().any(|e| e.is_sharp);
-                if has_sharp {
+                let has_loop_attrs = self
+                    .half_edges
+                    .values()
+                    .any(|he| he.loop_uv.is_some() || he.custom_normal.is_some());
+                if has_sharp || has_loop_attrs {
                     for &mat_id in &unique_mats {
                         let start_idx = render_mesh.indices.len() as u32;
                         for (f_key, face) in &self.faces {
@@ -162,16 +171,25 @@ impl Mesh {
                             }
                             let base_idx = render_mesh.vertices.len() as u32;
 
+                            let mut hek = face.half_edge;
                             for &vk in &v_keys {
                                 let v = &self.vertices[vk];
-                                let corner_n = self.corner_normal(f_key, vk).to_array();
+                                let he_ref = self.half_edges.get(hek);
+                                let corner_n = he_ref
+                                    .and_then(|h| h.custom_normal)
+                                    .unwrap_or_else(|| self.corner_normal(f_key, vk))
+                                    .to_array();
+                                let uv = self.get_loop_uv(hek).to_array();
+                                if let Some(h) = he_ref {
+                                    hek = h.next;
+                                }
                                 let idx = render_mesh.vertices.len() as u32;
                                 first_vk_idx.entry(vk).or_insert(idx);
 
                                 render_mesh.vertices.push(GpuVertex {
                                     position: v.position.to_array(),
                                     normal: corner_n,
-                                    uv: v.uv.to_array(),
+                                    uv,
                                     color: get_color(vk),
                                 });
                             }

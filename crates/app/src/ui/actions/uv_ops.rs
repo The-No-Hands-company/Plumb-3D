@@ -18,7 +18,7 @@ pub fn handle_uv_ops(state: &mut AppState, actions: &mut UiActions) {
                 projection: UVProjectionType::Planar(ProjectionAxis::Y),
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("UV action failed: {e}")); }
         }
     }
     if actions.trigger_box_uv {
@@ -28,7 +28,7 @@ pub fn handle_uv_ops(state: &mut AppState, actions: &mut UiActions) {
                 projection: UVProjectionType::Box,
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("UV action failed: {e}")); }
         }
     }
     if actions.trigger_cylindrical_uv {
@@ -38,7 +38,7 @@ pub fn handle_uv_ops(state: &mut AppState, actions: &mut UiActions) {
                 projection: UVProjectionType::Cylindrical(ProjectionAxis::Y),
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("UV action failed: {e}")); }
         }
     }
     if actions.trigger_spherical_uv {
@@ -48,7 +48,7 @@ pub fn handle_uv_ops(state: &mut AppState, actions: &mut UiActions) {
                 projection: UVProjectionType::Spherical,
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("UV action failed: {e}")); }
         }
     }
     if actions.trigger_unwrap_seams {
@@ -58,7 +58,7 @@ pub fn handle_uv_ops(state: &mut AppState, actions: &mut UiActions) {
                 margin: state.smart_uv_margin,
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("UV action failed: {e}")); }
         }
     }
     if actions.trigger_smart_uv_project {
@@ -69,7 +69,7 @@ pub fn handle_uv_ops(state: &mut AppState, actions: &mut UiActions) {
                 margin: state.smart_uv_margin,
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("UV action failed: {e}")); }
         }
     }
     if actions.trigger_pack_uv_islands {
@@ -101,7 +101,7 @@ pub fn handle_uv_ops(state: &mut AppState, actions: &mut UiActions) {
                 clockwise: true,
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("UV action failed: {e}")); }
         }
     }
     if actions.trigger_rotate_uv_ccw {
@@ -111,7 +111,7 @@ pub fn handle_uv_ops(state: &mut AppState, actions: &mut UiActions) {
                 clockwise: false,
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("UV action failed: {e}")); }
         }
     }
     if actions.trigger_flip_uv_h {
@@ -121,7 +121,7 @@ pub fn handle_uv_ops(state: &mut AppState, actions: &mut UiActions) {
                 horizontal: true,
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("UV action failed: {e}")); }
         }
     }
     if actions.trigger_flip_uv_v {
@@ -131,7 +131,7 @@ pub fn handle_uv_ops(state: &mut AppState, actions: &mut UiActions) {
                 horizontal: false,
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("UV action failed: {e}")); }
         }
     }
     if let Some(factor) = actions.trigger_scale_uv {
@@ -141,7 +141,7 @@ pub fn handle_uv_ops(state: &mut AppState, actions: &mut UiActions) {
                 factor,
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("UV action failed: {e}")); }
         }
     }
     if actions.trigger_relax_uvs {
@@ -152,7 +152,7 @@ pub fn handle_uv_ops(state: &mut AppState, actions: &mut UiActions) {
                 factor: 0.5,
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("UV action failed: {e}")); }
         }
     }
     if actions.trigger_mark_seam {
@@ -165,7 +165,7 @@ pub fn handle_uv_ops(state: &mut AppState, actions: &mut UiActions) {
                     is_seam: true,
                     old_seam_states: Vec::new(),
                 });
-                let _ = state.history.execute(cmd, &mut state.scene);
+                if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("UV action failed: {e}")); }
             }
         }
     }
@@ -179,7 +179,7 @@ pub fn handle_uv_ops(state: &mut AppState, actions: &mut UiActions) {
                     is_seam: false,
                     old_seam_states: Vec::new(),
                 });
-                let _ = state.history.execute(cmd, &mut state.scene);
+                if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("UV action failed: {e}")); }
             }
         }
     }
@@ -195,7 +195,7 @@ pub fn handle_uv_ops(state: &mut AppState, actions: &mut UiActions) {
                             is_seam: false,
                             old_seam_states: Vec::new(),
                         });
-                        let _ = state.history.execute(cmd, &mut state.scene);
+                        if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("UV action failed: {e}")); }
                     }
                 }
             }

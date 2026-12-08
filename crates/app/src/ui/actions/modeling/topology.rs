@@ -346,7 +346,7 @@ pub fn handle_topology_actions(state: &mut AppState, actions: &mut UiActions) {
                     old_mesh: None,
                     created_vertices: Vec::new(),
                 });
-                let _ = state.history.execute(cmd, &mut state.scene);
+                if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Topology action failed: {e}")); }
             }
         }
     }

@@ -8,7 +8,7 @@ use crate::state::AppState;
 fn push_modifier(state: &mut AppState, label: &'static str, modifier: Box<dyn Modifier>) {
     if let Some(sel_id) = state.selected_node {
         let cmd = Box::new(AddModifierCommand::new(sel_id, label, modifier));
-        let _ = state.history.execute(cmd, &mut state.scene);
+        if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Modifier action failed: {e}")); }
     }
 }
 
@@ -180,7 +180,7 @@ pub fn handle_modifiers(state: &mut AppState, actions: &mut UiActions) {
                         modifier_name: format!("Apply {}", mod_name),
                         old_base_mesh: base_mesh.clone(),
                     });
-                    let _ = state.history.execute(cmd, &mut state.scene);
+                    if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Modifier action failed: {e}")); }
                 }
             }
         }
@@ -254,7 +254,7 @@ pub fn handle_modifiers(state: &mut AppState, actions: &mut UiActions) {
                         node_id: sel_id,
                         old_base_mesh: base_mesh.clone(),
                     });
-                    let _ = state.history.execute(cmd, &mut state.scene);
+                    if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Modifier action failed: {e}")); }
                 }
             }
         }

@@ -314,7 +314,7 @@ pub fn handle_mesh_ops_actions(state: &mut AppState, actions: &mut UiActions) {
                 color: state.vertex_paint_color,
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Mesh op failed: {e}")); }
         }
     }
 
@@ -340,7 +340,7 @@ pub fn handle_mesh_ops_actions(state: &mut AppState, actions: &mut UiActions) {
                     offset: state.shrink_fatten_offset,
                     old_mesh: None,
                 });
-                let _ = state.history.execute(cmd, &mut state.scene);
+                if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Mesh op failed: {e}")); }
             }
         }
     }
@@ -368,7 +368,7 @@ pub fn handle_mesh_ops_actions(state: &mut AppState, actions: &mut UiActions) {
                     factor: state.relax_factor,
                     old_mesh: None,
                 });
-                let _ = state.history.execute(cmd, &mut state.scene);
+                if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Mesh op failed: {e}")); }
             }
         }
     }
@@ -433,7 +433,7 @@ pub fn handle_mesh_ops_actions(state: &mut AppState, actions: &mut UiActions) {
                 voxel_size: vs,
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Mesh op failed: {e}")); }
             state.sync_gpu_meshes();
         }
     }

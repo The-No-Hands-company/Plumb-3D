@@ -20,7 +20,7 @@ pub fn handle_materials_and_groups(state: &mut AppState, actions: &mut UiActions
                 tolerance: 0.05,
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Material action failed: {e}")); }
         }
     }
 
@@ -32,7 +32,7 @@ pub fn handle_materials_and_groups(state: &mut AppState, actions: &mut UiActions
                 group_names,
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Material action failed: {e}")); }
         }
     }
 
@@ -60,7 +60,7 @@ pub fn handle_materials_and_groups(state: &mut AppState, actions: &mut UiActions
                 node_id: sel_id,
                 material: new_mat,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Material action failed: {e}")); }
             state.active_material_slot = slot_count;
         }
     }
@@ -73,7 +73,7 @@ pub fn handle_materials_and_groups(state: &mut AppState, actions: &mut UiActions
                 slot_index: state.active_material_slot,
                 removed_material: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Material action failed: {e}")); }
             if state.active_material_slot > 0 {
                 state.active_material_slot -= 1;
             }
@@ -91,7 +91,7 @@ pub fn handle_materials_and_groups(state: &mut AppState, actions: &mut UiActions
                     material_id: slot_idx,
                     old_assignments: Vec::new(),
                 });
-                let _ = state.history.execute(cmd, &mut state.scene);
+                if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Material action failed: {e}")); }
             }
         }
     }

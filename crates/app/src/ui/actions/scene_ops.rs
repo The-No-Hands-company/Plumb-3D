@@ -106,7 +106,7 @@ pub fn handle_scene_ops(state: &mut AppState, actions: &mut UiActions) {
                 closed_v: false,
                 created_node_id: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Scene action failed: {e}")); }
             state.window.request_redraw();
         }
     }
@@ -129,7 +129,7 @@ pub fn handle_scene_ops(state: &mut AppState, actions: &mut UiActions) {
                 align_scale_z: state.align_scale_z,
                 old_transform: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Scene action failed: {e}")); }
         }
     }
 
@@ -144,7 +144,7 @@ pub fn handle_scene_ops(state: &mut AppState, actions: &mut UiActions) {
                     new_parent: Some(parent_id),
                     old_parent: None,
                 });
-                let _ = state.history.execute(cmd, &mut state.scene);
+                if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Scene action failed: {e}")); }
             }
         }
     }
@@ -155,7 +155,7 @@ pub fn handle_scene_ops(state: &mut AppState, actions: &mut UiActions) {
                 new_parent: None,
                 old_parent: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Scene action failed: {e}")); }
         }
     }
 
@@ -199,7 +199,7 @@ pub fn handle_scene_ops(state: &mut AppState, actions: &mut UiActions) {
                             edge_key: ek,
                             old_mesh: None,
                         });
-                        let _ = state.history.execute(cmd, &mut state.scene);
+                        if let Err(e) = state.history.execute(cmd, &mut state.scene) { state.set_status_message(format!("Scene action failed: {e}")); }
                     }
                     state.selected_edges.clear();
                     state.selected_vertices.clear();
