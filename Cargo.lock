@@ -1583,6 +1583,7 @@ dependencies = [
  "core-math",
  "geo-kernel",
  "log",
+ "proptest",
  "rayon",
  "serde",
  "slotmap",
@@ -2695,7 +2696,7 @@ version = "0.1.0"
 
 [[package]]
 name = "plumb-modeler"
-version = "1.107.0"
+version = "1.108.0"
 dependencies = [
  "app",
  "core-math",

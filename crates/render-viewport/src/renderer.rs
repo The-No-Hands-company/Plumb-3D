@@ -26,6 +26,8 @@ pub struct ViewportRenderer {
     _shadow_texture: wgpu::Texture,
     shadow_view: wgpu::TextureView,
     pub(crate) reference_pipeline: crate::reference_render::ReferenceImagePipeline,
+    model_uniform_pool: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
+    pub floating_origin_scratch: crate::FloatingOriginScratch,
 }
 
 impl ViewportRenderer {
@@ -249,7 +251,31 @@ impl ViewportRenderer {
             _shadow_texture: shadow_texture,
             shadow_view,
             reference_pipeline,
+            model_uniform_pool: Vec::with_capacity(64),
+            floating_origin_scratch: crate::FloatingOriginScratch::with_capacity(64),
         }
+    }
+
+    fn ensure_model_uniform_slot(&mut self, slot: usize, data: &ModelUniform) {
+        if slot >= self.model_uniform_pool.len() {
+            let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("Pooled Model Uniform Buffer"),
+                size: std::mem::size_of::<ModelUniform>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("Pooled Model Bind Group"),
+                layout: &self.model_bind_group_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: buffer.as_entire_binding(),
+                }],
+            });
+            self.model_uniform_pool.push((buffer, bind_group));
+        }
+        self.queue
+            .write_buffer(&self.model_uniform_pool[slot].0, 0, bytemuck::bytes_of(data));
     }
 
     /// Upload a CPU RenderMesh into GPU buffers
@@ -291,7 +317,7 @@ impl ViewportRenderer {
     /// Render the viewport scene
     #[allow(clippy::too_many_arguments)]
     pub fn render_scene(
-        &self,
+        &mut self,
         target_view: &wgpu::TextureView,
         depth_view: &wgpu::TextureView,
         camera: &ViewportCamera,
@@ -325,7 +351,7 @@ impl ViewportRenderer {
     /// (used by Quad View `Ctrl+Alt+Q`), optionally preserving prior quadrants (`clear_target = false`).
     #[allow(clippy::too_many_arguments)]
     pub fn render_scene_in_rect(
-        &self,
+        &mut self,
         target_view: &wgpu::TextureView,
         depth_view: &wgpu::TextureView,
         camera: &ViewportCamera,
@@ -406,6 +432,70 @@ impl ViewportRenderer {
         self.queue
             .write_buffer(&self.lights_buffer, 0, bytemuck::bytes_of(&lights_data));
 
+        // Pre-populate pooled ModelUniform buffers & bind groups before opening render passes
+        // (zero per-frame GPU buffer/bind-group allocations in steady state).
+        let mut slot_cursor = 0_usize;
+        let mut shadow_slots = Vec::with_capacity(meshes.len());
+        let mut submesh_slot_ranges = Vec::with_capacity(meshes.len());
+        let mut wire_slots = Vec::with_capacity(meshes.len());
+        for item in meshes {
+            let base_data = ModelUniform {
+                model: item.model_matrix.to_cols_array(),
+                color: item.color,
+                material: item.material,
+            };
+            let base_slot = slot_cursor;
+            slot_cursor += 1;
+            self.ensure_model_uniform_slot(base_slot, &base_data);
+            shadow_slots.push(base_slot);
+
+            if !item.mesh.submeshes.is_empty() && !item.submesh_materials.is_empty() {
+                let start = slot_cursor;
+                for submesh in &item.mesh.submeshes {
+                    let sm = item
+                        .submesh_materials
+                        .get(submesh.material_id as usize)
+                        .copied()
+                        .unwrap_or(SubMeshMaterial {
+                            color: item.color,
+                            material: item.material,
+                        });
+                    let sm_data = ModelUniform {
+                        model: item.model_matrix.to_cols_array(),
+                        color: sm.color,
+                        material: sm.material,
+                    };
+                    let s = slot_cursor;
+                    slot_cursor += 1;
+                    self.ensure_model_uniform_slot(s, &sm_data);
+                }
+                submesh_slot_ranges.push(Some(start..slot_cursor));
+            } else {
+                submesh_slot_ranges.push(None);
+            }
+
+            if item.show_wireframe && item.mesh.wireframe_index_count > 0 {
+                let wire_flags = item.material[3] as u32;
+                let is_active_wire = (wire_flags & 32u32) != 0;
+                let wire_col = if is_active_wire {
+                    [0.95, 0.62, 0.22, 0.58]
+                } else {
+                    [0.10, 0.12, 0.16, 0.50]
+                };
+                let wire_data = ModelUniform {
+                    model: item.model_matrix.to_cols_array(),
+                    color: wire_col,
+                    material: [0.0, 1.0, 0.0, 0.0],
+                };
+                let w_slot = slot_cursor;
+                slot_cursor += 1;
+                self.ensure_model_uniform_slot(w_slot, &wire_data);
+                wire_slots.push(Some(w_slot));
+            } else {
+                wire_slots.push(None);
+            }
+        }
+
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -431,28 +521,8 @@ impl ViewportRenderer {
 
             shadow_pass.set_pipeline(&self.shadow_pipeline);
             shadow_pass.set_bind_group(0, &self.camera_bind_group, &[]);
-            for item in meshes {
-                let model_data = ModelUniform {
-                    model: item.model_matrix.to_cols_array(),
-                    color: item.color,
-                    material: item.material,
-                };
-                let model_buffer =
-                    self.device
-                        .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                            label: Some("Shadow Model Buffer"),
-                            contents: bytemuck::bytes_of(&model_data),
-                            usage: wgpu::BufferUsages::UNIFORM,
-                        });
-                let model_bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("Shadow Model Bind Group"),
-                    layout: &self.model_bind_group_layout,
-                    entries: &[wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: model_buffer.as_entire_binding(),
-                    }],
-                });
-                shadow_pass.set_bind_group(1, &model_bind_group, &[]);
+            for (idx, item) in meshes.iter().enumerate() {
+                shadow_pass.set_bind_group(1, &self.model_uniform_pool[shadow_slots[idx]].1, &[]);
                 shadow_pass.set_vertex_buffer(0, item.mesh.vertex_buffer.slice(..));
                 shadow_pass
                     .set_index_buffer(item.mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
@@ -518,9 +588,8 @@ impl ViewportRenderer {
             }
 
             // 2. Render Meshes
-            for item in meshes {
+            for (idx, item) in meshes.iter().enumerate() {
                 let mesh = item.mesh;
-                let model_matrix = item.model_matrix;
 
                 // Shaded Pass
                 pass.set_pipeline(&self.mesh_pipeline);
@@ -533,39 +602,9 @@ impl ViewportRenderer {
                 pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
                 pass.set_index_buffer(mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
 
-                if !mesh.submeshes.is_empty() && !item.submesh_materials.is_empty() {
-                    for submesh in &mesh.submeshes {
-                        let sm = item
-                            .submesh_materials
-                            .get(submesh.material_id as usize)
-                            .copied()
-                            .unwrap_or(SubMeshMaterial {
-                                color: item.color,
-                                material: item.material,
-                            });
-
-                        let model_data = ModelUniform {
-                            model: model_matrix.to_cols_array(),
-                            color: sm.color,
-                            material: sm.material,
-                        };
-                        let model_buffer =
-                            self.device
-                                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                                    label: Some("Temp SubMesh Model Buffer"),
-                                    contents: bytemuck::bytes_of(&model_data),
-                                    usage: wgpu::BufferUsages::UNIFORM,
-                                });
-                        let model_bind_group =
-                            self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                                label: Some("Temp SubMesh Model Bind Group"),
-                                layout: &self.model_bind_group_layout,
-                                entries: &[wgpu::BindGroupEntry {
-                                    binding: 0,
-                                    resource: model_buffer.as_entire_binding(),
-                                }],
-                            });
-                        pass.set_bind_group(1, &model_bind_group, &[]);
+                if let Some(ref sm_range) = submesh_slot_ranges[idx] {
+                    for (submesh, slot) in mesh.submeshes.iter().zip(sm_range.clone()) {
+                        pass.set_bind_group(1, &self.model_uniform_pool[slot].1, &[]);
                         pass.draw_indexed(
                             submesh.index_start..(submesh.index_start + submesh.index_count),
                             0,
@@ -573,65 +612,15 @@ impl ViewportRenderer {
                         );
                     }
                 } else {
-                    let model_data = ModelUniform {
-                        model: model_matrix.to_cols_array(),
-                        color: item.color,
-                        material: item.material,
-                    };
-                    let model_buffer =
-                        self.device
-                            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                                label: Some("Temp Model Buffer"),
-                                contents: bytemuck::bytes_of(&model_data),
-                                usage: wgpu::BufferUsages::UNIFORM,
-                            });
-                    let model_bind_group =
-                        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                            label: Some("Temp Model Bind Group"),
-                            layout: &self.model_bind_group_layout,
-                            entries: &[wgpu::BindGroupEntry {
-                                binding: 0,
-                                resource: model_buffer.as_entire_binding(),
-                            }],
-                        });
-                    pass.set_bind_group(1, &model_bind_group, &[]);
+                    pass.set_bind_group(1, &self.model_uniform_pool[shadow_slots[idx]].1, &[]);
                     pass.draw_indexed(0..mesh.index_count, 0, 0..1);
                 }
 
                 // Wireframe Pass
-                if item.show_wireframe && mesh.wireframe_index_count > 0 {
-                    let wire_flags = item.material[3] as u32;
-                    let is_active_wire = (wire_flags & 32u32) != 0;
-                    let wire_col = if is_active_wire {
-                        [0.95, 0.62, 0.22, 0.58]
-                    } else {
-                        [0.10, 0.12, 0.16, 0.50]
-                    };
-                    let wire_data = ModelUniform {
-                        model: model_matrix.to_cols_array(),
-                        color: wire_col,
-                        material: [0.0, 1.0, 0.0, 0.0],
-                    };
-                    let wire_buffer =
-                        self.device
-                            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                                label: Some("Wireframe Model Buffer"),
-                                contents: bytemuck::bytes_of(&wire_data),
-                                usage: wgpu::BufferUsages::UNIFORM,
-                            });
-                    let wire_bind_group =
-                        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                            label: Some("Wireframe Model Bind Group"),
-                            layout: &self.model_bind_group_layout,
-                            entries: &[wgpu::BindGroupEntry {
-                                binding: 0,
-                                resource: wire_buffer.as_entire_binding(),
-                            }],
-                        });
-
+                if let Some(w_slot) = wire_slots[idx] {
                     pass.set_pipeline(&self.wireframe_pipeline);
                     pass.set_bind_group(0, &self.camera_bind_group, &[]);
-                    pass.set_bind_group(1, &wire_bind_group, &[]);
+                    pass.set_bind_group(1, &self.model_uniform_pool[w_slot].1, &[]);
                     pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
                     pass.set_index_buffer(
                         mesh.wireframe_index_buffer.slice(..),

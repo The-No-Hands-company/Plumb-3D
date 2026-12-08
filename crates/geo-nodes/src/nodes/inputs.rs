@@ -394,6 +394,65 @@ impl GeoNodeOp for MeshIslandNode {
     }
 }
 
+/// Provides deterministic scene time in seconds and frames for procedural animation graphs.
+#[derive(Debug, Clone)]
+pub struct SceneTimeNode {
+    pub seconds: f32,
+    pub fps: f32,
+}
+
+impl Default for SceneTimeNode {
+    fn default() -> Self {
+        Self {
+            seconds: 0.0,
+            fps: 24.0,
+        }
+    }
+}
+
+impl crate::nodes::traits::sealed::Sealed for SceneTimeNode {}
+impl GeoNodeOp for SceneTimeNode {
+    fn name(&self) -> &str {
+        "Scene Time"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Inputs
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::float("Seconds", self.seconds),
+            NodeSocket::float("FPS", self.fps),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::float("Seconds", self.seconds),
+            NodeSocket::float("Frame", self.seconds * self.fps),
+        ]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let sec = inputs.first().map(|v| v.as_float()).unwrap_or(self.seconds);
+        let fps = inputs
+            .get(1)
+            .map(|v| v.as_float())
+            .unwrap_or(self.fps)
+            .max(1.0);
+        let safe_sec = if sec.is_finite() { sec } else { 0.0 };
+        Ok(vec![
+            SocketValue::Float(safe_sec),
+            SocketValue::Float(safe_sec * fps),
+        ])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -411,5 +470,14 @@ mod tests {
             .expect("random value execute");
         let val = out[0].as_float();
         assert!((2.0..=5.0).contains(&val));
+    }
+
+    #[test]
+    fn test_scene_time_node_when_seconds_and_fps_given_should_compute_frame() {
+        let out = SceneTimeNode::default()
+            .execute(&[SocketValue::Float(2.5), SocketValue::Float(30.0)])
+            .expect("scene time execute");
+        assert!((out[0].as_float() - 2.5).abs() < 1e-6);
+        assert!((out[1].as_float() - 75.0).abs() < 1e-6);
     }
 }

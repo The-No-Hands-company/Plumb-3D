@@ -341,6 +341,126 @@ impl GeoNodeOp for CurveToPointsNode {
     }
 }
 
+/// Resamples a point curve to a uniform arc-length count.
+#[derive(Debug, Clone)]
+pub struct ResampleCurveNode;
+
+impl crate::nodes::traits::sealed::Sealed for ResampleCurveNode {}
+impl GeoNodeOp for ResampleCurveNode {
+    fn name(&self) -> &str {
+        "Resample Curve"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::CurveOps
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::points("Points"),
+            NodeSocket::int("Count", 16),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::points("Points")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let Some(src) = inputs.first().and_then(|v| v.as_points()) else {
+            return Ok(vec![SocketValue::Points(Vec::new())]);
+        };
+        if src.len() < 2 {
+            return Ok(vec![SocketValue::Points(src.to_vec())]);
+        }
+        let target_count = inputs.get(1).map(|v| v.as_int()).unwrap_or(16).clamp(2, 1024) as usize;
+        let mut cum_len = Vec::with_capacity(src.len());
+        cum_len.push(0.0_f32);
+        for i in 1..src.len() {
+            let seg = (src[i].position - src[i - 1].position).length();
+            cum_len.push(cum_len[i - 1] + seg);
+        }
+        let total = *cum_len.last().unwrap_or(&0.0);
+        if total <= 1e-6 {
+            return Ok(vec![SocketValue::Points(src.to_vec())]);
+        }
+
+        let mut out = Vec::with_capacity(target_count);
+        for i in 0..target_count {
+            let target_d = (i as f32 / (target_count - 1) as f32) * total;
+            let seg_idx = cum_len
+                .partition_point(|&d| d < target_d)
+                .saturating_sub(1)
+                .min(src.len() - 2);
+            let d0 = cum_len[seg_idx];
+            let d1 = cum_len[seg_idx + 1];
+            let t = if (d1 - d0) > 1e-6 {
+                ((target_d - d0) / (d1 - d0)).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let pos = src[seg_idx].position.lerp(src[seg_idx + 1].position, t);
+            let dir = (src[seg_idx + 1].position - src[seg_idx].position).normalize_or_zero();
+            let scale = src[seg_idx].scale.lerp(src[seg_idx + 1].scale, t);
+            let mut pt = PointInstance::new(pos, if dir.length_squared() > 0.0 { dir } else { Vec3::Y });
+            pt.scale = scale;
+            out.push(pt);
+        }
+        Ok(vec![SocketValue::Points(out)])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+/// Trims a point curve to a normalized `[Start, End]` factor range (`0.0..=1.0`).
+#[derive(Debug, Clone)]
+pub struct TrimCurveNode;
+
+impl crate::nodes::traits::sealed::Sealed for TrimCurveNode {}
+impl GeoNodeOp for TrimCurveNode {
+    fn name(&self) -> &str {
+        "Trim Curve"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::CurveOps
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::points("Points"),
+            NodeSocket::float("Start", 0.0),
+            NodeSocket::float("End", 1.0),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::points("Points")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let Some(src) = inputs.first().and_then(|v| v.as_points()) else {
+            return Ok(vec![SocketValue::Points(Vec::new())]);
+        };
+        if src.len() < 2 {
+            return Ok(vec![SocketValue::Points(src.to_vec())]);
+        }
+        let start = inputs.get(1).map(|v| v.as_float()).unwrap_or(0.0).clamp(0.0, 1.0);
+        let end = inputs.get(2).map(|v| v.as_float()).unwrap_or(1.0).clamp(start, 1.0);
+        let max_idx = (src.len() - 1) as f32;
+        let i_start = (start * max_idx).floor() as usize;
+        let i_end = (end * max_idx).ceil() as usize;
+        let sliced = src[i_start..=i_end.min(src.len() - 1)].to_vec();
+        Ok(vec![SocketValue::Points(sliced)])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -358,5 +478,29 @@ mod tests {
             .expect("curve to points execute");
         let pts = out[0].as_points().expect("points output");
         assert!(pts.len() >= 8);
+    }
+
+    #[test]
+    fn test_resample_and_trim_curve_when_valid_points_should_resize_and_slice() {
+        let pts = vec![
+            PointInstance::new(Vec3::ZERO, Vec3::X),
+            PointInstance::new(Vec3::new(4.0, 0.0, 0.0), Vec3::X),
+        ];
+        let resampled = ResampleCurveNode
+            .execute(&[SocketValue::Points(pts), SocketValue::Int(9)])
+            .expect("resample curve");
+        let r_pts = resampled[0].as_points().expect("resampled points");
+        assert_eq!(r_pts.len(), 9);
+        assert!((r_pts[4].position.x - 2.0).abs() < 1e-4);
+
+        let trimmed = TrimCurveNode
+            .execute(&[
+                SocketValue::Points(r_pts.to_vec()),
+                SocketValue::Float(0.25),
+                SocketValue::Float(0.75),
+            ])
+            .expect("trim curve");
+        let t_pts = trimmed[0].as_points().expect("trimmed points");
+        assert_eq!(t_pts.len(), 5);
     }
 }
