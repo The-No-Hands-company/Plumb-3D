@@ -119,7 +119,7 @@ impl ApplicationHandler for App {
             } else {
                 match self.profile {
                     AppProfile::Modeler => {
-                        "Plumb Modeler v1.98.0 — Polygon, SubD & Hard-Surface Modeling"
+                        "Plumb Modeler v1.99.0 — Polygon, SubD & Hard-Surface Modeling"
                     }
                     AppProfile::Cad => {
                         "Plumb CAD v1.28.0 — Parametric CAD, Assemblies, Drafting & Simulation"

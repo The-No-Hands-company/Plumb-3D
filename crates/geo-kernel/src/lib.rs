@@ -17,6 +17,7 @@ pub mod assembly;
 pub mod bmesh_skeleton;
 pub mod boolean;
 pub mod mass_properties_exact;
+pub mod rigging_parallel;
 pub mod mesh_invariants;
 pub mod tnp;
 pub mod cad_audit;

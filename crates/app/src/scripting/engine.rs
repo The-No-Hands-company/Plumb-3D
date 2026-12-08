@@ -132,6 +132,17 @@ pub fn create_scripting_engine(output: Arc<Mutex<ScriptExecutionOutput>>) -> Eng
             .unwrap_or_else(|_| a.clone())
     });
 
+    // Overloaded CSG operators for Code-CAD expressions (`cube + sphere`, `cube - hole`, `a & b`)
+    engine.register_fn("+", |a: Mesh, b: Mesh| -> Mesh {
+        a.boolean(&b, BooleanOp::Union).unwrap_or(a)
+    });
+    engine.register_fn("-", |a: Mesh, b: Mesh| -> Mesh {
+        a.boolean(&b, BooleanOp::Difference).unwrap_or(a)
+    });
+    engine.register_fn("&", |a: Mesh, b: Mesh| -> Mesh {
+        a.boolean(&b, BooleanOp::Intersection).unwrap_or(a)
+    });
+
     // 5. Procedural Points & Scattering
     #[derive(Debug, Clone)]
     struct ScriptPoints(Vec<geo_nodes::PointInstance>);

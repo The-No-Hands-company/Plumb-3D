@@ -66,4 +66,18 @@ mod tests {
         let mesh = &result.meshes_to_add[0].1;
         assert!(mesh.vertex_count() >= 8 * 2);
     }
+
+    #[test]
+    fn test_rhai_csg_overloaded_operators_should_execute() {
+        let script = r#"
+            let a = create_cube(2.0);
+            let b = create_uv_sphere(1.2, 12, 8);
+            let combined = a + b;
+            let carved = combined - create_cylinder(0.4, 3.0, 12);
+            add_mesh("CsgPart", carved);
+        "#;
+        let result = execute_script(script).expect("CSG operator script should succeed");
+        assert_eq!(result.meshes_to_add.len(), 1);
+        assert!(result.meshes_to_add[0].1.face_count() > 6);
+    }
 }

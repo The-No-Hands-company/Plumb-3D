@@ -26,6 +26,7 @@ members = [
     "crates/plumb-compositor",
     "crates/plumb-grease",
     "crates/plumb-xr",
+    "crates/plumb-cli",
 ]
 default-members = ["crates/plumb-hub"]
 resolver = "2"
