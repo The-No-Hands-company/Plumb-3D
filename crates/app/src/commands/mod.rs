@@ -1,3 +1,4 @@
+pub mod delta_vertex;
 pub mod duplication;
 pub mod materials;
 pub mod modeling;
@@ -6,6 +7,7 @@ pub mod scene;
 pub mod uv;
 pub mod workplane;
 
+pub use delta_vertex::*;
 pub use duplication::*;
 pub use materials::*;
 pub use modeling::*;

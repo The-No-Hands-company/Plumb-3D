@@ -10,6 +10,12 @@
 
 pub use glam::{self, vec2, vec3, vec4, EulerRot, Mat3, Mat4, Quat, Vec2, Vec3, Vec3A, Vec4};
 
+pub mod predicates;
+pub use predicates::{
+    orient2d_exact, orient3d_exact, orient3d_with_policy, ExactnessTier, KernelContext,
+    PredicateError, PredicatePolicy,
+};
+
 use serde::{Deserialize, Serialize};
 
 /// 3D Spatial Transform representation (Position, Orientation, Scale)
