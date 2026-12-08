@@ -26,9 +26,24 @@ fn bernstein(n: usize, i: usize, t: f32) -> f32 {
     binom * t.powi(i as i32) * (1.0 - t).powi((n - i) as i32)
 }
 
+fn bspline_basis(n_pts: usize, i: usize, t: f32) -> f32 {
+    if n_pts <= 1 {
+        return 1.0;
+    }
+    let u = t.clamp(0.0, 1.0) * (n_pts - 1) as f32;
+    let d = (u - i as f32).abs();
+    if d < 1.0 {
+        (2.0 / 3.0) - d * d + 0.5 * d * d * d
+    } else if d < 2.0 {
+        let s = 2.0 - d;
+        (1.0 / 6.0) * s * s * s
+    } else {
+        0.0
+    }
+}
+
 /// Sederberg-Parry Free-Form Deformation (FFD) / Lattice Deformer (Maya Lattice / 3ds Max FFD / Blender Lattice)
-/// Evaluates a 3D trivariate tensor-product Bernstein polynomial basis:
-/// X(s, t, u) = \sum_{i=0}^l \sum_{j=0}^m \sum_{k=0}^n B_i^l(s) B_j^m(t) B_k^n(u) P_{ijk}
+/// Evaluates a 3D trivariate tensor-product Bernstein polynomial basis or local-support cubic B-spline basis.
 #[derive(Debug, Clone)]
 pub struct LatticeModifier {
     pub resolution: (usize, usize, usize),
@@ -36,6 +51,7 @@ pub struct LatticeModifier {
     pub bbox_max: Vec3,
     pub control_points: Vec<Vec3>,
     pub vertex_group: Option<String>,
+    pub use_bspline: bool,
     pub enabled: bool,
 }
 
@@ -67,8 +83,16 @@ impl LatticeModifier {
             bbox_max,
             control_points,
             vertex_group: None,
+            use_bspline: false,
             enabled: true,
         }
+    }
+
+    /// Enables local-support cubic B-spline basis instead of global Bernstein polynomials.
+    #[must_use]
+    pub fn with_bspline(mut self, use_bspline: bool) -> Self {
+        self.use_bspline = use_bspline;
+        self
     }
 
     pub fn from_mesh_bounds(mesh: &Mesh, resolution: (usize, usize, usize)) -> Self {
@@ -159,18 +183,41 @@ impl Modifier for LatticeModifier {
             let u = ((v.position.z - self.bbox_min.z) * inv_extent.z).clamp(0.0, 1.0);
 
             let mut deformed = Vec3::ZERO;
+            let mut weight_sum = 0.0_f32;
             for i in 0..rx {
-                let bx = bernstein(deg_x, i, s);
+                let bx = if self.use_bspline {
+                    bspline_basis(rx, i, s)
+                } else {
+                    bernstein(deg_x, i, s)
+                };
+                if bx == 0.0 {
+                    continue;
+                }
                 for j in 0..ry {
-                    let by = bernstein(deg_y, j, t);
+                    let by = if self.use_bspline {
+                        bspline_basis(ry, j, t)
+                    } else {
+                        bernstein(deg_y, j, t)
+                    };
                     let bxy = bx * by;
+                    if bxy == 0.0 {
+                        continue;
+                    }
                     for k in 0..rz {
-                        let bz = bernstein(deg_z, k, u);
+                        let bz = if self.use_bspline {
+                            bspline_basis(rz, k, u)
+                        } else {
+                            bernstein(deg_z, k, u)
+                        };
                         let w = bxy * bz;
                         let idx = i * (ry * rz) + j * rz + k;
                         deformed += self.control_points[idx] * w;
+                        weight_sum += w;
                     }
                 }
+            }
+            if self.use_bspline && weight_sum > 1e-6 {
+                deformed /= weight_sum;
             }
 
             let mask = vg.map(|g| g.get_weight(vk)).unwrap_or(1.0);

@@ -71,21 +71,25 @@ impl Transform {
     }
 
     #[inline]
+    #[must_use]
     pub fn to_matrix(&self) -> Mat4 {
         Mat4::from_scale_rotation_translation(self.scale, self.rotation, self.translation)
     }
 
     #[inline]
+    #[must_use]
     pub fn transform_point(&self, point: Vec3) -> Vec3 {
         (self.rotation * (point * self.scale)) + self.translation
     }
 
     #[inline]
+    #[must_use]
     pub fn transform_vector(&self, vector: Vec3) -> Vec3 {
         self.rotation * (vector * self.scale)
     }
 
     #[inline]
+    #[must_use]
     pub fn inverse(&self) -> Self {
         let inv_scale = Vec3::select(
             self.scale.cmpeq(Vec3::ZERO),
@@ -102,6 +106,7 @@ impl Transform {
     }
 
     #[inline]
+    #[must_use]
     pub fn mul_transform(&self, other: &Self) -> Self {
         Self {
             translation: self.transform_point(other.translation),
@@ -199,6 +204,7 @@ impl Aabb {
     }
 
     #[inline]
+    #[must_use]
     pub fn merge(&self, other: &Self) -> Self {
         if self.is_empty() {
             return *other;

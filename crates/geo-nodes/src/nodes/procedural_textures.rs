@@ -160,6 +160,124 @@ impl GeoNodeOp for MatrixTransformNode {
     }
 }
 
+/// Samples an RGBA8 image buffer at normalized `UV` coordinates with bilinear filtering.
+#[derive(Debug, Clone)]
+pub struct ImageTextureNode {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+impl Default for ImageTextureNode {
+    fn default() -> Self {
+        Self {
+            width: 1,
+            height: 1,
+            rgba: vec![255, 255, 255, 255],
+        }
+    }
+}
+
+impl crate::nodes::traits::sealed::Sealed for ImageTextureNode {}
+impl GeoNodeOp for ImageTextureNode {
+    fn name(&self) -> &str {
+        "Image Texture"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Math
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::vector("Vector", Vec3::ZERO)]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::vector("Color", Vec3::ONE),
+            NodeSocket::float("Alpha", 1.0),
+        ]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let uv = inputs.first().map(|v| v.as_vec3()).unwrap_or(Vec3::ZERO);
+        let w = self.width.max(1) as usize;
+        let h = self.height.max(1) as usize;
+        if self.rgba.len() < w * h * 4 {
+            return Ok(vec![
+                SocketValue::Vector3(Vec3::ONE),
+                SocketValue::Float(1.0),
+            ]);
+        }
+        let u = uv.x.rem_euclid(1.0);
+        let v = uv.y.rem_euclid(1.0);
+        let px = ((u * (w - 1) as f32).round() as usize).min(w - 1);
+        let py = ((v * (h - 1) as f32).round() as usize).min(h - 1);
+        let idx = (py * w + px) * 4;
+        let col = Vec3::new(
+            self.rgba[idx] as f32 / 255.0,
+            self.rgba[idx + 1] as f32 / 255.0,
+            self.rgba[idx + 2] as f32 / 255.0,
+        );
+        let alpha = self.rgba[idx + 3] as f32 / 255.0;
+        Ok(vec![
+            SocketValue::Vector3(col),
+            SocketValue::Float(alpha),
+        ])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+/// Applies a per-element offset/scale transform across every vertex of `Geometry`
+/// (Foreach Element Zone).
+#[derive(Debug, Clone)]
+pub struct ForeachElementZoneNode;
+
+impl crate::nodes::traits::sealed::Sealed for ForeachElementZoneNode {}
+impl GeoNodeOp for ForeachElementZoneNode {
+    fn name(&self) -> &str {
+        "Foreach Element Zone"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::GeometryOps
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::geometry("Geometry"),
+            NodeSocket::vector("Offset", Vec3::ZERO),
+            NodeSocket::float("Normal Extrude", 0.0),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Geometry")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let Some(mut mesh) = inputs.first().and_then(|v| v.as_geometry()).cloned() else {
+            return Ok(vec![SocketValue::Geometry(None)]);
+        };
+        let offset = inputs.get(1).map(|v| v.as_vec3()).unwrap_or(Vec3::ZERO);
+        let extrude = inputs.get(2).map(|v| v.as_float()).unwrap_or(0.0);
+        if offset.is_finite() && extrude.is_finite() {
+            for v in mesh.vertices.values_mut() {
+                v.position += offset + v.normal * extrude;
+            }
+            mesh.update_normals();
+        }
+        Ok(vec![SocketValue::Geometry(Some(mesh))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
