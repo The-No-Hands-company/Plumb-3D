@@ -162,6 +162,7 @@ pub mod sdf;
 pub mod sheet_metal;
 pub mod sketch;
 pub mod slicer;
+pub mod rational_nurbs;
 pub mod spline;
 pub mod stroke;
 pub mod subd_nurbs;

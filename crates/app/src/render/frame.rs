@@ -148,6 +148,14 @@ pub fn render_frame(state: &mut AppState) {
     }
 
     // Ensure GPU textures are created and cached for nodes with custom textures
+    let hash_material_textures = |m: &graph_engine::material::Material| -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        m.albedo_texture_path.hash(&mut h);
+        m.normal_texture_path.hash(&mut h);
+        m.roughness_metallic_texture_path.hash(&mut h);
+        h.finish()
+    };
     let mut custom_texture_requests = Vec::new();
     for (_node_id, node) in &state.scene.nodes {
         if let NodeData::Mesh { materials, .. } = &node.data {
@@ -156,12 +164,7 @@ pub fn render_frame(state: &mut AppState) {
                     || m.normal_texture_path.is_some()
                     || m.roughness_metallic_texture_path.is_some()
                 {
-                    let key = format!(
-                        "{:?}|{:?}|{:?}",
-                        m.albedo_texture_path,
-                        m.normal_texture_path,
-                        m.roughness_metallic_texture_path
-                    );
+                    let key = hash_material_textures(m);
                     if !state.gpu_texture_bind_groups.contains_key(&key) {
                         custom_texture_requests.push((
                             key,
@@ -280,12 +283,7 @@ pub fn render_frame(state: &mut AppState) {
 
                     let tex_bg = if let NodeData::Mesh { materials, .. } = &node.data {
                         materials.first().and_then(|m| {
-                            let key = format!(
-                                "{:?}|{:?}|{:?}",
-                                m.albedo_texture_path,
-                                m.normal_texture_path,
-                                m.roughness_metallic_texture_path
-                            );
+                            let key = hash_material_textures(m);
                             state.gpu_texture_bind_groups.get(&key)
                         })
                     } else {

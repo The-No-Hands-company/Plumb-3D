@@ -35,7 +35,7 @@ pub struct AppState {
     pub active_camera_node: Option<NodeId>,
     pub lock_camera_to_view: bool,
     pub gpu_mesh_cache: HashMap<NodeId, GpuMesh>,
-    pub gpu_texture_bind_groups: HashMap<String, wgpu::BindGroup>,
+    pub gpu_texture_bind_groups: HashMap<u64, wgpu::BindGroup>,
     // 3D Gaussian Radiance Splatting
     pub gaussian_pipeline: Option<render_viewport::GaussianPipeline>,
     pub active_gaussian_cloud: Option<render_viewport::GpuGaussianCloud>,

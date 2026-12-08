@@ -10,6 +10,7 @@ pub mod output;
 pub mod points;
 pub mod primitives;
 pub mod procedural;
+pub mod spatial_volume;
 pub mod traits;
 
 pub use attributes::*;
@@ -24,4 +25,5 @@ pub use output::*;
 pub use points::*;
 pub use primitives::*;
 pub use procedural::*;
+pub use spatial_volume::*;
 pub use traits::*;

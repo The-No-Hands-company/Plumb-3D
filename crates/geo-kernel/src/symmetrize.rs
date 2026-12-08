@@ -97,6 +97,61 @@ impl Mesh {
         }
         self.update_normals();
     }
+
+    /// Builds an `O(V)` spatial-hashed mirror lookup mapping each vertex to its
+    /// symmetric counterpart across `axis` within `tolerance`.
+    #[must_use]
+    pub fn build_mirror_vertex_map(
+        &self,
+        axis: Axis3D,
+        tolerance: f32,
+    ) -> std::collections::HashMap<VertexKey, VertexKey> {
+        let tol = tolerance.max(1e-5);
+        let inv_cell = 1.0 / (tol * 2.0);
+        let quantize = |p: Vec3| -> (i32, i32, i32) {
+            (
+                (p.x * inv_cell).round() as i32,
+                (p.y * inv_cell).round() as i32,
+                (p.z * inv_cell).round() as i32,
+            )
+        };
+
+        let mut grid: std::collections::HashMap<(i32, i32, i32), Vec<(VertexKey, Vec3)>> =
+            std::collections::HashMap::with_capacity(self.vertices.len());
+        for (vk, v) in &self.vertices {
+            grid.entry(quantize(v.position))
+                .or_default()
+                .push((vk, v.position));
+        }
+
+        let tol_sq = tol * tol;
+        let mut map = std::collections::HashMap::with_capacity(self.vertices.len());
+        for (vk, v) in &self.vertices {
+            let mp = mirror(v.position, axis);
+            let cell = quantize(mp);
+            let mut best: Option<(VertexKey, f32)> = None;
+            for dx in -1..=1 {
+                for dy in -1..=1 {
+                    for dz in -1..=1 {
+                        let key = (cell.0 + dx, cell.1 + dy, cell.2 + dz);
+                        let Some(bucket) = grid.get(&key) else {
+                            continue;
+                        };
+                        for &(cand_vk, cand_pos) in bucket {
+                            let d2 = (cand_pos - mp).length_squared();
+                            if d2 <= tol_sq && best.is_none_or(|(_, bd)| d2 < bd) {
+                                best = Some((cand_vk, d2));
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some((partner, _)) = best {
+                map.insert(vk, partner);
+            }
+        }
+        map
+    }
 }
 
 #[cfg(test)]
