@@ -1,10 +1,12 @@
 pub mod distortion;
 pub mod pack;
 pub mod projection;
+pub mod udim;
 pub mod unwrap;
 
 pub use distortion::*;
 pub use projection::ProjectionAxis;
+pub use udim::{UdimChartAssignment, UdimPackConfig, UdimPackReport, UdimTileId};
 
 #[cfg(test)]
 mod tests {

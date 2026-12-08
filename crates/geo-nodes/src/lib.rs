@@ -15,6 +15,7 @@
 pub mod graph;
 pub mod modifier;
 pub mod nodes;
+pub mod stack_bridge;
 pub mod types;
 
 #[cfg(test)]
@@ -23,4 +24,5 @@ mod tests;
 pub use graph::{GeoNode, GeoNodeGraph};
 pub use modifier::*;
 pub use nodes::*;
+pub use stack_bridge::ModifierAdapterNode;
 pub use types::*;
