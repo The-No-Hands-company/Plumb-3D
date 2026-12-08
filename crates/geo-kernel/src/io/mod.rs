@@ -2,6 +2,7 @@ pub mod alembic;
 pub mod atomic_save;
 pub mod fbx;
 pub mod glb;
+pub mod glb_rich;
 pub mod gltf;
 pub mod heightmap_import;
 pub mod iges;
@@ -18,6 +19,7 @@ pub mod usd;
 
 pub use alembic::AlembicCache;
 pub use atomic_save::{write_bytes_atomic, write_str_atomic};
+pub use glb_rich::{GlbAnimationChannel, GlbAnimationClip, GlbAnimationPath, GlbMaterialSpec};
 pub use heightmap_import::mesh_from_heightmap_rgba;
 pub use iges_import::import_iges_str;
 pub use plmb::*;

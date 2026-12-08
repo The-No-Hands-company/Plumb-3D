@@ -10,6 +10,55 @@ pub use primitives::SdfPrimitive;
 pub use qef::{HermitePoint, QefSolver};
 pub use tree::SdfNode;
 
+/// One-call organic modeling helper: combines `(SdfPrimitive, translation, scale)` shapes
+/// using `SdfBooleanOp::SmoothUnion { smoothing }` and extracts a watertight mesh via
+/// Dual Contouring at `resolution³`.
+#[must_use]
+pub fn smooth_union_sdf_remesh(
+    shapes: &[(SdfPrimitive, core_math::Vec3, f32)],
+    smoothing: f32,
+    bounds: core_math::Aabb,
+    resolution: usize,
+) -> crate::mesh::Mesh {
+    let Some((first_prim, first_pos, first_scale)) = shapes.first() else {
+        return crate::mesh::Mesh::new();
+    };
+    let mut tree = SdfNode::Transform {
+        translation: *first_pos,
+        rotation: core_math::Quat::IDENTITY,
+        scale: *first_scale,
+        child: Box::new(SdfNode::primitive(*first_prim)),
+    };
+    let op = SdfBooleanOp::SmoothUnion {
+        smoothing: smoothing.max(1e-4),
+    };
+    for (prim, pos, scale) in &shapes[1..] {
+        let next = SdfNode::Transform {
+            translation: *pos,
+            rotation: core_math::Quat::IDENTITY,
+            scale: *scale,
+            child: Box::new(SdfNode::primitive(*prim)),
+        };
+        tree = SdfNode::Boolean {
+            op,
+            left: Box::new(tree),
+            right: Box::new(next),
+        };
+    }
+    let res = resolution.clamp(8, 128);
+    let mut mesh = DualContouringExtractor::extract(
+        &tree,
+        &DualContouringConfig {
+            bounds,
+            resolution: [res, res, res],
+            normal_eps: 0.001,
+            sharp_features: false,
+        },
+    );
+    mesh.update_normals();
+    mesh
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
