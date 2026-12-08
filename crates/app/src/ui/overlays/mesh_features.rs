@@ -609,4 +609,98 @@ pub fn render(state: &mut AppState) {
             }
         }
     }
+
+    if state.show_mesh_diagnostics {
+        render_mesh_diagnostics_overlay(state);
+    }
+}
+
+fn render_mesh_diagnostics_overlay(state: &AppState) {
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+    let Some(node) = state.scene.nodes.get(sel_id) else {
+        return;
+    };
+    let NodeData::Mesh { base_mesh, .. } = &node.data else {
+        return;
+    };
+
+    let width = state.surface_config.width as f32;
+    let height = state.surface_config.height as f32;
+    let painter = state.egui_ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Foreground,
+        egui::Id::new("mesh_diagnostics_overlay"),
+    ));
+
+    let non_manifold: std::collections::HashSet<_> =
+        base_mesh.select_non_manifold_edges().into_iter().collect();
+    let boundary: std::collections::HashSet<_> =
+        base_mesh.select_boundary_edges().into_iter().collect();
+
+    for (ek, edge) in &base_mesh.edges {
+        let color = if non_manifold.contains(&ek) {
+            Some((2.6_f32, egui::Color32::from_rgb(255, 40, 220)))
+        } else if boundary.contains(&ek) {
+            Some((2.0_f32, egui::Color32::from_rgb(40, 220, 255)))
+        } else {
+            None
+        };
+        let Some((stroke_w, col)) = color else {
+            continue;
+        };
+        let he = &base_mesh.half_edges[edge.half_edge];
+        let p0 = node
+            .world_matrix
+            .transform_point3(base_mesh.vertices[he.origin].position);
+        let p1 = node
+            .world_matrix
+            .transform_point3(base_mesh.vertices[he.target].position);
+        if let (Some(s0), Some(s1)) = (
+            state.camera.world_to_screen(p0, width, height),
+            state.camera.world_to_screen(p1, width, height),
+        ) {
+            painter.line_segment([egui::pos2(s0.x, s0.y), egui::pos2(s1.x, s1.y)], egui::Stroke::new(stroke_w, col));
+        }
+    }
+
+    for fk in base_mesh.select_ngon_faces() {
+        let verts = base_mesh.face_vertices(fk);
+        if verts.is_empty() {
+            continue;
+        }
+        let centroid = verts
+            .iter()
+            .filter_map(|&vk| base_mesh.vertices.get(vk).map(|v| v.position))
+            .fold(core_math::Vec3::ZERO, |acc, p| acc + p)
+            / (verts.len() as f32);
+        let world_c = node.world_matrix.transform_point3(centroid);
+        if let Some(sc) = state.camera.world_to_screen(world_c, width, height) {
+            painter.circle_filled(egui::pos2(sc.x, sc.y), 4.5, egui::Color32::from_rgb(255, 190, 40));
+        }
+    }
+
+    for vk in base_mesh.select_pole_vertices(5) {
+        if let Some(v) = base_mesh.vertices.get(vk) {
+            let wp = node.world_matrix.transform_point3(v.position);
+            if let Some(sc) = state.camera.world_to_screen(wp, width, height) {
+                painter.circle_filled(egui::pos2(sc.x, sc.y), 4.0, egui::Color32::from_rgb(255, 60, 60));
+            }
+        }
+    }
+
+    for v in base_mesh.vertices.values().take(1500) {
+        let wp = node.world_matrix.transform_point3(v.position);
+        let wn = node.world_matrix.transform_vector3(v.normal).normalize_or_zero();
+        let tip = wp + wn * 0.12;
+        if let (Some(s0), Some(s1)) = (
+            state.camera.world_to_screen(wp, width, height),
+            state.camera.world_to_screen(tip, width, height),
+        ) {
+            painter.line_segment(
+                [egui::pos2(s0.x, s0.y), egui::pos2(s1.x, s1.y)],
+                egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(90, 170, 255)),
+            );
+        }
+    }
 }

@@ -162,6 +162,59 @@ impl Mesh {
         self.update_normals();
         loop_hes.len()
     }
+
+    /// Slides a single vertex along the incident edge best aligned with `direction`
+    /// (`clamp` keeps the slide within `[0.0, 0.98]`).
+    #[must_use = "handle or propagate the result"]
+    pub fn slide_vertex(
+        &mut self,
+        vk: VertexKey,
+        direction: Vec3,
+        factor: f32,
+        clamp: bool,
+    ) -> Result<Vec3, crate::mesh::MeshError> {
+        let origin_pos = self
+            .vertices
+            .get(vk)
+            .map(|v| v.position)
+            .ok_or_else(|| crate::mesh::MeshError::InvariantFailed("Vertex not found".into()))?;
+
+        let mut neighbors = Vec::new();
+        for he in self.half_edges.values() {
+            if he.origin == vk {
+                neighbors.push(he.target);
+            }
+        }
+        if neighbors.is_empty() {
+            return Ok(origin_pos);
+        }
+
+        let dir_norm = direction.normalize_or_zero();
+        let mut best_target = origin_pos;
+        let mut best_dot = f32::NEG_INFINITY;
+        for nbr_vk in neighbors {
+            if let Some(nbr) = self.vertices.get(nbr_vk) {
+                let edge_vec = nbr.position - origin_pos;
+                let dot = if dir_norm.length_squared() > 1e-6 {
+                    edge_vec.normalize_or_zero().dot(dir_norm)
+                } else {
+                    1.0
+                };
+                if dot > best_dot {
+                    best_dot = dot;
+                    best_target = nbr.position;
+                }
+            }
+        }
+
+        let t = if clamp { factor.clamp(0.0, 0.98) } else { factor };
+        let new_pos = origin_pos + (best_target - origin_pos) * t;
+        if let Some(v) = self.vertices.get_mut(vk) {
+            v.position = new_pos;
+        }
+        self.update_normals();
+        Ok(new_pos)
+    }
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -275,5 +328,16 @@ mod tests {
         let end = sample_arc(&pts, &arc, 2.0);
         assert!(start.length() < 1e-5, "arc at t=0 should be ZERO");
         assert!((end - Vec3::X * 2.0).length() < 1e-5, "arc at t=total should be end");
+    }
+
+    #[test]
+    fn test_slide_vertex_when_valid_direction_should_move_along_incident_edge() {
+        let mut cube = Primitives::create_cube(2.0);
+        let vk = cube.vertices.keys().next().expect("cube has vertices");
+        let start = cube.vertices[vk].position;
+        let new_pos = cube
+            .slide_vertex(vk, Vec3::X, 0.5, true)
+            .expect("slide_vertex should succeed");
+        assert!((new_pos - start).length() > 0.1);
     }
 }

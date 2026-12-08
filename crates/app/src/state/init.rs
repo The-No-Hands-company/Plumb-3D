@@ -535,6 +535,7 @@ impl AppState {
             show_grid: true,
             show_wireframe: true,
             select_through: false,
+            show_mesh_diagnostics: false,
             show_subd_cage: true,
             show_curvature_combs: false,
             curvature_comb_scale: 0.5,

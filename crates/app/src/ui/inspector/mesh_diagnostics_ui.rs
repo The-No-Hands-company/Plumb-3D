@@ -39,6 +39,8 @@ pub fn draw_mesh_diagnostics_and_deformers(
     base_mesh: &Mesh,
 ) {
     ui.collapsing("Diagnostic & Similarity Selection", |ui| {
+        ui.checkbox(&mut state.show_mesh_diagnostics, "Viewport Diagnostics Overlay")
+            .on_hover_text("Highlight non-manifold edges (magenta), boundary edges (cyan), N-gons (amber), poles (red), and vertex normal needles (blue)");
         ui.horizontal_wrapped(|ui| {
             if ui.small_button("Non-Manifold").clicked() {
                 let edges = base_mesh.select_non_manifold_edges();

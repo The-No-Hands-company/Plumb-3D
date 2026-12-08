@@ -500,6 +500,7 @@ pub struct AppState {
     pub show_grid: bool,
     pub show_wireframe: bool,
     pub select_through: bool,
+    pub show_mesh_diagnostics: bool,
     pub show_subd_cage: bool,
     pub show_curvature_combs: bool,
     pub curvature_comb_scale: f32,

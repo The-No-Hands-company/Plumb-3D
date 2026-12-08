@@ -161,6 +161,64 @@ impl Command for RipVerticesCommand {
 }
 
 #[derive(Debug)]
+pub struct OffsetEdgeLoopCutCommand {
+    pub node_id: NodeId,
+    pub edge: EdgeKey,
+    pub offset: f32,
+    pub old_mesh: Option<Mesh>,
+}
+
+impl Command for OffsetEdgeLoopCutCommand {
+    fn name(&self) -> &str {
+        "Offset Edge Loop Cut"
+    }
+
+    fn execute(&mut self, scene: &mut SceneGraph) -> Result<(), String> {
+        let node = scene.nodes.get_mut(self.node_id).ok_or("Node not found")?;
+        if let NodeData::Mesh {
+            base_mesh,
+            cached_render_mesh,
+            ..
+        } = &mut node.data
+        {
+            if self.old_mesh.is_none() {
+                self.old_mesh = Some(base_mesh.clone());
+            }
+            let _ = base_mesh
+                .offset_edge_loop_cut(self.edge, self.offset)
+                .map_err(|e| format!("Offset edge loop cut failed: {e:?}"))?;
+            base_mesh.update_normals();
+            *cached_render_mesh = None;
+            scene.mark_dirty(self.node_id);
+            Ok(())
+        } else {
+            Err("Node is not a mesh".into())
+        }
+    }
+
+    fn undo(&mut self, scene: &mut SceneGraph) -> Result<(), String> {
+        if let Some(old) = &self.old_mesh {
+            let node = scene.nodes.get_mut(self.node_id).ok_or("Node not found")?;
+            if let NodeData::Mesh {
+                base_mesh,
+                cached_render_mesh,
+                ..
+            } = &mut node.data
+            {
+                *base_mesh = old.clone();
+                *cached_render_mesh = None;
+                scene.mark_dirty(self.node_id);
+                Ok(())
+            } else {
+                Err("Node is not a mesh".into())
+            }
+        } else {
+            Err("No snapshot to restore".into())
+        }
+    }
+}
+
+#[derive(Debug)]
 pub struct TriangulateCommand {
     pub node_id: NodeId,
     pub faces: Vec<FaceKey>,

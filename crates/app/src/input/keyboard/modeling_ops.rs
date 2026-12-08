@@ -119,6 +119,34 @@ pub fn handle_modeling_key(state: &mut AppState, key_code: KeyCode) -> bool {
             state.window.request_redraw();
             true
         }
+        KeyCode::KeyR
+            if state.ctrl_pressed
+                && state.shift_pressed
+                && state.interaction_mode == InteractionMode::Edit =>
+        {
+            if let Some(sel_id) = state.selected_node {
+                let target_edge = state.selected_edges.iter().copied().next().or_else(|| {
+                    state.scene.nodes.get(sel_id).and_then(|n| match &n.data {
+                        NodeData::Mesh { base_mesh, .. } => base_mesh.edges.keys().next(),
+                        _ => None,
+                    })
+                });
+                if let Some(ek) = target_edge {
+                    let cmd = Box::new(OffsetEdgeLoopCutCommand {
+                        node_id: sel_id,
+                        edge: ek,
+                        offset: 0.25,
+                        old_mesh: None,
+                    });
+                    if state.execute_command(cmd) {
+                        state.sync_gpu_meshes();
+                        state.set_status_message("Inserted Offset Edge Loop Cut (Ctrl+Shift+R)");
+                    }
+                }
+            }
+            state.window.request_redraw();
+            true
+        }
         KeyCode::KeyR if state.ctrl_pressed && state.interaction_mode == InteractionMode::Edit => {
             state.loop_cut_active = !state.loop_cut_active;
             state.loop_cut_sliding = false;

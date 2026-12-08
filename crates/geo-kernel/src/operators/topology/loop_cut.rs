@@ -206,4 +206,61 @@ impl Mesh {
         }
         all_lines
     }
+
+    /// Inserts two symmetric flanking edge loops on both sides of the edge loop
+    /// containing `edge_key` (Blender Offset Edge Loop Cut `Ctrl+Shift+R`).
+    #[must_use = "handle or propagate the result"]
+    pub fn offset_edge_loop_cut(
+        &mut self,
+        edge_key: EdgeKey,
+        offset: f32,
+    ) -> Result<Vec<FaceKey>, MeshError> {
+        let edge = self
+            .edges
+            .get(edge_key)
+            .ok_or(MeshError::InvariantFailed("Edge not found".into()))?;
+        let t = offset.clamp(0.05, 0.48);
+        let h1 = edge.half_edge;
+        let h2 = self.half_edges[h1].twin;
+
+        let mut flanking: Vec<(EdgeKey, f32)> = Vec::with_capacity(2);
+        if self.half_edges[h1].face.is_some() {
+            let next1 = self.half_edges[h1].next;
+            flanking.push((self.half_edges[next1].edge, t));
+        }
+        if self.half_edges[h2].face.is_some() {
+            let next2 = self.half_edges[h2].next;
+            let e2 = self.half_edges[next2].edge;
+            if flanking.first().map(|(e, _)| *e) != Some(e2) {
+                flanking.push((e2, t));
+            }
+        }
+
+        let mut created = Vec::new();
+        for (side_edge, ratio) in flanking {
+            if self.edges.contains_key(side_edge) {
+                if let Ok(faces) = self.loop_cut(side_edge, ratio) {
+                    created.extend(faces);
+                }
+            }
+        }
+        Ok(created)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::primitives::Primitives;
+
+    #[test]
+    fn test_offset_edge_loop_cut_when_cube_edge_should_insert_flanking_loops() {
+        let mut cube = Primitives::create_cube(2.0);
+        let initial_faces = cube.faces.len();
+        let ek = cube.edges.keys().next().expect("cube has edges");
+        let created = cube
+            .offset_edge_loop_cut(ek, 0.25)
+            .expect("offset edge loop cut should succeed");
+        assert!(!created.is_empty());
+        assert!(cube.faces.len() > initial_faces);
+    }
 }
