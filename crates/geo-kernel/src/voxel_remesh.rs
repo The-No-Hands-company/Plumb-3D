@@ -11,8 +11,10 @@
 //!   4. Build a new Mesh from the extracted triangles using `add_triangle`.
 
 use core_math::Vec3;
+use rayon::prelude::*;
 
 use crate::mesh::Mesh;
+use crate::mesh_bvh::MeshBvh;
 use crate::primitives::Primitives;
 
 // ─── SDF Sampling ─────────────────────────────────────────────────────────────
@@ -234,23 +236,34 @@ impl Mesh {
         let extent = size + pad * 2.0;
         let cell_size = extent / (res as f32);
 
-        // 2. Sample SDF grid.
+        // 2. Sample SDF grid in parallel using MeshBvh (O(log F) per sample, zero inner allocations).
+        let bvh = MeshBvh::build(self);
         let total = res * res * res;
         let mut sdf = vec![0.0_f32; total];
-        let idx_f = |x: usize, y: usize, z: usize| x + y * res + z * res * res;
+        let slice_len = res * res;
 
-        for z in 0..res {
-            for y in 0..res {
-                for x in 0..res {
-                    let p = origin + Vec3::new(
-                        x as f32 * cell_size.x,
-                        y as f32 * cell_size.y,
-                        z as f32 * cell_size.z,
-                    );
-                    sdf[idx_f(x, y, z)] = mesh_sdf(self, p);
+        sdf.par_chunks_mut(slice_len)
+            .enumerate()
+            .for_each(|(z, slice)| {
+                let pz = origin.z + z as f32 * cell_size.z;
+                for y in 0..res {
+                    let py = origin.y + y as f32 * cell_size.y;
+                    let row = y * res;
+                    for x in 0..res {
+                        let p = Vec3::new(origin.x + x as f32 * cell_size.x, py, pz);
+                        slice[row + x] = match bvh.closest_point_local(p) {
+                            Some((cp, normal, dist)) => {
+                                if normal.dot(p - cp) >= 0.0 {
+                                    dist
+                                } else {
+                                    -dist
+                                }
+                            }
+                            None => mesh_sdf(self, p),
+                        };
+                    }
                 }
-            }
-        }
+            });
 
         // 3. Marching cubes.
         let triangles = marching_cubes(&sdf, res, cell_size, origin);

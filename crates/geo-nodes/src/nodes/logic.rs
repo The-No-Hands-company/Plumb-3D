@@ -373,6 +373,87 @@ impl GeoNodeOp for SwitchNode {
     }
 }
 
+/// Piecewise-linear Color Ramp node mapping a `[0, 1]` factor to an RGBA color & alpha.
+#[derive(Debug, Clone)]
+pub struct ColorRampNode {
+    pub stops: Vec<(f32, [f32; 4])>,
+}
+
+impl Default for ColorRampNode {
+    fn default() -> Self {
+        Self {
+            stops: vec![(0.0, [0.0, 0.0, 0.0, 1.0]), (1.0, [1.0, 1.0, 1.0, 1.0])],
+        }
+    }
+}
+
+impl ColorRampNode {
+    #[must_use]
+    pub fn evaluate_rgba(&self, t: f32) -> [f32; 4] {
+        if self.stops.is_empty() {
+            return [t.clamp(0.0, 1.0); 4];
+        }
+        let x = t.clamp(0.0, 1.0);
+        if x <= self.stops[0].0 {
+            return self.stops[0].1;
+        }
+        for win in self.stops.windows(2) {
+            let (t0, c0) = win[0];
+            let (t1, c1) = win[1];
+            if x <= t1 {
+                let span = (t1 - t0).max(1e-6);
+                let f = ((x - t0) / span).clamp(0.0, 1.0);
+                return [
+                    c0[0] + (c1[0] - c0[0]) * f,
+                    c0[1] + (c1[1] - c0[1]) * f,
+                    c0[2] + (c1[2] - c0[2]) * f,
+                    c0[3] + (c1[3] - c0[3]) * f,
+                ];
+            }
+        }
+        self.stops[self.stops.len() - 1].1
+    }
+}
+
+impl sealed::Sealed for ColorRampNode {}
+impl GeoNodeOp for ColorRampNode {
+    fn name(&self) -> &str {
+        "Color Ramp"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Math
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::float("Fac", 0.5)]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::vector("Color", core_math::Vec3::splat(0.5)),
+            NodeSocket::float("Alpha", 1.0),
+        ]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let fac = inputs.first().map(SocketValue::as_float).unwrap_or(0.5);
+        let rgba = self.evaluate_rgba(fac);
+        Ok(vec![
+            SocketValue::Vector3(core_math::Vec3::new(rgba[0], rgba[1], rgba[2])),
+            SocketValue::Float(rgba[3]),
+        ])
+    }
+
+    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+        Some(self)
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -438,5 +519,16 @@ mod tests {
             ])
             .expect("switch execute");
         assert!((out[0].as_float() - 42.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_color_ramp_node_when_midpoint_should_interpolate_rgb() {
+        let node = ColorRampNode::default();
+        let out = node
+            .execute(&[SocketValue::Float(0.25)])
+            .expect("color ramp execute");
+        let rgb = out[0].as_vec3();
+        assert!((rgb.x - 0.25).abs() < 1e-6);
+        assert!((out[1].as_float() - 1.0).abs() < 1e-6);
     }
 }

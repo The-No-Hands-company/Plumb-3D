@@ -13,9 +13,11 @@
 //! 0.0 = fully occluded and 1.0 = fully open sky.
 
 use core_math::Vec3;
+use rayon::prelude::*;
 use std::collections::HashMap;
 
 use crate::mesh::{Mesh, VertexKey};
+use crate::mesh_bvh::MeshBvh;
 
 // ─── LCG for hemisphere sampling ─────────────────────────────────────────────
 
@@ -36,25 +38,6 @@ fn cosine_hemisphere(normal: Vec3, s: &mut u32) -> Vec3 {
     if raw.dot(normal) < 0.0 { raw * -1.0 } else { raw }
 }
 
-// ─── Ray–triangle intersection (Möller–Trumbore, no culling) ─────────────────
-
-fn ray_triangle(ro: Vec3, rd: Vec3, v0: Vec3, v1: Vec3, v2: Vec3, bias: f32) -> bool {
-    let e1 = v1 - v0;
-    let e2 = v2 - v0;
-    let h = rd.cross(e2);
-    let det = e1.dot(h);
-    if det.abs() < 1e-9 { return false; }
-    let inv_det = 1.0 / det;
-    let s = ro - v0;
-    let u = s.dot(h) * inv_det;
-    if !(0.0..=1.0).contains(&u) { return false; }
-    let q = s.cross(e1);
-    let v = rd.dot(q) * inv_det;
-    if v < 0.0 || u + v > 1.0 { return false; }
-    let t = e2.dot(q) * inv_det;
-    t > bias
-}
-
 // ─── Mesh API ─────────────────────────────────────────────────────────────────
 
 impl Mesh {
@@ -66,23 +49,35 @@ impl Mesh {
     pub fn bake_ambient_occlusion(
         &self, rays: u32, bias: f32,
     ) -> HashMap<VertexKey, f32> {
-        // Build triangle soup for ray testing.
-        let tris = self.triangle_soup();
-
-        let mut result = HashMap::new();
-        let mut seed = 12345_u32;
-
-        for (vk, v) in self.vertices.iter() {
-            let origin = v.position + v.normal * bias;
-            let mut unoccluded = 0u32;
-            for _ in 0..rays {
-                let dir = cosine_hemisphere(v.normal, &mut seed);
-                let hit = tris.iter().any(|&(a, b, c)| ray_triangle(origin, dir, a, b, c, bias));
-                if !hit { unoccluded += 1; }
-            }
-            result.insert(vk, unoccluded as f32 / rays as f32);
+        if self.vertices.is_empty() || rays == 0 {
+            return HashMap::new();
         }
-        result
+        let bvh = MeshBvh::build(self);
+        let verts: Vec<(VertexKey, Vec3, Vec3)> = self
+            .vertices
+            .iter()
+            .map(|(vk, v)| (vk, v.position, v.normal))
+            .collect();
+
+        verts
+            .par_iter()
+            .enumerate()
+            .map(|(idx, &(vk, pos, normal))| {
+                let mut seed = 12345_u32.wrapping_add((idx as u32).wrapping_mul(747796405));
+                let origin = pos + normal * bias;
+                let mut unoccluded = 0u32;
+                for _ in 0..rays {
+                    let dir = cosine_hemisphere(normal, &mut seed);
+                    let hit = bvh
+                        .raycast_local(origin, dir, false)
+                        .is_some_and(|(t, _, _)| t > bias);
+                    if !hit {
+                        unoccluded += 1;
+                    }
+                }
+                (vk, unoccluded as f32 / rays as f32)
+            })
+            .collect()
     }
 
     /// Apply baked AO to `sculpt_mask` — occluded vertices (low AO) get
@@ -108,28 +103,6 @@ impl Mesh {
                 v.color[2] *= ao_val;
             }
         }
-    }
-
-    // ── Internal: flat triangle list ─────────────────────────────────────────
-
-    fn triangle_soup(&self) -> Vec<(Vec3, Vec3, Vec3)> {
-        let mut tris = Vec::new();
-        for face in self.faces.values() {
-            // Fan-triangulate each face.
-            let he0 = self.half_edges.get(face.half_edge);
-            let Some(he0) = he0 else { continue };
-            let Some(v0) = self.vertices.get(he0.origin).map(|v| v.position) else { continue };
-            let mut hek = he0.next;
-            while let Some(he) = self.half_edges.get(hek) {
-                let Some(v1) = self.vertices.get(he.origin).map(|v| v.position) else { break };
-                let Some(v2) = self.vertices.get(he.target).map(|v| v.position) else { break };
-                if v1 != v0 && v2 != v0 { tris.push((v0, v1, v2)); }
-                let next = he.next;
-                if next == face.half_edge { break; }
-                hek = next;
-            }
-        }
-        tris
     }
 }
 

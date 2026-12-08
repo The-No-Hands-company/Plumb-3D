@@ -1,4 +1,5 @@
 pub mod basic;
+pub mod cast;
 pub mod cloth;
 pub mod curve;
 pub mod lattice;
@@ -9,6 +10,7 @@ pub mod skin;
 pub mod types;
 
 pub use basic::*;
+pub use cast::*;
 pub use cloth::*;
 pub use curve::*;
 pub use lattice::*;

@@ -5,8 +5,9 @@
 //! preserving painted details across retopology or DynaMesh passes.
 
 use core_math::Vec3;
+use rayon::prelude::*;
 
-use crate::mesh::Mesh;
+use crate::mesh::{Mesh, VertexKey};
 
 #[derive(Clone, Debug)]
 pub struct AttributeTransferSettings {
@@ -52,27 +53,41 @@ impl Mesh {
             .map(|v| (v.position, v.color, v.sculpt_mask, v.uv))
             .collect();
 
+        let dst_positions: Vec<(VertexKey, Vec3)> = self
+            .vertices
+            .iter()
+            .map(|(vk, v)| (vk, v.position))
+            .collect();
+
+        let matches: Vec<(VertexKey, usize, f32)> = dst_positions
+            .par_iter()
+            .filter_map(|&(vk, dst_pos)| {
+                let mut best_d_sq = f32::MAX;
+                let mut best_idx = 0usize;
+                for (idx, &(pos, _, _, _)) in src_samples.iter().enumerate() {
+                    let d_sq = (pos - dst_pos).length_squared();
+                    if d_sq < best_d_sq {
+                        best_d_sq = d_sq;
+                        best_idx = idx;
+                    }
+                }
+                let dist = best_d_sq.sqrt();
+                if let Some(max_d) = settings.max_distance {
+                    if dist > max_d {
+                        return None;
+                    }
+                }
+                Some((vk, best_idx, dist))
+            })
+            .collect();
+
         let mut transferred_vertices = 0usize;
         let mut total_dist = 0.0_f32;
 
-        for (_, v) in &mut self.vertices {
-            let mut best_d_sq = f32::MAX;
-            let mut best_idx = 0usize;
-            for (idx, &(pos, _, _, _)) in src_samples.iter().enumerate() {
-                let d_sq = (pos - v.position).length_squared();
-                if d_sq < best_d_sq {
-                    best_d_sq = d_sq;
-                    best_idx = idx;
-                }
-            }
-
-            let dist = best_d_sq.sqrt();
-            if let Some(max_d) = settings.max_distance {
-                if dist > max_d {
-                    continue;
-                }
-            }
-
+        for (vk, best_idx, dist) in matches {
+            let Some(v) = self.vertices.get_mut(vk) else {
+                continue;
+            };
             let (_, col, mask, uv) = src_samples[best_idx];
             if settings.transfer_polypaint {
                 v.color = col;
