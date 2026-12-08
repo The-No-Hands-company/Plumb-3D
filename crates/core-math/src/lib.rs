@@ -10,7 +10,9 @@
 
 pub use glam::{self, vec2, vec3, vec4, EulerRot, Mat3, Mat4, Quat, Vec2, Vec3, Vec3A, Vec4};
 
+pub mod floating_origin;
 pub mod predicates;
+pub use floating_origin::{batch_to_camera_relative_f32, to_camera_relative_f32};
 pub use predicates::{
     orient2d_exact, orient3d_exact, orient3d_with_policy, ExactnessTier, KernelContext,
     PredicateError, PredicatePolicy,

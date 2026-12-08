@@ -554,7 +554,7 @@ fn sidecar_path_for(path: &Path) -> std::path::PathBuf {
 fn save_current_project_to(state: &mut AppState, path: &Path) {
     if let Some((name, mesh)) = get_active_mesh(state) {
         let bytes = mesh.to_plmb(&name);
-        if std::fs::write(path, bytes).is_ok() {
+        if geo_kernel::io::write_bytes_atomic(path, &bytes).is_ok() {
             let mut linked_sketches = Vec::new();
             for link in state.sketch_solid_links.values() {
                 if let Some(sk_node) = state.scene.nodes.get(link.sketch_id) {
@@ -577,7 +577,7 @@ fn save_current_project_to(state: &mut AppState, path: &Path) {
                 linked_sketches,
             };
             if let Ok(json) = serde_json::to_string_pretty(&sidecar) {
-                let _ = std::fs::write(sidecar_path_for(path), json);
+                let _ = geo_kernel::io::write_str_atomic(&sidecar_path_for(path), &json);
             }
             state.set_status_message(format!("Saved project to: {}", path.display()));
         }

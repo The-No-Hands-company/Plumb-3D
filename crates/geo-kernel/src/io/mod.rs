@@ -1,4 +1,5 @@
 pub mod alembic;
+pub mod atomic_save;
 pub mod fbx;
 pub mod glb;
 pub mod gltf;
@@ -16,6 +17,7 @@ pub mod threemf;
 pub mod usd;
 
 pub use alembic::AlembicCache;
+pub use atomic_save::{write_bytes_atomic, write_str_atomic};
 pub use heightmap_import::mesh_from_heightmap_rgba;
 pub use iges_import::import_iges_str;
 pub use plmb::*;
