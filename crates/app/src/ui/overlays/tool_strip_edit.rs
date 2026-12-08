@@ -102,6 +102,10 @@ pub fn render_quick_add_menu(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
             ));
             ui.close_menu();
         }
+        if ui.button("B-Mesh Character Blockout...").on_hover_text("Open Dust3D-style Skeleton-to-Base-Mesh generator with auto-rigging & UVs.").clicked() {
+            state.bmesh_blockout.show_window = true;
+            ui.close_menu();
+        }
         if ui.button("Heightmap Mesh (PNG/JPG)...").on_hover_text("Generate a displaced 3D mesh from a grayscale heightmap image.").clicked() {
             if let Some(path) = rfd::FileDialog::new()
                 .add_filter("Heightmap Images", &["png", "jpg", "jpeg", "webp"])

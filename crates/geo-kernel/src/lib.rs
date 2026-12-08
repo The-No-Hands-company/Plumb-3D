@@ -14,6 +14,7 @@
 
 pub mod analysis;
 pub mod assembly;
+pub mod bmesh_skeleton;
 pub mod boolean;
 pub mod cad_audit;
 pub mod cad_features;

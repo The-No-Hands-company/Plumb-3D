@@ -784,6 +784,7 @@ pub struct AppState {
     pub cursor_3d: core_math::Vec3,
     pub transform_pivot_mode: crate::types::TransformPivotMode,
     pub camera_bookmarks: Vec<crate::types::CameraBookmark>,
+    pub bmesh_blockout: crate::ui::overlays::bmesh_blockout::BMeshBlockoutState,
 
     // Timing
     pub last_frame_time: Instant,

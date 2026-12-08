@@ -1,4 +1,5 @@
 pub mod assembly_mate_overlay;
+pub mod bmesh_blockout;
 pub mod cam_toolpath_overlay;
 pub mod camera_gate;
 pub mod csg_panel;
@@ -55,6 +56,7 @@ pub fn draw_overlays(state: &mut AppState) {
         camera_gate::render(state);
         measure_overlay::render(state);
         modal_edit_overlay::render(state);
+        bmesh_blockout::draw_bmesh_blockout_panel(state);
         cutter_overlay::render(state);
         cam_toolpath_overlay::render(state);
         mold_draft_overlay::render(state);

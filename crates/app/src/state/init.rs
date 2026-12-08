@@ -759,6 +759,7 @@ impl AppState {
             cursor_3d: core_math::Vec3::ZERO,
             transform_pivot_mode: crate::types::TransformPivotMode::Median,
             camera_bookmarks: Vec::new(),
+            bmesh_blockout: crate::ui::overlays::bmesh_blockout::BMeshBlockoutState::default(),
             last_frame_time: Instant::now(),
             fps: 60.0,
         };
