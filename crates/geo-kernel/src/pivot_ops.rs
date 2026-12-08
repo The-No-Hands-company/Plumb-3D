@@ -210,7 +210,7 @@ mod tests {
         let mut mesh = Primitives::create_uv_sphere(1.0, 6, 6);
         // Offset all vertices.
         for v in mesh.vertices.values_mut() { v.position += Vec3::new(5.0, 3.0, 1.0); }
-        let report = mesh.set_pivot(PivotMode::BBoxCenter);
+        let _report = mesh.set_pivot(PivotMode::BBoxCenter);
         let (mn, mx) = mesh.pivot_bounding_box();
         let center = (mn + mx) * 0.5;
         assert!(center.length() < 0.1, "after set_pivot, bbox center should be ~0: {center:?}");

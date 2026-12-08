@@ -170,7 +170,7 @@ mod tests {
     #[test]
     fn test_trim_sphere_removes_faces() {
         let mut mesh = Primitives::create_uv_sphere(1.0, 8, 8);
-        let before = mesh.faces.len();
+        let _before = mesh.faces.len();
         // Trim with radius 2.0 (larger than sphere) — removes all faces.
         let removed = mesh.trim_sphere(Vec3::ZERO, 2.0);
         assert!(removed > 0, "trim_sphere r=2.0 should remove faces inside a unit sphere");

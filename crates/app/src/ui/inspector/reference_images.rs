@@ -22,6 +22,8 @@ pub fn draw_reference_images_section(state: &mut AppState, ui: &mut egui::Ui) {
                 }
             }
         });
+        ui.checkbox(&mut state.select_through, "Select Through (X-Ray Selection)")
+            .on_hover_text("Allow Box, Lasso, Circle, and click selection through backfaces");
         ui.horizontal(|ui| {
             ui.label("Cursor:");
             ui.add(

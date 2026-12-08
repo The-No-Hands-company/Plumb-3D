@@ -103,7 +103,7 @@ impl Mesh {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    
     use crate::polygroup_ops::PolygroupMode;
     use crate::primitives::Primitives;
 

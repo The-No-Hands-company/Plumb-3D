@@ -195,7 +195,7 @@ fn face_normal(mesh: &Mesh, fk: FaceKey) -> Vec3 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    
     use crate::primitives::Primitives;
 
     #[test]

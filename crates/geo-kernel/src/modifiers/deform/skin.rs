@@ -1,6 +1,7 @@
-use crate::mesh::{Mesh, MeshError};
+use crate::mesh::{Mesh, MeshError, VertexGroup, VertexKey};
 use crate::modifiers::stack::Modifier;
 use core_math::{Mat4, Quat, Vec3, Vec4};
+use rayon::prelude::*;
 use std::collections::HashMap;
 
 /// Skinning algorithm to use for vertex deformation
@@ -128,29 +129,23 @@ impl Modifier for SkinModifier {
             .map(|(i, b)| (b.name.as_str(), i))
             .collect();
 
+        let mut vert_positions: Vec<(VertexKey, Vec3)> = output
+            .vertices
+            .iter()
+            .map(|(vk, v)| (vk, v.position))
+            .collect();
+
         match self.method {
             SkinningMethod::LinearBlend => {
-                for (vk, v) in &mut output.vertices {
-                    let mut total_weight = 0.0_f32;
-                    let mut deformed_pos = Vec3::ZERO;
-                    let orig_pos = v.position;
-
-                    for vg in &input.vertex_groups {
-                        if let Some(&bone_idx) = bone_indices.get(vg.name.as_str()) {
-                            let w = vg.get_weight(vk);
-                            if w > 0.0 {
-                                total_weight += w;
-                                let transformed_p =
-                                    skin_matrices[bone_idx].transform_point3(orig_pos);
-                                deformed_pos += transformed_p * w;
-                            }
-                        }
-                    }
-
-                    if total_weight > 1e-5 {
-                        v.position = deformed_pos / total_weight;
-                    }
-                }
+                vert_positions.par_iter_mut().for_each(|(vk, pos)| {
+                    *pos = deform_vertex_lbs(
+                        *vk,
+                        *pos,
+                        &input.vertex_groups,
+                        &bone_indices,
+                        &skin_matrices,
+                    );
+                });
             }
             SkinningMethod::DualQuaternion => {
                 let dual_quats: Vec<DualQuat> = skin_matrices
@@ -158,52 +153,103 @@ impl Modifier for SkinModifier {
                     .map(|&m| DualQuat::from_mat4(m))
                     .collect();
 
-                for (vk, v) in &mut output.vertices {
-                    let mut total_weight = 0.0_f32;
-                    let mut blended_real = Quat::from_xyzw(0.0, 0.0, 0.0, 0.0);
-                    let mut blended_dual = Vec4::ZERO;
-                    let mut pivot_real: Option<Quat> = None;
-                    let orig_pos = v.position;
+                vert_positions.par_iter_mut().for_each(|(vk, pos)| {
+                    *pos = deform_vertex_dqs(
+                        *vk,
+                        *pos,
+                        &input.vertex_groups,
+                        &bone_indices,
+                        &dual_quats,
+                    );
+                });
+            }
+        }
 
-                    for vg in &input.vertex_groups {
-                        if let Some(&bone_idx) = bone_indices.get(vg.name.as_str()) {
-                            let w = vg.get_weight(vk);
-                            if w > 0.0 {
-                                let dq = dual_quats[bone_idx];
-                                let sign = if let Some(p) = pivot_real {
-                                    if p.dot(dq.real) < 0.0 {
-                                        -1.0
-                                    } else {
-                                        1.0
-                                    }
-                                } else {
-                                    pivot_real = Some(dq.real);
-                                    1.0
-                                };
-
-                                blended_real.x += dq.real.x * w * sign;
-                                blended_real.y += dq.real.y * w * sign;
-                                blended_real.z += dq.real.z * w * sign;
-                                blended_real.w += dq.real.w * w * sign;
-                                blended_dual += dq.dual * (w * sign);
-                                total_weight += w;
-                            }
-                        }
-                    }
-
-                    if total_weight > 1e-5 {
-                        let blended_dq = DualQuat {
-                            real: blended_real,
-                            dual: blended_dual,
-                        };
-                        v.position = blended_dq.transform_point(orig_pos);
-                    }
-                }
+        for (vk, pos) in vert_positions {
+            if let Some(v) = output.vertices.get_mut(vk) {
+                v.position = pos;
             }
         }
 
         output.update_normals();
         Ok(output)
+    }
+}
+
+fn deform_vertex_lbs(
+    vk: VertexKey,
+    orig_pos: Vec3,
+    vertex_groups: &[VertexGroup],
+    bone_indices: &HashMap<&str, usize>,
+    skin_matrices: &[Mat4],
+) -> Vec3 {
+    let mut total_weight = 0.0_f32;
+    let mut deformed_pos = Vec3::ZERO;
+
+    for vg in vertex_groups {
+        let Some(&bone_idx) = bone_indices.get(vg.name.as_str()) else {
+            continue;
+        };
+        let w = vg.get_weight(vk);
+        if w > 0.0 {
+            total_weight += w;
+            deformed_pos += skin_matrices[bone_idx].transform_point3(orig_pos) * w;
+        }
+    }
+
+    if total_weight > 1e-5 {
+        deformed_pos / total_weight
+    } else {
+        orig_pos
+    }
+}
+
+fn deform_vertex_dqs(
+    vk: VertexKey,
+    orig_pos: Vec3,
+    vertex_groups: &[VertexGroup],
+    bone_indices: &HashMap<&str, usize>,
+    dual_quats: &[DualQuat],
+) -> Vec3 {
+    let mut total_weight = 0.0_f32;
+    let mut blended_real = Quat::from_xyzw(0.0, 0.0, 0.0, 0.0);
+    let mut blended_dual = Vec4::ZERO;
+    let mut pivot_real: Option<Quat> = None;
+
+    for vg in vertex_groups {
+        let Some(&bone_idx) = bone_indices.get(vg.name.as_str()) else {
+            continue;
+        };
+        let w = vg.get_weight(vk);
+        if w <= 0.0 {
+            continue;
+        }
+        let dq = dual_quats[bone_idx];
+        let sign = match pivot_real {
+            Some(p) if p.dot(dq.real) < 0.0 => -1.0,
+            Some(_) => 1.0,
+            None => {
+                pivot_real = Some(dq.real);
+                1.0
+            }
+        };
+
+        blended_real.x += dq.real.x * w * sign;
+        blended_real.y += dq.real.y * w * sign;
+        blended_real.z += dq.real.z * w * sign;
+        blended_real.w += dq.real.w * w * sign;
+        blended_dual += dq.dual * (w * sign);
+        total_weight += w;
+    }
+
+    if total_weight > 1e-5 {
+        let blended_dq = DualQuat {
+            real: blended_real,
+            dual: blended_dual,
+        };
+        blended_dq.transform_point(orig_pos)
+    } else {
+        orig_pos
     }
 }
 

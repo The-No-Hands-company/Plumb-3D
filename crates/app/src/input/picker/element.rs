@@ -75,7 +75,7 @@ impl AppState {
             if let Some(sel_id) = self.selected_node {
                 if let Some(node) = self.scene.nodes.get(sel_id) {
                     if let NodeData::Mesh { base_mesh, .. } = &node.data {
-                        let occlude = !self.show_wireframe;
+                        let occlude = !self.show_wireframe && !self.select_through;
                         match self.sub_element_level {
                             SubElementLevel::Vertex => {
                                 if let Some(vk) = base_mesh.pick_vertex_occluded(

@@ -57,11 +57,11 @@ mod tests {
         let page3 = builder.add_vertex(Vec3::new(0.0, 0.5, 1.0));
 
         // Face 1: spine -> page1
-        builder.add_face(&[spine_bottom, spine_top, page1]);
+        let _ = builder.add_face(&[spine_bottom, spine_top, page1]);
         // Face 2: spine -> page2
-        builder.add_face(&[spine_bottom, spine_top, page2]);
+        let _ = builder.add_face(&[spine_bottom, spine_top, page2]);
         // Face 3: spine -> page3 (non-manifold 3rd face sharing the spine)
-        builder.add_face(&[spine_bottom, spine_top, page3]);
+        let _ = builder.add_face(&[spine_bottom, spine_top, page3]);
 
         let mesh = builder.build();
         assert_eq!(mesh.face_count(), 3);
@@ -93,9 +93,9 @@ mod tests {
         let p2 = builder.add_vertex(Vec3::new(-1.0, 0.5, 0.0));
         let p3 = builder.add_vertex(Vec3::new(0.0, 0.5, 1.0));
 
-        builder.add_face(&[s0, s1, p1]);
-        builder.add_face(&[s0, s1, p2]);
-        builder.add_face(&[s0, s1, p3]);
+        let _ = builder.add_face(&[s0, s1, p1]);
+        let _ = builder.add_face(&[s0, s1, p2]);
+        let _ = builder.add_face(&[s0, s1, p3]);
 
         let mesh = builder.build();
         let shells = mesh.split_to_manifold_shells();

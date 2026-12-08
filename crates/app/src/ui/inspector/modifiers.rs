@@ -13,6 +13,7 @@ pub fn draw_modifiers_panel(
 ) {
     let can_capture = state.selected_node.is_some() && state.previous_selected_node.is_some();
     let cur_frame = state.animation.current_frame;
+    let mut convert_stack_to_graph = false;
     let (scene, animation) = (&mut state.scene, &mut state.animation);
 
     if let Some(node) = scene.nodes.get_mut(sel_id) {
@@ -655,13 +656,37 @@ pub fn draw_modifiers_panel(
                                     }
                                 });
             }
-            if !modifier_stack.modifiers().is_empty()
-                && ui
-                    .button("Collapse All Modifiers")
-                    .on_hover_text("Bake entire stack into base mesh")
-                    .clicked()
+            if !modifier_stack.modifiers().is_empty() {
+                ui.horizontal(|ui| {
+                    if ui
+                        .button("Collapse All Modifiers")
+                        .on_hover_text("Bake entire stack into base mesh")
+                        .clicked()
+                    {
+                        actions.collapse_modifiers = true;
+                    }
+                    if ui
+                        .button("Convert Stack -> Node Graph")
+                        .on_hover_text("Expose this Modifier Stack in the Visual Geometry Node Graph")
+                        .clicked()
+                    {
+                        convert_stack_to_graph = true;
+                    }
+                });
+            }
+        }
+    }
+
+    if convert_stack_to_graph {
+        if let Some(node) = state.scene.nodes.get(sel_id) {
+            if let NodeData::Mesh {
+                base_mesh,
+                modifier_stack,
+                ..
+            } = &node.data
             {
-                actions.collapse_modifiers = true;
+                state.geo_node_graph =
+                    geo_nodes::GeoNodeGraph::from_modifier_stack(modifier_stack, Some(base_mesh));
             }
         }
     }

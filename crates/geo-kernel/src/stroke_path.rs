@@ -222,7 +222,7 @@ mod tests {
     #[test]
     fn test_bounding_box_line() {
         let p = StrokePath::line(Vec3::ZERO, Vec3::new(1.0, 2.0, 3.0));
-        let (mn, mx) = p.bounding_box();
+        let (_mn, mx) = p.bounding_box();
         assert!(mx.x >= 1.0 - 1e-4 && mx.y >= 2.0 - 1e-4 && mx.z >= 3.0 - 1e-4);
     }
 }

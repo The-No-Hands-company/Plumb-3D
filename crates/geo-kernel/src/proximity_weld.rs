@@ -230,8 +230,7 @@ mod tests {
         let _ = mesh.add_face(&[a, b, c]);
         let settings = ProximityWeldSettings { threshold: 0.001, preserve_uv_seams: false, average_crease: false };
         let result = mesh.proximity_weld(&settings);
-        assert!(result.merged_count > 0 || result.degenerate_faces_removed >= 0,
-            "close vertices should merge");
+        assert!(result.merged_count > 0, "close vertices should merge");
     }
 
     #[test]

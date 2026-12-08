@@ -182,7 +182,7 @@ mod tests {
     use crate::mesh::VertexKey;
 
     fn dummy_vk() -> VertexKey {
-        let mut mesh = Primitives::create_cube(1.0);
+        let mesh = Primitives::create_cube(1.0);
         mesh.vertices.keys().next().unwrap()
     }
 

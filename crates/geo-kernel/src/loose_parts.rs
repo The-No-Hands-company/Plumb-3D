@@ -188,7 +188,7 @@ mod tests {
     use crate::primitives::Primitives;
 
     fn two_disjoint_spheres() -> Mesh {
-        let mut m1 = Primitives::create_uv_sphere(1.0, 6, 6);
+        let m1 = Primitives::create_uv_sphere(1.0, 6, 6);
         let m2_src = Primitives::create_uv_sphere(1.0, 6, 6);
         // Offset m2 vertices so the two spheres don't share any vertices.
         let mut m2 = m2_src.clone();

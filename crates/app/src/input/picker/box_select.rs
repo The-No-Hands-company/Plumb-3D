@@ -31,7 +31,7 @@ impl AppState {
                                 for (vk, v) in &base_mesh.vertices {
                                     let p_world = node.world_matrix.transform_point3(v.position);
 
-                                    if !self.show_wireframe {
+                                    if !self.show_wireframe && !self.select_through {
                                         let view_dir = p_world - self.camera.eye_position();
                                         let has_front =
                                             base_mesh.vertex_faces(vk).iter().any(|&fk| {
@@ -72,7 +72,7 @@ impl AppState {
                                     let mid = (p0 + p1) * 0.5;
                                     let p_world = node.world_matrix.transform_point3(mid);
 
-                                    if !self.show_wireframe {
+                                    if !self.show_wireframe && !self.select_through {
                                         let view_dir = p_world - self.camera.eye_position();
                                         let f_left = he.face;
                                         let f_right = base_mesh
@@ -128,7 +128,7 @@ impl AppState {
                                         let centroid = sum / vks.len() as f32;
                                         let p_world = node.world_matrix.transform_point3(centroid);
 
-                                        if !self.show_wireframe {
+                                        if !self.show_wireframe && !self.select_through {
                                             let world_normal =
                                                 node.world_matrix.transform_vector3(face.normal);
                                             let view_dir = p_world - self.camera.eye_position();
