@@ -130,6 +130,11 @@ impl AppState {
     }
 
     pub fn get_gizmo_orientation(&self) -> Quat {
+        if let Some(idx) = self.active_custom_orientation {
+            if let Some(custom) = self.custom_orientations.get(idx) {
+                return custom.rotation;
+            }
+        }
         match self.transform_orientation {
             TransformOrientation::Global => Quat::IDENTITY,
             TransformOrientation::Local => {

@@ -304,6 +304,42 @@ impl ViewportRenderer {
         tonemapping: TonemappingMode,
         cavity_intensity: f32,
     ) {
+        self.render_scene_in_rect(
+            target_view,
+            depth_view,
+            camera,
+            meshes,
+            lights,
+            show_grid,
+            shading_mode,
+            lighting_mode,
+            exposure,
+            tonemapping,
+            cavity_intensity,
+            None,
+            true,
+        );
+    }
+
+    /// Render the viewport scene into an optional `[x, y, width, height]` sub-viewport
+    /// (used by Quad View `Ctrl+Alt+Q`), optionally preserving prior quadrants (`clear_target = false`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn render_scene_in_rect(
+        &self,
+        target_view: &wgpu::TextureView,
+        depth_view: &wgpu::TextureView,
+        camera: &ViewportCamera,
+        meshes: &[MeshDrawCall],
+        lights: &[GpuLight],
+        show_grid: bool,
+        shading_mode: ViewportShadingMode,
+        lighting_mode: crate::types::ViewportLightingMode,
+        exposure: f32,
+        tonemapping: TonemappingMode,
+        cavity_intensity: f32,
+        viewport_rect: Option<[f32; 4]>,
+        clear_target: bool,
+    ) {
         // Compute directional light view-projection matrix for shadows
         let using_scene_lights = lighting_mode == crate::types::ViewportLightingMode::SceneOnly
             || (lighting_mode == crate::types::ViewportLightingMode::Auto && !lights.is_empty());
@@ -432,19 +468,27 @@ impl ViewportRenderer {
                     view: target_view,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: 0.18,
-                            g: 0.19,
-                            b: 0.21,
-                            a: 1.0,
-                        }),
+                        load: if clear_target {
+                            wgpu::LoadOp::Clear(wgpu::Color {
+                                r: 0.18,
+                                g: 0.19,
+                                b: 0.21,
+                                a: 1.0,
+                            })
+                        } else {
+                            wgpu::LoadOp::Load
+                        },
                         store: wgpu::StoreOp::Store,
                     },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: depth_view,
                     depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
+                        load: if clear_target {
+                            wgpu::LoadOp::Clear(1.0)
+                        } else {
+                            wgpu::LoadOp::Load
+                        },
                         store: wgpu::StoreOp::Store,
                     }),
                     stencil_ops: None,
@@ -452,6 +496,18 @@ impl ViewportRenderer {
                 occlusion_query_set: None,
                 timestamp_writes: None,
             });
+
+            if let Some([vx, vy, vw, vh]) = viewport_rect {
+                let w_clamped = vw.max(1.0);
+                let h_clamped = vh.max(1.0);
+                pass.set_viewport(vx, vy, w_clamped, h_clamped, 0.0, 1.0);
+                pass.set_scissor_rect(
+                    vx.max(0.0) as u32,
+                    vy.max(0.0) as u32,
+                    w_clamped as u32,
+                    h_clamped as u32,
+                );
+            }
 
             // 1. Render Ground Grid
             if show_grid {

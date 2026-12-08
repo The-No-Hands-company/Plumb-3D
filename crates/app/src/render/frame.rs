@@ -446,19 +446,65 @@ pub fn render_frame(state: &mut AppState) {
     } else {
         0.0
     };
-    state.renderer.render_scene(
-        &view,
-        &state.depth_view,
-        &state.camera,
-        &meshes_to_render,
-        &scene_gpu_lights,
-        state.show_grid,
-        state.viewport_shading,
-        state.viewport_lighting,
-        state.exposure,
-        state.tonemapping,
-        cavity,
-    );
+    if state.quad_view {
+        let w = state.surface_config.width as f32;
+        let h = state.surface_config.height as f32;
+        let hw = (w * 0.5).max(1.0);
+        let hh = (h * 0.5).max(1.0);
+
+        let mut cam_top = state.camera.clone();
+        cam_top.set_standard_view(render_viewport::StandardView::Top);
+        cam_top.aspect = hw / hh;
+
+        let mut cam_front = state.camera.clone();
+        cam_front.set_standard_view(render_viewport::StandardView::Front);
+        cam_front.aspect = hw / hh;
+
+        let mut cam_right = state.camera.clone();
+        cam_right.set_standard_view(render_viewport::StandardView::Right);
+        cam_right.aspect = hw / hh;
+
+        let mut cam_persp = state.camera.clone();
+        cam_persp.aspect = hw / hh;
+
+        let panes = [
+            (&cam_top, [0.0, 0.0, hw, hh], true),
+            (&cam_front, [hw, 0.0, hw, hh], false),
+            (&cam_right, [0.0, hh, hw, hh], false),
+            (&cam_persp, [hw, hh, hw, hh], false),
+        ];
+        for (cam, rect, clear) in panes {
+            state.renderer.render_scene_in_rect(
+                &view,
+                &state.depth_view,
+                cam,
+                &meshes_to_render,
+                &scene_gpu_lights,
+                state.show_grid,
+                state.viewport_shading,
+                state.viewport_lighting,
+                state.exposure,
+                state.tonemapping,
+                cavity,
+                Some(rect),
+                clear,
+            );
+        }
+    } else {
+        state.renderer.render_scene(
+            &view,
+            &state.depth_view,
+            &state.camera,
+            &meshes_to_render,
+            &scene_gpu_lights,
+            state.show_grid,
+            state.viewport_shading,
+            state.viewport_lighting,
+            state.exposure,
+            state.tonemapping,
+            cavity,
+        );
+    }
 
     // 1b. Real-Time 3D Gaussian Splatting Radiance Pass
     if state.show_gaussian_splats {

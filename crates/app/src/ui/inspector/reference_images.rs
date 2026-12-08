@@ -24,6 +24,35 @@ pub fn draw_reference_images_section(state: &mut AppState, ui: &mut egui::Ui) {
         });
         ui.checkbox(&mut state.select_through, "Select Through (X-Ray Selection)")
             .on_hover_text("Allow Box, Lasso, Circle, and click selection through backfaces");
+        ui.checkbox(&mut state.quad_view, "Quad View (Ctrl+Alt+Q)")
+            .on_hover_text("Split viewport into simultaneous Top / Front / Right / Perspective panes");
+        ui.horizontal(|ui| {
+            if ui.small_button("+ Custom Orientation").on_hover_text("Create transform orientation from current selection normal").clicked() {
+                let rot = state.get_gizmo_orientation();
+                let idx = state.custom_orientations.len() + 1;
+                state.custom_orientations.push(crate::types::CustomOrientation {
+                    name: format!("Custom {idx}"),
+                    rotation: rot,
+                });
+                state.active_custom_orientation = Some(idx - 1);
+                state.set_status_message(format!("Created Custom Orientation {idx}"));
+            }
+            if state.active_custom_orientation.is_some() && ui.small_button("Clear").clicked() {
+                state.active_custom_orientation = None;
+            }
+        });
+        if !state.custom_orientations.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                for (i, custom) in state.custom_orientations.iter().enumerate() {
+                    if ui
+                        .selectable_label(state.active_custom_orientation == Some(i), &custom.name)
+                        .clicked()
+                    {
+                        state.active_custom_orientation = Some(i);
+                    }
+                }
+            });
+        }
         ui.horizontal(|ui| {
             ui.label("Cursor:");
             ui.add(

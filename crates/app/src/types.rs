@@ -403,6 +403,13 @@ pub enum SelectionToolMode {
     CirclePaint,
 }
 
+/// User-defined custom transform orientation (from selected face/edge/normal).
+#[derive(Debug, Clone)]
+pub struct CustomOrientation {
+    pub name: String,
+    pub rotation: core_math::Quat,
+}
+
 /// Transform pivot origin mode in Object and Edit modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TransformPivotMode {

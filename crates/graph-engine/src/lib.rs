@@ -22,6 +22,7 @@ pub mod nla;
 pub mod node;
 pub mod physics;
 pub mod scene;
+pub mod shader_nodes;
 pub mod usda;
 
 pub use animation::{
@@ -34,6 +35,7 @@ pub use constraint::{
 pub use history::{Command, HistoryManager};
 pub use ik::{solve_two_bone_ik, CcdIkSolver, IkConstraint, TwoBoneIkResult};
 pub use material::{LightType, Material};
+pub use shader_nodes::{ShaderLink, ShaderNodeGraph, ShaderNodeKind};
 pub use motion_matching::{
     InertializationBlend, MotionDatabase, MotionFeatureWeights, MotionMatchingController,
     MotionPose, TrajectorySample,

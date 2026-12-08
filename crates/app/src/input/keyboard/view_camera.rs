@@ -6,6 +6,16 @@ use crate::types::{InteractionMode, TransformOrientation};
 
 pub fn handle_view_camera_key(state: &mut AppState, key_code: KeyCode) -> bool {
     match key_code {
+        KeyCode::KeyQ if state.ctrl_pressed && state.alt_pressed => {
+            state.quad_view = !state.quad_view;
+            state.set_status_message(if state.quad_view {
+                "Quad View Enabled (Top / Front / Right / Perspective)"
+            } else {
+                "Single Perspective View Restored"
+            });
+            state.window.request_redraw();
+            true
+        }
         KeyCode::Comma if state.ctrl_pressed => {
             state.preferences.show_dialog = !state.preferences.show_dialog;
             state.window.request_redraw();
