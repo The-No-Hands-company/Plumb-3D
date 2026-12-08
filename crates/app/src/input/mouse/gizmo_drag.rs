@@ -98,6 +98,12 @@ pub fn handle_gizmo_drag(state: &mut AppState, axis: GizmoAxis, dx: f32, dy: f32
                             hit_info = Some((hit, "◯ Object Center"));
                         }
                     }
+                    SnapTarget::FaceProject => {
+                        if let Some((hit, _normal)) = state.find_snap_face_project(proposed_pos) {
+                            snapped_pos = hit;
+                            hit_info = Some((hit, "Face Project"));
+                        }
+                    }
                 }
                 if let Some((hit_pos, label)) = hit_info {
                     state.last_snap_hit = Some((hit_pos, label));

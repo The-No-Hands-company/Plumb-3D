@@ -123,6 +123,7 @@ pub(super) fn draw_viewport_lighting_and_cad_controls(state: &mut AppState, ui: 
             SnapTarget::Perpendicular => "Perp",
             SnapTarget::Tangent => "Tangent",
             SnapTarget::ObjectCenter => "Object",
+            SnapTarget::FaceProject => "Proj",
             SnapTarget::Grid => match state.grid_snap_size {
                 s if (s - 0.001).abs() < 1e-4 => "1mm",
                 s if (s - 0.005).abs() < 1e-4 => "5mm",
@@ -142,6 +143,7 @@ pub(super) fn draw_viewport_lighting_and_cad_controls(state: &mut AppState, ui: 
                 (SnapTarget::Perpendicular, "Perpendicular"),
                 (SnapTarget::Tangent, "Tangent"),
                 (SnapTarget::ObjectCenter, "Object Center"),
+                (SnapTarget::FaceProject, "Face Project"),
             ] {
                 if ui.selectable_label(state.snap_target == target, label).clicked() {
                     state.snap_target = target;

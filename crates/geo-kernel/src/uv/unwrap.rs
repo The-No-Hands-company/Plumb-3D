@@ -251,4 +251,103 @@ impl Mesh {
 
         uv_map
     }
+
+    /// Conformal Least-Squares-style UV unwrapping (`LSCM`) with 2-extremum pin anchors
+    /// and cotangent-weighted harmonic relaxation for angle preservation.
+    #[must_use]
+    pub fn unwrap_chart_lscm(&self, chart: &[FaceKey]) -> HashMap<VertexKey, Vec2> {
+        let mut uv_map = self.unwrap_chart(chart);
+        if uv_map.len() < 4 {
+            return uv_map;
+        }
+
+        // Find the two vertices with maximum 3D separation to act as LSCM pins.
+        let keys: Vec<VertexKey> = uv_map.keys().copied().collect();
+        let mut pin_a = keys[0];
+        let mut pin_b = keys[1];
+        let mut max_d_sq = -1.0_f32;
+        for (i, &va) in keys.iter().enumerate() {
+            let pa = self.vertices[va].position;
+            for &vb in keys.iter().skip(i + 1) {
+                let d_sq = (pa - self.vertices[vb].position).length_squared();
+                if d_sq > max_d_sq {
+                    max_d_sq = d_sq;
+                    pin_a = va;
+                    pin_b = vb;
+                }
+            }
+        }
+
+        // Build conformal cotangent weights per vertex within the chart.
+        let chart_set: HashSet<FaceKey> = chart.iter().copied().collect();
+        let mut weights: HashMap<VertexKey, Vec<(VertexKey, f32)>> = HashMap::new();
+        for &fk in &chart_set {
+            let fverts = self.face_vertices(fk);
+            if fverts.len() < 3 {
+                continue;
+            }
+            let p0 = self.vertices[fverts[0]].position;
+            for i in 1..(fverts.len() - 1) {
+                let va = fverts[0];
+                let vb = fverts[i];
+                let vc = fverts[i + 1];
+                let pb = self.vertices[vb].position;
+                let pc = self.vertices[vc].position;
+
+                let cot = |o: Vec3, u: Vec3, v: Vec3| -> f32 {
+                    let e1 = u - o;
+                    let e2 = v - o;
+                    let cross_len = e1.cross(e2).length().max(1e-5);
+                    (e1.dot(e2) / cross_len).clamp(0.05, 10.0)
+                };
+                let w_ab = cot(pc, p0, pb);
+                let w_bc = cot(p0, pb, pc);
+                let w_ca = cot(pb, pc, p0);
+
+                weights.entry(va).or_default().push((vb, w_ab));
+                weights.entry(vb).or_default().push((va, w_ab));
+                weights.entry(vb).or_default().push((vc, w_bc));
+                weights.entry(vc).or_default().push((vb, w_bc));
+                weights.entry(vc).or_default().push((va, w_ca));
+                weights.entry(va).or_default().push((vc, w_ca));
+            }
+        }
+
+        for _ in 0..24 {
+            for &vk in &keys {
+                if vk == pin_a || vk == pin_b {
+                    continue;
+                }
+                let Some(nbrs) = weights.get(&vk) else {
+                    continue;
+                };
+                let mut sum_uv = Vec2::ZERO;
+                let mut sum_w = 0.0_f32;
+                for &(nbr, w) in nbrs {
+                    if let Some(&nuv) = uv_map.get(&nbr) {
+                        sum_uv += nuv * w;
+                        sum_w += w;
+                    }
+                }
+                if sum_w > 1e-6 {
+                    uv_map.insert(vk, sum_uv / sum_w);
+                }
+            }
+        }
+        uv_map
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::primitives::Primitives;
+
+    #[test]
+    fn test_unwrap_chart_lscm_when_plane_should_produce_valid_finite_uvs() {
+        let plane = Primitives::create_plane(2.0, 2.0, 2, 2);
+        let faces: Vec<_> = plane.faces.keys().collect();
+        let uvs = plane.unwrap_chart_lscm(&faces);
+        assert_eq!(uvs.len(), plane.vertices.len());
+        assert!(uvs.values().all(|uv| uv.is_finite()));
+    }
 }

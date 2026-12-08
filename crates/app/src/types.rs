@@ -47,6 +47,7 @@ pub enum SnapTarget {
     Perpendicular,
     Tangent,
     ObjectCenter,
+    FaceProject,
 }
 
 /// Active drafting tool in 2D CAD Constraint Sketcher mode.

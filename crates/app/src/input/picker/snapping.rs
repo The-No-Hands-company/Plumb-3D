@@ -149,4 +149,36 @@ impl AppState {
         }
         best.map(|(p, _)| p)
     }
+
+    /// Raycasts from the camera eye through `world_pos` against non-selected scene meshes
+    /// to snap onto an arbitrary surface point and return `(hit_point, hit_normal)`.
+    #[must_use]
+    pub fn find_snap_face_project(&self, world_pos: Vec3) -> Option<(Vec3, Vec3)> {
+        let eye = self.camera.eye_position();
+        let dir = (world_pos - eye).normalize_or_zero();
+        if dir.length_squared() < 1e-6 {
+            return None;
+        }
+        let mut best: Option<(f32, Vec3, Vec3)> = None;
+        for (node_id, node) in &self.scene.nodes {
+            if Some(node_id) == self.selected_node {
+                continue;
+            }
+            if let NodeData::Mesh { base_mesh, .. } = &node.data {
+                let inv = node.world_matrix.inverse();
+                let local_o = inv.transform_point3(eye);
+                let local_d = inv.transform_vector3(dir).normalize_or_zero();
+                let bvh = geo_kernel::mesh_bvh::MeshBvh::build(base_mesh);
+                if let Some((t, local_n, _)) = bvh.raycast_local(local_o, local_d, false) {
+                    let hit_w = node.world_matrix.transform_point3(local_o + local_d * t);
+                    let dist = (hit_w - eye).length();
+                    let normal_w = node.world_matrix.transform_vector3(local_n).normalize_or_zero();
+                    if best.is_none_or(|(bd, _, _)| dist < bd) {
+                        best = Some((dist, hit_w, normal_w));
+                    }
+                }
+            }
+        }
+        best.map(|(_, p, n)| (p, n))
+    }
 }

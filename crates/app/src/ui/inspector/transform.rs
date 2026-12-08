@@ -172,6 +172,7 @@ pub fn draw_transform_panel(ui: &mut egui::Ui, state: &mut AppState, sel_id: Nod
                         ui.selectable_value(&mut state.snap_target, SnapTarget::Perpendicular, "Perp");
                         ui.selectable_value(&mut state.snap_target, SnapTarget::Tangent, "Tan");
                         ui.selectable_value(&mut state.snap_target, SnapTarget::ObjectCenter, "Obj");
+                        ui.selectable_value(&mut state.snap_target, SnapTarget::FaceProject, "FaceProj");
                         ui.selectable_value(&mut state.snap_target, SnapTarget::Grid, "Grid");
                     });
                     if state.snap_target == SnapTarget::Grid {
