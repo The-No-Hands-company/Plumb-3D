@@ -277,3 +277,86 @@ impl GeoNodeOp for CurveToMeshNode {
         Box::new(self.clone())
     }
 }
+
+/// Samples evenly spaced `PointInstance`s along a parametric cubic spline (`Curve to Points`).
+#[derive(Debug, Clone)]
+pub struct CurveToPointsNode;
+
+impl crate::nodes::traits::sealed::Sealed for CurveToPointsNode {}
+impl GeoNodeOp for CurveToPointsNode {
+    fn name(&self) -> &str {
+        "Curve to Points"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::CurveOps
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::vector("Start", Vec3::new(-2.0, 0.0, 0.0)),
+            NodeSocket::vector("Mid", Vec3::new(0.0, 1.5, 0.0)),
+            NodeSocket::vector("End", Vec3::new(2.0, 0.0, 0.0)),
+            NodeSocket::int("Count", 12),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::points("Points")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let p0 = inputs.first().map(|v| v.as_vec3()).unwrap_or(Vec3::new(-2.0, 0.0, 0.0));
+        let p1 = inputs.get(1).map(|v| v.as_vec3()).unwrap_or(Vec3::new(0.0, 1.5, 0.0));
+        let p2 = inputs.get(2).map(|v| v.as_vec3()).unwrap_or(Vec3::new(2.0, 0.0, 0.0));
+        let count = inputs.get(3).map(|v| v.as_int()).unwrap_or(12).clamp(2, 256) as usize;
+
+        let spline = Spline::with_points(
+            vec![
+                geo_kernel::BezierPoint::smooth(p0, Vec3::ZERO),
+                geo_kernel::BezierPoint::smooth(p1, (p2 - p0) * 0.2),
+                geo_kernel::BezierPoint::smooth(p2, Vec3::ZERO),
+            ],
+            false,
+        );
+
+        let samples = spline.sample(count);
+        let mut points = Vec::with_capacity(samples.len());
+        for (i, &pos) in samples.iter().enumerate() {
+            let tangent = if i + 1 < samples.len() {
+                (samples[i + 1] - pos).normalize_or_zero()
+            } else if i > 0 {
+                (pos - samples[i - 1]).normalize_or_zero()
+            } else {
+                Vec3::Y
+            };
+            points.push(PointInstance::new(pos, tangent));
+        }
+
+        Ok(vec![SocketValue::Points(points)])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_curve_to_points_node_when_count_given_should_emit_points() {
+        let node = CurveToPointsNode;
+        let out = node
+            .execute(&[
+                SocketValue::Vector3(Vec3::ZERO),
+                SocketValue::Vector3(Vec3::new(1.0, 1.0, 0.0)),
+                SocketValue::Vector3(Vec3::new(2.0, 0.0, 0.0)),
+                SocketValue::Int(8),
+            ])
+            .expect("curve to points execute");
+        let pts = out[0].as_points().expect("points output");
+        assert!(pts.len() >= 8);
+    }
+}

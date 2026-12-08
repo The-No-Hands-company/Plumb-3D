@@ -487,3 +487,101 @@ impl GeoNodeOp for BevelNode {
         Box::new(self.clone())
     }
 }
+
+/// BVH-accelerated raycast node querying `Target Geometry` along `Direction` from `Origin`.
+#[derive(Debug, Clone)]
+pub struct RaycastNode;
+
+impl crate::nodes::traits::sealed::Sealed for RaycastNode {}
+impl GeoNodeOp for RaycastNode {
+    fn name(&self) -> &str {
+        "Raycast"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::GeometryOps
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::geometry("Target Geometry"),
+            NodeSocket::vector("Origin", Vec3::new(0.0, 5.0, 0.0)),
+            NodeSocket::vector("Direction", Vec3::NEG_Y),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::boolean("Is Hit", false),
+            NodeSocket::vector("Hit Position", Vec3::ZERO),
+            NodeSocket::vector("Hit Normal", Vec3::Y),
+            NodeSocket::float("Hit Distance", 0.0),
+        ]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let Some(mesh) = inputs.first().and_then(SocketValue::as_geometry) else {
+            return Ok(vec![
+                SocketValue::Boolean(false),
+                SocketValue::Vector3(Vec3::ZERO),
+                SocketValue::Vector3(Vec3::Y),
+                SocketValue::Float(0.0),
+            ]);
+        };
+        let origin = inputs.get(1).map(SocketValue::as_vec3).unwrap_or(Vec3::new(0.0, 5.0, 0.0));
+        let dir = inputs
+            .get(2)
+            .map(SocketValue::as_vec3)
+            .unwrap_or(Vec3::NEG_Y)
+            .normalize_or_zero();
+        if dir.length_squared() < 1e-6 {
+            return Ok(vec![
+                SocketValue::Boolean(false),
+                SocketValue::Vector3(Vec3::ZERO),
+                SocketValue::Vector3(Vec3::Y),
+                SocketValue::Float(0.0),
+            ]);
+        }
+
+        let bvh = geo_kernel::mesh_bvh::MeshBvh::build(mesh);
+        if let Some((t, normal, _fk)) = bvh.raycast_local(origin, dir, false) {
+            Ok(vec![
+                SocketValue::Boolean(true),
+                SocketValue::Vector3(origin + dir * t),
+                SocketValue::Vector3(normal),
+                SocketValue::Float(t),
+            ])
+        } else {
+            Ok(vec![
+                SocketValue::Boolean(false),
+                SocketValue::Vector3(Vec3::ZERO),
+                SocketValue::Vector3(Vec3::Y),
+                SocketValue::Float(0.0),
+            ])
+        }
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_raycast_node_when_ray_hits_cube_should_return_hit_distance() {
+        let cube = geo_kernel::Primitives::create_cube(2.0);
+        let node = RaycastNode;
+        let out = node
+            .execute(&[
+                SocketValue::Geometry(Some(cube)),
+                SocketValue::Vector3(Vec3::new(0.0, 5.0, 0.0)),
+                SocketValue::Vector3(Vec3::NEG_Y),
+            ])
+            .expect("raycast execute");
+        assert!(out[0].as_bool());
+        assert!((out[3].as_float() - 4.0).abs() < 1e-3);
+    }
+}

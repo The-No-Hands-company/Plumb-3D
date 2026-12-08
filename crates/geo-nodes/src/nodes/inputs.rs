@@ -305,6 +305,95 @@ impl GeoNodeOp for RandomValueNode {
     }
 }
 
+/// Computes connected-component island index (`0, 1, 2, ...`) per vertex via BFS.
+#[derive(Debug, Clone, Default)]
+pub struct MeshIslandNode;
+
+impl crate::nodes::traits::sealed::Sealed for MeshIslandNode {}
+impl GeoNodeOp for MeshIslandNode {
+    fn name(&self) -> &str {
+        "Mesh Island"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Inputs
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Geometry")]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::field("Island Index"),
+            NodeSocket::int("Island Count", 0),
+        ]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let Some(mesh) = inputs.first().and_then(SocketValue::as_geometry) else {
+            return Ok(vec![
+                SocketValue::Field(AttributeContainer::default()),
+                SocketValue::Int(0),
+            ]);
+        };
+
+        let mut adj: std::collections::HashMap<geo_kernel::VertexKey, Vec<geo_kernel::VertexKey>> =
+            std::collections::HashMap::new();
+        for he in mesh.half_edges.values() {
+            adj.entry(he.origin).or_default().push(he.target);
+        }
+
+        let mut island_of: std::collections::HashMap<geo_kernel::VertexKey, usize> =
+            std::collections::HashMap::with_capacity(mesh.vertices.len());
+        let mut island_count = 0_usize;
+        let mut queue = Vec::new();
+
+        for vk in mesh.vertices.keys() {
+            if island_of.contains_key(&vk) {
+                continue;
+            }
+            let id = island_count;
+            island_count += 1;
+            island_of.insert(vk, id);
+            queue.clear();
+            queue.push(vk);
+            let mut head = 0;
+            while head < queue.len() {
+                let cur = queue[head];
+                head += 1;
+                if let Some(nbrs) = adj.get(&cur) {
+                    for &nbr in nbrs {
+                        if let std::collections::hash_map::Entry::Vacant(e) = island_of.entry(nbr) {
+                            e.insert(id);
+                            queue.push(nbr);
+                        }
+                    }
+                }
+            }
+        }
+
+        let vals: Vec<f32> = mesh
+            .vertices
+            .keys()
+            .map(|vk| island_of.get(&vk).copied().unwrap_or(0) as f32)
+            .collect();
+
+        Ok(vec![
+            SocketValue::Field(AttributeContainer::new_float(
+                "island_index",
+                AttributeDomain::Point,
+                vals,
+            )),
+            SocketValue::Int(island_count as i64),
+        ])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
