@@ -301,50 +301,7 @@ fn render_numeric_transform(state: &mut AppState) {
     if commit {
         if let (Ok(val), Some(sel_id)) = (nt.buffer.trim().parse::<f32>(), state.selected_node) {
             if val.is_finite() {
-                let unit_scale = state.unit_scale().max(1e-5);
-                let old_t = state.scene.nodes.get(sel_id).map(|n| n.local_transform);
-                if let Some(old_transform) = old_t {
-                    let mut new_transform = old_transform;
-                    let mask = match nt.axis {
-                        Some(0) => core_math::Vec3::X,
-                        Some(1) => core_math::Vec3::Y,
-                        Some(2) => core_math::Vec3::Z,
-                        _ => core_math::Vec3::ONE,
-                    };
-                    match nt.mode {
-                        render_viewport::GizmoMode::Translate => {
-                            let meters = val / unit_scale;
-                            new_transform.translation += mask * meters;
-                        }
-                        render_viewport::GizmoMode::Rotate => {
-                            let rad = val.to_radians();
-                            let q = match nt.axis {
-                                Some(0) => core_math::Quat::from_rotation_x(rad),
-                                Some(1) => core_math::Quat::from_rotation_y(rad),
-                                _ => core_math::Quat::from_rotation_z(rad),
-                            };
-                            new_transform.rotation = (q * new_transform.rotation).normalize();
-                        }
-                        render_viewport::GizmoMode::Scale => {
-                            let safe_val = if val.abs() < 1e-4 { 1e-4 } else { val };
-                            let s = match nt.axis {
-                                Some(0) => core_math::Vec3::new(safe_val, 1.0, 1.0),
-                                Some(1) => core_math::Vec3::new(1.0, safe_val, 1.0),
-                                Some(2) => core_math::Vec3::new(1.0, 1.0, safe_val),
-                                _ => core_math::Vec3::splat(safe_val),
-                            };
-                            new_transform.scale *= s;
-                        }
-                    }
-                    let cmd = Box::new(crate::commands::TransformCommand {
-                        node_id: sel_id,
-                        old_transform,
-                        new_transform,
-                    });
-                    let _ = state.history.execute(cmd, &mut state.scene);
-                    state.sync_gpu_meshes();
-                    state.set_status_message(format!("Applied numeric transform ({})", val));
-                }
+                apply_numeric_transform(state, sel_id, &nt, val);
             } else {
                 state.set_status_message("Numeric transform value must be finite");
             }
@@ -355,4 +312,122 @@ fn render_numeric_transform(state: &mut AppState) {
     }
 
     state.numeric_transform = Some(nt);
+}
+
+fn apply_numeric_transform(
+    state: &mut AppState,
+    sel_id: graph_engine::NodeId,
+    nt: &crate::state::NumericTransformState,
+    val: f32,
+) {
+    let unit_scale = state.unit_scale().max(1e-5);
+    let mask = match nt.axis {
+        Some(0) => core_math::Vec3::X,
+        Some(1) => core_math::Vec3::Y,
+        Some(2) => core_math::Vec3::Z,
+        _ => core_math::Vec3::ONE,
+    };
+
+    if state.interaction_mode == crate::types::InteractionMode::Edit {
+        let mut target_verts: std::collections::HashSet<geo_kernel::VertexKey> =
+            state.selected_vertices.iter().copied().collect();
+        let pivot_world = state.get_gizmo_world_position().unwrap_or(core_math::Vec3::ZERO);
+        let mut deltas = Vec::new();
+        if let Some(node) = state.scene.nodes.get(sel_id) {
+            if let graph_engine::NodeData::Mesh { base_mesh, .. } = &node.data {
+                for &ek in &state.selected_edges {
+                    if let Some(edge) = base_mesh.edges.get(ek) {
+                        let he = &base_mesh.half_edges[edge.half_edge];
+                        target_verts.insert(he.origin);
+                        target_verts.insert(he.target);
+                    }
+                }
+                for &fk in &state.selected_faces {
+                    for vk in base_mesh.face_vertices(fk) {
+                        target_verts.insert(vk);
+                    }
+                }
+                let pivot_local = node.world_matrix.inverse().transform_point3(pivot_world);
+                for vk in target_verts {
+                    let Some(v) = base_mesh.vertices.get(vk) else {
+                        continue;
+                    };
+                    let old_pos = v.position;
+                    let new_pos = match nt.mode {
+                        render_viewport::GizmoMode::Translate => old_pos + mask * (val / unit_scale),
+                        render_viewport::GizmoMode::Rotate => {
+                            let rad = val.to_radians();
+                            let q = match nt.axis {
+                                Some(0) => core_math::Quat::from_rotation_x(rad),
+                                Some(1) => core_math::Quat::from_rotation_y(rad),
+                                _ => core_math::Quat::from_rotation_z(rad),
+                            };
+                            pivot_local + q * (old_pos - pivot_local)
+                        }
+                        render_viewport::GizmoMode::Scale => {
+                            let safe_val = if val.abs() < 1e-4 { 1e-4 } else { val };
+                            let s = match nt.axis {
+                                Some(0) => core_math::Vec3::new(safe_val, 1.0, 1.0),
+                                Some(1) => core_math::Vec3::new(1.0, safe_val, 1.0),
+                                Some(2) => core_math::Vec3::new(1.0, 1.0, safe_val),
+                                _ => core_math::Vec3::splat(safe_val),
+                            };
+                            pivot_local + (old_pos - pivot_local) * s
+                        }
+                    };
+                    deltas.push((vk, old_pos, new_pos));
+                }
+            }
+        }
+        if !deltas.is_empty() {
+            let cmd = Box::new(crate::commands::DeltaVertexCommand::new(
+                sel_id,
+                "Numeric Edit Transform",
+                deltas,
+            ));
+            if state.execute_command(cmd) {
+                state.sync_gpu_meshes();
+                state.set_status_message(format!("Applied Edit numeric transform ({val})"));
+            }
+        }
+        return;
+    }
+
+    let Some(old_transform) = state.scene.nodes.get(sel_id).map(|n| n.local_transform) else {
+        return;
+    };
+    let mut new_transform = old_transform;
+    match nt.mode {
+        render_viewport::GizmoMode::Translate => {
+            new_transform.translation += mask * (val / unit_scale);
+        }
+        render_viewport::GizmoMode::Rotate => {
+            let rad = val.to_radians();
+            let q = match nt.axis {
+                Some(0) => core_math::Quat::from_rotation_x(rad),
+                Some(1) => core_math::Quat::from_rotation_y(rad),
+                _ => core_math::Quat::from_rotation_z(rad),
+            };
+            new_transform.rotation = (q * new_transform.rotation).normalize();
+        }
+        render_viewport::GizmoMode::Scale => {
+            let safe_val = if val.abs() < 1e-4 { 1e-4 } else { val };
+            let s = match nt.axis {
+                Some(0) => core_math::Vec3::new(safe_val, 1.0, 1.0),
+                Some(1) => core_math::Vec3::new(1.0, safe_val, 1.0),
+                Some(2) => core_math::Vec3::new(1.0, 1.0, safe_val),
+                _ => core_math::Vec3::splat(safe_val),
+            };
+            new_transform.scale *= s;
+        }
+    }
+    let cmd = Box::new(crate::commands::TransformCommand {
+        node_id: sel_id,
+        old_transform,
+        new_transform,
+    });
+    if state.execute_command(cmd) {
+        state.sync_gpu_meshes();
+        state.set_status_message(format!("Applied numeric transform ({val})"));
+    }
 }

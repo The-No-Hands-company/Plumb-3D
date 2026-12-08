@@ -50,9 +50,10 @@ fn translate_node_by(state: &mut AppState, id: NodeId, delta: Vec3, label: &str)
             old_transform: old_t,
             new_transform: new_t,
         });
-        let _ = state.history.execute(cmd, &mut state.scene);
-        state.sync_gpu_meshes();
-        state.set_status_message(label);
+        if state.execute_command(cmd) {
+            state.sync_gpu_meshes();
+            state.set_status_message(label);
+        }
     }
 }
 

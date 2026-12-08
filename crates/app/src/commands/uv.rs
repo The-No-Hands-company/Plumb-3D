@@ -280,6 +280,66 @@ impl Command for PackUvIslandsCommand {
 }
 
 #[derive(Debug)]
+pub struct PackUvUdimCommand {
+    pub node_id: NodeId,
+    pub margin: f32,
+    pub old_mesh: Option<Mesh>,
+}
+
+impl Command for PackUvUdimCommand {
+    fn name(&self) -> &str {
+        "Pack UV Islands (UDIM)"
+    }
+
+    fn execute(&mut self, scene: &mut SceneGraph) -> Result<(), String> {
+        let node = scene.nodes.get_mut(self.node_id).ok_or("Node not found")?;
+        if let NodeData::Mesh {
+            base_mesh,
+            cached_render_mesh,
+            ..
+        } = &mut node.data
+        {
+            if self.old_mesh.is_none() {
+                self.old_mesh = Some(base_mesh.clone());
+            }
+            let cfg = geo_kernel::uv::UdimPackConfig {
+                margin: self.margin.clamp(0.0, 0.25),
+                ..Default::default()
+            };
+            base_mesh
+                .pack_existing_uvs_udim(cfg)
+                .map_err(|e| format!("UDIM pack failed: {e}"))?;
+            *cached_render_mesh = None;
+            scene.mark_dirty(self.node_id);
+            Ok(())
+        } else {
+            Err("Node is not a mesh".into())
+        }
+    }
+
+    fn undo(&mut self, scene: &mut SceneGraph) -> Result<(), String> {
+        if let Some(old) = &self.old_mesh {
+            let node = scene.nodes.get_mut(self.node_id).ok_or("Node not found")?;
+            if let NodeData::Mesh {
+                base_mesh,
+                cached_render_mesh,
+                ..
+            } = &mut node.data
+            {
+                *base_mesh = old.clone();
+                *cached_render_mesh = None;
+                scene.mark_dirty(self.node_id);
+                Ok(())
+            } else {
+                Err("Node is not a mesh".into())
+            }
+        } else {
+            Err("No snapshot to restore".into())
+        }
+    }
+}
+
+#[derive(Debug)]
 pub struct RotateUvsCommand {
     pub node_id: NodeId,
     pub clockwise: bool,

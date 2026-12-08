@@ -92,6 +92,29 @@ struct ChartBounds {
 }
 
 impl Mesh {
+    /// Partitions existing UV charts by seams/connectivity and packs them across
+    /// multi-tile UDIM layout (`1001`, `1002`, ...).
+    #[must_use = "handle or propagate the UDIM packing result"]
+    pub fn pack_existing_uvs_udim(
+        &mut self,
+        config: UdimPackConfig,
+    ) -> Result<UdimPackReport, MeshError> {
+        let charts = self.partition_uv_charts();
+        let mut charts_uvs = Vec::with_capacity(charts.len());
+        for chart in &charts {
+            let mut chart_map = HashMap::new();
+            for &fk in chart {
+                for vk in self.face_vertices(fk) {
+                    chart_map.insert(vk, self.vertices[vk].uv);
+                }
+            }
+            if !chart_map.is_empty() {
+                charts_uvs.push(chart_map);
+            }
+        }
+        self.pack_uv_islands_udim(&charts_uvs, config)
+    }
+
     /// Packs multiple UV charts across a multi-tile UDIM layout (`1001`, `1002`, ...)
     /// and writes the resulting UVs onto `self.vertices`.
     #[must_use = "handle or propagate the UDIM packing result"]

@@ -11,6 +11,17 @@ impl AppState {
         self.status_toast = Some((msg.into(), Instant::now()));
     }
 
+    /// Executes a history command and surfaces any failure to the viewport status toast.
+    pub fn execute_command(&mut self, cmd: Box<dyn graph_engine::Command>) -> bool {
+        match self.history.execute(cmd, &mut self.scene) {
+            Ok(()) => true,
+            Err(err) => {
+                self.set_status_message(format!("Command failed: {err}"));
+                false
+            }
+        }
+    }
+
     pub fn set_theme(&mut self, theme: crate::ui::theme::ThemePreset) {
         self.current_theme = theme;
         crate::ui::theme::apply_theme(&self.egui_ctx, theme);

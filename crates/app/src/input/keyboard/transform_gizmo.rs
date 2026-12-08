@@ -78,8 +78,11 @@ pub fn handle_transform_gizmo_key(state: &mut AppState, key_code: KeyCode) -> bo
             {
                 reset_selected_transform(state, TransformResetKind::Rotation);
             } else if !state.ctrl_pressed {
-                state.gizmo.mode = GizmoMode::Scale;
-                if state.interaction_mode == InteractionMode::Object && state.selected_node.is_some()
+                state.gizmo.mode = GizmoMode::Rotate;
+                if matches!(
+                    state.interaction_mode,
+                    InteractionMode::Object | InteractionMode::Edit
+                ) && state.selected_node.is_some()
                 {
                     state.numeric_transform = Some(crate::state::NumericTransformState {
                         mode: GizmoMode::Rotate,
@@ -119,7 +122,10 @@ pub fn handle_transform_gizmo_key(state: &mut AppState, key_code: KeyCode) -> bo
         KeyCode::KeyS
             if !state.ctrl_pressed
                 && !state.alt_pressed
-                && state.interaction_mode == InteractionMode::Object
+                && matches!(
+                    state.interaction_mode,
+                    InteractionMode::Object | InteractionMode::Edit
+                )
                 && state.selected_node.is_some() =>
         {
             state.gizmo.mode = GizmoMode::Scale;

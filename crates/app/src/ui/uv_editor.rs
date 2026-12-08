@@ -61,6 +61,13 @@ pub fn draw_uv_editor_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                     if ui.button("Pack Islands").clicked() {
                         actions.trigger_pack_uv_islands = true;
                     }
+                    if ui
+                        .button("Pack UDIM")
+                        .on_hover_text("Pack UV islands across multi-tile UDIM layout (1001, 1002, ...)")
+                        .clicked()
+                    {
+                        actions.trigger_pack_uv_udim = true;
+                    }
                     if ui.button("Rotate CW").clicked() {
                         actions.trigger_rotate_uv_cw = true;
                     }

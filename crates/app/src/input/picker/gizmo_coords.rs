@@ -16,6 +16,9 @@ impl AppState {
         if self.interaction_mode == InteractionMode::Sculpt {
             return None;
         }
+        if self.transform_pivot_mode == TransformPivotMode::Cursor3D {
+            return Some(self.cursor_3d);
+        }
 
         let sel_id = self.selected_node?;
         let node = self.scene.nodes.get(sel_id)?;

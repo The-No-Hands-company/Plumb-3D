@@ -146,6 +146,7 @@ pub struct UiActions {
     pub trigger_unwrap_seams: bool,
     pub trigger_smart_uv_project: bool,
     pub trigger_pack_uv_islands: bool,
+    pub trigger_pack_uv_udim: bool,
     pub trigger_rotate_uv_cw: bool,
     pub trigger_rotate_uv_ccw: bool,
     pub trigger_flip_uv_h: bool,

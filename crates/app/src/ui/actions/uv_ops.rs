@@ -79,7 +79,19 @@ pub fn handle_uv_ops(state: &mut AppState, actions: &mut UiActions) {
                 margin: state.smart_uv_margin,
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            state.execute_command(cmd);
+        }
+    }
+    if actions.trigger_pack_uv_udim {
+        if let Some(sel_id) = state.selected_node {
+            let cmd = Box::new(crate::commands::PackUvUdimCommand {
+                node_id: sel_id,
+                margin: state.smart_uv_margin,
+                old_mesh: None,
+            });
+            if state.execute_command(cmd) {
+                state.set_status_message("Packed UV islands into UDIM tiles (1001+)");
+            }
         }
     }
     if actions.trigger_rotate_uv_cw {
