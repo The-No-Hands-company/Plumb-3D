@@ -117,6 +117,138 @@ impl GeoNodeOp for VolumeToMeshNode {
     }
 }
 
+/// Computes unsigned dihedral angle (radians) for each edge in `Geometry`.
+#[derive(Debug, Clone)]
+pub struct EdgeAngleNode;
+
+impl crate::nodes::traits::sealed::Sealed for EdgeAngleNode {}
+impl GeoNodeOp for EdgeAngleNode {
+    fn name(&self) -> &str {
+        "Edge Angle"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Inputs
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Geometry")]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::field("Unsigned Angle")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let Some(mesh) = inputs.first().and_then(|v| v.as_geometry()) else {
+            return Ok(vec![SocketValue::Field(AttributeContainer::new_float(
+                "edge_angle",
+                AttributeDomain::Edge,
+                Vec::new(),
+            ))]);
+        };
+        let mut angles = Vec::with_capacity(mesh.edges.len());
+        for (_, edge) in &mesh.edges {
+            let he = &mesh.half_edges[edge.half_edge];
+            let twin = &mesh.half_edges[he.twin];
+            let angle = match (he.face, twin.face) {
+                (Some(f0), Some(f1)) => {
+                    let n0 = mesh.faces[f0].normal;
+                    let n1 = mesh.faces[f1].normal;
+                    n0.dot(n1).clamp(-1.0, 1.0).acos()
+                }
+                _ => 0.0,
+            };
+            angles.push(angle);
+        }
+        Ok(vec![SocketValue::Field(AttributeContainer::new_float(
+            "edge_angle",
+            AttributeDomain::Edge,
+            angles,
+        ))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+/// Distributes deterministic interior points inside a closed mesh volume using `MeshBvh`.
+#[derive(Debug, Clone)]
+pub struct DistributePointsInVolumeNode;
+
+impl crate::nodes::traits::sealed::Sealed for DistributePointsInVolumeNode {}
+impl GeoNodeOp for DistributePointsInVolumeNode {
+    fn name(&self) -> &str {
+        "Distribute Points in Volume"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::PointOps
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::geometry("Mesh"),
+            NodeSocket::int("Count", 64),
+            NodeSocket::int("Seed", 0),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::points("Points")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let Some(mesh) = inputs.first().and_then(|v| v.as_geometry()) else {
+            return Ok(vec![SocketValue::Points(Vec::new())]);
+        };
+        if mesh.vertices.is_empty() || mesh.faces.is_empty() {
+            return Ok(vec![SocketValue::Points(Vec::new())]);
+        }
+        let target_count = inputs.get(1).map(|v| v.as_int()).unwrap_or(64).clamp(1, 4096) as usize;
+        let seed = inputs.get(2).map(|v| v.as_int()).unwrap_or(0) as u64;
+
+        let mut min = core_math::Vec3::splat(f32::INFINITY);
+        let mut max = core_math::Vec3::splat(f32::NEG_INFINITY);
+        for v in mesh.vertices.values() {
+            min = min.min(v.position);
+            max = max.max(v.position);
+        }
+        let bvh = MeshBvh::build(mesh);
+        let mut rng_state = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut next_f32 = || -> f32 {
+            rng_state = rng_state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((rng_state >> 40) as f32) / ((1_u32 << 24) as f32)
+        };
+
+        let mut points = Vec::with_capacity(target_count);
+        let max_attempts = target_count * 16;
+        for _ in 0..max_attempts {
+            if points.len() >= target_count {
+                break;
+            }
+            let p = core_math::Vec3::new(
+                min.x + (max.x - min.x) * next_f32(),
+                min.y + (max.y - min.y) * next_f32(),
+                min.z + (max.z - min.z) * next_f32(),
+            );
+            if let Some((closest, n, _)) = bvh.closest_point_local(p) {
+                if (p - closest).dot(n) <= 0.0 {
+                    points.push(PointInstance::new(p, core_math::Vec3::Y));
+                }
+            }
+        }
+        Ok(vec![SocketValue::Points(points)])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

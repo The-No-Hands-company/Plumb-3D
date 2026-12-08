@@ -453,6 +453,70 @@ impl GeoNodeOp for SceneTimeNode {
     }
 }
 
+/// Exposes an object's transform (`Location`, `Rotation`, `Scale`) and optional `Geometry`.
+#[derive(Debug, Clone)]
+pub struct ObjectInfoNode {
+    pub location: Vec3,
+    pub rotation: Vec3,
+    pub scale: Vec3,
+    pub geometry: Option<geo_kernel::Mesh>,
+}
+
+impl Default for ObjectInfoNode {
+    fn default() -> Self {
+        Self {
+            location: Vec3::ZERO,
+            rotation: Vec3::ZERO,
+            scale: Vec3::ONE,
+            geometry: None,
+        }
+    }
+}
+
+impl crate::nodes::traits::sealed::Sealed for ObjectInfoNode {}
+impl GeoNodeOp for ObjectInfoNode {
+    fn name(&self) -> &str {
+        "Object Info"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::Inputs
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::vector("Location", self.location),
+            NodeSocket::vector("Rotation", self.rotation),
+            NodeSocket::vector("Scale", self.scale),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::vector("Location", self.location),
+            NodeSocket::vector("Rotation", self.rotation),
+            NodeSocket::vector("Scale", self.scale),
+            NodeSocket::geometry("Geometry"),
+        ]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let loc = inputs.first().map(|v| v.as_vec3()).unwrap_or(self.location);
+        let rot = inputs.get(1).map(|v| v.as_vec3()).unwrap_or(self.rotation);
+        let scl = inputs.get(2).map(|v| v.as_vec3()).unwrap_or(self.scale);
+        Ok(vec![
+            SocketValue::Vector3(loc),
+            SocketValue::Vector3(rot),
+            SocketValue::Vector3(scl),
+            SocketValue::Geometry(self.geometry.clone()),
+        ])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

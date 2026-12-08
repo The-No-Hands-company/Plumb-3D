@@ -78,6 +78,7 @@ pub enum AttributeDomain {
     #[default]
     Point,
     Vertex,
+    Edge,
     Face,
 }
 

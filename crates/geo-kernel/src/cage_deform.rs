@@ -18,8 +18,10 @@
 //! ```
 
 use core_math::Vec3;
+use rayon::prelude::*;
 
-use crate::mesh::{FaceKey, Mesh, VertexKey};
+use crate::mesh::{FaceKey, Mesh, MeshError, VertexKey};
+use crate::modifiers::stack::Modifier;
 
 // ─── Binding record per vertex ────────────────────────────────────────────────
 
@@ -41,36 +43,49 @@ pub struct CageBinding {
 }
 
 impl CageBinding {
-    /// Bind every vertex of `high_mesh` to the nearest triangle of `cage`.
+    /// Bind every vertex of `high_mesh` to the nearest triangle of `cage` in parallel.
     pub fn bind(high_mesh: &Mesh, cage: &Mesh) -> Self {
-        let faces: Vec<FaceKey> = cage.faces.keys().collect();
-        let mut bindings = Vec::with_capacity(high_mesh.vertices.len());
+        let cage_tris: Vec<(FaceKey, [Vec3; 3], Vec3)> = cage
+            .faces
+            .keys()
+            .filter_map(|fk| cage_triangle(cage, fk).map(|(tri, n)| (fk, tri, n)))
+            .collect();
+        let verts: Vec<(VertexKey, Vec3)> = high_mesh
+            .vertices
+            .iter()
+            .map(|(vk, v)| (vk, v.position))
+            .collect();
 
-        for (vk, v) in &high_mesh.vertices {
-            let p = v.position;
-            let mut best_dist = f32::MAX;
-            let mut best_fk = FaceKey::default();
-            let mut best_bary = [1.0_f32 / 3.0; 3];
-            let mut best_height = 0.0_f32;
+        let bindings: Vec<VertexBinding> = verts
+            .par_iter()
+            .map(|&(vk, p)| {
+                let mut best_dist = f32::MAX;
+                let mut best_fk = FaceKey::default();
+                let mut best_bary = [1.0_f32 / 3.0; 3];
+                let mut best_height = 0.0_f32;
 
-            for &fk in &faces {
-                let Some((tri, face_normal)) = cage_triangle(cage, fk) else { continue };
-                let (bary, proj) = barycentric_project(tri, p);
-                let d = (p - proj).length();
-                if d < best_dist {
-                    best_dist = d;
-                    best_fk = fk;
-                    best_bary = bary;
-                    let height_signed = (p - proj).dot(face_normal);
-                    best_height = height_signed;
+                for &(fk, tri, face_normal) in &cage_tris {
+                    let (bary, proj) = barycentric_project(tri, p);
+                    let d = (p - proj).length_squared();
+                    if d < best_dist {
+                        best_dist = d;
+                        best_fk = fk;
+                        best_bary = bary;
+                        best_height = (p - proj).dot(face_normal);
+                    }
                 }
-            }
-            bindings.push(VertexBinding {
-                vertex: vk, cage_face: best_fk,
-                bary: best_bary, height: best_height,
-            });
+                VertexBinding {
+                    vertex: vk,
+                    cage_face: best_fk,
+                    bary: best_bary,
+                    height: best_height,
+                }
+            })
+            .collect();
+        Self {
+            bindings,
+            strength: 1.0,
         }
-        Self { bindings, strength: 1.0 }
     }
 
     /// Apply cage deformation to `high_mesh` using the current cage state.
@@ -98,6 +113,56 @@ impl CageBinding {
     pub fn rebind(&mut self, high_mesh: &Mesh, cage: &Mesh) {
         *self = CageBinding::bind(high_mesh, cage);
         self.strength = self.strength.clamp(0.0, 1.0);
+    }
+}
+
+/// Non-destructive Mesh Deform modifier binding a target mesh to a rest/deformed cage pair.
+#[derive(Debug, Clone)]
+pub struct MeshDeformModifier {
+    pub rest_cage: Mesh,
+    pub deformed_cage: Mesh,
+    pub strength: f32,
+    pub enabled: bool,
+}
+
+impl MeshDeformModifier {
+    #[must_use]
+    pub fn new(rest_cage: Mesh, deformed_cage: Mesh, strength: f32) -> Self {
+        Self {
+            rest_cage,
+            deformed_cage,
+            strength: strength.clamp(0.0, 1.0),
+            enabled: true,
+        }
+    }
+}
+
+impl Modifier for MeshDeformModifier {
+    fn name(&self) -> &str {
+        "Mesh Deform"
+    }
+
+    fn is_enabled(&self) -> bool {
+        self.enabled
+    }
+
+    fn set_enabled(&mut self, enabled: bool) {
+        self.enabled = enabled;
+    }
+
+    fn apply(&self, input: &Mesh) -> Result<Mesh, MeshError> {
+        let mut out = input.clone();
+        if !self.enabled || self.rest_cage.faces.is_empty() || self.deformed_cage.faces.is_empty() {
+            return Ok(out);
+        }
+        let mut binding = CageBinding::bind(&out, &self.rest_cage);
+        binding.strength = if self.strength.is_finite() {
+            self.strength.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        binding.apply(&mut out, &self.deformed_cage);
+        Ok(out)
     }
 }
 
