@@ -8,6 +8,18 @@ pub fn draw_tab_tutorials(ui: &mut egui::Ui, state: &mut AppState, query: &str) 
 
     let tutorials: &[(&str, &str, &str, &[(&str, &str)])] = &[
         (
+            "0. Absolute Beginner: First 5 Minutes (Noob to Pro)",
+            "Start Here — Zero Experience Needed",
+            "Learn camera navigation, Object vs Edit Mode, and the core tools to build your first 3D model.",
+            &[
+                ("1. Move the Camera", "Hold Alt + Left-Drag (or Middle-Drag) to orbit around the model. Scroll the wheel to zoom. Hold Shift + Middle-Drag to pan. Press 'F' anytime to center the camera on your selection."),
+                ("2. Move, Rotate, Scale (W / E / R)", "Click an object in Object Mode. Press W (Move), E (Rotate), or R (Scale) and drag the colored arrows. Or press G/R/S, then X/Y/Z, type a number, and press Enter."),
+                ("3. Enter Edit Mode (Tab)", "Press Tab to edit the object's shape. Press 1 for Vertices (dots), 2 for Edges (lines), or 3 for Faces (surfaces)."),
+                ("4. Shape with E, I, Ctrl+B, Ctrl+R", "Select a face and press E (Extrude) to pull it out, or I (Inset) to make an inner panel. Press Ctrl+B to Bevel sharp edges (scroll wheel for smoothness), or Ctrl+R to add a Loop Cut."),
+                ("5. Polish, Shade & Render (F12)", "Open 'Shaders' in the left Tool Strip to build PBR node materials, click 'Assets' to spawn ready-made props, or press F12 to render a path-traced PNG! (Full guide: docs/PLUMB_MODELER_NOOB_TO_PRO_GUIDE.md)"),
+            ],
+        ),
+        (
             "1. Sci-Fi Storage Crate (Box Modeling)",
             "Hard-Surface / Game Prop",
             "Learn core polygonal box modeling: Inset, Extrude, Bevel, and Modifier-based edge chamfering.",
