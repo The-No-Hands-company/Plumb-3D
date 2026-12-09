@@ -8,10 +8,22 @@ impl Mesh {
     /// Vertex normals are angle-weighted for smooth, artifact-free shading.
     pub fn update_normals(&mut self) {
         self.invalidate_bvh();
-        // 1. Recalculate face normals
+        // 1. Recalculate face normals without per-face heap allocations
         let face_keys: Vec<FaceKey> = self.faces.keys().collect();
+        let mut v_keys = Vec::with_capacity(8);
         for fk in face_keys {
-            let v_keys = self.face_vertices(fk);
+            v_keys.clear();
+            let start = self.faces[fk].half_edge;
+            let mut curr = start;
+            let mut guard = 0usize;
+            while let Some(he) = self.half_edges.get(curr) {
+                v_keys.push(he.origin);
+                curr = he.next;
+                guard += 1;
+                if curr == start || guard > 1024 {
+                    break;
+                }
+            }
             let normal = self.compute_face_normal_newell(&v_keys);
             if let Some(face) = self.faces.get_mut(fk) {
                 face.normal = normal;
@@ -28,6 +40,7 @@ impl Mesh {
             let f_normal = face.normal;
             let start = face.half_edge;
             let mut curr = start;
+            let mut guard = 0usize;
             loop {
                 let he = &self.half_edges[curr];
                 let p_curr = self.vertices[he.origin].position;
@@ -41,7 +54,8 @@ impl Mesh {
                 self.vertices[he.origin].normal += f_normal * angle;
 
                 curr = he.next;
-                if curr == start || !self.half_edges.contains_key(curr) {
+                guard += 1;
+                if curr == start || !self.half_edges.contains_key(curr) || guard > 1024 {
                     break;
                 }
             }
@@ -50,6 +64,85 @@ impl Mesh {
         // 4. Normalize vertex normals
         for (_, v) in &mut self.vertices {
             v.normal = v.normal.normalize_or_zero();
+        }
+    }
+
+    /// Incrementally updates face and vertex normals only for the local neighborhood of `dirty_verts`.
+    /// Falls back to `update_normals()` when `dirty_verts.len() > 2_000`.
+    pub fn update_normals_for_vertices(&mut self, dirty_verts: &[VertexKey]) {
+        if dirty_verts.is_empty() {
+            return;
+        }
+        if dirty_verts.len() > 2_000 {
+            self.update_normals();
+            return;
+        }
+        self.invalidate_bvh();
+
+        let mut dirty_faces = HashSet::with_capacity(dirty_verts.len() * 6);
+        for &vk in dirty_verts {
+            if let Some(v) = self.vertices.get(vk) {
+                for &hek in &v.half_edges {
+                    if let Some(he) = self.half_edges.get(hek) {
+                        if let Some(fk) = he.face {
+                            dirty_faces.insert(fk);
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut v_keys = Vec::with_capacity(8);
+        let mut ring_verts = HashSet::with_capacity(dirty_faces.len() * 4);
+        for &fk in &dirty_faces {
+            v_keys.clear();
+            let Some(face) = self.faces.get(fk) else {
+                continue;
+            };
+            let start = face.half_edge;
+            let mut curr = start;
+            let mut guard = 0usize;
+            while let Some(he) = self.half_edges.get(curr) {
+                v_keys.push(he.origin);
+                ring_verts.insert(he.origin);
+                curr = he.next;
+                guard += 1;
+                if curr == start || guard > 1024 {
+                    break;
+                }
+            }
+            let normal = self.compute_face_normal_newell(&v_keys);
+            if let Some(face) = self.faces.get_mut(fk) {
+                face.normal = normal;
+            }
+        }
+
+        for vk in ring_verts {
+            let Some(v) = self.vertices.get(vk) else {
+                continue;
+            };
+            let p_curr = v.position;
+            let mut accum = Vec3::ZERO;
+            for &hek in &v.half_edges {
+                let Some(he) = self.half_edges.get(hek) else {
+                    continue;
+                };
+                let Some(fk) = he.face else {
+                    continue;
+                };
+                let Some(face) = self.faces.get(fk) else {
+                    continue;
+                };
+                let p_prev = self.vertices[self.half_edges[he.prev].origin].position;
+                let p_next = self.vertices[he.target].position;
+                let e0 = (p_prev - p_curr).normalize_or_zero();
+                let e1 = (p_next - p_curr).normalize_or_zero();
+                let angle = e0.dot(e1).clamp(-1.0, 1.0).acos();
+                accum += face.normal * angle;
+            }
+            if let Some(v_mut) = self.vertices.get_mut(vk) {
+                v_mut.normal = accum.normalize_or_zero();
+            }
         }
     }
 

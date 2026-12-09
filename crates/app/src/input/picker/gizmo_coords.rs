@@ -71,16 +71,27 @@ impl AppState {
                             let mut sum = Vec3::ZERO;
                             let mut count = 0;
                             for &fk in &self.selected_faces {
-                                let vks = base_mesh.face_vertices(fk);
-                                if !vks.is_empty() {
+                                if let Some(face) = base_mesh.faces.get(fk) {
                                     let mut f_sum = Vec3::ZERO;
-                                    for vk in &vks {
-                                        if let Some(v) = base_mesh.vertices.get(*vk) {
+                                    let mut f_cnt = 0usize;
+                                    let start = face.half_edge;
+                                    let mut curr = start;
+                                    let mut guard = 0usize;
+                                    while let Some(he) = base_mesh.half_edges.get(curr) {
+                                        if let Some(v) = base_mesh.vertices.get(he.origin) {
                                             f_sum += v.position;
+                                            f_cnt += 1;
+                                        }
+                                        curr = he.next;
+                                        guard += 1;
+                                        if curr == start || guard > 1024 {
+                                            break;
                                         }
                                     }
-                                    sum += f_sum / vks.len() as f32;
-                                    count += 1;
+                                    if f_cnt > 0 {
+                                        sum += f_sum / f_cnt as f32;
+                                        count += 1;
+                                    }
                                 }
                             }
                             if count > 0 {

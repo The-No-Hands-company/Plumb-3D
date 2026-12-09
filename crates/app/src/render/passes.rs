@@ -173,6 +173,7 @@ pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
                     let sel_v_positions: Vec<Vec3> = state
                         .selected_vertices
                         .iter()
+                        .take(10_000)
                         .filter_map(|&vk| {
                             base_mesh
                                 .vertices
@@ -184,6 +185,7 @@ pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
                     let sel_edges_endpoints: Vec<(Vec3, Vec3)> = state
                         .selected_edges
                         .iter()
+                        .take(15_000)
                         .filter_map(|&ek| {
                             let e = base_mesh.edges.get(ek)?;
                             let h1 = &base_mesh.half_edges[e.half_edge];
@@ -199,6 +201,7 @@ pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
                     let sel_face_loops: Vec<Vec<Vec3>> = state
                         .selected_faces
                         .iter()
+                        .take(10_000)
                         .map(|&fk| {
                             base_mesh
                                 .face_vertices(fk)

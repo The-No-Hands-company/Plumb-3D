@@ -214,25 +214,32 @@ pub fn handle_gizmo_drag(state: &mut AppState, axis: GizmoAxis, dx: f32, dy: f32
                         let use_prop = state.proportional_editing && r_prop > 1e-4;
 
                         // Compute primary vertex deltas
-                        let mut vert_deltas: Vec<(VertexKey, Vec3)> = Vec::new();
-                        for (vk, v) in &base_mesh.vertices {
-                            let is_direct = direct_verts.contains(&vk);
-                            let weight = if is_direct {
-                                1.0f32
-                            } else if use_prop {
-                                let d = (v.position - centroid).length();
-                                if d <= r_prop {
-                                    let t = 1.0 - (d / r_prop);
-                                    t * t * (3.0 - 2.0 * t)
-                                } else {
-                                    0.0
+                        let mut vert_deltas: Vec<(VertexKey, Vec3)> =
+                            Vec::with_capacity(direct_verts.len());
+                        if !use_prop {
+                            for &vk in &direct_verts {
+                                if base_mesh.vertices.contains_key(vk) {
+                                    vert_deltas.push((vk, local_delta));
                                 }
-                            } else {
-                                0.0
-                            };
+                            }
+                        } else {
+                            for (vk, v) in &base_mesh.vertices {
+                                let is_direct = direct_verts.contains(&vk);
+                                let weight = if is_direct {
+                                    1.0f32
+                                } else {
+                                    let d = (v.position - centroid).length();
+                                    if d <= r_prop {
+                                        let t = 1.0 - (d / r_prop);
+                                        t * t * (3.0 - 2.0 * t)
+                                    } else {
+                                        0.0
+                                    }
+                                };
 
-                            if weight > 0.0 {
-                                vert_deltas.push((vk, local_delta * weight));
+                                if weight > 0.0 {
+                                    vert_deltas.push((vk, local_delta * weight));
+                                }
                             }
                         }
 
@@ -274,15 +281,17 @@ pub fn handle_gizmo_drag(state: &mut AppState, axis: GizmoAxis, dx: f32, dy: f32
                             vert_deltas.extend(mirror_deltas);
                         }
 
+                        let mut moved_keys = Vec::with_capacity(vert_deltas.len());
                         for (vk, d) in vert_deltas {
                             if let Some(v) = base_mesh.vertices.get_mut(vk) {
                                 v.position += d;
                                 if state.x_mirror_editing && v.position.x.abs() < 1e-4 {
                                     v.position.x = 0.0;
                                 }
+                                moved_keys.push(vk);
                             }
                         }
-                        base_mesh.update_normals();
+                        base_mesh.update_normals_for_vertices(&moved_keys);
                         state.scene.mark_dirty(sel_id);
                     }
                 }
@@ -391,29 +400,41 @@ pub fn handle_gizmo_drag(state: &mut AppState, axis: GizmoAxis, dx: f32, dy: f32
                             state.transform_pivot_mode,
                         );
 
-                        for (vk, v) in &mut base_mesh.vertices {
-                            let is_direct = direct_verts.contains(&vk);
-                            let weight = if is_direct {
-                                1.0f32
-                            } else if use_prop {
-                                let d = (v.position - fallback_pivot).length();
-                                if d <= r_prop {
-                                    let t = 1.0 - (d / r_prop);
-                                    t * t * (3.0 - 2.0 * t)
-                                } else {
-                                    0.0
+                        let mut moved_keys = Vec::with_capacity(direct_verts.len());
+                        if !use_prop {
+                            for &vk in &direct_verts {
+                                if let Some(v) = base_mesh.vertices.get_mut(vk) {
+                                    let pivot =
+                                        island_pivots.get(&vk).copied().unwrap_or(fallback_pivot);
+                                    v.position = pivot + local_rot * (v.position - pivot);
+                                    moved_keys.push(vk);
                                 }
-                            } else {
-                                0.0
-                            };
+                            }
+                        } else {
+                            for (vk, v) in &mut base_mesh.vertices {
+                                let is_direct = direct_verts.contains(&vk);
+                                let weight = if is_direct {
+                                    1.0f32
+                                } else {
+                                    let d = (v.position - fallback_pivot).length();
+                                    if d <= r_prop {
+                                        let t = 1.0 - (d / r_prop);
+                                        t * t * (3.0 - 2.0 * t)
+                                    } else {
+                                        0.0
+                                    }
+                                };
 
-                            if weight > 0.0 {
-                                let pivot = island_pivots.get(&vk).copied().unwrap_or(fallback_pivot);
-                                let q = Quat::IDENTITY.slerp(local_rot, weight);
-                                v.position = pivot + q * (v.position - pivot);
+                                if weight > 0.0 {
+                                    let pivot =
+                                        island_pivots.get(&vk).copied().unwrap_or(fallback_pivot);
+                                    let q = Quat::IDENTITY.slerp(local_rot, weight);
+                                    v.position = pivot + q * (v.position - pivot);
+                                    moved_keys.push(vk);
+                                }
                             }
                         }
-                        base_mesh.update_normals();
+                        base_mesh.update_normals_for_vertices(&moved_keys);
                         state.scene.mark_dirty(sel_id);
                     }
                 }
@@ -496,29 +517,41 @@ pub fn handle_gizmo_drag(state: &mut AppState, axis: GizmoAxis, dx: f32, dy: f32
                             state.transform_pivot_mode,
                         );
 
-                        for (vk, v) in &mut base_mesh.vertices {
-                            let is_direct = direct_verts.contains(&vk);
-                            let weight = if is_direct {
-                                1.0f32
-                            } else if use_prop {
-                                let d = (v.position - fallback_pivot).length();
-                                if d <= r_prop {
-                                    let t = 1.0 - (d / r_prop);
-                                    t * t * (3.0 - 2.0 * t)
-                                } else {
-                                    0.0
+                        let mut moved_keys = Vec::with_capacity(direct_verts.len());
+                        if !use_prop {
+                            for &vk in &direct_verts {
+                                if let Some(v) = base_mesh.vertices.get_mut(vk) {
+                                    let pivot =
+                                        island_pivots.get(&vk).copied().unwrap_or(fallback_pivot);
+                                    v.position = pivot + (v.position - pivot) * factor;
+                                    moved_keys.push(vk);
                                 }
-                            } else {
-                                0.0
-                            };
+                            }
+                        } else {
+                            for (vk, v) in &mut base_mesh.vertices {
+                                let is_direct = direct_verts.contains(&vk);
+                                let weight = if is_direct {
+                                    1.0f32
+                                } else {
+                                    let d = (v.position - fallback_pivot).length();
+                                    if d <= r_prop {
+                                        let t = 1.0 - (d / r_prop);
+                                        t * t * (3.0 - 2.0 * t)
+                                    } else {
+                                        0.0
+                                    }
+                                };
 
-                            if weight > 0.0 {
-                                let pivot = island_pivots.get(&vk).copied().unwrap_or(fallback_pivot);
-                                let s = Vec3::ONE.lerp(factor, weight);
-                                v.position = pivot + (v.position - pivot) * s;
+                                if weight > 0.0 {
+                                    let pivot =
+                                        island_pivots.get(&vk).copied().unwrap_or(fallback_pivot);
+                                    let s = Vec3::ONE.lerp(factor, weight);
+                                    v.position = pivot + (v.position - pivot) * s;
+                                    moved_keys.push(vk);
+                                }
                             }
                         }
-                        base_mesh.update_normals();
+                        base_mesh.update_normals_for_vertices(&moved_keys);
                         state.scene.mark_dirty(sel_id);
                     }
                 }

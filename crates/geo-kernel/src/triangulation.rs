@@ -101,16 +101,28 @@ impl Mesh {
         };
 
         let unique_mats = self.unique_material_ids();
+        let mut v_keys = Vec::with_capacity(8);
 
         match shading {
             ShadingMode::Flat => {
                 for &mat_id in &unique_mats {
                     let start_idx = render_mesh.indices.len() as u32;
-                    for (f_key, face) in &self.faces {
+                    for (_f_key, face) in &self.faces {
                         if face.material_id != mat_id {
                             continue;
                         }
-                        let v_keys = self.face_vertices(f_key);
+                        v_keys.clear();
+                        let start_he = face.half_edge;
+                        let mut curr_he = start_he;
+                        let mut guard = 0usize;
+                        while let Some(he) = self.half_edges.get(curr_he) {
+                            v_keys.push(he.origin);
+                            curr_he = he.next;
+                            guard += 1;
+                            if curr_he == start_he || guard > 1024 {
+                                break;
+                            }
+                        }
                         if v_keys.len() < 3 {
                             continue;
                         }
@@ -165,7 +177,18 @@ impl Mesh {
                             if face.material_id != mat_id {
                                 continue;
                             }
-                            let v_keys = self.face_vertices(f_key);
+                            v_keys.clear();
+                            let start_he = face.half_edge;
+                            let mut curr_he = start_he;
+                            let mut guard = 0usize;
+                            while let Some(he) = self.half_edges.get(curr_he) {
+                                v_keys.push(he.origin);
+                                curr_he = he.next;
+                                guard += 1;
+                                if curr_he == start_he || guard > 1024 {
+                                    break;
+                                }
+                            }
                             if v_keys.len() < 3 {
                                 continue;
                             }
@@ -223,11 +246,22 @@ impl Mesh {
 
                     for &mat_id in &unique_mats {
                         let start_idx = render_mesh.indices.len() as u32;
-                        for (f_key, face) in &self.faces {
+                        for (_f_key, face) in &self.faces {
                             if face.material_id != mat_id {
                                 continue;
                             }
-                            let v_keys = self.face_vertices(f_key);
+                            v_keys.clear();
+                            let start_he = face.half_edge;
+                            let mut curr_he = start_he;
+                            let mut guard = 0usize;
+                            while let Some(he) = self.half_edges.get(curr_he) {
+                                v_keys.push(he.origin);
+                                curr_he = he.next;
+                                guard += 1;
+                                if curr_he == start_he || guard > 1024 {
+                                    break;
+                                }
+                            }
                             if v_keys.len() < 3 {
                                 continue;
                             }
