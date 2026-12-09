@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plumb Studio — Character Basemesh to High-Poly Guide</title>
+  <style>
+    :root {
+      --bg: #14161b;
+      --panel: #1d2028;
+      --border: #2c313d;
+      --text: #e6e9ef;
+      --muted: #9aa3b2;
+      --accent: #4ea1ff;
+      --accent-warm: #f59e0b;
+      --ok: #34d399;
+      --code-bg: #101216;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px 20px 40px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.55;
+      max-width: 720px;
+    }
+    h1 {
+      font-size: 20px;
+      margin: 0 0 6px;
+      color: #fff;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 12.5px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    .phase {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .phase-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .phase h2 {
+      font-size: 15px;
+      margin: 0;
+      color: var(--accent);
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(78, 161, 255, 0.14);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .badge.warm {
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--accent-warm);
+    }
+    .badge.ok {
+      background: rgba(52, 211, 153, 0.14);
+      color: var(--ok);
+    }
+    .goal {
+      color: var(--muted);
+      font-size: 12.5px;
+      margin: 0 0 10px;
+    }
+    label.step {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 6px 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+    }
+    label.step:first-of-type { border-top: none; }
+    input[type="checkbox"] {
+      margin-top: 3px;
+      accent-color: var(--ok);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    input[type="checkbox"]:checked + span {
+      opacity: 0.55;
+      text-decoration: line-through;
+    }
+    .menu {
+      color: #fff;
+      font-weight: 600;
+    }
+    kbd {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 11.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #cbd5e1;
+    }
+    .tip {
+      background: rgba(78, 161, 255, 0.08);
+      border-left: 3px solid var(--accent);
+      padding: 8px 12px;
+      margin-top: 8px;
+      font-size: 12.5px;
+      color: #cbd5e1;
+      border-radius: 0 6px 6px 0;
+    }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    button {
+      background: var(--panel);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button:hover { color: #fff; border-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div>
+      <h1>Character Basemesh &rarr; High-Poly Guide</h1>
+    </div>
+    <button onclick="document.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = false)">Reset Checklist</button>
+  </div>
+  <div class="subtitle">
+    Side-by-side menu-first workflow for <strong>Plumb Modeler</strong>, <strong>Plumb Sculptor</strong>, <strong>Plumb Prism</strong>, and <strong>Plumb Ray</strong>. Click any step to check it off.
+  </div>
+
+  <div class="phase">
+    <div class="phase-header">
+      <h2>Phase 1: Clean Low-Poly Cage</h2>
+      <span class="badge">Plumb Modeler &bull; 1k&ndash;5k faces</span>
+    </div>
+    <p class="goal">Build or refine a light quad cage before adding high-frequency detail.</p>
+
+    <label class="step">
+      <input type="checkbox" />
+      <span><strong>Start Mesh:</strong> Top menu <span class="menu">Add &rarr; Cube</span> (or <span class="menu">File &rarr; Import</span> for an existing <code>.obj</code> / <code>.glb</code> / <code>.plmb</code> basemesh).</span>
+    </label>
+    <label class="step">
+      <input type="checkbox" />
+      <span><strong>Symmetry:</strong> Right <span class="menu">Inspector &rarr; Modifiers &rarr; + Add Modifier &rarr; MODIFY &amp; NORMALS &rarr; Mirror (Symmetry)</span> (at the bottom of the dropdown, if building from scratch).</span>
+    </label>
+    <label class="step">
+      <input type="checkbox" />
+      <span><strong>Live Smoothness:</strong> <span class="menu">Inspector &rarr; Modifiers &rarr; + Add Modifier &rarr; GENERATE &rarr; Subdivide (Catmull-Clark)</span>, and set <strong>Iterations:</strong> on the <strong>Catmull-Clark</strong> card to <code>1</code> or <code>2</code>.</span>
+    </label>
+    <label class="step">
+      <input type="checkbox" />
+      <span><strong>Enter Edit Mode:</strong> Top-left <span class="menu">MODE &rarr; Edit</span> (<kbd>Tab</kbd>).</span>
+    </label>
+    <label class="step">
+      <input type="checkbox" />
+      <span><strong>Block Out Limbs &amp; Loops:</strong> Use <span class="menu">Tools &rarr; SHAPE &rarr; Extrude</span> (<kbd>E</kbd>), <span class="menu">Loop Cut</span> (<kbd>Ctrl+R</kbd>), <span class="menu">Inset</span> (<kbd>I</kbd>), and <span class="menu">Bevel</span> (<kbd>Ctrl+B</kbd>).</span>
+    </label>
+    <label class="step">
+      <input type="checkbox" />
+      <span><strong>Reshape Proportions Smoothly:</strong> Turn on <span class="menu">Tools &rarr; PICK &rarr; Soft (O)</span> (<kbd>O</kbd>) + <span class="menu">Sym X</span>, then drag with <span class="menu">Move</span> (<kbd>W</kbd>) or <span class="menu">Scale</span> (<kbd>R</kbd>).</span>
+    </label>
+  </div>
+
+  <div class="phase">
+    <div class="phase-header">
+      <h2>Phase 2: Freeze Base &amp; Unwrap UVs</h2>
+      <span class="badge">UV &amp; Retopo</span>
+    </div>
+    <p class="goal">Give your clean base mesh non-overlapping UVs before subdividing into millions of faces.</p>
+
+    <label class="step">
+      <input type="checkbox" />
+      <span><strong>Apply Base Modifiers:</strong> In <span class="menu">Inspector &rarr; Modifiers</span>, click <strong>Apply</strong> on <strong>Mirror (Symmetry)</strong> (and 1 level of <strong>Subdivide</strong> if you want a <code>10k&ndash;30k</code> sculpt base).</span>
+    </label>
+    <label class="step">
+      <input type="checkbox" />
+      <span><strong>Unwrap UVs:</strong> Switch to <span class="menu">Window &rarr; Workspaces &rarr; UV &amp; Retopo</span> (or <span class="menu">Mesh &rarr; UV Unwrap</span> <kbd>U</kbd> in Edit mode) and verify clean UV islands.</span>
+    </label>
+  </div>
+
+  <div class="phase">
+    <div class="phase-header">
+      <h2>Phase 3: High-Poly Sculpting</h2>
+      <span class="badge warm">Sculpting &bull; 100k&ndash;1M+ faces</span>
+    </div>
+    <p class="goal">Sculpt in resolution stages from primary silhouette to fine anatomy and wrinkles.</p>
+
+    <label class="step">
+      <input type="checkbox" />
+      <span><strong>Enter Sculpting:</strong> Top menu <span class="menu">Window &rarr; Workspaces &rarr; Sculpting</span> (or open the saved <code>.plmb</code> in <strong>Plumb Sculptor</strong>).</span>
+    </label>
+    <label class="step">
+      <input type="checkbox" />
+      <span><strong>Step Up Resolution:</strong> Add &amp; <strong>Apply</strong> <span class="menu">Subdivide (Catmull-Clark)</span> between detail passes, or use <span class="menu">Voxel Remesh (DynaMesh)</span> for uniform clay density.</span>
+    </label>
+    <label class="step">
+      <input type="checkbox" />
+      <span><strong>Primary Forms (Large Radius):</strong> Enable <span class="menu">Sym X</span> and use <strong>Grab / Move</strong> to refine silhouette, posture, chest, and hips.</span>
+    </label>
+    <label class="step">
+      <input type="checkbox" />
+      <span><strong>Secondary Anatomy (Medium Radius):</strong> Use <strong>Clay / Draw</strong> and <strong>Inflate</strong> (<kbd>Ctrl</kbd> + Drag to <strong>Deflate</strong>) for muscles, clavicles, and facial planes.</span>
+    </label>
+    <label class="step">
+      <input type="checkbox" />
+      <span><strong>Fine Creases &amp; Blending:</strong> Use <strong>Crease / Pinch</strong> for sharp folds and hold <kbd>Shift</kbd> + Drag (<strong>Smooth</strong>) to blend transitions.</span>
+    </label>
+  </div>
+
+  <div class="phase">
+    <div class="phase-header">
+      <h2>Phase 4: Games vs. Final Render</h2>
+      <span class="badge ok">Plumb Prism &amp; Plumb Ray</span>
+    </div>
+    <p class="goal">Bake detail down for real-time engines, or render high-poly directly.</p>
+
+    <label class="step">
+      <input type="checkbox" />
+      <span><strong>Game Export (Optional):</strong> Open <span class="menu">Render &rarr; Bake Textures</span> to bake Normal &amp; AO maps onto your Phase 2 low-poly mesh, click <strong>Export PNG...</strong>, then <span class="menu">File &rarr; Export</span> (<code>.glb</code> / <code>.obj</code>).</span>
+    </label>
+    <label class="step">
+      <input type="checkbox" />
+      <span><strong>Look-Dev &amp; Skin:</strong> Set a <strong>Subsurface</strong> material in <span class="menu">Inspector &rarr; Material</span> and preview in <strong>PBR</strong> (<em>Plumb Prism</em>) or <strong>Rendered</strong> (<em>Plumb Ray GPU</em>).</span>
+    </label>
+    <label class="step">
+      <input type="checkbox" />
+      <span><strong>Final Render:</strong> Open <span class="menu">Render &rarr; Render Image</span> (<kbd>F12</kbd>), choose <strong>Plumb Ray</strong>, set samples &amp; DoF, and render.</span>
+    </label>
+    <div class="tip">
+      <strong>Side-by-Side Tip:</strong> Open this HTML file in your browser and snap it next to Plumb Modeler — your checklist stays interactive as you work.
+    </div>
+  </div>
+</body>
+</html>

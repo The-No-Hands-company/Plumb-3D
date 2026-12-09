@@ -279,6 +279,23 @@ pub fn draw_modifiers_panel(
                                         });
                                     }
 
+                                    if let Some(cc_mod) = modifier.downcast_mut::<geo_kernel::CatmullClarkModifier>() {
+                                        ui.horizontal(|ui| {
+                                            ui.label("Iterations:");
+                                            ui.add(egui::DragValue::new(&mut cc_mod.iterations).speed(0.1).range(1..=6));
+                                            ui.checkbox(&mut cc_mod.evaluate_limit, "Limit Surface");
+                                        });
+                                    }
+
+                                    if let Some(mirror_mod) = modifier.downcast_mut::<geo_kernel::MirrorModifier>() {
+                                        ui.horizontal(|ui| {
+                                            ui.label("Axis:");
+                                            ui.selectable_value(&mut mirror_mod.axis, geo_kernel::MirrorAxis::X, "X");
+                                            ui.selectable_value(&mut mirror_mod.axis, geo_kernel::MirrorAxis::Y, "Y");
+                                            ui.selectable_value(&mut mirror_mod.axis, geo_kernel::MirrorAxis::Z, "Z");
+                                        });
+                                    }
+
                                     if let Some(sub_mod) = modifier.downcast_mut::<geo_kernel::modifiers::generate::SubdivideModifier>() {
                                         ui.horizontal(|ui| {
                                             ui.label("Iterations:");
