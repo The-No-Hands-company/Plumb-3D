@@ -161,7 +161,10 @@ pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
             if let Some(node) = state.scene.nodes.get(sel_id) {
                 if let NodeData::Mesh { base_mesh, .. } = &node.data {
                     let mut all_verts = Vec::new();
-                    if state.sub_element_level == SubElementLevel::Vertex {
+                    if state.sub_element_level == SubElementLevel::Vertex
+                        && base_mesh.vertices.len() <= 15_000
+                    {
+                        all_verts.reserve(base_mesh.vertices.len());
                         for v in base_mesh.vertices.values() {
                             all_verts.push(node.world_matrix.transform_point3(v.position));
                         }
@@ -248,16 +251,20 @@ pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
         if let Some(sel_id) = state.selected_node {
             if let Some(node) = state.scene.nodes.get(sel_id) {
                 if let NodeData::Mesh { base_mesh, .. } = &node.data {
-                    let mesh_edges: Vec<(Vec3, Vec3)> = base_mesh
-                        .edges
-                        .values()
-                        .filter_map(|e| {
-                            let h1 = &base_mesh.half_edges[e.half_edge];
-                            let p0 = base_mesh.vertices.get(h1.origin)?.position;
-                            let p1 = base_mesh.vertices.get(h1.target)?.position;
-                            Some((p0, p1))
-                        })
-                        .collect();
+                    let mesh_edges: Vec<(Vec3, Vec3)> = if base_mesh.edges.len() <= 25_000 {
+                        base_mesh
+                            .edges
+                            .values()
+                            .filter_map(|e| {
+                                let h1 = &base_mesh.half_edges[e.half_edge];
+                                let p0 = base_mesh.vertices.get(h1.origin)?.position;
+                                let p1 = base_mesh.vertices.get(h1.target)?.position;
+                                Some((p0, p1))
+                            })
+                            .collect()
+                    } else {
+                        Vec::new()
+                    };
                     let (b_min, b_max) = base_mesh.bounding_box();
                     state.renderer.render_object_selection_highlight(
                         &view,
