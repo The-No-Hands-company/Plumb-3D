@@ -369,4 +369,52 @@ mod tests {
         assert!(bsdf.attenuation.x > 0.0);
         assert!(bsdf.scattered_ray.direction.length() > 0.9);
     }
+
+    #[test]
+    fn test_area_light_when_illuminating_floor_should_produce_non_zero_radiance() {
+        let floor_tris = vec![
+            Triangle::new(
+                Vec3::new(-5.0, 0.0, -5.0),
+                Vec3::new(-5.0, 0.0, 5.0),
+                Vec3::new(5.0, 0.0, 5.0),
+                Vec3::Y,
+                Vec3::Y,
+                Vec3::Y,
+                Vec2::ZERO,
+                Vec2::ZERO,
+                Vec2::ZERO,
+                0,
+            ),
+            Triangle::new(
+                Vec3::new(-5.0, 0.0, -5.0),
+                Vec3::new(5.0, 0.0, 5.0),
+                Vec3::new(5.0, 0.0, -5.0),
+                Vec3::Y,
+                Vec3::Y,
+                Vec3::Y,
+                Vec2::ZERO,
+                Vec2::ZERO,
+                Vec2::ZERO,
+                0,
+            ),
+        ];
+        let mut scene = PathTracerScene::new(floor_tris, vec![Material::lambertian(Vec3::ONE)]);
+        scene.add_area_light(
+            Vec3::new(-1.0, 3.0, -1.0),
+            Vec3::new(2.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.0, 2.0),
+            Vec3::new(1.0, 0.95, 0.9),
+            6.0,
+        );
+        let mut seed = 7_u64;
+        let mut rng = || {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((seed >> 32) as u32 as f32) / (u32::MAX as f32)
+        };
+        let ray = Ray::new(Vec3::new(0.0, 1.0, 0.0), Vec3::new(0.0, -1.0, 0.0));
+        let rad = crate::integrator::trace_path(&scene, &ray, 2, &mut rng);
+        assert!(rad.x > 0.1 && rad.y > 0.1 && rad.z > 0.1);
+    }
 }

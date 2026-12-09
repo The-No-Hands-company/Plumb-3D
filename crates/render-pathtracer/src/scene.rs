@@ -21,6 +21,18 @@ pub struct PointLightSource {
     pub range: f32,
 }
 
+/// Physical rectangular Area Light source for soft studio illumination & penumbras.
+#[derive(Debug, Clone, Copy)]
+pub struct AreaLightSource {
+    pub corner: Vec3,
+    pub edge_u: Vec3,
+    pub edge_v: Vec3,
+    pub normal: Vec3,
+    pub area: f32,
+    pub color: Vec3,
+    pub intensity: f32,
+}
+
 /// Production Ray Tracing Scene holding the BVH geometry, materials, and light sources
 pub struct PathTracerScene {
     pub bvh: BvhNode,
@@ -28,6 +40,7 @@ pub struct PathTracerScene {
     pub emissive_triangles: Vec<Triangle>,
     pub directional_lights: Vec<DirectionalLightSource>,
     pub point_lights: Vec<PointLightSource>,
+    pub area_lights: Vec<AreaLightSource>,
     pub sun_direction: Option<Vec3>,
     pub sun_color: Vec3,
     pub sun_intensity: f32,
@@ -61,6 +74,7 @@ impl PathTracerScene {
             emissive_triangles,
             directional_lights: Vec::new(),
             point_lights: Vec::new(),
+            area_lights: Vec::new(),
             sun_direction: None,
             sun_color: Vec3::new(1.0, 0.95, 0.8),
             sun_intensity: 1.0,
@@ -80,6 +94,31 @@ impl PathTracerScene {
         self.env_table = Some(crate::env_map::EnvImportanceTable::build_from_fn(64, 32, |d| {
             self.sky_radiance(d)
         }));
+    }
+
+    /// Registers a physical rectangular area light (softbox) into the scene.
+    pub fn add_area_light(
+        &mut self,
+        corner: Vec3,
+        edge_u: Vec3,
+        edge_v: Vec3,
+        color: Vec3,
+        intensity: f32,
+    ) {
+        let cross = edge_u.cross(edge_v);
+        let area = cross.length();
+        if area <= 1e-6 {
+            return;
+        }
+        self.area_lights.push(AreaLightSource {
+            corner,
+            edge_u,
+            edge_v,
+            normal: cross / area,
+            area,
+            color,
+            intensity,
+        });
     }
 
     /// Sets the micro-chamfer bevel radius for rounded edge normal perturbation.

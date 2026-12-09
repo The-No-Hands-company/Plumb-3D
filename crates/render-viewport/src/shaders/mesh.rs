@@ -200,16 +200,29 @@ fn calculate_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light_dir: vec3<f32
     let bias = max(0.002 * (1.0 - dot(normal, light_dir)), 0.0005);
     let comp_depth = shadow_z - bias;
 
-    // 9-tap PCF (Percentage Closer Filtering) for soft shadow penumbra
+    // 16-tap rotated Poisson Disk PCF for alias-free soft shadow penumbras
     var shadow = 0.0;
-    let texel = vec2<f32>(1.0 / 2048.0, 1.0 / 2048.0);
-    for (var x = -1; x <= 1; x = x + 1) {
-        for (var y = -1; y <= 1; y = y + 1) {
-            let offset = vec2<f32>(f32(x), f32(y)) * texel;
-            shadow += textureSampleCompare(shadow_texture, shadow_sampler, shadow_uv + offset, comp_depth);
-        }
+    let texel = 1.75 / 2048.0;
+    let ign = fract(52.9829189 * fract(dot(shadow_uv * 2048.0, vec2<f32>(0.06711056, 0.00583715))));
+    let ang = ign * 6.2831853;
+    let ca = cos(ang);
+    let sa = sin(ang);
+    var poisson = array<vec2<f32>, 16>(
+        vec2<f32>(-0.94201624, -0.39906216), vec2<f32>(0.94558609, -0.76890725),
+        vec2<f32>(-0.09418410, -0.92938870), vec2<f32>(0.34495938, 0.29387760),
+        vec2<f32>(-0.91588581, 0.45771432), vec2<f32>(-0.81544232, -0.87912464),
+        vec2<f32>(-0.38277543, 0.27676845), vec2<f32>(0.97484398, 0.75648379),
+        vec2<f32>(0.44323325, -0.97511554), vec2<f32>(0.53742981, -0.47373420),
+        vec2<f32>(-0.26496911, -0.41893023), vec2<f32>(0.79197514, 0.19090188),
+        vec2<f32>(-0.24188840, 0.99706507), vec2<f32>(-0.81409955, 0.91437590),
+        vec2<f32>(0.19984126, 0.78641367), vec2<f32>(0.14383161, -0.14100790)
+    );
+    for (var i = 0u; i < 16u; i = i + 1u) {
+        let p = poisson[i];
+        let rot = vec2<f32>(p.x * ca - p.y * sa, p.x * sa + p.y * ca) * texel;
+        shadow += textureSampleCompare(shadow_texture, shadow_sampler, shadow_uv + rot, comp_depth);
     }
-    return shadow / 9.0;
+    return shadow / 16.0;
 }
 
 fn compute_selection_rim(normal: vec3<f32>, view_dir: vec3<f32>, raw_mat_w: u32) -> vec3<f32> {

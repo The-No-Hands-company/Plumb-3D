@@ -203,6 +203,42 @@ pub fn trace_path_with_aovs(
                 }
             }
 
+            // 2d. Physical Rectangular Area Lights (Softboxes)
+            for area_light in &scene.area_lights {
+                let u = rng();
+                let v = rng();
+                let light_pos =
+                    area_light.corner + area_light.edge_u * u + area_light.edge_v * v;
+                let to_light = light_pos - hit.position;
+                let dist_sq = to_light.length_squared();
+                let dist = dist_sq.sqrt();
+                let light_dir = to_light / dist.max(1e-4);
+                let cos_theta = eff_normal.dot(light_dir);
+                let cos_light = (-light_dir).dot(area_light.normal);
+                if cos_theta > 0.0 && cos_light > 0.0 {
+                    let shadow_ray = Ray::new(hit.position + hit.normal * 1e-4, light_dir);
+                    if scene.intersect(&shadow_ray, 1e-4, dist - 1e-3).is_none() {
+                        let (f_bsdf, _) = eval_material_bsdf(
+                            material,
+                            wo,
+                            light_dir,
+                            eff_normal,
+                            hit.uv,
+                            hit.position,
+                        );
+                        let contrib = throughput
+                            * f_bsdf
+                            * area_light.color
+                            * (area_light.intensity
+                                * area_light.area
+                                * cos_theta
+                                * cos_light
+                                / dist_sq.max(1e-4));
+                        accumulated_radiance += clamp_indirect(contrib, bounce);
+                    }
+                }
+            }
+
             // 2c. Point Lights (Omni Sources)
             for pt_light in &scene.point_lights {
                 let to_light = pt_light.position - hit.position;

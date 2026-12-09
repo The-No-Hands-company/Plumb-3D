@@ -196,6 +196,19 @@ fn sample_hemisphere_cosine(n: vec3<f32>, u1: f32, u2: f32) -> vec3<f32> {
     return normalize(t * local.x + b * local.y + n * local.z);
 }
 
+fn sample_ggx_halfvector(n: vec3<f32>, rough: f32, u1: f32, u2: f32) -> vec3<f32> {
+    let a = max(rough * rough, 0.002);
+    let a2 = a * a;
+    let phi = 6.2831853 * u1;
+    let cos_theta = sqrt((1.0 - u2) / max(1.0 + (a2 - 1.0) * u2, 1e-6));
+    let sin_theta = sqrt(max(0.0, 1.0 - cos_theta * cos_theta));
+    let local_h = vec3<f32>(sin_theta * cos(phi), sin_theta * sin(phi), cos_theta);
+    let up = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(n.y) > 0.99);
+    let t = normalize(cross(up, n));
+    let b = cross(n, t);
+    return normalize(t * local_h.x + b * local_h.y + n * local_h.z);
+}
+
 fn eval_ggx_direct(n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, albedo: vec3<f32>, metallic: f32, rough: f32) -> vec3<f32> {
     let n_dot_l = max(dot(n, l), 0.0);
     let n_dot_v = max(dot(n, v), 1e-4);
@@ -275,7 +288,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             );
             ray_dir = normalize(next_dir + sample_hemisphere_cosine(n, pcg_next(&rng), pcg_next(&rng)) * (mat.roughness * 0.25));
             ray_orig = hit_pos + ray_dir * 0.002;
-            throughput *= mat.albedo;
+            // Beer-Lambert volumetric absorption on interior exit segment
+            if (!front_face) {
+                let sigma_a = max(vec3<f32>(1.0) - mat.albedo, vec3<f32>(0.02)) * 1.8;
+                throughput *= exp(-sigma_a * min(hit.t, 20.0));
+            }
             continue;
         }
 
@@ -290,13 +307,36 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             }
         }
 
-        // Indirect scatter + Russian Roulette
-        let diff_dir = sample_hemisphere_cosine(n, pcg_next(&rng), pcg_next(&rng));
-        let refl_dir = normalize(mix(reflect(ray_dir, n), diff_dir, clamp(mat.roughness * mat.roughness, 0.02, 1.0)));
-        let use_spec = pcg_next(&rng) < (0.15 + 0.85 * mat.metallic);
-        ray_dir = select(diff_dir, refl_dir, use_spec);
+        // GGX Microfacet Importance Sampling + Energy-Conserving Indirect Scatter
+        let rough = clamp(mat.roughness, 0.04, 1.0);
+        let f0 = mix(vec3<f32>(0.04), mat.albedo, mat.metallic);
+        let n_dot_v = max(dot(n, v), 1e-4);
+        let f_view = f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - n_dot_v, 5.0);
+        let spec_prob = clamp(max(f_view.x, max(f_view.y, f_view.z)) * (0.5 + 0.5 * mat.metallic) + 0.15 * mat.metallic, 0.08, 0.95);
+
+        if (pcg_next(&rng) < spec_prob) {
+            let h = sample_ggx_halfvector(n, rough, pcg_next(&rng), pcg_next(&rng));
+            let l = reflect(-v, h);
+            let n_dot_l = dot(n, l);
+            if (n_dot_l <= 0.0) {
+                break;
+            }
+            let n_dot_h = max(dot(n, h), 1e-4);
+            let v_dot_h = max(dot(v, h), 1e-4);
+            let a = rough * rough;
+            let r1 = rough + 1.0;
+            let k = (r1 * r1) / 8.0;
+            let g = (n_dot_v / (n_dot_v * (1.0 - k) + k)) * (n_dot_l / (n_dot_l * (1.0 - k) + k));
+            let f_h = f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - v_dot_h, 5.0);
+            throughput *= (f_h * g * v_dot_h) / max(n_dot_v * n_dot_h * spec_prob, 1e-4);
+            ray_dir = l;
+        } else {
+            let l = sample_hemisphere_cosine(n, pcg_next(&rng), pcg_next(&rng));
+            let k_d = (vec3<f32>(1.0) - f_view) * (1.0 - mat.metallic);
+            throughput *= (k_d * mat.albedo) / max(1.0 - spec_prob, 1e-4);
+            ray_dir = l;
+        }
         ray_orig = hit_pos + n * 0.002;
-        throughput *= mat.albedo;
 
         if (bounce >= 2u) {
             let p_survive = clamp(max(throughput.x, max(throughput.y, throughput.z)), 0.1, 0.95);
