@@ -358,11 +358,12 @@ pub(crate) fn parse_gltf_payload(
         for tri in indices.as_chunks::<3>().0 {
             let (i0, i1, i2) = (tri[0], tri[1], tri[2]);
             if i0 < v_keys.len() && i1 < v_keys.len() && i2 < v_keys.len() {
-                let _ = mesh.add_face(&[v_keys[i0], v_keys[i1], v_keys[i2]]);
+                let _ = mesh.add_face_unlinked(&[v_keys[i0], v_keys[i1], v_keys[i2]]);
             }
         }
     }
 
+    mesh.finalize_boundary_links();
     mesh.update_normals();
     Ok(mesh)
 }

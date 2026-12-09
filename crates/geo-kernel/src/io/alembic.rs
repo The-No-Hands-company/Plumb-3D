@@ -229,10 +229,11 @@ impl AlembicCache {
             let face_vks: Vec<VertexKey> = (0..c)
                 .map(|i| vks[self.face_indices[idx_cursor + i] as usize])
                 .collect();
-            let _ = mesh.add_face(&face_vks);
+            let _ = mesh.add_face_unlinked(&face_vks);
             idx_cursor += c;
         }
 
+        mesh.finalize_boundary_links();
         mesh.update_normals();
         Ok(mesh)
     }

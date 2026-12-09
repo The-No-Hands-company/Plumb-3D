@@ -75,8 +75,8 @@ impl Mesh {
             indices: Vec::with_capacity(self.faces.len() * 6),
             ..Default::default()
         };
-        let mut first_vk_idx: std::collections::HashMap<crate::mesh::VertexKey, u32> =
-            std::collections::HashMap::with_capacity(self.vertices.len());
+        let mut first_vk_idx: slotmap::SecondaryMap<crate::mesh::VertexKey, u32> =
+            slotmap::SecondaryMap::with_capacity(self.vertices.len());
 
         let get_color = |vk: crate::mesh::VertexKey| -> [f32; 4] {
             if let Some(vg_name) = weight_group {
@@ -133,7 +133,9 @@ impl Mesh {
                         for &vk in &v_keys {
                             let v = &self.vertices[vk];
                             let idx = render_mesh.vertices.len() as u32;
-                            first_vk_idx.entry(vk).or_insert(idx);
+                            if let Some(entry) = first_vk_idx.entry(vk) {
+                                entry.or_insert(idx);
+                            }
                             let uv = self.get_loop_uv(hek).to_array();
                             if let Some(he) = self.half_edges.get(hek) {
                                 hek = he.next;
@@ -207,7 +209,9 @@ impl Mesh {
                                     hek = h.next;
                                 }
                                 let idx = render_mesh.vertices.len() as u32;
-                                first_vk_idx.entry(vk).or_insert(idx);
+                                if let Some(entry) = first_vk_idx.entry(vk) {
+                                entry.or_insert(idx);
+                            }
 
                                 render_mesh.vertices.push(GpuVertex {
                                     position: v.position.to_array(),
@@ -265,10 +269,10 @@ impl Mesh {
                             if v_keys.len() < 3 {
                                 continue;
                             }
-                            let idx0 = first_vk_idx[&v_keys[0]];
+                            let idx0 = first_vk_idx[v_keys[0]];
                             for i in 1..(v_keys.len() - 1) {
-                                let idx1 = first_vk_idx[&v_keys[i]];
-                                let idx2 = first_vk_idx[&v_keys[i + 1]];
+                                let idx1 = first_vk_idx[v_keys[i]];
+                                let idx2 = first_vk_idx[v_keys[i + 1]];
                                 render_mesh.indices.push(idx0);
                                 render_mesh.indices.push(idx1);
                                 render_mesh.indices.push(idx2);
@@ -299,7 +303,7 @@ impl Mesh {
         for (_e_key, edge) in &self.edges {
             let he = &self.half_edges[edge.half_edge];
             if let (Some(&idx0), Some(&idx1)) =
-                (first_vk_idx.get(&he.origin), first_vk_idx.get(&he.target))
+                (first_vk_idx.get(he.origin), first_vk_idx.get(he.target))
             {
                 render_mesh.wireframe_indices.push(idx0);
                 render_mesh.wireframe_indices.push(idx1);

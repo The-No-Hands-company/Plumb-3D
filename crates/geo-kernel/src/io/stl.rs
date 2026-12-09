@@ -122,13 +122,14 @@ impl Mesh {
                     current_verts.push(vk);
 
                     if current_verts.len() == 3 {
-                        let _ = mesh.add_face(&current_verts);
+                        let _ = mesh.add_face_unlinked(&current_verts);
                         current_verts.clear();
                     }
                 }
             }
         }
 
+        mesh.finalize_boundary_links();
         mesh.update_normals();
         Ok(mesh)
     }
@@ -183,9 +184,10 @@ impl Mesh {
             let v0 = mesh.add_vertex(vec3(p0_x, p0_y, p0_z));
             let v1 = mesh.add_vertex(vec3(p1_x, p1_y, p1_z));
             let v2 = mesh.add_vertex(vec3(p2_x, p2_y, p2_z));
-            let _ = mesh.add_face(&[v0, v1, v2]);
+            let _ = mesh.add_face_unlinked(&[v0, v1, v2]);
         }
 
+        mesh.finalize_boundary_links();
         mesh.update_normals();
         Ok(mesh)
     }

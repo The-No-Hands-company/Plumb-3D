@@ -205,7 +205,7 @@ impl Mesh {
                                 }
                             }
                             if face_vks.len() >= 3 {
-                                let _ = mesh.add_face(&face_vks);
+                                let _ = mesh.add_face_unlinked(&face_vks);
                             }
                         }
                     }
@@ -213,6 +213,7 @@ impl Mesh {
             }
         }
 
+        mesh.finalize_boundary_links();
         mesh.update_normals();
         Ok(mesh)
     }
@@ -278,11 +279,12 @@ impl Mesh {
                     }
                 }
                 if face_vks.len() >= 3 {
-                    let _ = mesh.add_face(&face_vks);
+                    let _ = mesh.add_face_unlinked(&face_vks);
                 }
             }
         }
 
+        mesh.finalize_boundary_links();
         mesh.update_normals();
         Ok(mesh)
     }

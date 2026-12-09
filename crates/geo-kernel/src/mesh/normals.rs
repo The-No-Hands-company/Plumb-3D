@@ -68,12 +68,12 @@ impl Mesh {
     }
 
     /// Incrementally updates face and vertex normals only for the local neighborhood of `dirty_verts`.
-    /// Falls back to `update_normals()` when `dirty_verts.len() > 2_000`.
+    /// Falls back to `update_normals()` when `dirty_verts.len() > 25_000`.
     pub fn update_normals_for_vertices(&mut self, dirty_verts: &[VertexKey]) {
         if dirty_verts.is_empty() {
             return;
         }
-        if dirty_verts.len() > 2_000 {
+        if dirty_verts.len() > 25_000 {
             self.update_normals();
             return;
         }

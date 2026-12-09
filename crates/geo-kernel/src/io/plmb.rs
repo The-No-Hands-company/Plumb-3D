@@ -443,12 +443,13 @@ impl Mesh {
                             0
                         };
 
-                        if let Ok(fk) = mesh.add_face(&f_verts) {
+                        if let Ok(fk) = mesh.add_face_unlinked(&f_verts) {
                             if let Some(f) = mesh.faces.get_mut(fk) {
                                 f.material_id = mat_id;
                             }
                         }
                     }
+                    mesh.finalize_boundary_links();
                 }
                 b"SEAM" => {
                     let mut s_cur = 0usize;

@@ -243,13 +243,28 @@ pub fn handle_gizmo_drag(state: &mut AppState, axis: GizmoAxis, dx: f32, dy: f32
                             }
                         }
 
-                        // If X-Mirror symmetry editing is active, find counterpart vertices across X=0 plane
+                        // If X-Mirror symmetry editing is active, find counterpart vertices across X=0 plane in O(V + K)
                         if state.x_mirror_editing {
                             let mut mirror_deltas: Vec<(VertexKey, Vec3)> = Vec::new();
                             let moved_keys: HashSet<VertexKey> =
                                 vert_deltas.iter().map(|(vk, _)| *vk).collect();
                             let sym_threshold = 0.01_f32;
+                            let inv_cell = 1.0 / sym_threshold;
+                            let mut grid: std::collections::HashMap<(i32, i32, i32), Vec<VertexKey>> =
+                                std::collections::HashMap::with_capacity(base_mesh.vertices.len());
+                            for (other_vk, other_v) in &base_mesh.vertices {
+                                if moved_keys.contains(&other_vk) {
+                                    continue;
+                                }
+                                let cell = (
+                                    (other_v.position.x * inv_cell).floor() as i32,
+                                    (other_v.position.y * inv_cell).floor() as i32,
+                                    (other_v.position.z * inv_cell).floor() as i32,
+                                );
+                                grid.entry(cell).or_default().push(other_vk);
+                            }
 
+                            let best_dist_limit = sym_threshold * sym_threshold;
                             for &(vk, d) in &vert_deltas {
                                 if let Some(v) = base_mesh.vertices.get(vk) {
                                     let orig_pos = v.position;
@@ -259,17 +274,29 @@ pub fn handle_gizmo_drag(state: &mut AppState, axis: GizmoAxis, dx: f32, dy: f32
                                     }
                                     let target_mirror =
                                         Vec3::new(-orig_pos.x, orig_pos.y, orig_pos.z);
+                                    let cx = (target_mirror.x * inv_cell).floor() as i32;
+                                    let cy = (target_mirror.y * inv_cell).floor() as i32;
+                                    let cz = (target_mirror.z * inv_cell).floor() as i32;
                                     let mut best_key = None;
-                                    let mut best_dist_sq = sym_threshold * sym_threshold;
-                                    for (other_vk, other_v) in &base_mesh.vertices {
-                                        if other_vk == vk || moved_keys.contains(&other_vk) {
-                                            continue;
-                                        }
-                                        let dist_sq =
-                                            (other_v.position - target_mirror).length_squared();
-                                        if dist_sq < best_dist_sq {
-                                            best_dist_sq = dist_sq;
-                                            best_key = Some(other_vk);
+                                    let mut best_dist_sq = best_dist_limit;
+                                    for dx in -1..=1 {
+                                        for dy in -1..=1 {
+                                            for dz in -1..=1 {
+                                                if let Some(bucket) =
+                                                    grid.get(&(cx + dx, cy + dy, cz + dz))
+                                                {
+                                                    for &other_vk in bucket {
+                                                        let other_pos =
+                                                            base_mesh.vertices[other_vk].position;
+                                                        let dist_sq = (other_pos - target_mirror)
+                                                            .length_squared();
+                                                        if dist_sq < best_dist_sq {
+                                                            best_dist_sq = dist_sq;
+                                                            best_key = Some(other_vk);
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                     if let Some(sym_vk) = best_key {

@@ -221,7 +221,7 @@ impl Mesh {
                 }
 
                 if current_polygon.len() >= 3 {
-                    let _ = mesh.add_face(&current_polygon);
+                    let _ = mesh.add_face_unlinked(&current_polygon);
                 }
                 current_polygon.clear();
             } else {
@@ -232,6 +232,7 @@ impl Mesh {
             }
         }
 
+        mesh.finalize_boundary_links();
         // Recalculate face and vertex normals
         mesh.update_normals();
 

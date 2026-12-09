@@ -64,10 +64,11 @@ pub fn mesh_from_heightmap_rgba(
             let i10 = (iz * gx + ix + 1) as usize;
             let i11 = ((iz + 1) * gx + ix + 1) as usize;
             let i01 = ((iz + 1) * gx + ix) as usize;
-            let _ = mesh.add_face(&[grid[i00], grid[i01], grid[i11], grid[i10]]);
+            let _ = mesh.add_face_unlinked(&[grid[i00], grid[i01], grid[i11], grid[i10]]);
         }
     }
 
+    mesh.finalize_boundary_links();
     mesh.update_normals();
     Ok(mesh)
 }
