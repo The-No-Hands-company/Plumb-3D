@@ -41,7 +41,18 @@ impl AppState {
         if self.interaction_mode == InteractionMode::Edit {
             if let Some(sel_id) = self.selected_node {
                 if let Some(node) = self.scene.nodes.get(sel_id) {
-                    if let NodeData::Mesh { base_mesh, .. } = &node.data {
+                    if let NodeData::Mesh {
+                        base_mesh,
+                        modifier_stack,
+                        ..
+                    } = &node.data
+                    {
+                        let edit_mesh = super::element::effective_edit_mesh(
+                            self.on_cage_subd,
+                            base_mesh,
+                            modifier_stack,
+                        );
+                        let base_mesh = edit_mesh.as_ref();
                         match self.sub_element_level {
                             SubElementLevel::Vertex => {
                                 for (vk, v) in &base_mesh.vertices {

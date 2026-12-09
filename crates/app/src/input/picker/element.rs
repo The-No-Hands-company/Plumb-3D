@@ -1,8 +1,29 @@
 use crate::state::AppState;
 use crate::types::*;
 use core_math::Vec3;
-use geo_kernel::FaceKey;
+use geo_kernel::{FaceKey, Mesh, ModifierStack};
 use graph_engine::{NodeData, NodeId};
+use std::borrow::Cow;
+
+/// Returns `base_mesh` projected onto its Catmull-Clark limit surface when `on_cage_subd` is active
+/// and an enabled Subdivision / Catmull-Clark modifier is present (`<= 25k` cage vertices).
+pub(crate) fn effective_edit_mesh<'a>(
+    on_cage_subd: bool,
+    base_mesh: &'a Mesh,
+    modifier_stack: &ModifierStack,
+) -> Cow<'a, Mesh> {
+    if on_cage_subd
+        && base_mesh.vertices.len() <= 25_000
+        && modifier_stack
+            .modifiers()
+            .iter()
+            .any(|m| m.is_enabled() && (m.name() == "Subdivide" || m.name() == "Catmull-Clark"))
+    {
+        Cow::Owned(base_mesh.to_on_cage_limit_mesh())
+    } else {
+        Cow::Borrowed(base_mesh)
+    }
+}
 
 impl AppState {
     pub fn pick_at_screen_pos(&mut self, x: f64, y: f64) {
@@ -74,7 +95,14 @@ impl AppState {
         if self.interaction_mode == InteractionMode::Edit {
             if let Some(sel_id) = self.selected_node {
                 if let Some(node) = self.scene.nodes.get(sel_id) {
-                    if let NodeData::Mesh { base_mesh, .. } = &node.data {
+                    if let NodeData::Mesh {
+                        base_mesh,
+                        modifier_stack,
+                        ..
+                    } = &node.data
+                    {
+                        let edit_mesh = effective_edit_mesh(self.on_cage_subd, base_mesh, modifier_stack);
+                        let base_mesh = edit_mesh.as_ref();
                         let occlude = !self.show_wireframe && !self.select_through;
                         match self.sub_element_level {
                             SubElementLevel::Vertex => {

@@ -489,6 +489,15 @@ impl Mesh {
             }
         }
     }
+
+    /// Returns a clone of this mesh with every vertex projected onto its Catmull-Clark limit surface
+    /// while preserving all `VertexKey`, `EdgeKey`, and `FaceKey` identifiers for On-Cage Edit Mode.
+    #[must_use]
+    pub fn to_on_cage_limit_mesh(&self) -> Mesh {
+        let mut projected = self.clone();
+        projected.project_to_subd_limit();
+        projected
+    }
 }
 
 #[cfg(test)]
@@ -534,5 +543,21 @@ mod tests {
             .values()
             .any(|e| (e.crease_weight - 0.5).abs() < 1e-4);
         assert!(has_decayed_0_5, "Edge crease should decay from 1.5 to 0.5");
+    }
+
+    #[test]
+    fn test_to_on_cage_limit_mesh_preserves_keys_and_projects_vertices() {
+        let cube = Primitives::create_cube(2.0);
+        let projected = cube.to_on_cage_limit_mesh();
+        assert_eq!(projected.vertices.len(), cube.vertices.len());
+        assert_eq!(projected.edges.len(), cube.edges.len());
+        assert_eq!(projected.faces.len(), cube.faces.len());
+        for (vk, v) in &projected.vertices {
+            let orig = cube.vertices[vk].position;
+            assert!(
+                v.position.length() < orig.length(),
+                "On-cage projected cube corners should contract toward limit surface"
+            );
+        }
     }
 }

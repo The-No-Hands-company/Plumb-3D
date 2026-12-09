@@ -186,6 +186,8 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
         ui.toggle_value(&mut state.x_mirror_editing, "Sym X")
             .on_hover_text("Live X-Mirror Symmetry Editing\nDragging vertices, edges, or faces mirrors across X = 0.");
     });
+    ui.toggle_value(&mut state.on_cage_subd, "On Cage (SubD)")
+        .on_hover_text("Project Edit Mode vertices, edges, faces, and picking directly onto the smoothed Catmull-Clark surface.");
     if state.proportional_editing {
         ui.add(egui::DragValue::new(&mut state.proportional_radius).speed(0.05).range(0.1..=10.0).prefix("Soft R "));
     }

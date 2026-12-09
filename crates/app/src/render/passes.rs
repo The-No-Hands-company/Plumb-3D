@@ -159,7 +159,18 @@ pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
     if state.interaction_mode == InteractionMode::Edit {
         if let Some(sel_id) = state.selected_node {
             if let Some(node) = state.scene.nodes.get(sel_id) {
-                if let NodeData::Mesh { base_mesh, .. } = &node.data {
+                if let NodeData::Mesh {
+                    base_mesh,
+                    modifier_stack,
+                    ..
+                } = &node.data
+                {
+                    let edit_mesh = crate::input::picker::element::effective_edit_mesh(
+                        state.on_cage_subd,
+                        base_mesh,
+                        modifier_stack,
+                    );
+                    let base_mesh = edit_mesh.as_ref();
                     let mut all_verts = Vec::new();
                     if state.sub_element_level == SubElementLevel::Vertex
                         && base_mesh.vertices.len() <= 15_000
