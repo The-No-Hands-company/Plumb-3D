@@ -14,23 +14,23 @@ pub fn draw_sidebar_controls(state: &mut AppState, ui: &mut egui::Ui) {
         ui.selectable_value(
             &mut state.production_render.engine,
             RenderEngine::PathTracer,
-            "Plumb Ray (GI)",
+            "Plumb Ray",
         );
         ui.selectable_value(
             &mut state.production_render.engine,
             RenderEngine::DirectPbr,
-            "RealTime PBR",
+            "Plumb Prism",
         );
         ui.selectable_value(
             &mut state.production_render.engine,
             RenderEngine::Draft,
-            "Draft",
+            "Plumb Slate",
         );
     });
     let desc = match state.production_render.engine {
-        RenderEngine::PathTracer => "Monte Carlo Ray Tracing & Multi-Bounce GI (Cycles+)",
-        RenderEngine::DirectPbr => "Direct PBR Evaluation (EEVEE+ / Instant / Zero Noise)",
-        RenderEngine::Draft => "Fast Modeling & CAD Diagnostics (Workbench)",
+        RenderEngine::PathTracer => "Plumb Ray — Monte Carlo Path Tracing & Multi-Bounce GI",
+        RenderEngine::DirectPbr => "Plumb Prism — Real-Time Direct PBR, IBL & Zero Noise",
+        RenderEngine::Draft => "Plumb Slate — Fast Modeling, MatCap & CAD Diagnostics",
     };
     ui.label(
         egui::RichText::new(desc)

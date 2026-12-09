@@ -71,11 +71,11 @@ impl SamplePreset {
 /// Selected rendering engine in Plumb 3D
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RenderEngine {
-    /// Fast modeling/CAD diagnostics & MatCap shading (Workbench equivalent)
+    /// Plumb Slate — Fast modeling/CAD diagnostics & MatCap shading (Workbench equivalent)
     Draft,
-    /// Direct PBR Hardware evaluation (EEVEE+ RealTime equivalent: instant, zero Monte Carlo noise)
+    /// Plumb Prism — Real-Time Direct PBR hardware evaluation (instant, zero Monte Carlo noise)
     DirectPbr,
-    /// Progressive Monte Carlo Path Tracer with physical global illumination & multi-bounce BVH (Cycles+ equivalent)
+    /// Plumb Ray — Progressive Monte Carlo Path Tracer with physical global illumination & multi-bounce BVH
     PathTracer,
 }
 
@@ -83,9 +83,9 @@ impl RenderEngine {
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {
-            Self::Draft => "Plumb Draft (Workbench / Diagnostics)",
-            Self::DirectPbr => "Plumb RealTime (Direct PBR / EEVEE+)",
-            Self::PathTracer => "Plumb Ray (Path Tracer GI / Cycles+)",
+            Self::Draft => "Plumb Slate (Workbench / Diagnostics)",
+            Self::DirectPbr => "Plumb Prism (Real-Time PBR)",
+            Self::PathTracer => "Plumb Ray (Path Tracer GI)",
         }
     }
 
