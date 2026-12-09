@@ -715,6 +715,16 @@ pub struct AppState {
     // Surface-Snapped PolyBuild / Quad Draw Retopology Tool
     pub quad_draw_active: bool,
     pub quad_draw_points: Vec<Vec3>,
+    // In-App 3D Grease Pencil Annotations
+    pub grease_annotate_active: bool,
+    pub grease_drawing: bool,
+    pub grease_strokes: Vec<crate::types::GreaseAnnotationStroke>,
+    pub grease_color: [u8; 4],
+    pub grease_width: f32,
+    // Interactive Viewport Turntable & Smooth Camera Bookmark Interpolation
+    pub live_turntable_active: bool,
+    pub live_turntable_speed: f32,
+    pub camera_bookmark_target: Option<crate::types::CameraBookmark>,
 
     // 2D Parametric CAD Constraint Sketcher
     pub sketch_active: bool,

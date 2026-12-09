@@ -501,3 +501,11 @@ pub struct CameraBookmark {
     pub fov_y: f32,
     pub is_ortho: bool,
 }
+
+/// Freehand 3D viewport Grease Pencil annotation stroke.
+#[derive(Debug, Clone)]
+pub struct GreaseAnnotationStroke {
+    pub points: Vec<core_math::Vec3>,
+    pub color: [u8; 4],
+    pub width: f32,
+}

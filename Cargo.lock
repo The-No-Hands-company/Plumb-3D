@@ -2671,10 +2671,21 @@ dependencies = [
 [[package]]
 name = "plumb-compositor"
 version = "0.1.0"
+dependencies = [
+ "app",
+ "env_logger",
+ "render-viewport",
+ "winit",
+]
 
 [[package]]
 name = "plumb-grease"
 version = "0.1.0"
+dependencies = [
+ "app",
+ "env_logger",
+ "winit",
+]
 
 [[package]]
 name = "plumb-groom"
@@ -2701,7 +2712,7 @@ version = "0.1.0"
 
 [[package]]
 name = "plumb-modeler"
-version = "1.121.0"
+version = "1.122.0"
 dependencies = [
  "app",
  "core-math",

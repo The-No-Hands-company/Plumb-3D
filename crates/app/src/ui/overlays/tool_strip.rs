@@ -278,6 +278,16 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
                     if ui
                         .add_sized(
                             [sub_w, 20.0],
+                            egui::SelectableLabel::new(state.grease_annotate_active, "Annotate"),
+                        )
+                        .on_hover_text("3D Grease Pencil Annotations\nSketch freehand 3D notes & topology flow in the viewport.")
+                        .clicked()
+                    {
+                        state.grease_annotate_active = !state.grease_annotate_active;
+                    }
+                    if ui
+                        .add_sized(
+                            [sub_w, 20.0],
                             egui::SelectableLabel::new(state.show_uv_editor, "UV Map"),
                         )
                         .on_hover_text("2D UV Texture Editor\nUnwrap and edit UV coordinates.")

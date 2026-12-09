@@ -7,3 +7,7 @@ edition = "2021"
 workspace = true
 
 [dependencies]
+app = { path = "../app" }
+env_logger = { workspace = true }
+render-viewport = { path = "../render-viewport" }
+winit = { workspace = true }

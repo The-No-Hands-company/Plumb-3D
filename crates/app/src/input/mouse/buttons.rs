@@ -48,6 +48,12 @@ pub fn handle_mouse_left_down(state: &mut AppState) {
             }
         }
     }
+    if state.grease_annotate_active && !state.alt_pressed {
+        if let Some((mx, my)) = state.last_mouse_pos {
+            state.handle_grease_press(mx, my);
+            return;
+        }
+    }
     if state.quad_draw_active && state.interaction_mode == InteractionMode::Edit {
         if let Some((mx, my)) = state.last_mouse_pos {
             state.handle_quad_draw_click(mx, my);
@@ -372,6 +378,12 @@ pub fn handle_mouse_left_up(state: &mut AppState) {
     state.active_gizmo_axis = None;
     state.is_orbiting = false;
     state.last_snap_hit = None;
+    if state.grease_annotate_active && !state.alt_pressed {
+        if let Some((mx, my)) = state.last_mouse_pos {
+            state.handle_grease_press(mx, my);
+            return;
+        }
+    }
     if state.quad_draw_active && state.interaction_mode == InteractionMode::Edit {
         if let Some((mx, my)) = state.last_mouse_pos {
             state.handle_quad_draw_click(mx, my);

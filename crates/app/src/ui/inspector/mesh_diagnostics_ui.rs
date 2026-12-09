@@ -106,6 +106,17 @@ pub fn draw_mesh_diagnostics_and_deformers(
                 state.selected_edges = filtered.into_iter().collect();
                 state.set_status_message(format!("Checker deselected to {} edges", count));
             }
+            if ui.small_button("Linked Flat").clicked() {
+                if let Some(fk) = state.selected_faces.iter().copied().next() {
+                    let faces = base_mesh.select_linked_flat(fk, 15.0_f32.to_radians());
+                    let count = faces.len();
+                    state.sub_element_level = SubElementLevel::Face;
+                    state.selected_faces = faces.into_iter().collect();
+                    state.set_status_message(format!("Selected {} linked flat faces", count));
+                } else {
+                    state.set_status_message("Select a face first for Linked Flat");
+                }
+            }
         });
     });
 

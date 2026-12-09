@@ -1,6 +1,7 @@
 pub mod buttons;
 pub mod curve_pen;
 pub mod gizmo_drag;
+pub mod grease_annotate;
 pub mod navigation;
 pub mod painting_drag;
 pub mod quad_draw;
@@ -26,6 +27,7 @@ pub fn handle_mouse_input(state: &mut AppState, button: MouseButton, is_pressed:
             if is_pressed {
                 handle_mouse_left_down(state);
             } else {
+                state.handle_grease_release();
                 handle_mouse_left_up(state);
             }
             state.window.request_redraw();
@@ -99,6 +101,12 @@ pub fn handle_cursor_moved(state: &mut AppState, position: PhysicalPosition<f64>
     }
 
     if handle_painting_cursor_moved(state, position) {
+        return;
+    }
+
+    if state.grease_drawing {
+        state.handle_grease_drag(position.x, position.y);
+        state.last_mouse_pos = Some((position.x, position.y));
         return;
     }
 

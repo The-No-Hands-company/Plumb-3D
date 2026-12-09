@@ -159,6 +159,7 @@ pub mod sculpt_surface_brushes;
 pub mod sculpt_dyntopo;
 pub mod sculpt_layers;
 pub mod sdf;
+pub mod selection_queries;
 pub mod sheet_metal;
 pub mod sketch;
 pub mod slicer;

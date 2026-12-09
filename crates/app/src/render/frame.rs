@@ -12,6 +12,33 @@ pub fn render_frame(state: &mut AppState) {
     state.last_frame_time = now;
     state.fps = state.fps * 0.9 + (1.0 / delta.max(0.001)) * 0.1;
 
+    if state.live_turntable_active {
+        state.camera.yaw += delta * state.live_turntable_speed;
+        state.window.request_redraw();
+    }
+    if let Some(bm) = state.camera_bookmark_target.clone() {
+        let alpha = (delta * 8.0).clamp(0.05, 0.45);
+        let tgt = core_math::Vec3::from_array(bm.target);
+        state.camera.target = state.camera.target.lerp(tgt, alpha);
+        state.camera.distance += (bm.distance - state.camera.distance) * alpha;
+        state.camera.yaw += (bm.yaw - state.camera.yaw) * alpha;
+        state.camera.pitch += (bm.pitch - state.camera.pitch) * alpha;
+        state.camera.fov_y += (bm.fov_y - state.camera.fov_y) * alpha;
+        if (state.camera.target - tgt).length() < 0.002
+            && (bm.distance - state.camera.distance).abs() < 0.002
+            && (bm.yaw - state.camera.yaw).abs() < 0.002
+        {
+            state.camera.target = tgt;
+            state.camera.distance = bm.distance;
+            state.camera.yaw = bm.yaw;
+            state.camera.pitch = bm.pitch;
+            state.camera.fov_y = bm.fov_y;
+            state.camera_bookmark_target = None;
+        } else {
+            state.window.request_redraw();
+        }
+    }
+
     let mut scratch = std::mem::take(&mut state.frame_scratchpad);
     scratch.clear();
 

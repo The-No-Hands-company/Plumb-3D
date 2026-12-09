@@ -191,14 +191,22 @@ impl CatmullClarkModifier {
             old_to_new_v.insert(vk, new_vk);
         }
 
-        // 4. Construct new quad faces for each original face corner
-        for (fk, _) in &mesh.faces {
+        // 4. Construct new quad faces for each original face corner (preserving per-loop seam UVs)
+        for (fk, face) in &mesh.faces {
             let v_keys = mesh.face_vertices(fk);
             let n = v_keys.len();
             if n < 3 {
                 continue;
             }
 
+            let mut loop_uvs = Vec::with_capacity(n);
+            let start_he = face.half_edge;
+            let mut curr_he = start_he;
+            for _ in 0..n {
+                loop_uvs.push(mesh.get_loop_uv(curr_he));
+                curr_he = mesh.half_edges[curr_he].next;
+            }
+            let face_uv = loop_uvs.iter().copied().sum::<Vec2>() / (n as f32);
             let face_center_vk = face_point_vks[&fk];
 
             for i in 0..n {
@@ -221,7 +229,18 @@ impl CatmullClarkModifier {
                 let edge_next = edge_point_vks[&pair_next];
                 let edge_prev = edge_point_vks[&pair_prev];
 
-                sub.add_face(&[new_curr, edge_next, face_center_vk, edge_prev])?;
+                let child_fk = sub.add_face(&[new_curr, edge_next, face_center_vk, edge_prev])?;
+                let uv_curr = loop_uvs[i];
+                let uv_next = (uv_curr + loop_uvs[(i + 1) % n]) * 0.5;
+                let uv_prev = (uv_curr + loop_uvs[(i + n - 1) % n]) * 0.5;
+                let corner_uvs = [uv_curr, uv_next, face_uv, uv_prev];
+                if let Some(child_face) = sub.faces.get(child_fk) {
+                    let mut he_k = child_face.half_edge;
+                    for &c_uv in &corner_uvs {
+                        sub.set_loop_uv(he_k, c_uv);
+                        he_k = sub.half_edges[he_k].next;
+                    }
+                }
             }
         }
 

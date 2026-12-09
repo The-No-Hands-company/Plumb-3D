@@ -469,6 +469,61 @@ pub fn render(state: &mut AppState) {
         }
     }
 
+    // 5c. Render In-App 3D Grease Pencil Annotation Strokes & Palette
+    if !state.grease_strokes.is_empty() || state.grease_annotate_active {
+        let width = state.surface_config.width as f32;
+        let height = state.surface_config.height as f32;
+        let painter = state.egui_ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Foreground,
+            egui::Id::new("grease_annotate_overlay"),
+        ));
+        for stroke in &state.grease_strokes {
+            let col = egui::Color32::from_rgba_unmultiplied(
+                stroke.color[0],
+                stroke.color[1],
+                stroke.color[2],
+                stroke.color[3],
+            );
+            let mut prev: Option<egui::Pos2> = None;
+            for &wp in &stroke.points {
+                if let Some(s) = state.camera.world_to_screen(wp, width, height) {
+                    let p = egui::pos2(s.x, s.y);
+                    if let Some(p0) = prev {
+                        painter.line_segment([p0, p], egui::Stroke::new(stroke.width, col));
+                    }
+                    prev = Some(p);
+                } else {
+                    prev = None;
+                }
+            }
+        }
+        if state.grease_annotate_active {
+            egui::Window::new("Grease Pencil Annotations")
+                .default_pos(egui::pos2(240.0, 74.0))
+                .resizable(false)
+                .show(&state.egui_ctx, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.color_edit_button_srgba_unmultiplied(&mut state.grease_color);
+                        ui.add(
+                            egui::Slider::new(&mut state.grease_width, 1.0..=10.0)
+                                .text("Width"),
+                        );
+                    });
+                    ui.horizontal(|ui| {
+                        if ui.button("Undo Stroke").clicked() {
+                            state.grease_strokes.pop();
+                        }
+                        if ui.button("Clear All").clicked() {
+                            state.grease_strokes.clear();
+                        }
+                        if ui.button("Done").clicked() {
+                            state.grease_annotate_active = false;
+                        }
+                    });
+                });
+        }
+    }
+
     // 5b. Render Interactive Quad Draw Retopology Overlay
     if state.quad_draw_active && !state.quad_draw_points.is_empty() {
         let width = state.surface_config.width as f32;

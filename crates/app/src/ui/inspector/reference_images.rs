@@ -194,7 +194,18 @@ pub fn draw_reference_images_section(state: &mut AppState, ui: &mut egui::Ui) {
         }
     });
 
-    ui.collapsing("Camera Bookmarks", |ui| {
+    ui.collapsing("Camera Bookmarks & Turntable", |ui| {
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut state.live_turntable_active, "Live Turntable");
+            if state.live_turntable_active {
+                ui.add(
+                    egui::DragValue::new(&mut state.live_turntable_speed)
+                        .speed(0.05)
+                        .range(-5.0..=5.0)
+                        .prefix("Rad/s: "),
+                );
+            }
+        });
         if ui.small_button("+ Save Current View").clicked() {
             let idx = state.camera_bookmarks.len() + 1;
             state.camera_bookmarks.push(crate::types::CameraBookmark {
@@ -222,18 +233,14 @@ pub fn draw_reference_images_section(state: &mut AppState, ui: &mut egui::Ui) {
             });
         }
         if let Some(i) = jump_bm {
-            let bm = &state.camera_bookmarks[i];
-            state.camera.target = core_math::Vec3::from_array(bm.target);
-            state.camera.distance = bm.distance;
-            state.camera.yaw = bm.yaw;
-            state.camera.pitch = bm.pitch;
-            state.camera.fov_y = bm.fov_y;
+            let bm = state.camera_bookmarks[i].clone();
             state.camera.projection = if bm.is_ortho {
                 render_viewport::CameraProjection::Orthographic
             } else {
                 render_viewport::CameraProjection::Perspective
             };
-            state.set_status_message(format!("Restored '{}'", bm.name));
+            state.set_status_message(format!("Gliding to '{}'", bm.name));
+            state.camera_bookmark_target = Some(bm);
         }
         if let Some(i) = remove_bm {
             state.camera_bookmarks.remove(i);
