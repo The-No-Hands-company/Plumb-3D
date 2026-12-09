@@ -288,6 +288,16 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
                     if ui
                         .add_sized(
                             [sub_w, 20.0],
+                            egui::SelectableLabel::new(state.asset_library.show_window, "Assets"),
+                        )
+                        .on_hover_text("Asset Library\nBrowse and spawn built-in 3D architectural, hard-surface, and organic assets.")
+                        .clicked()
+                    {
+                        state.asset_library.show_window = !state.asset_library.show_window;
+                    }
+                    if ui
+                        .add_sized(
+                            [sub_w, 20.0],
                             egui::SelectableLabel::new(state.show_uv_editor, "UV Map"),
                         )
                         .on_hover_text("2D UV Texture Editor\nUnwrap and edit UV coordinates.")

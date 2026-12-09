@@ -725,6 +725,12 @@ pub struct AppState {
     pub live_turntable_active: bool,
     pub live_turntable_speed: f32,
     pub camera_bookmark_target: Option<crate::types::CameraBookmark>,
+    // Asset Library, Line Art, Motion Paths, Drivers & Light Linking
+    pub asset_library: crate::ui::asset_library::AssetLibraryState,
+    pub show_line_art: bool,
+    pub show_motion_paths: bool,
+    pub driver_registry: graph_engine::drivers::DriverRegistry,
+    pub light_linking: graph_engine::light_linking::LightLinkingTable,
 
     // 2D Parametric CAD Constraint Sketcher
     pub sketch_active: bool,

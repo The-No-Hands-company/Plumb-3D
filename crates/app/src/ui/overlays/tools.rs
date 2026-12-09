@@ -469,6 +469,43 @@ pub fn render(state: &mut AppState) {
         }
     }
 
+    // 5d. Render Motion Paths Trajectory Overlay for Selected Node
+    if state.show_motion_paths {
+        if let Some(sel_id) = state.selected_node {
+            if let Some(track) = state.animation.tracks.get(&sel_id) {
+                let default_tf = state
+                    .scene
+                    .nodes
+                    .get(sel_id)
+                    .map(|n| n.local_transform)
+                    .unwrap_or_default();
+                let width = state.surface_config.width as f32;
+                let height = state.surface_config.height as f32;
+                let painter = state.egui_ctx.layer_painter(egui::LayerId::new(
+                    egui::Order::Foreground,
+                    egui::Id::new("motion_path_overlay"),
+                ));
+                let start = state.animation.start_frame as i32;
+                let end = state.animation.end_frame as i32;
+                let mut prev: Option<egui::Pos2> = None;
+                let stroke = egui::Stroke::new(1.8_f32, egui::Color32::from_rgb(90, 210, 255));
+                for f in (start..=end).step_by(2) {
+                    let t = track.evaluate(f as f32, default_tf);
+                    if let Some(s) = state.camera.world_to_screen(t.translation, width, height) {
+                        let p = egui::pos2(s.x, s.y);
+                        if let Some(p0) = prev {
+                            painter.line_segment([p0, p], stroke);
+                        }
+                        painter.circle_filled(p, 2.5, egui::Color32::from_rgb(255, 220, 80));
+                        prev = Some(p);
+                    } else {
+                        prev = None;
+                    }
+                }
+            }
+        }
+    }
+
     // 5c. Render In-App 3D Grease Pencil Annotation Strokes & Palette
     if !state.grease_strokes.is_empty() || state.grease_annotate_active {
         let width = state.surface_config.width as f32;

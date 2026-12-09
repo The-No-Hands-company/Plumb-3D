@@ -44,6 +44,10 @@ pub fn render_frame(state: &mut AppState) {
 
     if state.animation.is_playing {
         state.animation.step(delta, &mut state.scene);
+        state.driver_registry.evaluate(
+            &mut state.scene,
+            state.animation.current_frame / state.animation.fps.max(1.0),
+        );
         let frame = state.animation.current_frame;
         let total = (state.animation.end_frame - state.animation.start_frame).max(1.0);
         let u = ((frame - state.animation.start_frame) / total).rem_euclid(1.0);

@@ -14,8 +14,10 @@
 pub mod animation;
 pub mod collab;
 pub mod constraint;
+pub mod drivers;
 pub mod history;
 pub mod ik;
+pub mod light_linking;
 pub mod material;
 pub mod motion_matching;
 pub mod nla;

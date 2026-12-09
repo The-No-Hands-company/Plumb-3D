@@ -613,6 +613,47 @@ pub fn render(state: &mut AppState) {
     if state.show_mesh_diagnostics {
         render_mesh_diagnostics_overlay(state);
     }
+    if state.show_line_art {
+        render_line_art_overlay(state);
+    }
+}
+
+fn render_line_art_overlay(state: &AppState) {
+    let width = state.surface_config.width as f32;
+    let height = state.surface_config.height as f32;
+    let painter = state.egui_ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Foreground,
+        egui::Id::new("line_art_freestyle_overlay"),
+    ));
+    let view_dir = state.camera.forward();
+    let ink = egui::Stroke::new(1.6_f32, egui::Color32::from_rgb(15, 18, 22));
+    for node in state.scene.nodes.values() {
+        if !node.visible {
+            continue;
+        }
+        if let NodeData::Mesh { base_mesh, .. } = &node.data {
+            let local_view = node
+                .world_matrix
+                .inverse()
+                .transform_vector3(view_dir)
+                .normalize_or_zero();
+            let segments = geo_kernel::line_art::extract_line_art_contours(
+                base_mesh,
+                local_view,
+                35.0_f32.to_radians(),
+            );
+            for (p0, p1) in segments {
+                let w0 = node.world_matrix.transform_point3(p0);
+                let w1 = node.world_matrix.transform_point3(p1);
+                if let (Some(s0), Some(s1)) = (
+                    state.camera.world_to_screen(w0, width, height),
+                    state.camera.world_to_screen(w1, width, height),
+                ) {
+                    painter.line_segment([egui::pos2(s0.x, s0.y), egui::pos2(s1.x, s1.y)], ink);
+                }
+            }
+        }
+    }
 }
 
 fn render_mesh_diagnostics_overlay(state: &AppState) {

@@ -1,4 +1,5 @@
 pub mod actions;
+pub mod asset_library;
 pub mod bake_dialog;
 pub mod command_palette;
 pub mod context_menu;
@@ -25,6 +26,7 @@ pub mod workspace_storage;
 pub mod workspaces;
 
 pub use actions::*;
+pub use asset_library::*;
 pub use bake_dialog::*;
 pub use command_palette::*;
 pub use context_menu::*;
