@@ -262,8 +262,8 @@ impl GpuPathTracerPass {
             sun_dir: [0.55, 0.80, 0.35, 2.4],
             sun_color: [1.0, 0.96, 0.88, 1.0],
             light_count: 0,
-            pad0: 0,
-            pad1: 0,
+            aperture_radius: 0.0,
+            focal_distance: 10.0,
             pad2: 0,
         };
         let cam_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -441,8 +441,8 @@ impl GpuPathTracerPass {
                 sun_dir,
                 sun_color,
                 light_count: self.light_count,
-                pad0: 0,
-                pad1: 0,
+                aperture_radius: 0.0,
+                focal_distance: 10.0,
                 pad2: 0,
             };
             queue.write_buffer(&self.cam_buf, 0, cam_uni.as_bytes());

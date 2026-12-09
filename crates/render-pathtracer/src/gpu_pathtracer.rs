@@ -72,8 +72,8 @@ pub struct GpuCameraUniform {
     pub sun_dir: [f32; 4],
     pub sun_color: [f32; 4],
     pub light_count: u32,
-    pub pad0: u32,
-    pub pad1: u32,
+    pub aperture_radius: f32,
+    pub focal_distance: f32,
     pub pad2: u32,
 }
 
@@ -102,8 +102,8 @@ struct CameraUniform {
     sun_dir: vec4<f32>,
     sun_color: vec4<f32>,
     light_count: u32,
-    pad0: u32,
-    pad1: u32,
+    aperture_radius: f32,
+    focal_distance: f32,
     pad2: u32,
 };
 
@@ -280,6 +280,14 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     var ray_orig = camera.origin;
     var ray_dir = normalize(camera.forward + camera.right * (ndc.x * half_fov) + camera.up * (ndc.y * half_fov));
+    if (camera.aperture_radius > 1e-4) {
+        let lens_r = sqrt(pcg_next(&rng)) * camera.aperture_radius;
+        let lens_a = 6.2831853 * pcg_next(&rng);
+        let lens_off = camera.right * (cos(lens_a) * lens_r) + camera.up * (sin(lens_a) * lens_r);
+        let focal_pt = camera.origin + ray_dir * max(camera.focal_distance, 0.2);
+        ray_orig = camera.origin + lens_off;
+        ray_dir = normalize(focal_pt - ray_orig);
+    }
     var throughput = vec3<f32>(1.0);
     var radiance = vec3<f32>(0.0);
     let sun_dir = normalize(camera.sun_dir.xyz);
@@ -540,6 +548,13 @@ pub fn pack_lights_for_gpu(scene: &PathTracerScene) -> Vec<GpuPtLight> {
             pos_or_dir: [pl.position.x, pl.position.y, pl.position.z, 1.0],
             color_intensity: [pl.color.x, pl.color.y, pl.color.z, pl.intensity],
             params: [pl.range, 0.0, 0.0, 0.0],
+        });
+    }
+    for sp in &scene.spot_lights {
+        out.push(GpuPtLight {
+            pos_or_dir: [sp.position.x, sp.position.y, sp.position.z, 1.0],
+            color_intensity: [sp.color.x, sp.color.y, sp.color.z, sp.intensity],
+            params: [sp.range, 0.0, 0.0, 0.0],
         });
     }
     out

@@ -21,6 +21,18 @@ pub struct PointLightSource {
     pub range: f32,
 }
 
+/// Spot light source with inner/outer cone falloff in the path tracer.
+#[derive(Debug, Clone, Copy)]
+pub struct SpotLightSource {
+    pub position: Vec3,
+    pub direction: Vec3,
+    pub color: Vec3,
+    pub intensity: f32,
+    pub range: f32,
+    pub cos_inner: f32,
+    pub cos_outer: f32,
+}
+
 /// Physical rectangular Area Light source for soft studio illumination & penumbras.
 #[derive(Debug, Clone, Copy)]
 pub struct AreaLightSource {
@@ -60,6 +72,7 @@ pub struct PathTracerScene {
     pub emissive_triangles: Vec<Triangle>,
     pub directional_lights: Vec<DirectionalLightSource>,
     pub point_lights: Vec<PointLightSource>,
+    pub spot_lights: Vec<SpotLightSource>,
     pub area_lights: Vec<AreaLightSource>,
     pub volumetric_fog: Option<VolumetricFog>,
     pub sun_direction: Option<Vec3>,
@@ -95,6 +108,7 @@ impl PathTracerScene {
             emissive_triangles,
             directional_lights: Vec::new(),
             point_lights: Vec::new(),
+            spot_lights: Vec::new(),
             area_lights: Vec::new(),
             volumetric_fog: None,
             sun_direction: None,
@@ -211,6 +225,7 @@ impl PathTracerScene {
         let mut materials = Vec::new();
         let mut directional_lights = Vec::new();
         let mut point_lights = Vec::new();
+        let mut spot_lights = Vec::new();
         let mut sun_direction = None;
         let mut sun_color = Vec3::new(1.0, 0.95, 0.85);
         let mut sun_intensity = 1.0_f32;
@@ -439,11 +454,12 @@ impl PathTracerScene {
                     light_type,
                     color,
                     intensity,
-                    ..
+                    range,
+                    spot_inner_angle_radians,
+                    spot_outer_angle_radians,
                 } => {
                     let light_pos = world_mat.transform_point3(Vec3::ZERO);
                     if *light_type == LightType::Directional {
-                        // Light shines along local -Z. The vector pointing FROM surface TOWARDS light:
                         let fwd = -world_mat.transform_vector3(Vec3::Z).normalize_or_zero();
                         let to_light = if fwd.length_squared() > 1e-4 {
                             -fwd
@@ -465,14 +481,21 @@ impl PathTracerScene {
                             position: light_pos,
                             color: *color,
                             intensity: *intensity,
-                            range: 100.0,
+                            range: range.max(0.1),
                         });
                     } else {
-                        let light_mat = materials.len();
-                        materials.push(Material::Emissive {
-                            radiance: *color * (*intensity).max(1.0),
+                        let dir = (-world_mat.transform_vector3(Vec3::Z)).normalize_or_zero();
+                        let cos_i = spot_inner_angle_radians.cos();
+                        let cos_o = spot_outer_angle_radians.cos().min(cos_i - 0.01);
+                        spot_lights.push(SpotLightSource {
+                            position: light_pos,
+                            direction: if dir.length_squared() > 1e-4 { dir } else { -Vec3::Y },
+                            color: *color,
+                            intensity: *intensity,
+                            range: range.max(0.1),
+                            cos_inner: cos_i,
+                            cos_outer: cos_o,
                         });
-                        append_light_geometry(light_pos, *light_type, light_mat, &mut triangles);
                     }
                 }
                 _ => {}
@@ -628,6 +651,7 @@ impl PathTracerScene {
         let mut pt_scene = Self::new(triangles, materials);
         pt_scene.directional_lights = directional_lights;
         pt_scene.point_lights = point_lights;
+        pt_scene.spot_lights = spot_lights;
         if let Some(sun_dir) = sun_direction {
             pt_scene = pt_scene.with_sun(sun_dir, sun_color, sun_intensity);
         }
@@ -857,49 +881,6 @@ fn append_mesh_triangles(
                 p0, p1, p2, n0, n1, n2, fix_uv0, fix_uv1, fix_uv2, mat_id,
             ));
         }
-    }
-}
-
-fn append_light_geometry(
-    pos: Vec3,
-    _light_type: LightType,
-    mat_id: usize,
-    triangles: &mut Vec<Triangle>,
-) {
-    let s = 0.25_f32;
-    // Emissive octahedral area light marker
-    let top = pos + Vec3::Y * s;
-    let btm = pos - Vec3::Y * s;
-    let px = pos + Vec3::X * s;
-    let nx = pos - Vec3::X * s;
-    let pz = pos + Vec3::Z * s;
-    let nz = pos - Vec3::Z * s;
-
-    let pts = [
-        (top, px, pz),
-        (top, pz, nx),
-        (top, nx, nz),
-        (top, nz, px),
-        (btm, pz, px),
-        (btm, nx, pz),
-        (btm, nz, nx),
-        (btm, px, nz),
-    ];
-
-    for (p0, p1, p2) in pts {
-        let n = ((p1 - p0).cross(p2 - p0)).normalize_or_zero();
-        triangles.push(Triangle::new(
-            p0,
-            p1,
-            p2,
-            n,
-            n,
-            n,
-            Vec2::ZERO,
-            Vec2::X,
-            Vec2::ONE,
-            mat_id,
-        ));
     }
 }
 

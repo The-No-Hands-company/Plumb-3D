@@ -12,6 +12,7 @@ pub struct PathTraceSample {
     pub albedo: Vec3,
     pub normal: Vec3,
     pub depth: f32,
+    pub material_id: u32,
 }
 
 /// Henyey-Greenstein phase function for anisotropic atmospheric scattering (`g in [-0.99, 0.99]`).
@@ -61,6 +62,7 @@ pub fn trace_path_with_aovs(
     let mut aov_albedo = Vec3::ZERO;
     let mut aov_normal = Vec3::ZERO;
     let mut aov_depth = 0.0_f32;
+    let mut aov_mat_id = 0_u32;
     let mut recorded_aov = false;
     let mut prev_bsdf_pdf = 0.0_f32;
     let mut prev_was_delta = true;
@@ -121,6 +123,7 @@ pub fn trace_path_with_aovs(
             aov_albedo = material.albedo(hit.uv, hit.position, eff_normal);
             aov_normal = eff_normal;
             aov_depth = hit.t;
+            aov_mat_id = (hit.material_id as u32).saturating_add(1);
             recorded_aov = true;
         }
 
@@ -231,6 +234,41 @@ pub fn trace_path_with_aovs(
                             * f_bsdf
                             * dir_light.color
                             * (dir_light.intensity * std::f32::consts::PI * cos_theta);
+                        accumulated_radiance += clamp_indirect(contrib, bounce);
+                    }
+                }
+            }
+
+            // 2c-spot. Spot Lights (Directional Cone Sources)
+            for sp_light in &scene.spot_lights {
+                let to_light = sp_light.position - hit.position;
+                let dist_sq = to_light.length_squared();
+                let dist = dist_sq.sqrt();
+                let light_dir = to_light / dist.max(1e-4);
+                let cos_theta = eff_normal.dot(light_dir);
+                let cos_cone = (-light_dir).dot(sp_light.direction);
+                if cos_theta > 0.0 && dist < sp_light.range && cos_cone > sp_light.cos_outer {
+                    let shadow_ray = Ray::new(hit.position + hit.normal * 1e-4, light_dir);
+                    if scene.intersect(&shadow_ray, 1e-4, dist - 1e-3).is_none() {
+                        let cone_t = ((cos_cone - sp_light.cos_outer)
+                            / (sp_light.cos_inner - sp_light.cos_outer).max(1e-4))
+                        .clamp(0.0, 1.0);
+                        let cone_falloff = cone_t * cone_t * (3.0 - 2.0 * cone_t);
+                        let ratio = (dist / sp_light.range.max(1e-3)).clamp(0.0, 1.0);
+                        let win = (1.0 - ratio.powi(4)).max(0.0);
+                        let att = (win * win * cone_falloff) / (dist_sq + 1.0);
+                        let (f_bsdf, _) = eval_material_bsdf(
+                            material,
+                            wo,
+                            light_dir,
+                            eff_normal,
+                            hit.uv,
+                            hit.position,
+                        );
+                        let contrib = throughput
+                            * f_bsdf
+                            * sp_light.color
+                            * (sp_light.intensity * std::f32::consts::PI * att * cos_theta);
                         accumulated_radiance += clamp_indirect(contrib, bounce);
                     }
                 }
@@ -370,5 +408,6 @@ pub fn trace_path_with_aovs(
         albedo: aov_albedo,
         normal: aov_normal,
         depth: aov_depth,
+        material_id: aov_mat_id,
     }
 }

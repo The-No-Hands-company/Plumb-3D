@@ -13,6 +13,7 @@ pub enum RenderPassView {
     Albedo,
     Normal,
     Depth,
+    ObjectId,
 }
 
 /// Configuration parameters for an offline production render job
@@ -48,6 +49,7 @@ pub struct RenderBuffer {
     pub albedo_aov: Vec<Vec3>,
     pub normal_aov: Vec<Vec3>,
     pub depth_aov: Vec<f32>,
+    pub id_aov: Vec<u32>,
     pub accumulated_lum_sq: Vec<f32>,
     pub pixel_sample_counts: Vec<u32>,
     pub converged_mask: Vec<bool>,
@@ -64,6 +66,7 @@ impl RenderBuffer {
             albedo_aov: vec![Vec3::ZERO; size],
             normal_aov: vec![Vec3::ZERO; size],
             depth_aov: vec![0.0; size],
+            id_aov: vec![0; size],
             accumulated_lum_sq: vec![0.0; size],
             pixel_sample_counts: vec![0; size],
             converged_mask: vec![false; size],
@@ -76,6 +79,7 @@ impl RenderBuffer {
         self.albedo_aov.fill(Vec3::ZERO);
         self.normal_aov.fill(Vec3::ZERO);
         self.depth_aov.fill(0.0);
+        self.id_aov.fill(0);
         self.accumulated_lum_sq.fill(0.0);
         self.pixel_sample_counts.fill(0);
         self.converged_mask.fill(false);
@@ -129,12 +133,13 @@ impl RenderBuffer {
             .zip(self.albedo_aov.par_chunks_exact_mut(w_usize))
             .zip(self.normal_aov.par_chunks_exact_mut(w_usize))
             .zip(self.depth_aov.par_chunks_exact_mut(w_usize))
+            .zip(self.id_aov.par_chunks_exact_mut(w_usize))
             .zip(self.accumulated_lum_sq.par_chunks_exact_mut(w_usize))
             .zip(self.pixel_sample_counts.par_chunks_exact_mut(w_usize))
             .zip(self.converged_mask.par_chunks_exact_mut(w_usize))
             .enumerate()
             .for_each(
-                |(y_idx, ((((((row, alb_row), norm_row), depth_row), lum_sq_row), cnt_row), conv_row))| {
+                |(y_idx, (((((((row, alb_row), norm_row), depth_row), id_row), lum_sq_row), cnt_row), conv_row))| {
                     let y = (height - 1 - y_idx as u32) as f32;
                     let mut seed =
                         ((y_idx as u64) << 32) | ((sample_idx as u64) << 16) | (0x9E3779B97F4A7C15);
@@ -174,6 +179,9 @@ impl RenderBuffer {
                         }
                         if sample.depth.is_finite() {
                             depth_row[x_idx] += sample.depth;
+                        }
+                        if sample.material_id > 0 {
+                            id_row[x_idx] = sample.material_id;
                         }
                         let lum =
                             0.2126 * valid_color.x + 0.7152 * valid_color.y + 0.0722 * valid_color.z;
@@ -359,6 +367,23 @@ impl RenderBuffer {
                     let v = (1.0 - (avg_d / 30.0).clamp(0.0, 1.0)) * 255.0;
                     let b = v as u8;
                     [b, b, b, 255]
+                })
+                .collect(),
+            RenderPassView::ObjectId => self
+                .id_aov
+                .iter()
+                .flat_map(|&id| {
+                    if id == 0 {
+                        [0_u8, 0, 0, 255]
+                    } else {
+                        let h = id.wrapping_mul(2654435761);
+                        [
+                            ((h >> 16) & 0xFF) as u8,
+                            ((h >> 8) & 0xFF) as u8,
+                            (h & 0xFF) as u8,
+                            255,
+                        ]
+                    }
                 })
                 .collect(),
         }
