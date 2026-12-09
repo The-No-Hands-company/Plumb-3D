@@ -33,6 +33,26 @@ pub struct AreaLightSource {
     pub intensity: f32,
 }
 
+/// Homogeneous atmospheric participating medium (god-rays, aerial perspective).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VolumetricFog {
+    pub density: f32,
+    pub anisotropy: f32,
+    pub scatter_color: Vec3,
+    pub max_distance: f32,
+}
+
+impl Default for VolumetricFog {
+    fn default() -> Self {
+        Self {
+            density: 0.0,
+            anisotropy: 0.35,
+            scatter_color: Vec3::new(0.85, 0.90, 1.0),
+            max_distance: 60.0,
+        }
+    }
+}
+
 /// Production Ray Tracing Scene holding the BVH geometry, materials, and light sources
 pub struct PathTracerScene {
     pub bvh: BvhNode,
@@ -41,6 +61,7 @@ pub struct PathTracerScene {
     pub directional_lights: Vec<DirectionalLightSource>,
     pub point_lights: Vec<PointLightSource>,
     pub area_lights: Vec<AreaLightSource>,
+    pub volumetric_fog: Option<VolumetricFog>,
     pub sun_direction: Option<Vec3>,
     pub sun_color: Vec3,
     pub sun_intensity: f32,
@@ -75,6 +96,7 @@ impl PathTracerScene {
             directional_lights: Vec::new(),
             point_lights: Vec::new(),
             area_lights: Vec::new(),
+            volumetric_fog: None,
             sun_direction: None,
             sun_color: Vec3::new(1.0, 0.95, 0.8),
             sun_intensity: 1.0,

@@ -244,6 +244,11 @@ impl GpuPathTracerPass {
             frame_idx: 0,
             right: [1.0, 0.0, 0.0],
             sample_seed: 1,
+            sky_top: [0.22, 0.38, 0.72, 1.0],
+            sky_horizon: [0.55, 0.64, 0.78, 1.0],
+            sky_ground: [0.10, 0.11, 0.13, 1.0],
+            sun_dir: [0.55, 0.80, 0.35, 2.4],
+            sun_color: [1.0, 0.96, 0.88, 1.0],
         };
         let cam_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("gpu_pt_cam_buf"),
@@ -387,6 +392,7 @@ impl GpuPathTracerPass {
         });
 
         if self.samples_accumulated < max_samples {
+            let (sky_top, sky_horizon, sky_ground, sun_dir, sun_color) = delegate.gpu_env_params();
             let cam_uni = GpuCameraUniform {
                 origin: cam.origin.to_array(),
                 fov_rad: cam.fov_y_rad,
@@ -396,6 +402,11 @@ impl GpuPathTracerPass {
                 frame_idx: self.samples_accumulated,
                 right: cam.right.to_array(),
                 sample_seed: self.samples_accumulated.wrapping_mul(1973).wrapping_add(1),
+                sky_top,
+                sky_horizon,
+                sky_ground,
+                sun_dir,
+                sun_color,
             };
             queue.write_buffer(&self.cam_buf, 0, cam_uni.as_bytes());
 

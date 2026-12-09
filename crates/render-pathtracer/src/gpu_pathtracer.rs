@@ -42,7 +42,7 @@ pub struct GpuMaterial {
     pub ior: f32,
 }
 
-/// GPU Camera uniform buffer
+/// GPU Camera + Scene Environment uniform buffer
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuCameraUniform {
@@ -54,6 +54,11 @@ pub struct GpuCameraUniform {
     pub frame_idx: u32,
     pub right: [f32; 3],
     pub sample_seed: u32,
+    pub sky_top: [f32; 4],
+    pub sky_horizon: [f32; 4],
+    pub sky_ground: [f32; 4],
+    pub sun_dir: [f32; 4],
+    pub sun_color: [f32; 4],
 }
 
 impl GpuCameraUniform {
@@ -75,6 +80,11 @@ struct CameraUniform {
     frame_idx: u32,
     right: vec3<f32>,
     sample_seed: u32,
+    sky_top: vec4<f32>,
+    sky_horizon: vec4<f32>,
+    sky_ground: vec4<f32>,
+    sun_dir: vec4<f32>,
+    sun_color: vec4<f32>,
 };
 
 struct BvhNode {
@@ -245,15 +255,16 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var ray_dir = normalize(camera.forward + camera.right * (ndc.x * half_fov) + camera.up * (ndc.y * half_fov));
     var throughput = vec3<f32>(1.0);
     var radiance = vec3<f32>(0.0);
-    let sun_dir = normalize(vec3<f32>(0.55, 0.80, 0.35));
+    let sun_dir = normalize(camera.sun_dir.xyz);
+    let sun_rad = camera.sun_color.rgb * camera.sun_dir.w;
 
     for (var bounce = 0u; bounce < 4u; bounce += 1u) {
         let hit = trace_bvh(ray_orig, ray_dir, 1e20);
         if (hit.t >= 1e19) {
             let y = clamp(ray_dir.y, -1.0, 1.0);
             let sky = select(
-                mix(vec3<f32>(0.45, 0.52, 0.62), vec3<f32>(0.10, 0.11, 0.13), clamp(-y, 0.0, 1.0)),
-                mix(vec3<f32>(0.55, 0.64, 0.78), vec3<f32>(0.22, 0.38, 0.72), pow(y, 0.6)),
+                mix(camera.sky_horizon.rgb, camera.sky_ground.rgb, clamp(-y, 0.0, 1.0)),
+                mix(camera.sky_horizon.rgb, camera.sky_top.rgb, pow(y, 0.6)),
                 y >= 0.0,
             );
             let contrib = throughput * sky;
@@ -302,7 +313,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             let sh = trace_bvh(hit_pos + n * 0.002, jitter_sun, 1e19);
             if (sh.t >= 1e19) {
                 let bsdf = eval_ggx_direct(n, v, jitter_sun, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0));
-                let direct = throughput * bsdf * vec3<f32>(2.4, 2.3, 2.1);
+                let direct = throughput * bsdf * sun_rad;
                 radiance += select(direct, min(direct, vec3<f32>(10.0)), bounce > 0u);
             }
         }

@@ -11,6 +11,17 @@ pub struct PathTraceSample {
     pub radiance: Vec3,
     pub albedo: Vec3,
     pub normal: Vec3,
+    pub depth: f32,
+}
+
+/// Henyey-Greenstein phase function for anisotropic atmospheric scattering (`g in [-0.99, 0.99]`).
+#[must_use]
+#[inline]
+pub fn henyey_greenstein_phase(cos_theta: f32, g: f32) -> f32 {
+    let g = g.clamp(-0.99, 0.99);
+    let g2 = g * g;
+    let denom = (1.0 + g2 - 2.0 * g * cos_theta).max(1e-4);
+    (1.0 - g2) / (4.0 * std::f32::consts::PI * denom * denom.sqrt())
 }
 
 #[inline]
@@ -49,12 +60,33 @@ pub fn trace_path_with_aovs(
     let mut accumulated_radiance = Vec3::ZERO;
     let mut aov_albedo = Vec3::ZERO;
     let mut aov_normal = Vec3::ZERO;
+    let mut aov_depth = 0.0_f32;
     let mut recorded_aov = false;
     let mut prev_bsdf_pdf = 0.0_f32;
     let mut prev_was_delta = true;
 
     for bounce in 0..max_bounces {
-        let Some(mut hit) = scene.intersect(&ray, 1e-4, 1e5) else {
+        let hit_opt = scene.intersect(&ray, 1e-4, 1e5);
+        if let Some(fog) = scene.volumetric_fog.filter(|f| f.density > 1e-5) {
+            let seg_dist = hit_opt
+                .as_ref()
+                .map_or(fog.max_distance, |h| h.t.min(fog.max_distance));
+            let transmittance = (-fog.density * seg_dist).exp();
+            let scatter_t = seg_dist * rng();
+            let scatter_pos = ray.origin + ray.direction * scatter_t;
+            let scatter_weight = (1.0 - transmittance) * fog.scatter_color;
+            for dl in &scene.directional_lights {
+                let s_ray = Ray::new(scatter_pos, dl.to_light);
+                if scene.intersect(&s_ray, 1e-3, 1e5).is_none() {
+                    let phase = henyey_greenstein_phase(ray.direction.dot(dl.to_light), fog.anisotropy);
+                    accumulated_radiance +=
+                        clamp_indirect(throughput * scatter_weight * dl.color * (dl.intensity * phase), bounce);
+                }
+            }
+            throughput *= transmittance;
+        }
+
+        let Some(mut hit) = hit_opt else {
             let sky = scene.sky_radiance(ray.direction);
             let mis_w = if bounce == 0 || prev_was_delta {
                 1.0
@@ -88,6 +120,7 @@ pub fn trace_path_with_aovs(
         if !recorded_aov && (!is_delta_material(material) || bounce + 1 == max_bounces) {
             aov_albedo = material.albedo(hit.uv, hit.position, eff_normal);
             aov_normal = eff_normal;
+            aov_depth = hit.t;
             recorded_aov = true;
         }
 
@@ -336,5 +369,6 @@ pub fn trace_path_with_aovs(
         radiance: accumulated_radiance,
         albedo: aov_albedo,
         normal: aov_normal,
+        depth: aov_depth,
     }
 }

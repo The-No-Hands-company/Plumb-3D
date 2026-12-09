@@ -417,4 +417,30 @@ mod tests {
         let rad = crate::integrator::trace_path(&scene, &ray, 2, &mut rng);
         assert!(rad.x > 0.1 && rad.y > 0.1 && rad.z > 0.1);
     }
+
+    #[test]
+    fn test_volumetric_fog_when_enabled_should_inscatter_light() {
+        let mut scene = PathTracerScene::new(Vec::new(), vec![Material::lambertian(Vec3::ONE)]);
+        scene.directional_lights.push(crate::scene::DirectionalLightSource {
+            to_light: Vec3::new(0.0, 1.0, 0.0),
+            color: Vec3::ONE,
+            intensity: 4.0,
+        });
+        scene.volumetric_fog = Some(crate::scene::VolumetricFog {
+            density: 0.08,
+            anisotropy: 0.4,
+            scatter_color: Vec3::new(0.9, 0.95, 1.0),
+            max_distance: 20.0,
+        });
+        let mut seed = 13_u64;
+        let mut rng = || {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((seed >> 32) as u32 as f32) / (u32::MAX as f32)
+        };
+        let ray = Ray::new(Vec3::ZERO, Vec3::Z);
+        let sample = crate::integrator::trace_path_with_aovs(&scene, &ray, 2, &mut rng);
+        assert!(sample.radiance.x > 0.01 && sample.radiance.z > 0.01);
+    }
 }

@@ -83,6 +83,39 @@ impl PathTracerDelegate {
             bytemuck::cast_slice(&mats).to_vec(),
         ))
     }
+
+    /// Returns `(sky_top, sky_horizon, sky_ground, sun_dir_and_intensity, sun_color)` for GPU PT uniforms.
+    #[must_use]
+    pub fn gpu_env_params(&self) -> ([f32; 4], [f32; 4], [f32; 4], [f32; 4], [f32; 4]) {
+        let Some(scene) = &self.scene else {
+            return (
+                [0.22, 0.38, 0.72, 1.0],
+                [0.55, 0.64, 0.78, 1.0],
+                [0.10, 0.11, 0.13, 1.0],
+                [0.55, 0.80, 0.35, 2.4],
+                [1.0, 0.96, 0.88, 1.0],
+            );
+        };
+        let top = scene.background_zenith.unwrap_or(Vec3::new(0.22, 0.38, 0.72));
+        let hor = scene.background_horizon.unwrap_or(Vec3::new(0.55, 0.64, 0.78));
+        let gnd = scene.background_ground.unwrap_or(Vec3::new(0.10, 0.11, 0.13));
+        let (sdir, scol, sint) = if let Some(dl) = scene.directional_lights.first() {
+            (dl.to_light.normalize_or_zero(), dl.color, dl.intensity * std::f32::consts::PI)
+        } else {
+            (
+                scene.sun_direction.unwrap_or(Vec3::new(0.55, 0.80, 0.35)).normalize_or_zero(),
+                scene.sun_color,
+                scene.sun_intensity * 2.4,
+            )
+        };
+        (
+            [top.x, top.y, top.z, 1.0],
+            [hor.x, hor.y, hor.z, 1.0],
+            [gnd.x, gnd.y, gnd.z, 1.0],
+            [sdir.x, sdir.y, sdir.z, sint.max(0.1)],
+            [scol.x, scol.y, scol.z, 1.0],
+        )
+    }
 }
 
 impl RenderDelegate for PathTracerDelegate {
