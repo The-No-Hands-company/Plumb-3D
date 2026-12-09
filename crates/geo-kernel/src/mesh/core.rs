@@ -123,7 +123,17 @@ impl Mesh {
     /// Add a polygon face defined by a slice of vertex keys (counter-clockwise order).
     /// Supports triangles, quads, and general N-gons (N >= 3).
     #[must_use = "handle or propagate the result"]
+    /// Adds a face and immediately re-links open boundary half-edge cycles.
+    /// For bulk mesh construction/import, prefer `add_face_unlinked` followed by a single `finalize_boundary_links()` call.
     pub fn add_face(&mut self, v_keys: &[VertexKey]) -> Result<FaceKey, MeshError> {
+        let fk = self.add_face_unlinked(v_keys)?;
+        self.link_boundary_half_edges();
+        Ok(fk)
+    }
+
+    /// Adds a face in `O(n_face_verts)` without scanning global boundary half-edges.
+    /// Call `finalize_boundary_links()` once after bulk face insertion.
+    pub fn add_face_unlinked(&mut self, v_keys: &[VertexKey]) -> Result<FaceKey, MeshError> {
         self.invalidate_bvh();
         let n = v_keys.len();
         if n < 3 {
@@ -220,14 +230,16 @@ impl Mesh {
         // Point face to first half-edge
         self.faces[face_key].half_edge = loop_he_keys[0];
 
-        // Link any boundary half-edges around vertices so cycles are closed
-        self.link_boundary_half_edges();
-
         // Compute face normal using Newell's method
         let normal = self.compute_face_normal_newell(v_keys);
         self.faces[face_key].normal = normal;
 
         Ok(face_key)
+    }
+
+    /// Links all open boundary half-edges (`face == None`) into continuous cycles after bulk `add_face_unlinked` calls.
+    pub fn finalize_boundary_links(&mut self) {
+        self.link_boundary_half_edges();
     }
 
     /// Adds an undirected wireframe edge between two vertices without creating a face.

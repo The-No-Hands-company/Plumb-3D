@@ -763,14 +763,34 @@ pub fn import_model_from_file(state: &mut AppState, path: &Path) {
                 state.set_status_message(format!("Imported {} SVG curve(s): {}", count, path.display()));
             }
         }
-        "obj" => {
-            if let Ok(src) = std::fs::read_to_string(path) {
-                if let Ok(mesh) = Mesh::from_obj(&src) {
-                    insert_mesh_into_scene(state, file_stem, mesh);
-                    state.set_status_message(format!("Imported OBJ: {}", path.display()));
+        "obj" => match std::fs::read(path) {
+            Ok(bytes) => {
+                let src = String::from_utf8_lossy(&bytes);
+                match Mesh::from_obj(&src) {
+                    Ok(mesh) => {
+                        let v_count = mesh.vertices.len();
+                        let f_count = mesh.faces.len();
+                        insert_mesh_into_scene(state, file_stem, mesh);
+                        state.set_status_message(format!(
+                            "Imported OBJ: {} ({} verts, {} faces)",
+                            path.display(),
+                            v_count,
+                            f_count
+                        ));
+                    }
+                    Err(err) => {
+                        state.set_status_message(format!(
+                            "OBJ import failed ({}): {}",
+                            path.display(),
+                            err
+                        ));
+                    }
                 }
             }
-        }
+            Err(err) => {
+                state.set_status_message(format!("Failed to read OBJ ({}): {}", path.display(), err));
+            }
+        },
         "stl" => {
             if let Ok(bytes) = std::fs::read(path) {
                 if let Ok(mesh) = Mesh::from_stl(&bytes) {

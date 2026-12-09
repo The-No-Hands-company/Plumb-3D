@@ -91,12 +91,20 @@ impl Mesh {
                     let x: f32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
                     let y: f32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
                     let z: f32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
-                    positions.push(vec3(x, y, z));
+                    if x.is_finite() && y.is_finite() && z.is_finite() {
+                        positions.push(vec3(x, y, z));
+                    } else {
+                        positions.push(Vec3::ZERO);
+                    }
                 }
                 "vt" => {
                     let u: f32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
                     let v: f32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
-                    uvs.push(vec2(u, v));
+                    if u.is_finite() && v.is_finite() {
+                        uvs.push(vec2(u, v));
+                    } else {
+                        uvs.push(Vec2::ZERO);
+                    }
                 }
                 _ => {}
             }
@@ -110,7 +118,9 @@ impl Mesh {
             obj_to_mesh_vk[i + 1] = Some(vk); // 1-based indexing
         }
 
-        // Pass 2: Parse faces (f)
+        // Pass 2: Parse faces (f) using O(1) unlinked insertion, then link boundaries once
+        let pos_count = positions.len() as isize;
+        let mut face_vks = Vec::with_capacity(8);
         for line in obj_str.lines() {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
@@ -124,13 +134,18 @@ impl Mesh {
             };
 
             if prefix == "f" {
-                let mut face_vks = Vec::new();
+                face_vks.clear();
                 for vert_spec in parts {
-                    // Formats: "v", "v/vt", "v//vn", "v/vt/vn"
+                    // Formats: "v", "v/vt", "v//vn", "v/vt/vn" (supports negative relative indices)
                     let v_idx_str = vert_spec.split('/').next().unwrap_or("");
-                    if let Ok(v_idx) = v_idx_str.parse::<usize>() {
-                        if v_idx < obj_to_mesh_vk.len() {
-                            if let Some(vk) = obj_to_mesh_vk[v_idx] {
+                    if let Ok(raw_idx) = v_idx_str.parse::<isize>() {
+                        let resolved = if raw_idx < 0 {
+                            pos_count + 1 + raw_idx
+                        } else {
+                            raw_idx
+                        };
+                        if resolved > 0 && (resolved as usize) < obj_to_mesh_vk.len() {
+                            if let Some(vk) = obj_to_mesh_vk[resolved as usize] {
                                 face_vks.push(vk);
                             }
                         }
@@ -138,12 +153,46 @@ impl Mesh {
                 }
 
                 if face_vks.len() >= 3 {
-                    let _ = mesh.add_face(&face_vks);
+                    let _ = mesh.add_face_unlinked(&face_vks);
                 }
             }
         }
 
+        mesh.finalize_boundary_links();
         mesh.update_normals();
         Ok(mesh)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_from_obj_supports_negative_indices_and_large_meshes_in_linear_time() {
+        let obj = "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf -4 -3 -2 -1\n";
+        let m = Mesh::from_obj(obj).expect("negative index OBJ should parse");
+        assert_eq!(m.faces.len(), 1);
+        assert_eq!(m.vertices.len(), 4);
+
+        // 100x100 quad grid (10,000 faces): previously O(F^2), now O(F).
+        let mut big = String::with_capacity(512 * 1024);
+        let n = 101usize;
+        for y in 0..n {
+            for x in 0..n {
+                big.push_str(&format!("v {} {} 0\n", x, y));
+            }
+        }
+        for y in 0..(n - 1) {
+            for x in 0..(n - 1) {
+                let i0 = y * n + x + 1;
+                let i1 = i0 + 1;
+                let i2 = i0 + n + 1;
+                let i3 = i0 + n;
+                big.push_str(&format!("f {} {} {} {}\n", i0, i1, i2, i3));
+            }
+        }
+        let big_mesh = Mesh::from_obj(&big).expect("10k face OBJ should import rapidly");
+        assert_eq!(big_mesh.faces.len(), 10_000);
     }
 }
