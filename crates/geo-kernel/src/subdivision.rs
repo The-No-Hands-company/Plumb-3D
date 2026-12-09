@@ -34,6 +34,14 @@ impl CatmullClarkModifier {
     /// Single pass of true Catmull-Clark subdivision
     #[must_use = "handle or propagate the result"]
     pub fn subdivide_once(mesh: &Mesh) -> Result<Mesh, MeshError> {
+        Self::subdivide_once_with_vertex_map(mesh).map(|(sub, _)| sub)
+    }
+
+    /// Single pass of Catmull-Clark subdivision returning `(subdivided_mesh, old_to_new_vertex_map)`.
+    #[must_use = "handle or propagate the result"]
+    pub fn subdivide_once_with_vertex_map(
+        mesh: &Mesh,
+    ) -> Result<(Mesh, HashMap<crate::mesh::VertexKey, crate::mesh::VertexKey>), MeshError> {
         let mut sub = Mesh::new();
 
         // 1. Calculate Face Points in parallel: F(f) = average of all vertices in face
@@ -286,7 +294,7 @@ impl CatmullClarkModifier {
         }
 
         sub.update_normals();
-        Ok(sub)
+        Ok((sub, old_to_new_v))
     }
 }
 
@@ -498,6 +506,86 @@ impl Mesh {
         projected.project_to_subd_limit();
         projected
     }
+
+    /// Returns a clone of this mesh with every vertex placed at the exact `iterations`-step
+    /// Catmull-Clark surface position (or limit surface when `evaluate_limit` is true),
+    /// preserving all `VertexKey`, `EdgeKey`, and `FaceKey` identifiers for On-Cage Edit Mode.
+    #[must_use]
+    pub fn to_on_cage_mesh(&self, iterations: u32, evaluate_limit: bool) -> Mesh {
+        if iterations == 0 {
+            return if evaluate_limit {
+                self.to_on_cage_limit_mesh()
+            } else {
+                self.clone()
+            };
+        }
+        if self.vertices.len() > 2_500 {
+            return self.to_on_cage_limit_mesh();
+        }
+        let mut cur = self.clone();
+        let mut orig_to_cur: HashMap<crate::mesh::VertexKey, crate::mesh::VertexKey> =
+            self.vertices.keys().map(|vk| (vk, vk)).collect();
+        for _ in 0..iterations.min(4) {
+            let Ok((next_mesh, step_map)) = CatmullClarkModifier::subdivide_once_with_vertex_map(&cur)
+            else {
+                return self.to_on_cage_limit_mesh();
+            };
+            cur = next_mesh;
+            for cur_vk in orig_to_cur.values_mut() {
+                if let Some(&next_vk) = step_map.get(cur_vk) {
+                    *cur_vk = next_vk;
+                }
+            }
+        }
+        if evaluate_limit && !cur.vertices.is_empty() {
+            cur.project_to_subd_limit();
+        }
+        let mut projected = self.clone();
+        for (orig_vk, cur_vk) in orig_to_cur {
+            if let (Some(dst), Some(src)) = (projected.vertices.get_mut(orig_vk), cur.vertices.get(cur_vk)) {
+                dst.position = src.position;
+                dst.normal = src.normal;
+            }
+        }
+        projected
+    }
+
+    /// Computes the 1-iteration Catmull-Clark face point `F(f)` (average of face vertices).
+    #[must_use]
+    pub fn catmull_clark_face_point(&self, fk: crate::mesh::FaceKey) -> Option<Vec3> {
+        let v_keys = self.face_vertices(fk);
+        if v_keys.is_empty() {
+            return None;
+        }
+        let sum: Vec3 = v_keys
+            .iter()
+            .filter_map(|&vk| self.vertices.get(vk).map(|v| v.position))
+            .sum();
+        Some(sum / v_keys.len() as f32)
+    }
+
+    /// Computes the 1-iteration Catmull-Clark edge point `E(e)` honoring edge crease weight.
+    #[must_use]
+    pub fn catmull_clark_edge_point(&self, ek: crate::mesh::EdgeKey) -> Option<Vec3> {
+        let edge = self.edges.get(ek)?;
+        let he = self.half_edges.get(edge.half_edge)?;
+        let p0 = self.vertices.get(he.origin)?.position;
+        let p1 = self.vertices.get(he.target)?.position;
+        let sharp_mid = (p0 + p1) * 0.5;
+        let twin_he = self.half_edges.get(he.twin)?;
+        let (Some(fa), Some(fb)) = (he.face, twin_he.face) else {
+            return Some(sharp_mid);
+        };
+        let (Some(fp_a), Some(fp_b)) = (
+            self.catmull_clark_face_point(fa),
+            self.catmull_clark_face_point(fb),
+        ) else {
+            return Some(sharp_mid);
+        };
+        let smooth_edge = (p0 + p1 + fp_a + fp_b) * 0.25;
+        let crease = edge.crease_weight.clamp(0.0, 1.0);
+        Some(smooth_edge * (1.0 - crease) + sharp_mid * crease)
+    }
 }
 
 #[cfg(test)]
@@ -557,6 +645,22 @@ mod tests {
             assert!(
                 v.position.length() < orig.length(),
                 "On-cage projected cube corners should contract toward limit surface"
+            );
+        }
+    }
+
+    #[test]
+    fn test_to_on_cage_mesh_when_iterations_1_should_match_subdivide_once_corners() {
+        let cube = Primitives::create_cube(2.0);
+        let on_cage_1 = cube.to_on_cage_mesh(1, false);
+        let (sub_1, vmap) =
+            CatmullClarkModifier::subdivide_once_with_vertex_map(&cube).expect("sub1");
+        for (orig_vk, sub_vk) in vmap {
+            let p_cage = on_cage_1.vertices[orig_vk].position;
+            let p_sub = sub_1.vertices[sub_vk].position;
+            assert!(
+                (p_cage - p_sub).length() < 1e-5,
+                "1-iteration on-cage corner must match subdivide_once corner exactly"
             );
         }
     }

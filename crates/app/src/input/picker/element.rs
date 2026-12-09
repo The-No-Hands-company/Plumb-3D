@@ -1,25 +1,46 @@
 use crate::state::AppState;
 use crate::types::*;
 use core_math::Vec3;
-use geo_kernel::{FaceKey, Mesh, ModifierStack};
+use geo_kernel::{CatmullClarkModifier, FaceKey, Mesh, ModifierStack};
 use graph_engine::{NodeData, NodeId};
 use std::borrow::Cow;
 
-/// Returns `base_mesh` projected onto its Catmull-Clark limit surface when `on_cage_subd` is active
-/// and an enabled Subdivision / Catmull-Clark modifier is present (`<= 25k` cage vertices).
+/// Returns `true` when `modifier_stack` contains an enabled `Catmull-Clark` modifier.
+pub(crate) fn has_active_catmull_clark(modifier_stack: &ModifierStack) -> bool {
+    modifier_stack
+        .modifiers()
+        .iter()
+        .any(|m| m.is_enabled() && m.name() == "Catmull-Clark")
+}
+
+/// Returns `base_mesh` projected onto its active Catmull-Clark surface (matching `iterations`
+/// and `evaluate_limit`) when `on_cage_subd` is active (`<= 25k` cage vertices).
 pub(crate) fn effective_edit_mesh<'a>(
     on_cage_subd: bool,
     base_mesh: &'a Mesh,
     modifier_stack: &ModifierStack,
 ) -> Cow<'a, Mesh> {
-    if on_cage_subd
-        && base_mesh.vertices.len() <= 25_000
-        && modifier_stack
-            .modifiers()
-            .iter()
-            .any(|m| m.is_enabled() && (m.name() == "Subdivide" || m.name() == "Catmull-Clark"))
-    {
-        Cow::Owned(base_mesh.to_on_cage_limit_mesh())
+    if !on_cage_subd || base_mesh.vertices.len() > 25_000 {
+        return Cow::Borrowed(base_mesh);
+    }
+    let mut total_iters = 0u32;
+    let mut eval_limit = false;
+    let mut has_cc = false;
+    for m in modifier_stack.modifiers() {
+        if !m.is_enabled() {
+            continue;
+        }
+        if let Some(cc) = m.downcast_ref::<CatmullClarkModifier>() {
+            has_cc = true;
+            total_iters = total_iters.saturating_add(cc.iterations);
+            eval_limit |= cc.evaluate_limit;
+        } else if m.name() == "Subdivide" {
+            has_cc = true;
+            eval_limit = true;
+        }
+    }
+    if has_cc {
+        Cow::Owned(base_mesh.to_on_cage_mesh(total_iters, eval_limit))
     } else {
         Cow::Borrowed(base_mesh)
     }

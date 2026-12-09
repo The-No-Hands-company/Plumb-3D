@@ -108,8 +108,8 @@ pub fn render(state: &mut AppState) {
         }
     }
 
-    // 3. Render Subdivision Control Cage Overlay in Edit Mode (3ds Max Subd Cage / Blender Optimal Display Cage)
-    if state.show_subd_cage && state.interaction_mode == InteractionMode::Edit {
+    // 3. Render Subdivision Control Cage Overlay in Edit Mode when On-Cage SubD is off
+    if state.show_subd_cage && !state.on_cage_subd && state.interaction_mode == InteractionMode::Edit {
         if let Some(sel_id) = state.selected_node {
             if let Some(node) = state.scene.nodes.get(sel_id) {
                 if let NodeData::Mesh {

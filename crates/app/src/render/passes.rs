@@ -165,9 +165,12 @@ pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
                     ..
                 } = &node.data
                 {
+                    let orig_mesh = base_mesh;
+                    let on_cage_cc = state.on_cage_subd
+                        && crate::input::picker::element::has_active_catmull_clark(modifier_stack);
                     let edit_mesh = crate::input::picker::element::effective_edit_mesh(
                         state.on_cage_subd,
-                        base_mesh,
+                        orig_mesh,
                         modifier_stack,
                     );
                     let base_mesh = edit_mesh.as_ref();
@@ -193,39 +196,79 @@ pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
                         })
                         .collect();
 
-                    let sel_edges_endpoints: Vec<(Vec3, Vec3)> = state
-                        .selected_edges
-                        .iter()
-                        .take(15_000)
-                        .filter_map(|&ek| {
-                            let e = base_mesh.edges.get(ek)?;
-                            let h1 = &base_mesh.half_edges[e.half_edge];
-                            let p0 = base_mesh.vertices.get(h1.origin)?.position;
-                            let p1 = base_mesh.vertices.get(h1.target)?.position;
-                            Some((
-                                node.world_matrix.transform_point3(p0),
-                                node.world_matrix.transform_point3(p1),
-                            ))
-                        })
-                        .collect();
+                    let mut sel_edges_endpoints: Vec<(Vec3, Vec3)> =
+                        Vec::with_capacity(state.selected_edges.len().min(15_000));
+                    for &ek in state.selected_edges.iter().take(15_000) {
+                        let Some(e) = base_mesh.edges.get(ek) else {
+                            continue;
+                        };
+                        let h1 = &base_mesh.half_edges[e.half_edge];
+                        let (Some(v0), Some(v1)) = (
+                            base_mesh.vertices.get(h1.origin),
+                            base_mesh.vertices.get(h1.target),
+                        ) else {
+                            continue;
+                        };
+                        let p0 = node.world_matrix.transform_point3(v0.position);
+                        let p1 = node.world_matrix.transform_point3(v1.position);
+                        if on_cage_cc {
+                            if let Some(ep) = orig_mesh.catmull_clark_edge_point(ek) {
+                                let ep_w = node.world_matrix.transform_point3(ep);
+                                sel_edges_endpoints.push((p0, ep_w));
+                                sel_edges_endpoints.push((ep_w, p1));
+                                continue;
+                            }
+                        }
+                        sel_edges_endpoints.push((p0, p1));
+                    }
 
-                    let sel_face_loops: Vec<Vec<Vec3>> = state
-                        .selected_faces
-                        .iter()
-                        .take(10_000)
-                        .map(|&fk| {
-                            base_mesh
-                                .face_vertices(fk)
-                                .into_iter()
-                                .filter_map(|vk| {
-                                    base_mesh
-                                        .vertices
-                                        .get(vk)
-                                        .map(|v| node.world_matrix.transform_point3(v.position))
-                                })
-                                .collect()
-                        })
-                        .collect();
+                    let mut sel_face_loops: Vec<Vec<Vec3>> =
+                        Vec::with_capacity(state.selected_faces.len().min(10_000));
+                    for &fk in state.selected_faces.iter().take(10_000) {
+                        let v_keys = base_mesh.face_vertices(fk);
+                        let n = v_keys.len();
+                        if on_cage_cc && n >= 3 {
+                            if let Some(fp) = orig_mesh.catmull_clark_face_point(fk) {
+                                let fp_w = node.world_matrix.transform_point3(fp);
+                                let mut sub_ok = true;
+                                let mut edge_pts = Vec::with_capacity(n);
+                                for i in 0..n {
+                                    let a = v_keys[i];
+                                    let b = v_keys[(i + 1) % n];
+                                    if let Some(ep) = orig_mesh
+                                        .find_edge(a, b)
+                                        .and_then(|ek| orig_mesh.catmull_clark_edge_point(ek))
+                                    {
+                                        edge_pts.push(node.world_matrix.transform_point3(ep));
+                                    } else {
+                                        sub_ok = false;
+                                        break;
+                                    }
+                                }
+                                if sub_ok {
+                                    for i in 0..n {
+                                        if let Some(v) = base_mesh.vertices.get(v_keys[i]) {
+                                            let p_w = node.world_matrix.transform_point3(v.position);
+                                            let e_next = edge_pts[i];
+                                            let e_prev = edge_pts[(i + n - 1) % n];
+                                            sel_face_loops.push(vec![p_w, e_next, fp_w, e_prev]);
+                                        }
+                                    }
+                                    continue;
+                                }
+                            }
+                        }
+                        let loop_pts: Vec<Vec3> = v_keys
+                            .into_iter()
+                            .filter_map(|vk| {
+                                base_mesh
+                                    .vertices
+                                    .get(vk)
+                                    .map(|v| node.world_matrix.transform_point3(v.position))
+                            })
+                            .collect();
+                        sel_face_loops.push(loop_pts);
+                    }
 
                     let creased_edges_endpoints: Vec<(Vec3, Vec3)> = base_mesh
                         .edges
