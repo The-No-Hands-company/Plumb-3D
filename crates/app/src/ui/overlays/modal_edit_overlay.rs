@@ -15,6 +15,8 @@ fn evaluate_modal_preview(
     kind: ModalEditKind,
     amount: f32,
     segments: usize,
+    even: bool,
+    clamp: bool,
     selected_faces: &[geo_kernel::FaceKey],
     selected_edges: &[geo_kernel::EdgeKey],
     selected_vertices: &[geo_kernel::VertexKey],
@@ -59,7 +61,45 @@ fn evaluate_modal_preview(
             } else {
                 selected_edges.to_vec()
             };
-            let _ = m.slide_edges(&edges, amount.clamp(-0.95, 0.95));
+            let f = if clamp { amount.clamp(-0.95, 0.95) } else { amount };
+            let f = if even { (f * 10.0).round() * 0.1 } else { f };
+            let _ = m.slide_edges(&edges, f);
+            m
+        }
+        ModalEditKind::VertexSlide => {
+            let mut m = old_mesh.clone();
+            let verts: Vec<_> = if selected_vertices.is_empty() {
+                m.vertices.keys().take(1).collect()
+            } else {
+                selected_vertices.to_vec()
+            };
+            let f = if even { (amount * 10.0).round() * 0.1 } else { amount };
+            let dir = if f >= 0.0 {
+                core_math::Vec3::X + core_math::Vec3::Y * 0.5
+            } else {
+                -core_math::Vec3::X - core_math::Vec3::Y * 0.5
+            };
+            for vk in verts {
+                let _ = m.slide_vertex(vk, dir, f.abs(), clamp);
+            }
+            m
+        }
+        ModalEditKind::Bridge => {
+            let mut m = old_mesh.clone();
+            let loops = m.extract_loops_from_edges(selected_edges);
+            if loops.len() >= 2 {
+                let twist = amount.round() as i32;
+                let cuts = segments.clamp(0, 8);
+                let _ = m.bridge_edge_loops_advanced(&loops[0], &loops[1], twist, cuts);
+            }
+            m
+        }
+        ModalEditKind::GridFill => {
+            let mut m = old_mesh.clone();
+            if let Some(boundary) = m.boundary_loops().into_iter().next() {
+                let spans = segments.max(1);
+                let _ = m.grid_fill(&boundary, spans);
+            }
             m
         }
         ModalEditKind::ShrinkFatten => {
@@ -119,11 +159,18 @@ pub fn render(state: &mut AppState) {
         ModalEditKind::Inset => "Modal Inset",
         ModalEditKind::Solidify => "Modal Solidify",
         ModalEditKind::LoopCut => "Modal Loop Cut",
-        ModalEditKind::EdgeSlide => "Modal Edge Slide",
+        ModalEditKind::EdgeSlide => "Modal Edge Slide (G)",
+        ModalEditKind::VertexSlide => "Modal Vertex Slide (G)",
+        ModalEditKind::Bridge => "Modal Bridge Loops",
+        ModalEditKind::GridFill => "Modal Grid Fill",
         ModalEditKind::ShrinkFatten => "Shrink / Fatten (Alt+S)",
     };
 
-    let has_segments = matches!(modal.kind, ModalEditKind::Bevel | ModalEditKind::LoopCut);
+    let has_segments = matches!(
+        modal.kind,
+        ModalEditKind::Bevel | ModalEditKind::LoopCut | ModalEditKind::Bridge | ModalEditKind::GridFill
+    );
+    let is_slide = matches!(modal.kind, ModalEditKind::EdgeSlide | ModalEditKind::VertexSlide);
     let scroll_y = state.egui_ctx.input(|i| i.raw_scroll_delta.y);
     if has_segments && scroll_y.abs() > 0.5 {
         if scroll_y > 0.0 {
@@ -131,6 +178,15 @@ pub fn render(state: &mut AppState) {
         } else {
             modal.segments = modal.segments.saturating_sub(1).max(1);
         }
+        changed = true;
+    }
+
+    if is_slide && state.egui_ctx.input(|i| i.key_pressed(egui::Key::E)) {
+        modal.even = !modal.even;
+        changed = true;
+    }
+    if is_slide && state.egui_ctx.input(|i| i.key_pressed(egui::Key::C)) {
+        modal.clamp = !modal.clamp;
         changed = true;
     }
 
@@ -142,7 +198,7 @@ pub fn render(state: &mut AppState) {
 
     let ctx = state.egui_ctx.clone();
     egui::Area::new(egui::Id::new("modal_edit_hud_area"))
-        .fixed_pos(egui::pos2((width * 0.5 - 190.0).max(16.0), 64.0))
+        .fixed_pos(egui::pos2((width * 0.5 - 210.0).max(16.0), 64.0))
         .order(egui::Order::Foreground)
         .show(&ctx, |ui| {
             egui::Frame::window(&ctx.style())
@@ -155,22 +211,43 @@ pub fn render(state: &mut AppState) {
                         let range = match modal.kind {
                             ModalEditKind::Solidify | ModalEditKind::ShrinkFatten => -1.5..=1.5,
                             ModalEditKind::LoopCut => 0.05..=0.95,
-                            ModalEditKind::EdgeSlide => -0.95..=0.95,
+                            ModalEditKind::EdgeSlide | ModalEditKind::VertexSlide => {
+                                if modal.clamp { -0.95..=0.95 } else { -2.5..=2.5 }
+                            }
+                            ModalEditKind::Bridge => -8.0..=8.0,
                             _ => 0.002..=1.5,
                         };
-                        if ui
-                            .add(
-                                egui::DragValue::new(&mut modal.amount)
-                                    .speed(0.005)
-                                    .range(range)
-                                    .prefix("Amt: "),
-                            )
-                            .changed()
+                        let prefix = if modal.kind == ModalEditKind::Bridge {
+                            "Twist: "
+                        } else {
+                            "Amt: "
+                        };
+                        if modal.kind != ModalEditKind::GridFill
+                            && ui
+                                .add(
+                                    egui::DragValue::new(&mut modal.amount)
+                                        .speed(if modal.kind == ModalEditKind::Bridge { 0.25 } else { 0.005 })
+                                        .range(range)
+                                        .prefix(prefix),
+                                )
+                                .changed()
                         {
                             changed = true;
                         }
+                        if is_slide {
+                            if ui.checkbox(&mut modal.even, "Even (E)").changed() {
+                                changed = true;
+                            }
+                            if ui.checkbox(&mut modal.clamp, "Clamp (C)").changed() {
+                                changed = true;
+                            }
+                        }
                         if has_segments {
-                            ui.label(format!("Cuts/Seg: {}", modal.segments));
+                            let seg_label = match modal.kind {
+                                ModalEditKind::GridFill => format!("Spans: {}", modal.segments),
+                                _ => format!("Cuts/Seg: {}", modal.segments),
+                            };
+                            ui.label(seg_label);
                             if ui.small_button("-").clicked() && modal.segments > 1 {
                                 modal.segments -= 1;
                                 changed = true;
@@ -212,6 +289,8 @@ pub fn render(state: &mut AppState) {
             modal.kind,
             modal.amount,
             modal.segments,
+            modal.even,
+            modal.clamp,
             &sel_faces,
             &sel_edges,
             &sel_verts,

@@ -162,7 +162,7 @@ impl Mesh {
         } else {
             f32::MAX
         };
-        let bvh = crate::mesh_bvh::MeshBvh::build(high_mesh);
+        let bvh = high_mesh.get_or_build_bvh();
         let mut pixels = vec![[128_u8, 128_u8, 255_u8, 0_u8]; w * h];
 
         for face in self.faces.values() {

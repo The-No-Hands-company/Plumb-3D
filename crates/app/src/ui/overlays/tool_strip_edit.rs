@@ -4,8 +4,8 @@ use geo_kernel::{Primitives, ShellSettings};
 use graph_engine::NodeData;
 
 use crate::commands::{
-    BridgeEdgeLoopsCommand, CleanDegenerateCommand, DissolveEdgeCommand, DissolveFacesCommand,
-    FlipNormalsCommand, GridFillCommand, MarkSeamCommand, MergeVerticesCommand,
+    CleanDegenerateCommand, DissolveEdgeCommand, DissolveFacesCommand,
+    FlipNormalsCommand, MarkSeamCommand, MergeVerticesCommand,
     PlanarSplitFaceCommand, PlanarSplitShape, PokeFaceCommand, RecalculateNormalsCommand,
     SeparateFacesCommand, ShellSolidCommand, SlideEdgesCommand, SmartUvProjectCommand,
     TriangulateCommand, UnwrapSeamsCommand,
@@ -242,6 +242,25 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
         }
     }
 
+    if icon_strip_button(
+        ui,
+        btn_w,
+        IconType::Face,
+        "Quad Draw",
+        state.quad_draw_active,
+        "PolyBuild / Quad Draw\nClick 4 surface-snapped points on a reference mesh to build retopology quads.",
+    )
+    .clicked()
+    {
+        state.quad_draw_active = !state.quad_draw_active;
+        if !state.quad_draw_active {
+            state.quad_draw_points.clear();
+        } else {
+            state.knife_active = false;
+            state.set_status_message("Quad Draw active: click 4 surface points to build a quad");
+        }
+    }
+
     ui.separator();
     ui.label(
         egui::RichText::new("CLEANUP")
@@ -466,20 +485,15 @@ fn toggle_bevel(state: &mut AppState) {
 }
 
 fn run_bridge_edges(state: &mut AppState) {
-    let Some(sel_id) = state.selected_node else { return; };
-    let edges: Vec<_> = state.selected_edges.iter().copied().collect();
-    if edges.len() < 2 {
+    if state.selected_node.is_none() {
+        return;
+    }
+    if state.selected_edges.len() < 2 {
         state.set_status_message("Select at least 2 edges/loops to Bridge.");
         return;
     }
-    let cmd = Box::new(BridgeEdgeLoopsCommand {
-        node_id: sel_id, selected_edges: edges, loop_a: None, loop_b: None,
-        twist: 0, cuts: 1, created_faces: Vec::new(), old_mesh: None,
-    });
-    if state.history.execute(cmd, &mut state.scene).is_ok() {
-        state.sync_gpu_meshes();
-        state.set_status_message("Bridged selected edge loops!");
-    }
+    state.start_modal_edit(crate::state::ModalEditKind::Bridge);
+    state.set_status_message("Modal Bridge: adjust Twist/Cuts, Enter to Apply, Esc to Cancel");
 }
 
 fn run_merge_verts(state: &mut AppState) {
@@ -635,17 +649,12 @@ fn run_grid_fill(state: &mut AppState) {
     let Some(NodeData::Mesh { base_mesh, .. }) = state.scene.nodes.get(sel_id).map(|n| &n.data) else {
         return;
     };
-    let loops = base_mesh.boundary_loops();
-    let Some(boundary) = loops.into_iter().next() else {
+    if base_mesh.boundary_loops().is_empty() {
         state.set_status_message("No open boundary hole found to Grid Fill.");
         return;
-    };
-    let span_count = (boundary.len() / 4).max(1);
-    let cmd = Box::new(GridFillCommand { node_id: sel_id, boundary, span_count, old_mesh: None });
-    if state.history.execute(cmd, &mut state.scene).is_ok() {
-        state.sync_gpu_meshes();
-        state.set_status_message("Filled open boundary with quad grid! (Ctrl+Z to Undo)");
     }
+    state.start_modal_edit(crate::state::ModalEditKind::GridFill);
+    state.set_status_message("Modal Grid Fill: adjust Spans, Enter to Apply, Esc to Cancel");
 }
 
 fn run_triangulate(state: &mut AppState) {

@@ -124,6 +124,7 @@ impl Mesh {
     /// Supports triangles, quads, and general N-gons (N >= 3).
     #[must_use = "handle or propagate the result"]
     pub fn add_face(&mut self, v_keys: &[VertexKey]) -> Result<FaceKey, MeshError> {
+        self.invalidate_bvh();
         let n = v_keys.len();
         if n < 3 {
             return Err(MeshError::DegenerateFace(n));

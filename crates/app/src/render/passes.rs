@@ -18,11 +18,7 @@ pub(super) type CurveGlyphData = (
 pub(super) struct FrameRenderBatch {
     pub output: wgpu::SurfaceTexture,
     pub view: wgpu::TextureView,
-    pub meshlets_to_render: Vec<(NodeId, Mat4, [f32; 4], [f32; 4])>,
-    pub light_glyphs: Vec<(Vec3, Vec3, [f32; 4], u32, bool)>,
-    pub camera_glyphs: Vec<(Mat4, f32, f32, bool)>,
-    pub joint_glyphs: Vec<(Mat4, f32, f32, bool)>,
-    pub curve_glyphs: Vec<CurveGlyphData>,
+    pub scratch: super::scratchpad::RenderFrameScratchpad,
     pub gizmo_pos: Option<Vec3>,
 }
 
@@ -30,11 +26,7 @@ pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
     let FrameRenderBatch {
         output,
         view,
-        meshlets_to_render,
-        light_glyphs,
-        camera_glyphs,
-        joint_glyphs,
-        curve_glyphs,
+        scratch,
         gizmo_pos,
     } = batch;
 
@@ -42,7 +34,7 @@ pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
     if state.enable_meshlet_pipeline {
         if let Some(pipeline) = &state.meshlet_pipeline {
             let mut tel = render_viewport::MeshletTelemetry::default();
-            for &(m_id, m_mat, m_col, m_pbr) in &meshlets_to_render {
+            for &(m_id, m_mat, m_col, m_pbr) in &scratch.meshlets_to_render {
                 if let Some(meshlet) = state.meshlet_cache.get(&m_id) {
                     let active_meshlet = if let Some(dag) = state.meshlet_dag_cache.get(&m_id) {
                         let view_params = geo_kernel::MeshletViewParams {
@@ -157,10 +149,10 @@ pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
     state.renderer.render_actor_glyphs(
         &view,
         &state.depth_view,
-        &light_glyphs,
-        &camera_glyphs,
-        &joint_glyphs,
-        &curve_glyphs,
+        &scratch.light_glyphs,
+        &scratch.camera_glyphs,
+        &scratch.joint_glyphs,
+        &scratch.curve_glyphs,
     );
 
     // 3. Sub-Element Selection Overlay Pass (Edit Mode)
@@ -372,6 +364,8 @@ pub(super) fn execute_passes(state: &mut AppState, batch: FrameRenderBatch) {
     if state.animation.is_playing {
         state.window.request_redraw();
     }
+
+    state.frame_scratchpad = scratch;
 }
 
 impl AppState {

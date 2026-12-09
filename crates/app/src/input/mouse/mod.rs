@@ -3,6 +3,7 @@ pub mod curve_pen;
 pub mod gizmo_drag;
 pub mod navigation;
 pub mod painting_drag;
+pub mod quad_draw;
 pub mod sketch_input;
 
 pub use buttons::*;

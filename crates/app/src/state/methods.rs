@@ -139,15 +139,23 @@ impl AppState {
             ModalEditKind::Inset => 0.12,
             ModalEditKind::Solidify => 0.15,
             ModalEditKind::LoopCut => 0.5,
-            ModalEditKind::EdgeSlide => 0.0,
+            ModalEditKind::EdgeSlide | ModalEditKind::VertexSlide => 0.0,
+            ModalEditKind::Bridge | ModalEditKind::GridFill => 0.0,
             ModalEditKind::ShrinkFatten => 0.05,
+        };
+        let default_segments = match kind {
+            ModalEditKind::Bridge => 1,
+            ModalEditKind::GridFill => 2,
+            _ => 2,
         };
         self.modal_edit = Some(ModalEditState {
             kind,
             node_id: sel_id,
             old_mesh,
             amount: default_amount,
-            segments: 2,
+            segments: default_segments,
+            even: false,
+            clamp: true,
         });
     }
 

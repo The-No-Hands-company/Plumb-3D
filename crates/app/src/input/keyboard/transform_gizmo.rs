@@ -1,9 +1,8 @@
 use core_math::{Quat, Vec3};
-use geo_kernel::{EdgeKey, VertexKey};
 use render_viewport::GizmoMode;
 use winit::keyboard::KeyCode;
 
-use crate::commands::{SlideEdgesCommand, TransformCommand};
+use crate::commands::TransformCommand;
 use crate::state::AppState;
 use crate::types::InteractionMode;
 
@@ -110,6 +109,8 @@ pub fn handle_transform_gizmo_key(state: &mut AppState, key_code: KeyCode) -> bo
                                 old_mesh: base_mesh.clone(),
                                 amount: 0.05,
                                 segments: 1,
+                                even: false,
+                                clamp: true,
                             });
                             state.set_status_message("Shrink/Fatten: drag Amt, Enter to Apply, Esc to Cancel");
                         }
@@ -155,21 +156,12 @@ pub fn handle_transform_gizmo_key(state: &mut AppState, key_code: KeyCode) -> bo
                     buffer: String::new(),
                 });
             } else if state.interaction_mode == InteractionMode::Edit {
-                if let Some(sel_id) = state.selected_node {
-                    let target_edges: Vec<EdgeKey> = state.selected_edges.iter().copied().collect();
-                    let target_verts: Vec<VertexKey> =
-                        state.selected_vertices.iter().copied().collect();
-                    if !target_edges.is_empty() || !target_verts.is_empty() {
-                        let cmd = Box::new(SlideEdgesCommand {
-                            node_id: sel_id,
-                            edges: target_edges,
-                            vertices: target_verts,
-                            factor: state.edge_slide_factor,
-                            old_mesh: None,
-                        });
-                        let _ = state.history.execute(cmd, &mut state.scene);
-                        state.window.request_redraw();
-                    }
+                if !state.selected_edges.is_empty() {
+                    state.start_modal_edit(crate::state::ModalEditKind::EdgeSlide);
+                    state.set_status_message("Modal Edge Slide: E=Even, C=Clamp, Enter=Apply");
+                } else if !state.selected_vertices.is_empty() {
+                    state.start_modal_edit(crate::state::ModalEditKind::VertexSlide);
+                    state.set_status_message("Modal Vertex Slide: E=Even, C=Clamp, Enter=Apply");
                 }
             }
             state.window.request_redraw();

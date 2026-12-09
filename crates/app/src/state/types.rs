@@ -49,6 +49,9 @@ pub enum ModalEditKind {
     Solidify,
     LoopCut,
     EdgeSlide,
+    VertexSlide,
+    Bridge,
+    GridFill,
     ShrinkFatten,
 }
 
@@ -59,5 +62,7 @@ pub struct ModalEditState {
     pub old_mesh: geo_kernel::Mesh,
     pub amount: f32,
     pub segments: usize,
+    pub even: bool,
+    pub clamp: bool,
 }
 

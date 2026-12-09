@@ -1,6 +1,7 @@
 use crate::mesh::{Mesh, MeshError};
 use crate::modifiers::Modifier;
 use core_math::{Vec2, Vec3};
+use rayon::prelude::*;
 use std::collections::HashMap;
 
 /// Industry standard Catmull-Clark Subdivision Surface Modifier (Pixar/Maya/Blender algorithm)
@@ -35,23 +36,26 @@ impl CatmullClarkModifier {
     pub fn subdivide_once(mesh: &Mesh) -> Result<Mesh, MeshError> {
         let mut sub = Mesh::new();
 
-        // 1. Calculate Face Points: F(f) = average of all vertices in face
-        let mut face_points = HashMap::new();
-        let mut face_point_vks = HashMap::new();
+        // 1. Calculate Face Points in parallel: F(f) = average of all vertices in face
+        let face_keys: Vec<_> = mesh.faces.keys().collect();
+        let face_samples: Vec<_> = face_keys
+            .par_iter()
+            .map(|&fk| {
+                let v_keys = mesh.face_vertices(fk);
+                let n = v_keys.len().max(1) as f32;
+                let mut avg_pos = Vec3::ZERO;
+                let mut avg_uv = Vec2::ZERO;
+                for &vk in &v_keys {
+                    avg_pos += mesh.vertices[vk].position;
+                    avg_uv += mesh.vertices[vk].uv;
+                }
+                (fk, avg_pos / n, avg_uv / n)
+            })
+            .collect();
 
-        for (fk, _) in &mesh.faces {
-            let v_keys = mesh.face_vertices(fk);
-            let n = v_keys.len() as f32;
-            let mut avg_pos = Vec3::ZERO;
-            let mut avg_uv = Vec2::ZERO;
-
-            for &vk in &v_keys {
-                avg_pos += mesh.vertices[vk].position;
-                avg_uv += mesh.vertices[vk].uv;
-            }
-            avg_pos /= n;
-            avg_uv /= n;
-
+        let mut face_points = HashMap::with_capacity(face_samples.len());
+        let mut face_point_vks = HashMap::with_capacity(face_samples.len());
+        for (fk, avg_pos, avg_uv) in face_samples {
             face_points.insert(fk, avg_pos);
             let new_vk = sub.add_vertex_with_uv(avg_pos, avg_uv);
             face_point_vks.insert(fk, new_vk);
@@ -96,92 +100,94 @@ impl CatmullClarkModifier {
             });
         }
 
-        // 3. Calculate Smoothed Vertex Points:
+        // 3. Calculate Smoothed Vertex Points in parallel:
         // V' = (Q + 2R + (n - 3)V) / n (Pixar / OpenSubdiv semi-sharp crease support)
-        let mut old_to_new_v = HashMap::new();
+        let vert_keys: Vec<_> = mesh.vertices.keys().collect();
+        let smoothed_verts: Vec<_> = vert_keys
+            .par_iter()
+            .map(|&vk| {
+                let v = &mesh.vertices[vk];
+                let incident_faces = mesh.vertex_faces(vk);
+                let neighbors = mesh.vertex_neighbors(vk);
+                let valence = neighbors.len() as f32;
 
-        for (vk, v) in &mesh.vertices {
-            let incident_faces = mesh.vertex_faces(vk);
-            let neighbors = mesh.vertex_neighbors(vk);
-            let valence = neighbors.len() as f32;
+                if valence < 1.0 {
+                    return (vk, v.position, v.uv);
+                }
 
-            if valence < 1.0 {
-                let new_vk = sub.add_vertex_with_uv(v.position, v.uv);
-                old_to_new_v.insert(vk, new_vk);
-                continue;
-            }
-
-            // Collect creased incident edges
-            let mut creased_edges = Vec::new();
-            for &he_key in &v.half_edges {
-                let he = &mesh.half_edges[he_key];
-                if let Some(edge) = mesh.edges.get(he.edge) {
-                    if edge.crease_weight > 0.0 {
-                        creased_edges.push((he.target, edge.crease_weight));
+                // Collect creased incident edges
+                let mut creased_edges = Vec::new();
+                for &he_key in &v.half_edges {
+                    let he = &mesh.half_edges[he_key];
+                    if let Some(edge) = mesh.edges.get(he.edge) {
+                        if edge.crease_weight > 0.0 {
+                            creased_edges.push((he.target, edge.crease_weight));
+                        }
                     }
                 }
-            }
 
-            // Average of incident face points (Q)
-            let mut q = Vec3::ZERO;
-            for &fk in &incident_faces {
-                if let Some(&fp) = face_points.get(&fk) {
-                    q += fp;
+                // Average of incident face points (Q)
+                let mut q = Vec3::ZERO;
+                for &fk in &incident_faces {
+                    if let Some(&fp) = face_points.get(&fk) {
+                        q += fp;
+                    }
                 }
-            }
-            if !incident_faces.is_empty() {
-                q /= incident_faces.len() as f32;
-            } else {
-                q = v.position;
-            }
+                if !incident_faces.is_empty() {
+                    q /= incident_faces.len() as f32;
+                } else {
+                    q = v.position;
+                }
 
-            // Average of incident edge midpoints (R)
-            let mut r = Vec3::ZERO;
-            for &nbr_k in &neighbors {
-                let p_nbr = mesh.vertices[nbr_k].position;
-                r += (v.position + p_nbr) * 0.5;
-            }
-            r /= valence;
+                // Average of incident edge midpoints (R)
+                let mut r = Vec3::ZERO;
+                for &nbr_k in &neighbors {
+                    let p_nbr = mesh.vertices[nbr_k].position;
+                    r += (v.position + p_nbr) * 0.5;
+                }
+                r /= valence;
 
-            let v_old = v.position;
-            let n = valence;
-            let smooth_pos = (q + 2.0 * r + (n - 3.0) * v_old) / n;
+                let v_old = v.position;
+                let n = valence;
+                let smooth_pos = (q + 2.0 * r + (n - 3.0) * v_old) / n;
 
-            // Apply semi-sharp creasing rules (Pixar / OpenSubdiv edge & vertex crease support)
-            let v_crease = v.crease_weight.clamp(0.0, 1.0);
-            let edge_rule_pos = if creased_edges.is_empty() {
-                smooth_pos
-            } else if creased_edges.len() == 1 {
-                // Dart vertex: blend toward (3V + P_nbr)/4
-                let (nbr_k, c) = creased_edges[0];
-                let p_nbr = mesh.vertices[nbr_k].position;
-                let dart_pos = (v_old * 3.0 + p_nbr) * 0.25;
-                smooth_pos * (1.0 - c) + dart_pos * c
-            } else if creased_edges.len() == 2 {
-                // Crease curve passing through vertex: (P0 + 6V + P1) / 8
-                let (nbr0, c0) = creased_edges[0];
-                let (nbr1, c1) = creased_edges[1];
-                let p0 = mesh.vertices[nbr0].position;
-                let p1 = mesh.vertices[nbr1].position;
-                let c_avg = ((c0 + c1) * 0.5).clamp(0.0, 1.0);
-                let crease_pos = (p0 + v_old * 6.0 + p1) * 0.125;
-                smooth_pos * (1.0 - c_avg) + crease_pos * c_avg
-            } else {
-                // Corner / junction (>=3 creased edges): vertex remains fixed at V_old
-                let c_avg = (creased_edges.iter().map(|(_, c)| *c).sum::<f32>()
-                    / creased_edges.len() as f32)
-                    .clamp(0.0, 1.0);
-                smooth_pos * (1.0 - c_avg) + v_old * c_avg
-            };
+                // Apply semi-sharp creasing rules (Pixar / OpenSubdiv edge & vertex crease support)
+                let v_crease = v.crease_weight.clamp(0.0, 1.0);
+                let edge_rule_pos = if creased_edges.is_empty() {
+                    smooth_pos
+                } else if creased_edges.len() == 1 {
+                    let (nbr_k, c) = creased_edges[0];
+                    let p_nbr = mesh.vertices[nbr_k].position;
+                    let dart_pos = (v_old * 3.0 + p_nbr) * 0.25;
+                    smooth_pos * (1.0 - c) + dart_pos * c
+                } else if creased_edges.len() == 2 {
+                    let (nbr0, c0) = creased_edges[0];
+                    let (nbr1, c1) = creased_edges[1];
+                    let p0 = mesh.vertices[nbr0].position;
+                    let p1 = mesh.vertices[nbr1].position;
+                    let c_avg = ((c0 + c1) * 0.5).clamp(0.0, 1.0);
+                    let crease_pos = (p0 + v_old * 6.0 + p1) * 0.125;
+                    smooth_pos * (1.0 - c_avg) + crease_pos * c_avg
+                } else {
+                    let c_avg = (creased_edges.iter().map(|(_, c)| *c).sum::<f32>()
+                        / creased_edges.len() as f32)
+                        .clamp(0.0, 1.0);
+                    smooth_pos * (1.0 - c_avg) + v_old * c_avg
+                };
 
-            // Blend with vertex crease weight (OpenSubdiv vertex semi-sharpness)
-            let final_pos = if v_crease > 0.0 {
-                edge_rule_pos * (1.0 - v_crease) + v_old * v_crease
-            } else {
-                edge_rule_pos
-            };
+                let final_pos = if v_crease > 0.0 {
+                    edge_rule_pos * (1.0 - v_crease) + v_old * v_crease
+                } else {
+                    edge_rule_pos
+                };
 
-            let new_vk = sub.add_vertex_with_uv(final_pos, v.uv);
+                (vk, final_pos, v.uv)
+            })
+            .collect();
+
+        let mut old_to_new_v = HashMap::with_capacity(smoothed_verts.len());
+        for (vk, final_pos, uv) in smoothed_verts {
+            let new_vk = sub.add_vertex_with_uv(final_pos, uv);
             old_to_new_v.insert(vk, new_vk);
         }
 

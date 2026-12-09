@@ -36,6 +36,7 @@ pub struct AppState {
     pub lock_camera_to_view: bool,
     pub gpu_mesh_cache: HashMap<NodeId, GpuMesh>,
     pub gpu_texture_bind_groups: HashMap<u64, wgpu::BindGroup>,
+    pub custom_matcap_bind_group: Option<wgpu::BindGroup>,
     // 3D Gaussian Radiance Splatting
     pub gaussian_pipeline: Option<render_viewport::GaussianPipeline>,
     pub active_gaussian_cloud: Option<render_viewport::GpuGaussianCloud>,
@@ -49,6 +50,8 @@ pub struct AppState {
     pub rendered_blit_pass: Option<render_viewport::RenderedBlitPass>,
     pub gpu_pathtracer_pass: Option<crate::render::gpu_pt_pass::GpuPathTracerPass>,
     pub pathtracer_delegate: render_pathtracer::PathTracerDelegate,
+    pub cpu_pathtracer_worker: crate::render::cpu_pt_worker::CpuPathTracerWorker,
+    pub frame_scratchpad: crate::render::scratchpad::RenderFrameScratchpad,
     pub live_rendered_samples: u32,
     pub live_rendered_backend: &'static str,
     pub meshlet_cache: HashMap<NodeId, render_viewport::GpuMeshletMesh>,
@@ -202,6 +205,9 @@ pub struct AppState {
     pub geo_node_graph: geo_nodes::GeoNodeGraph,
     pub node_canvas_state: crate::ui::node_editor::NodeCanvasState,
     pub show_node_editor: bool,
+    pub shader_node_graph: graph_engine::ShaderNodeGraph,
+    pub shader_editor_state: crate::ui::shader_editor::ShaderEditorState,
+    pub show_shader_editor: bool,
     pub docking_state: crate::ui::docking::AppDockState,
     // Embedded Rhai Scripting Engine & Console
     pub script_console_state: crate::scripting::ScriptConsoleState,
@@ -706,6 +712,9 @@ pub struct AppState {
     pub curve_pen_points: Vec<geo_kernel::BezierPoint>,
     pub curve_pen_is_closed: bool,
     pub curve_pen_drag_origin: Option<Vec3>,
+    // Surface-Snapped PolyBuild / Quad Draw Retopology Tool
+    pub quad_draw_active: bool,
+    pub quad_draw_points: Vec<Vec3>,
 
     // 2D Parametric CAD Constraint Sketcher
     pub sketch_active: bool,

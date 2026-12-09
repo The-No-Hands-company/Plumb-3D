@@ -55,6 +55,16 @@ pub fn draw_sculpt_tools(
             "Normal",
         );
         ui.selectable_value(viewport_shading, ViewportShadingMode::Studio, "Studio");
+        if ui
+            .selectable_label(
+                *viewport_shading == ViewportShadingMode::MatCapCustom,
+                "Custom...",
+            )
+            .on_hover_text("Load spherical MatCap PNG/JPG image")
+            .clicked()
+        {
+            actions.trigger_load_custom_matcap = true;
+        }
     });
     ui.add_space(2.0);
 

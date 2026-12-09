@@ -48,6 +48,12 @@ pub fn handle_mouse_left_down(state: &mut AppState) {
             }
         }
     }
+    if state.quad_draw_active && state.interaction_mode == InteractionMode::Edit {
+        if let Some((mx, my)) = state.last_mouse_pos {
+            state.handle_quad_draw_click(mx, my);
+            return;
+        }
+    }
     if state.curve_pen_active {
         if let Some((mx, my)) = state.last_mouse_pos {
             state.handle_curve_pen_click(mx, my);
@@ -366,6 +372,12 @@ pub fn handle_mouse_left_up(state: &mut AppState) {
     state.active_gizmo_axis = None;
     state.is_orbiting = false;
     state.last_snap_hit = None;
+    if state.quad_draw_active && state.interaction_mode == InteractionMode::Edit {
+        if let Some((mx, my)) = state.last_mouse_pos {
+            state.handle_quad_draw_click(mx, my);
+            return;
+        }
+    }
     if state.curve_pen_active {
         state.curve_pen_drag_origin = None;
     }

@@ -1,7 +1,6 @@
 use core_math::Vec3;
-use graph_engine::{Constraint, LightType, NodeData, NodeId};
+use graph_engine::{Constraint, LightType, NodeData};
 use render_viewport::{GpuLight, MeshDrawCall, SubMeshMaterial};
-use std::collections::HashMap;
 use std::time::Instant;
 
 use crate::state::AppState;
@@ -12,6 +11,9 @@ pub fn render_frame(state: &mut AppState) {
     let delta = now.duration_since(state.last_frame_time).as_secs_f32();
     state.last_frame_time = now;
     state.fps = state.fps * 0.9 + (1.0 / delta.max(0.001)) * 0.1;
+
+    let mut scratch = std::mem::take(&mut state.frame_scratchpad);
+    scratch.clear();
 
     if state.animation.is_playing {
         state.animation.step(delta, &mut state.scene);
@@ -25,7 +27,6 @@ pub fn render_frame(state: &mut AppState) {
         }
 
         // Advance dynamic physics simulation modifiers (Cloth, Particles)
-        let mut dirty_sim_nodes = Vec::new();
         for (node_id, node) in &mut state.scene.nodes {
             if let NodeData::Mesh {
                 modifier_stack,
@@ -51,11 +52,11 @@ pub fn render_frame(state: &mut AppState) {
                     }
                 }
                 if stepped_sim {
-                    dirty_sim_nodes.push(node_id);
+                    scratch.dirty_sim_nodes.push(node_id);
                 }
             }
         }
-        for node_id in dirty_sim_nodes {
+        for node_id in scratch.dirty_sim_nodes.drain(..) {
             state.scene.mark_dirty(node_id);
         }
 
@@ -128,7 +129,6 @@ pub fn render_frame(state: &mut AppState) {
         state.camera.custom_view_proj = None;
     }
 
-    let mut submesh_materials_storage: HashMap<NodeId, Vec<SubMeshMaterial>> = HashMap::new();
     for (node_id, node) in &state.scene.nodes {
         if let NodeData::Mesh { materials, .. } = &node.data {
             let sm_mats: Vec<SubMeshMaterial> = materials
@@ -143,7 +143,7 @@ pub fn render_frame(state: &mut AppState) {
                     ],
                 })
                 .collect();
-            submesh_materials_storage.insert(node_id, sm_mats);
+            scratch.submesh_materials_storage.insert(node_id, sm_mats);
         }
     }
 
@@ -156,7 +156,6 @@ pub fn render_frame(state: &mut AppState) {
         m.roughness_metallic_texture_path.hash(&mut h);
         h.finish()
     };
-    let mut custom_texture_requests = Vec::new();
     for (_node_id, node) in &state.scene.nodes {
         if let NodeData::Mesh { materials, .. } = &node.data {
             for m in materials {
@@ -166,7 +165,7 @@ pub fn render_frame(state: &mut AppState) {
                 {
                     let key = hash_material_textures(m);
                     if !state.gpu_texture_bind_groups.contains_key(&key) {
-                        custom_texture_requests.push((
+                        scratch.custom_texture_requests.push((
                             key,
                             m.albedo_texture_path.clone(),
                             m.normal_texture_path.clone(),
@@ -178,7 +177,7 @@ pub fn render_frame(state: &mut AppState) {
         }
     }
 
-    for (key, albedo_p, norm_p, rm_p) in custom_texture_requests {
+    for (key, albedo_p, norm_p, rm_p) in scratch.custom_texture_requests.drain(..) {
         let (_albedo_tex, albedo_view) = if let Some(p) = albedo_p.and_then(|p| image::open(p).ok())
         {
             let rgba = p.to_rgba8();
@@ -226,12 +225,6 @@ pub fn render_frame(state: &mut AppState) {
     }
 
     let mut meshes_to_render = Vec::new();
-    let mut meshlets_to_render = Vec::new();
-    let mut scene_gpu_lights = Vec::new();
-    let mut light_glyphs = Vec::new();
-    let mut camera_glyphs = Vec::new();
-    let mut joint_glyphs = Vec::new();
-    let mut curve_glyphs = Vec::new();
     let gizmo_pos = state.get_gizmo_world_position();
 
     for (node_id, node) in &state.scene.nodes {
@@ -275,15 +268,19 @@ pub fn render_frame(state: &mut AppState) {
                     base_mat[3] = (base_mat[3].round() as u32 & 15) as f32 + sel_flag;
 
                     if state.enable_meshlet_pipeline && state.meshlet_cache.contains_key(&node_id) {
-                        meshlets_to_render.push((node_id, node.world_matrix, color, base_mat));
+                        scratch.meshlets_to_render.push((node_id, node.world_matrix, color, base_mat));
                         continue;
                     }
-                    let sub_mats = submesh_materials_storage
+                    let sub_mats = scratch.submesh_materials_storage
                         .get(&node_id)
                         .map(|v| v.as_slice())
                         .unwrap_or(&[]);
 
-                    let tex_bg = if let NodeData::Mesh { materials, .. } = &node.data {
+                    let tex_bg = if state.viewport_shading
+                        == render_viewport::ViewportShadingMode::MatCapCustom
+                    {
+                        state.custom_matcap_bind_group.as_ref()
+                    } else if let NodeData::Mesh { materials, .. } = &node.data {
                         materials.first().and_then(|m| {
                             let key = hash_material_textures(m);
                             state.gpu_texture_bind_groups.get(&key)
@@ -325,7 +322,7 @@ pub fn render_frame(state: &mut AppState) {
                 base_mat[3] = (base_mat[3].round() as u32 & 15) as f32 + sel_flag;
 
                 if state.enable_meshlet_pipeline && state.meshlet_cache.contains_key(&node_id) {
-                    meshlets_to_render.push((node_id, node.world_matrix, color, base_mat));
+                    scratch.meshlets_to_render.push((node_id, node.world_matrix, color, base_mat));
                 } else if let Some(gpu_mesh) = state.gpu_mesh_cache.get(&node_id) {
                     meshes_to_render.push(MeshDrawCall {
                         mesh: gpu_mesh,
@@ -353,7 +350,7 @@ pub fn render_frame(state: &mut AppState) {
                     LightType::Point => 1u32,
                     LightType::Spot => 2u32,
                 };
-                scene_gpu_lights.push(GpuLight {
+                scratch.scene_gpu_lights.push(GpuLight {
                     position: [world_pos.x, world_pos.y, world_pos.z, type_id as f32],
                     direction: [forward_dir.x, forward_dir.y, forward_dir.z, *range],
                     color: [color.x, color.y, color.z, *intensity],
@@ -364,7 +361,7 @@ pub fn render_frame(state: &mut AppState) {
                         0.0,
                     ],
                 });
-                light_glyphs.push((
+                scratch.light_glyphs.push((
                     world_pos,
                     forward_dir,
                     [color.x, color.y, color.z, 1.0],
@@ -378,7 +375,7 @@ pub fn render_frame(state: &mut AppState) {
                 ..
             } => {
                 if Some(node_id) != state.active_camera_node {
-                    camera_glyphs.push((
+                    scratch.camera_glyphs.push((
                         node.world_matrix,
                         *fov_y_radians,
                         *aspect_ratio,
@@ -387,7 +384,7 @@ pub fn render_frame(state: &mut AppState) {
                 }
             }
             NodeData::Joint { length, radius } => {
-                joint_glyphs.push((node.world_matrix, *length, *radius, is_selected));
+                scratch.joint_glyphs.push((node.world_matrix, *length, *radius, is_selected));
             }
             NodeData::Curve {
                 spline,
@@ -428,7 +425,7 @@ pub fn render_frame(state: &mut AppState) {
                     .iter()
                     .map(|p| (p.position, p.handle_in, p.handle_out))
                     .collect();
-                curve_glyphs.push((
+                scratch.curve_glyphs.push((
                     node.world_matrix,
                     sampled,
                     knots,
@@ -479,7 +476,7 @@ pub fn render_frame(state: &mut AppState) {
                 &state.depth_view,
                 cam,
                 &meshes_to_render,
-                &scene_gpu_lights,
+                &scratch.scene_gpu_lights,
                 state.show_grid,
                 state.viewport_shading,
                 state.viewport_lighting,
@@ -496,7 +493,7 @@ pub fn render_frame(state: &mut AppState) {
             &state.depth_view,
             &state.camera,
             &meshes_to_render,
-            &scene_gpu_lights,
+            &scratch.scene_gpu_lights,
             state.show_grid,
             state.viewport_shading,
             state.viewport_lighting,
@@ -540,11 +537,7 @@ pub fn render_frame(state: &mut AppState) {
         super::passes::FrameRenderBatch {
             output,
             view,
-            meshlets_to_render,
-            light_glyphs,
-            camera_glyphs,
-            joint_glyphs,
-            curve_glyphs,
+            scratch,
             gizmo_pos,
         },
     );

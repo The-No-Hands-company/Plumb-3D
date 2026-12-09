@@ -301,6 +301,8 @@ pub fn draw_mesh_tools_panel(
                             old_mesh: base_mesh.clone(),
                             amount: 0.05,
                             segments: 1,
+                            even: false,
+                            clamp: true,
                         });
                     }
                 }

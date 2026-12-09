@@ -403,6 +403,7 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                     ViewportShadingMode::MatCapRedWax => "Red Wax",
                                     ViewportShadingMode::MatCapClay => "Clay",
                                     ViewportShadingMode::MatCapChrome => "Chrome",
+                                    ViewportShadingMode::MatCapCustom => "Custom MatCap",
                                     ViewportShadingMode::NormalInspection => "Normals",
                                     ViewportShadingMode::Zebra => "Zebra",
                                     ViewportShadingMode::GaussianCurvature => "Gaussian Curv",

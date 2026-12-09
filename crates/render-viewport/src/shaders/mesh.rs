@@ -472,6 +472,13 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         return vec4<f32>(apply_tonemapping(final_clay, normal, exposure, tonemap_mode, cavity), in.color.a);
     }
 
+    // Shading Mode 9: Custom Image-Based Spherical MatCap
+    if (mode == 9u) {
+        let matcap_uv = clamp(vec2<f32>(nx * 0.48 + 0.5, 0.5 - ny * 0.48), vec2<f32>(0.01), vec2<f32>(0.99));
+        let matcap_col = textureSampleLevel(albedo_tex, albedo_samp, matcap_uv, 0.0).rgb;
+        return vec4<f32>(apply_tonemapping(matcap_col + sel_rim, normal, exposure, tonemap_mode, cavity), in.color.a);
+    }
+
     // Shading Mode 3: MatCap Chrome (Surface continuity and reflection inspection)
     if (mode == 3u) {
         let r = reflect(-view_dir, normal);

@@ -469,6 +469,29 @@ pub fn render(state: &mut AppState) {
         }
     }
 
+    // 5b. Render Interactive Quad Draw Retopology Overlay
+    if state.quad_draw_active && !state.quad_draw_points.is_empty() {
+        let width = state.surface_config.width as f32;
+        let height = state.surface_config.height as f32;
+        let painter = state.egui_ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Foreground,
+            egui::Id::new("quad_draw_overlay"),
+        ));
+        let q_color = egui::Color32::from_rgb(56, 224, 165);
+        let mut pts_2d = Vec::with_capacity(state.quad_draw_points.len());
+        for &wp in &state.quad_draw_points {
+            if let Some(s) = state.camera.world_to_screen(wp, width, height) {
+                let p = egui::pos2(s.x, s.y);
+                pts_2d.push(p);
+                painter.circle_filled(p, 5.0, q_color);
+                painter.circle_stroke(p, 6.5, egui::Stroke::new(1.2_f32, egui::Color32::WHITE));
+            }
+        }
+        for win in pts_2d.windows(2) {
+            painter.line_segment([win[0], win[1]], egui::Stroke::new(1.8_f32, q_color));
+        }
+    }
+
     // 5. Render Interactive Curve Pen Tool Overlay
     if state.curve_pen_active {
         let width = state.surface_config.width as f32;

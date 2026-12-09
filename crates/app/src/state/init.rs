@@ -145,6 +145,8 @@ impl AppState {
             surface_format,
         );
         let pathtracer_delegate = render_pathtracer::PathTracerDelegate::new(4, 32);
+        let cpu_pathtracer_worker = crate::render::cpu_pt_worker::CpuPathTracerWorker::spawn(4, 32);
+        let frame_scratchpad = crate::render::scratchpad::RenderFrameScratchpad::default();
 
         let mut app_state = Self {
             window,
@@ -160,6 +162,7 @@ impl AppState {
             lock_camera_to_view: false,
             gpu_mesh_cache: HashMap::new(),
             gpu_texture_bind_groups: HashMap::new(),
+            custom_matcap_bind_group: None,
             gaussian_pipeline,
             active_gaussian_cloud: None,
             show_gaussian_splats: true,
@@ -171,6 +174,8 @@ impl AppState {
             rendered_blit_pass,
             gpu_pathtracer_pass,
             pathtracer_delegate,
+            cpu_pathtracer_worker,
+            frame_scratchpad,
             live_rendered_samples: 0,
             live_rendered_backend: "CPU BVH",
             meshlet_cache: HashMap::new(),
@@ -293,6 +298,9 @@ impl AppState {
             geo_node_graph: geo_nodes::GeoNodeGraph::default(),
             node_canvas_state: crate::ui::node_editor::NodeCanvasState::default(),
             show_node_editor: false,
+            shader_node_graph: graph_engine::ShaderNodeGraph::new_principled("Material.001"),
+            shader_editor_state: crate::ui::shader_editor::ShaderEditorState::default(),
+            show_shader_editor: false,
             docking_state: crate::ui::docking::AppDockState::default(),
             script_console_state: crate::scripting::ScriptConsoleState::default(),
             show_script_console: false,
@@ -694,6 +702,8 @@ impl AppState {
             curve_pen_points: Vec::new(),
             curve_pen_is_closed: false,
             curve_pen_drag_origin: None,
+            quad_draw_active: false,
+            quad_draw_points: Vec::new(),
             sketch_active: false,
             sketch_tool: SketchTool::Select,
             sketch_in_progress_point: None,

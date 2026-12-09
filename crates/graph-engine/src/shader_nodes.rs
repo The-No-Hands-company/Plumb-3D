@@ -6,6 +6,26 @@
 use crate::material::Material;
 use serde::{Deserialize, Serialize};
 
+/// Compiled world environment shader parameters from a `WorldShader` node.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct WorldShaderParams {
+    pub sky_top: [f32; 3],
+    pub sky_horizon: [f32; 3],
+    pub ambient: [f32; 3],
+    pub sun_intensity: f32,
+}
+
+impl Default for WorldShaderParams {
+    fn default() -> Self {
+        Self {
+            sky_top: [0.14, 0.22, 0.36],
+            sky_horizon: [0.32, 0.36, 0.44],
+            ambient: [0.08, 0.08, 0.10],
+            sun_intensity: 1.0,
+        }
+    }
+}
+
 /// Node types supported in a material `ShaderNodeGraph`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ShaderNodeKind {
@@ -29,6 +49,23 @@ pub enum ShaderNodeKind {
         scale: [f32; 3],
     },
     TextureCoordinate,
+    ImageTexture {
+        path: String,
+    },
+    Bump {
+        strength: f32,
+        distance: f32,
+    },
+    NormalMap {
+        strength: f32,
+        texture_path: Option<String>,
+    },
+    WorldShader {
+        sky_top: [f32; 3],
+        sky_horizon: [f32; 3],
+        ambient: [f32; 3],
+        sun_intensity: f32,
+    },
     Fresnel {
         ior: f32,
     },
@@ -124,11 +161,16 @@ impl ShaderNodeGraph {
         match self.nodes.get(node_idx)? {
             ShaderNodeKind::Rgb(c) => Some(*c),
             ShaderNodeKind::ColorRamp { stops } => {
-                let fac = self
+                let mut fac = self
                     .upstream_node(node_idx, 0)
                     .and_then(|src| self.eval_float(src, depth + 1))
-                    .unwrap_or(0.5)
-                    .clamp(0.0, 1.0);
+                    .unwrap_or(0.5);
+                if let Some(src) = self.upstream_node(node_idx, 0) {
+                    if let Some(ShaderNodeKind::Mapping { offset, scale }) = self.nodes.get(src) {
+                        fac = (fac * scale[0] + offset[0]).clamp(0.0, 1.0);
+                    }
+                }
+                let fac = fac.clamp(0.0, 1.0);
                 if stops.is_empty() {
                     return Some([fac, fac, fac, 1.0]);
                 }
@@ -170,7 +212,9 @@ impl ShaderNodeGraph {
                 metallic,
                 roughness,
                 emissive,
-                ..
+                ior,
+                subsurface,
+                coat,
             } => {
                 let col = self
                     .upstream_node(node_idx, 0)
@@ -186,12 +230,42 @@ impl ShaderNodeGraph {
                     .and_then(|src| self.eval_float(src, depth + 1))
                     .unwrap_or(*roughness)
                     .clamp(0.0, 1.0);
+                let albedo_tex = self.upstream_node(node_idx, 0).and_then(|src| {
+                    if let Some(ShaderNodeKind::ImageTexture { path }) = self.nodes.get(src) {
+                        (!path.is_empty()).then(|| path.clone())
+                    } else {
+                        None
+                    }
+                });
+                let normal_tex = self.upstream_node(node_idx, 3).and_then(|src| {
+                    match self.nodes.get(src) {
+                        Some(ShaderNodeKind::NormalMap { texture_path, .. }) => {
+                            texture_path.clone().filter(|p| !p.is_empty())
+                        }
+                        Some(ShaderNodeKind::Bump { .. }) => self
+                            .upstream_node(src, 0)
+                            .and_then(|img| match self.nodes.get(img) {
+                                Some(ShaderNodeKind::ImageTexture { path })
+                                    if !path.is_empty() =>
+                                {
+                                    Some(path.clone())
+                                }
+                                _ => None,
+                            }),
+                        _ => None,
+                    }
+                });
                 Material {
                     name: self.name.clone(),
                     base_color: col,
                     metallic: met,
                     roughness: rough,
                     emissive: *emissive,
+                    ior: *ior,
+                    subsurface: *subsurface,
+                    clearcoat: *coat,
+                    albedo_texture_path: albedo_tex,
+                    normal_texture_path: normal_tex,
                     ..Default::default()
                 }
             }
@@ -233,6 +307,36 @@ impl ShaderNodeGraph {
         };
         self.eval_surface(out_idx, 0)
     }
+
+    /// Evaluates the first `WorldShader` node in the graph, if present.
+    #[must_use]
+    pub fn evaluate_world_shader(&self) -> Option<WorldShaderParams> {
+        self.nodes.iter().find_map(|n| match n {
+            ShaderNodeKind::WorldShader {
+                sky_top,
+                sky_horizon,
+                ambient,
+                sun_intensity,
+            } => Some(WorldShaderParams {
+                sky_top: *sky_top,
+                sky_horizon: *sky_horizon,
+                ambient: *ambient,
+                sun_intensity: *sun_intensity,
+            }),
+            _ => None,
+        })
+    }
+
+    /// Applies UV `Mapping` transforms if a `Mapping` node is present in the graph.
+    #[must_use]
+    pub fn apply_mapping_uv(&self, uv: [f32; 2]) -> [f32; 2] {
+        for node in &self.nodes {
+            if let ShaderNodeKind::Mapping { offset, scale } = node {
+                return [uv[0] * scale[0] + offset[0], uv[1] * scale[1] + offset[1]];
+            }
+        }
+        uv
+    }
 }
 
 #[cfg(test)]
@@ -271,5 +375,33 @@ mod tests {
         assert!((mat.base_color[2] - 0.5).abs() < 1e-5);
         assert!((mat.metallic - 0.5).abs() < 1e-5);
         assert!((mat.roughness - 0.5).abs() < 1e-5);
+    }
+
+    #[test]
+    fn test_shader_node_graph_when_world_and_normal_nodes_present_should_compile() {
+        let mut graph = ShaderNodeGraph::new_principled("Metal");
+        let fresnel = graph.add_node(ShaderNodeKind::Fresnel { ior: 1.5 });
+        let ramp = graph.add_node(ShaderNodeKind::ColorRamp {
+            stops: vec![(0.0, [0.1, 0.2, 0.3, 1.0]), (1.0, [0.9, 0.8, 0.7, 1.0])],
+        });
+        let norm = graph.add_node(ShaderNodeKind::NormalMap {
+            strength: 1.0,
+            texture_path: Some("tex_norm.png".to_string()),
+        });
+        let _world = graph.add_node(ShaderNodeKind::WorldShader {
+            sky_top: [0.2, 0.4, 0.8],
+            sky_horizon: [0.5, 0.6, 0.7],
+            ambient: [0.1, 0.1, 0.1],
+            sun_intensity: 2.0,
+        });
+        graph.link(fresnel, 0, ramp, 0);
+        graph.link(ramp, 0, 0, 0);
+        graph.link(norm, 0, 0, 3);
+
+        let mat = graph.evaluate_to_pbr();
+        assert_eq!(mat.normal_texture_path.as_deref(), Some("tex_norm.png"));
+        assert!(mat.base_color[0] > 0.1 && mat.base_color[0] < 0.9);
+        let world = graph.evaluate_world_shader().expect("world shader");
+        assert!((world.sun_intensity - 2.0).abs() < 1e-5);
     }
 }

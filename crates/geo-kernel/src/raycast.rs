@@ -80,7 +80,7 @@ impl Mesh {
         aabb.intersects_ray(&local_ray)?;
 
         if self.faces.len() > 256 {
-            let bvh = crate::mesh_bvh::MeshBvh::build(self);
+            let bvh = self.get_or_build_bvh();
             return bvh
                 .raycast_local(local_origin, local_dir, cull_backfaces)
                 .map(|(t_local, raw_n, face_key)| {

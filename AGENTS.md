@@ -37,7 +37,9 @@ cargo test --workspace -- --quiet
 - **Unit Test Naming:** Prefer descriptive condition/expectation names (`test_<fn>_when_<condition>_should_<expected_outcome>`) and keep all tests deterministic and self-contained.
 
 ## 5. Versioning, Binary Install & GitHub Release Checklist
-**Every** wave or feature commit must include a SemVer bump before building `--release`, tagging, or installing. When releasing any studio app (`plumb-modeler`, `plumb-cad`, `plumb-sculptor`, `plumb-hub`, etc.):
+- **Milestone-Sized Batches:** Deliver full, multi-layer feature milestones in one cohesive pass before running `--release`, tagging, and publishing — instead of shipping tiny incremental waves.
+- **Proper SemVer Classification:** Reserve `MINOR` bumps strictly for full new user-facing/API capabilities and use `PATCH` bumps for fixes, cleanups, and hardening.
+- **Every** milestone or release commit must include a SemVer bump before building `--release`, tagging, or installing. When releasing any studio app (`plumb-modeler`, `plumb-cad`, `plumb-sculptor`, `plumb-hub`, etc.):
 1. **SemVer Sync (Never Skip):** Update the app's version consistently across all 5 locations:
    - `crates/<app>/Cargo.toml`
    - `crates/<app>/src/main.rs`

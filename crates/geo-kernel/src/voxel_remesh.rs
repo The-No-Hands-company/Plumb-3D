@@ -14,7 +14,6 @@ use core_math::Vec3;
 use rayon::prelude::*;
 
 use crate::mesh::Mesh;
-use crate::mesh_bvh::MeshBvh;
 use crate::primitives::Primitives;
 
 // ─── SDF Sampling ─────────────────────────────────────────────────────────────
@@ -237,7 +236,7 @@ impl Mesh {
         let cell_size = extent / (res as f32);
 
         // 2. Sample SDF grid in parallel using MeshBvh (O(log F) per sample, zero inner allocations).
-        let bvh = MeshBvh::build(self);
+        let bvh = self.get_or_build_bvh();
         let total = res * res * res;
         let mut sdf = vec![0.0_f32; total];
         let slice_len = res * res;

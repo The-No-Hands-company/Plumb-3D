@@ -195,9 +195,48 @@ pub struct UiActions {
     pub import_gltf_text: Option<String>,
     pub import_stl_bytes: Option<Vec<u8>>,
     pub import_ply_bytes: Option<Vec<u8>>,
+    pub trigger_load_custom_matcap: bool,
 }
 
 pub fn execute_ui_actions(state: &mut AppState, mut actions: UiActions) {
+    if actions.trigger_load_custom_matcap {
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter("MatCap Image", &["png", "jpg", "jpeg", "webp"])
+            .pick_file()
+        {
+            if let Ok(img) = image::open(&path) {
+                let rgba = img.to_rgba8();
+                let (_mc_tex, mc_view) = state.renderer.create_texture_from_rgba(
+                    rgba.width(),
+                    rgba.height(),
+                    &rgba,
+                    "Custom MatCap",
+                );
+                let (_nt, norm_view) = state.renderer.create_texture_from_rgba(
+                    1,
+                    1,
+                    &[128, 128, 255, 255],
+                    "Flat Normal",
+                );
+                let (_rt, rm_view) = state.renderer.create_texture_from_rgba(
+                    1,
+                    1,
+                    &[255, 255, 255, 255],
+                    "White RM",
+                );
+                let bg = state.renderer.create_pbr_texture_bind_group(
+                    &mc_view,
+                    &norm_view,
+                    &rm_view,
+                );
+                state.custom_matcap_bind_group = Some(bg);
+                state.viewport_shading = render_viewport::ViewportShadingMode::MatCapCustom;
+                state.set_status_message(format!("Loaded custom MatCap: {}", path.display()));
+            } else {
+                state.set_status_message("Failed to decode MatCap image");
+            }
+        }
+    }
     spawning::handle_spawning(state, &mut actions);
     modifiers::handle_modifiers(state, &mut actions);
     modeling::handle_modeling(state, &mut actions);

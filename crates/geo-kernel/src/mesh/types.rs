@@ -198,9 +198,24 @@ pub struct Mesh {
     pub half_edges: SlotMap<HalfEdgeKey, HalfEdge>,
     pub vertex_groups: Vec<VertexGroup>,
     pub stashed_normals: Option<Vec<(Vec3, Vec3)>>,
+    pub cached_bvh: std::sync::OnceLock<std::sync::Arc<crate::mesh_bvh::MeshBvh>>,
 }
 
 impl Mesh {
+    /// Returns the cached `MeshBvh`, building it lazily on first query.
+    #[must_use]
+    pub fn get_or_build_bvh(&self) -> std::sync::Arc<crate::mesh_bvh::MeshBvh> {
+        std::sync::Arc::clone(
+            self.cached_bvh
+                .get_or_init(|| std::sync::Arc::new(crate::mesh_bvh::MeshBvh::build(self))),
+        )
+    }
+
+    /// Invalidates the cached `MeshBvh` after geometry or topology mutations.
+    pub fn invalidate_bvh(&mut self) {
+        self.cached_bvh = std::sync::OnceLock::new();
+    }
+
     /// Sets a per-loop (face-corner) UV coordinate on a half-edge, enabling split UVs across seams.
     pub fn set_loop_uv(&mut self, hek: HalfEdgeKey, uv: Vec2) {
         if !uv.is_finite() {

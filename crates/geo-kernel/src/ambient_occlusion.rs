@@ -17,7 +17,6 @@ use rayon::prelude::*;
 use std::collections::HashMap;
 
 use crate::mesh::{Mesh, VertexKey};
-use crate::mesh_bvh::MeshBvh;
 
 // ─── LCG for hemisphere sampling ─────────────────────────────────────────────
 
@@ -52,7 +51,7 @@ impl Mesh {
         if self.vertices.is_empty() || rays == 0 {
             return HashMap::new();
         }
-        let bvh = MeshBvh::build(self);
+        let bvh = self.get_or_build_bvh();
         let verts: Vec<(VertexKey, Vec3, Vec3)> = self
             .vertices
             .iter()

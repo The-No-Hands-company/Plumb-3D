@@ -268,6 +268,16 @@ fn render_modeling_tools(state: &mut AppState, tool_x: f32, tool_y: f32) {
                     if ui
                         .add_sized(
                             [sub_w, 20.0],
+                            egui::SelectableLabel::new(state.show_shader_editor, "Shaders"),
+                        )
+                        .on_hover_text("Shader Node Editor\nVisual PBR material & world shader graph.")
+                        .clicked()
+                    {
+                        state.show_shader_editor = !state.show_shader_editor;
+                    }
+                    if ui
+                        .add_sized(
+                            [sub_w, 20.0],
                             egui::SelectableLabel::new(state.show_uv_editor, "UV Map"),
                         )
                         .on_hover_text("2D UV Texture Editor\nUnwrap and edit UV coordinates.")

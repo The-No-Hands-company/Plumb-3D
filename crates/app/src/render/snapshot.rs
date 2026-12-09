@@ -113,24 +113,29 @@ pub fn build_render_scene_snapshot(state: &mut AppState) -> RenderSceneSnapshot 
         aspect: state.camera.aspect,
     };
 
+    let world = state
+        .shader_node_graph
+        .evaluate_world_shader()
+        .unwrap_or_default();
+
     RenderSceneSnapshot::new(
         primitives,
         lights,
         camera,
-        [0.14, 0.22, 0.36],
-        [0.32, 0.36, 0.44],
-        [0.08, 0.08, 0.10],
+        world.sky_top,
+        world.sky_horizon,
+        world.ambient,
     )
 }
 
-/// Runs one progressive GPU Compute (or CPU BVH fallback) path-tracing step and blits onto `view`
-/// when `ViewportShadingMode::Rendered` is active.
+/// Runs one progressive GPU Compute (or non-blocking background CPU BVH fallback) path-tracing
+/// step and blits onto `view` when `ViewportShadingMode::Rendered` is active.
 pub(super) fn run_progressive_viewport_pass(state: &mut AppState, view: &wgpu::TextureView) {
     let snapshot = build_render_scene_snapshot(state);
-    state.pathtracer_delegate.sync_snapshot(&snapshot);
     let max_samples = state.live_pathtracer_max_samples.max(1);
 
     if let Some(gpu_pt) = &mut state.gpu_pathtracer_pass {
+        state.pathtracer_delegate.sync_snapshot(&snapshot);
         let rw = (state.surface_config.width / 2).clamp(240, 960);
         let rh = (state.surface_config.height / 2).clamp(135, 540);
         if let Some(samples) = gpu_pt.dispatch_and_blit(
@@ -154,7 +159,11 @@ pub(super) fn run_progressive_viewport_pass(state: &mut AppState, view: &wgpu::T
 
     let rw = (state.surface_config.width / 3).clamp(160, 640);
     let rh = (state.surface_config.height / 3).clamp(90, 360);
-    if let Some(frame_out) = state.pathtracer_delegate.render_progressive(rw, rh) {
+    if let Some(frame_out) =
+        state
+            .cpu_pathtracer_worker
+            .poll_and_submit(&snapshot, rw, rh, max_samples)
+    {
         if let Some(blit) = &mut state.rendered_blit_pass {
             blit.blit_rgba8(
                 &state.renderer.device,
@@ -166,9 +175,12 @@ pub(super) fn run_progressive_viewport_pass(state: &mut AppState, view: &wgpu::T
             );
         }
         state.live_rendered_samples = frame_out.samples_accumulated;
-        state.live_rendered_backend = "CPU BVH";
+        state.live_rendered_backend = "CPU BVH (Async)";
         if frame_out.samples_accumulated < max_samples {
             state.window.request_redraw();
         }
+    } else {
+        state.live_rendered_backend = "CPU BVH (Async)";
+        state.window.request_redraw();
     }
 }

@@ -1,0 +1,443 @@
+//! Visual Shader Node Editor (`ShaderNodeGraph`) UI panel with live PBR compilation.
+
+use crate::state::AppState;
+use graph_engine::{NodeData, ShaderNodeGraph, ShaderNodeKind};
+
+/// Persistent UI state for the visual Shader Node Editor canvas.
+#[derive(Debug, Clone)]
+pub struct ShaderEditorState {
+    pub pan: egui::Vec2,
+    pub node_positions: Vec<[f32; 2]>,
+    pub pending_output: Option<(usize, usize)>,
+    pub auto_compile_live: bool,
+}
+
+impl Default for ShaderEditorState {
+    fn default() -> Self {
+        Self {
+            pan: egui::Vec2::ZERO,
+            node_positions: vec![[80.0, 90.0], [360.0, 110.0]],
+            pending_output: None,
+            auto_compile_live: true,
+        }
+    }
+}
+
+impl ShaderEditorState {
+    fn ensure_positions(&mut self, count: usize) {
+        while self.node_positions.len() < count {
+            let idx = self.node_positions.len();
+            let col = (idx % 3) as f32;
+            let row = (idx / 3) as f32;
+            self.node_positions
+                .push([60.0 + col * 240.0, 70.0 + row * 170.0]);
+        }
+    }
+}
+
+fn node_title(kind: &ShaderNodeKind) -> &'static str {
+    match kind {
+        ShaderNodeKind::PrincipledBsdf { .. } => "Principled BSDF",
+        ShaderNodeKind::MixShader { .. } => "Mix Shader",
+        ShaderNodeKind::ColorRamp { .. } => "Color Ramp",
+        ShaderNodeKind::Mapping { .. } => "Mapping",
+        ShaderNodeKind::TextureCoordinate => "Texture Coord",
+        ShaderNodeKind::ImageTexture { .. } => "Image Texture",
+        ShaderNodeKind::Bump { .. } => "Bump",
+        ShaderNodeKind::NormalMap { .. } => "Normal Map",
+        ShaderNodeKind::WorldShader { .. } => "World Shader",
+        ShaderNodeKind::Fresnel { .. } => "Fresnel",
+        ShaderNodeKind::Value(_) => "Value",
+        ShaderNodeKind::Rgb(_) => "RGB Color",
+        ShaderNodeKind::MaterialOutput => "Material Output",
+    }
+}
+
+fn node_sockets(kind: &ShaderNodeKind) -> (&'static [&'static str], &'static [&'static str]) {
+    match kind {
+        ShaderNodeKind::PrincipledBsdf { .. } => (
+            &["Base Color", "Metallic", "Roughness", "Normal"],
+            &["BSDF"],
+        ),
+        ShaderNodeKind::MixShader { .. } => (&["Factor", "Shader A", "Shader B"], &["Shader"]),
+        ShaderNodeKind::ColorRamp { .. } => (&["Fac"], &["Color"]),
+        ShaderNodeKind::Mapping { .. } => (&["Vector"], &["Vector"]),
+        ShaderNodeKind::TextureCoordinate => (&[], &["UV"]),
+        ShaderNodeKind::ImageTexture { .. } => (&["Vector"], &["Color"]),
+        ShaderNodeKind::Bump { .. } => (&["Height"], &["Normal"]),
+        ShaderNodeKind::NormalMap { .. } => (&["Color"], &["Normal"]),
+        ShaderNodeKind::WorldShader { .. } => (&[], &["Background"]),
+        ShaderNodeKind::Fresnel { .. } => (&[], &["Fac"]),
+        ShaderNodeKind::Value(_) => (&[], &["Value"]),
+        ShaderNodeKind::Rgb(_) => (&[], &["Color"]),
+        ShaderNodeKind::MaterialOutput => (&["Surface"], &[]),
+    }
+}
+
+fn node_header_color(kind: &ShaderNodeKind) -> egui::Color32 {
+    match kind {
+        ShaderNodeKind::PrincipledBsdf { .. } | ShaderNodeKind::MixShader { .. } => {
+            egui::Color32::from_rgb(48, 128, 86)
+        }
+        ShaderNodeKind::MaterialOutput | ShaderNodeKind::WorldShader { .. } => {
+            egui::Color32::from_rgb(138, 52, 58)
+        }
+        ShaderNodeKind::ColorRamp { .. }
+        | ShaderNodeKind::ImageTexture { .. }
+        | ShaderNodeKind::Rgb(_) => egui::Color32::from_rgb(165, 118, 42),
+        ShaderNodeKind::Bump { .. } | ShaderNodeKind::NormalMap { .. } => {
+            egui::Color32::from_rgb(92, 74, 156)
+        }
+        _ => egui::Color32::from_rgb(66, 98, 138),
+    }
+}
+
+/// Applies the compiled `ShaderNodeGraph` PBR material to the selected mesh's active slot.
+pub fn apply_shader_graph_to_selection(state: &mut AppState) {
+    let compiled = state.shader_node_graph.evaluate_to_pbr();
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+    let Some(node) = state.scene.nodes.get_mut(sel_id) else {
+        return;
+    };
+    if let NodeData::Mesh { materials, .. } = &mut node.data {
+        if materials.is_empty() {
+            materials.push(compiled.clone());
+        } else {
+            let slot = state.active_material_slot.min(materials.len() - 1);
+            materials[slot] = compiled.clone();
+        }
+        state.object_colors.insert(
+            sel_id,
+            [
+                compiled.base_color[0],
+                compiled.base_color[1],
+                compiled.base_color[2],
+            ],
+        );
+        state.object_materials.insert(
+            sel_id,
+            [
+                compiled.metallic,
+                compiled.roughness,
+                compiled.emissive,
+                compiled.texture_pattern as f32,
+            ],
+        );
+    }
+}
+
+/// Draws the floating Shader Node Editor window when `state.show_shader_editor` is true.
+pub fn draw_shader_editor(state: &mut AppState) {
+    if !state.show_shader_editor {
+        return;
+    }
+    let mut open = state.show_shader_editor;
+    let mut changed = false;
+
+    let ctx = state.egui_ctx.clone();
+    egui::Window::new("Shader Node Editor")
+        .open(&mut open)
+        .default_size([780.0, 440.0])
+        .resizable(true)
+        .show(&ctx, |ui| {
+            changed |= draw_shader_toolbar(ui, state);
+            ui.separator();
+            changed |= draw_shader_canvas(ui, &mut state.shader_editor_state, &mut state.shader_node_graph);
+        });
+
+    state.show_shader_editor = open;
+    if changed && state.shader_editor_state.auto_compile_live {
+        apply_shader_graph_to_selection(state);
+    }
+}
+
+fn draw_shader_toolbar(ui: &mut egui::Ui, state: &mut AppState) -> bool {
+    let mut changed = false;
+    ui.horizontal_wrapped(|ui| {
+        if ui.button("+ Principled").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::PrincipledBsdf {
+                base_color: [0.8, 0.8, 0.8, 1.0],
+                metallic: 0.0,
+                roughness: 0.45,
+                emissive: 0.0,
+                ior: 1.45,
+                subsurface: 0.0,
+                coat: 0.0,
+            });
+            changed = true;
+        }
+        if ui.button("+ Mix Shader").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::MixShader { factor: 0.5 });
+            changed = true;
+        }
+        if ui.button("+ Color Ramp").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::ColorRamp {
+                stops: vec![(0.0, [0.1, 0.1, 0.1, 1.0]), (1.0, [0.95, 0.95, 0.95, 1.0])],
+            });
+            changed = true;
+        }
+        if ui.button("+ Fresnel").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::Fresnel { ior: 1.45 });
+            changed = true;
+        }
+        if ui.button("+ Bump").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::Bump {
+                strength: 0.5,
+                distance: 0.1,
+            });
+            changed = true;
+        }
+        if ui.button("+ Normal Map").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::NormalMap {
+                strength: 1.0,
+                texture_path: None,
+            });
+            changed = true;
+        }
+        if ui.button("+ Mapping").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::Mapping {
+                offset: [0.0; 3],
+                scale: [1.0; 3],
+            });
+            changed = true;
+        }
+        if ui.button("+ Image Tex").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::ImageTexture {
+                path: String::new(),
+            });
+            changed = true;
+        }
+        if ui.button("+ World Shader").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::WorldShader {
+                sky_top: [0.14, 0.22, 0.36],
+                sky_horizon: [0.32, 0.36, 0.44],
+                ambient: [0.08, 0.08, 0.10],
+                sun_intensity: 1.0,
+            });
+            changed = true;
+        }
+        if ui.button("+ Value").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::Value(0.5));
+            changed = true;
+        }
+        if ui.button("+ RGB").clicked() {
+            state
+                .shader_node_graph
+                .add_node(ShaderNodeKind::Rgb([0.85, 0.45, 0.25, 1.0]));
+            changed = true;
+        }
+        ui.separator();
+        ui.checkbox(&mut state.shader_editor_state.auto_compile_live, "Live");
+        if ui.button("Compile & Apply").clicked() {
+            apply_shader_graph_to_selection(state);
+            state.set_status_message("Compiled ShaderNodeGraph to active material slot");
+        }
+        if ui.button("Reset").clicked() {
+            state.shader_node_graph = ShaderNodeGraph::new_principled("Material.001");
+            state.shader_editor_state = ShaderEditorState::default();
+            changed = true;
+        }
+    });
+    changed
+}
+
+fn draw_shader_canvas(
+    ui: &mut egui::Ui,
+    ed: &mut ShaderEditorState,
+    graph: &mut ShaderNodeGraph,
+) -> bool {
+    let mut changed = false;
+    ed.ensure_positions(graph.nodes.len());
+
+    let (canvas_rect, canvas_resp) =
+        ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
+    let painter = ui.painter_at(canvas_rect);
+    painter.rect_filled(canvas_rect, 4.0, egui::Color32::from_rgb(24, 26, 30));
+
+    if canvas_resp.dragged_by(egui::PointerButton::Middle) {
+        ed.pan += canvas_resp.drag_delta();
+    }
+
+    let mut out_positions: Vec<Vec<egui::Pos2>> = vec![Vec::new(); graph.nodes.len()];
+    let mut in_positions: Vec<Vec<egui::Pos2>> = vec![Vec::new(); graph.nodes.len()];
+    let mut pending_new_link: Option<(usize, usize, usize, usize)> = None;
+
+    let card_w = 195.0;
+    for idx in 0..graph.nodes.len() {
+        let (inputs, outputs) = node_sockets(&graph.nodes[idx]);
+        let title = node_title(&graph.nodes[idx]);
+        let header_col = node_header_color(&graph.nodes[idx]);
+        let pos = canvas_rect.min + egui::vec2(ed.node_positions[idx][0], ed.node_positions[idx][1]) + ed.pan;
+        let rows = inputs.len().max(outputs.len()).max(1) as f32;
+        let card_h = 34.0 + rows * 18.0 + 48.0;
+        let rect = egui::Rect::from_min_size(pos, egui::vec2(card_w, card_h));
+
+        painter.rect_filled(rect, 6.0, egui::Color32::from_rgb(38, 41, 48));
+        painter.rect_stroke(rect, 6.0, egui::Stroke::new(1.0_f32, egui::Color32::from_gray(70)));
+
+        let header_rect = egui::Rect::from_min_size(pos, egui::vec2(card_w, 22.0));
+        painter.rect_filled(header_rect, 6.0, header_col);
+        painter.text(
+            header_rect.left_center() + egui::vec2(8.0, 0.0),
+            egui::Align2::LEFT_CENTER,
+            title,
+            egui::FontId::proportional(12.0),
+            egui::Color32::WHITE,
+        );
+
+        let drag_resp = ui.interact(header_rect, ui.id().with(("shader_hdr", idx)), egui::Sense::drag());
+        if drag_resp.dragged() {
+            ed.node_positions[idx][0] += drag_resp.drag_delta().x;
+            ed.node_positions[idx][1] += drag_resp.drag_delta().y;
+        }
+
+        for (s_idx, label) in inputs.iter().enumerate() {
+            let sy = pos.y + 34.0 + s_idx as f32 * 18.0;
+            let sp = egui::pos2(pos.x, sy);
+            in_positions[idx].push(sp);
+            painter.circle_filled(sp, 5.0, egui::Color32::from_rgb(130, 195, 255));
+            painter.text(
+                sp + egui::vec2(8.0, 0.0),
+                egui::Align2::LEFT_CENTER,
+                *label,
+                egui::FontId::proportional(11.0),
+                egui::Color32::LIGHT_GRAY,
+            );
+            let s_rect = egui::Rect::from_center_size(sp, egui::vec2(14.0, 14.0));
+            if ui
+                .interact(s_rect, ui.id().with(("sh_in", idx, s_idx)), egui::Sense::click())
+                .clicked()
+            {
+                if let Some((from_n, from_s)) = ed.pending_output.take() {
+                    if from_n != idx {
+                        pending_new_link = Some((from_n, from_s, idx, s_idx));
+                    }
+                }
+            }
+        }
+
+        for (s_idx, label) in outputs.iter().enumerate() {
+            let sy = pos.y + 34.0 + s_idx as f32 * 18.0;
+            let sp = egui::pos2(pos.x + card_w, sy);
+            out_positions[idx].push(sp);
+            painter.circle_filled(sp, 5.0, egui::Color32::from_rgb(245, 195, 90));
+            painter.text(
+                sp - egui::vec2(8.0, 0.0),
+                egui::Align2::RIGHT_CENTER,
+                *label,
+                egui::FontId::proportional(11.0),
+                egui::Color32::LIGHT_GRAY,
+            );
+            let s_rect = egui::Rect::from_center_size(sp, egui::vec2(14.0, 14.0));
+            if ui
+                .interact(s_rect, ui.id().with(("sh_out", idx, s_idx)), egui::Sense::click())
+                .clicked()
+            {
+                ed.pending_output = Some((idx, s_idx));
+            }
+        }
+
+        let body_rect = egui::Rect::from_min_size(
+            egui::pos2(pos.x + 8.0, pos.y + 34.0 + rows * 18.0),
+            egui::vec2(card_w - 16.0, 42.0),
+        );
+        ui.scope_builder(egui::UiBuilder::new().max_rect(body_rect), |ui| {
+            changed |= draw_node_inline_controls(ui, &mut graph.nodes[idx]);
+        });
+    }
+
+    if let Some((from_n, from_s, to_n, to_s)) = pending_new_link {
+        graph.link(from_n, from_s, to_n, to_s);
+        changed = true;
+    }
+
+    for link in &graph.links {
+        if let (Some(p0), Some(p1)) = (
+            out_positions.get(link.from_node).and_then(|v| v.get(link.from_socket)),
+            in_positions.get(link.to_node).and_then(|v| v.get(link.to_socket)),
+        ) {
+            let ctrl = ((*p1 - *p0).x.abs() * 0.45).max(36.0);
+            let bezier = egui::epaint::CubicBezierShape::from_points_stroke(
+                [*p0, *p0 + egui::vec2(ctrl, 0.0), *p1 - egui::vec2(ctrl, 0.0), *p1],
+                false,
+                egui::Color32::TRANSPARENT,
+                egui::Stroke::new(2.0_f32, egui::Color32::from_rgb(220, 190, 110)),
+            );
+            painter.add(bezier);
+        }
+    }
+
+    changed
+}
+
+fn draw_node_inline_controls(ui: &mut egui::Ui, kind: &mut ShaderNodeKind) -> bool {
+    let mut changed = false;
+    match kind {
+        ShaderNodeKind::PrincipledBsdf {
+            base_color,
+            metallic,
+            roughness,
+            ..
+        } => {
+            ui.horizontal(|ui| {
+                changed |= ui.color_edit_button_rgba_unmultiplied(base_color).changed();
+                changed |= ui
+                    .add(egui::DragValue::new(metallic).speed(0.02).range(0.0..=1.0).prefix("M:"))
+                    .changed();
+                changed |= ui
+                    .add(egui::DragValue::new(roughness).speed(0.02).range(0.0..=1.0).prefix("R:"))
+                    .changed();
+            });
+        }
+        ShaderNodeKind::MixShader { factor } => {
+            changed |= ui
+                .add(egui::Slider::new(factor, 0.0..=1.0).text("Fac"))
+                .changed();
+        }
+        ShaderNodeKind::Fresnel { ior } => {
+            changed |= ui
+                .add(egui::DragValue::new(ior).speed(0.02).range(1.0..=3.0).prefix("IOR: "))
+                .changed();
+        }
+        ShaderNodeKind::Value(v) => {
+            changed |= ui.add(egui::DragValue::new(v).speed(0.02)).changed();
+        }
+        ShaderNodeKind::Rgb(c) => {
+            changed |= ui.color_edit_button_rgba_unmultiplied(c).changed();
+        }
+        ShaderNodeKind::Bump { strength, .. } | ShaderNodeKind::NormalMap { strength, .. } => {
+            changed |= ui
+                .add(egui::Slider::new(strength, 0.0..=2.0).text("Str"))
+                .changed();
+        }
+        ShaderNodeKind::WorldShader {
+            sky_top,
+            sun_intensity,
+            ..
+        } => {
+            ui.horizontal(|ui| {
+                changed |= ui.color_edit_button_rgb(sky_top).changed();
+                changed |= ui
+                    .add(egui::DragValue::new(sun_intensity).speed(0.05).range(0.0..=10.0).prefix("Sun:"))
+                    .changed();
+            });
+        }
+        ShaderNodeKind::Mapping { scale, .. } => {
+            changed |= ui
+                .add(egui::DragValue::new(&mut scale[0]).speed(0.05).prefix("Scale:"))
+                .changed();
+        }
+        ShaderNodeKind::ImageTexture { path } => {
+            changed |= ui.text_edit_singleline(path).changed();
+        }
+        ShaderNodeKind::ColorRamp { stops } => {
+            if let Some((_, c)) = stops.last_mut() {
+                changed |= ui.color_edit_button_rgba_unmultiplied(c).changed();
+            }
+        }
+        ShaderNodeKind::TextureCoordinate | ShaderNodeKind::MaterialOutput => {}
+    }
+    changed
+}

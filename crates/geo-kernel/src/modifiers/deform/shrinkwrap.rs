@@ -75,7 +75,7 @@ impl Modifier for ShrinkwrapModifier {
         };
 
         let mut output = input.clone();
-        let bvh = MeshBvh::build(target);
+        let bvh = target.get_or_build_bvh();
         let vg = self
             .vertex_group
             .as_ref()
@@ -104,7 +104,7 @@ impl Modifier for ShrinkwrapModifier {
             return Ok(input.clone());
         };
         if let GeometryPayload::Soa(soa) = input {
-            let bvh = MeshBvh::build(target);
+            let bvh = target.get_or_build_bvh();
             let mut positions = soa.positions.to_vec();
             for (idx, pos) in positions.iter_mut().enumerate() {
                 let norm = soa.normals.get(idx).copied().unwrap_or(Vec3::Y);

@@ -7,6 +7,7 @@ impl Mesh {
     /// Recalculate all face and vertex normals across the mesh.
     /// Vertex normals are angle-weighted for smooth, artifact-free shading.
     pub fn update_normals(&mut self) {
+        self.invalidate_bvh();
         // 1. Recalculate face normals
         let face_keys: Vec<FaceKey> = self.faces.keys().collect();
         for fk in face_keys {

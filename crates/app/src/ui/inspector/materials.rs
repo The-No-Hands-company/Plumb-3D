@@ -41,6 +41,13 @@ pub fn draw_materials_panel(
                 ui.horizontal(|ui| {
                     ui.label(format!("Slots ({}):", materials.len()));
                     if ui
+                        .button("Shader Nodes")
+                        .on_hover_text("Open visual Shader Node Editor for this material")
+                        .clicked()
+                    {
+                        state.show_shader_editor = true;
+                    }
+                    if ui
                         .button("+ Add Slot")
                         .on_hover_text("Add a new material slot to this mesh")
                         .clicked()
