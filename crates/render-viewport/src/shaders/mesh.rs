@@ -175,7 +175,13 @@ fn eval_pbr_direct(
     let f = fresnel_schlick(max(dot(h, v), 0.0), f0);
     let k_d = (vec3<f32>(1.0) - f) * (1.0 - metallic);
     let spec = (ndf * g * f) / (4.0 * n_dot_v * n_dot_l + 1e-4);
-    return (k_d * albedo / 3.14159265 + spec) * radiance * n_dot_l;
+    // Dielectric clearcoat micro-lobe on glossy non-metals
+    let coat_strength = select(0.0, 0.25, metallic < 0.35 && roughness < 0.35);
+    let coat_ndf = distribution_ggx(normal, h, 0.08);
+    let coat_g = geometry_smith(normal, v, l_dir, 0.08);
+    let coat_f = fresnel_schlick(max(dot(h, v), 0.0), vec3<f32>(0.04));
+    let coat_spec = (coat_ndf * coat_g * coat_f) / (4.0 * n_dot_v * n_dot_l + 1e-4) * coat_strength;
+    return (k_d * albedo / 3.14159265 + spec + coat_spec) * radiance * n_dot_l;
 }
 
 fn calculate_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light_dir: vec3<f32>) -> f32 {

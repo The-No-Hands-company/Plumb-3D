@@ -42,6 +42,18 @@ pub struct GpuMaterial {
     pub ior: f32,
 }
 
+/// GPU-aligned Light definition for compute path tracing (Directional + Point lights).
+#[repr(C)]
+#[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct GpuPtLight {
+    /// `xyz` = position (Point) or direction-to-light (Directional); `w` = type (`0.0` = Dir, `1.0` = Point).
+    pub pos_or_dir: [f32; 4],
+    /// `rgb` = linear color, `w` = intensity.
+    pub color_intensity: [f32; 4],
+    /// `x` = range (Point), `yzw` = padding.
+    pub params: [f32; 4],
+}
+
 /// GPU Camera + Scene Environment uniform buffer
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -59,6 +71,10 @@ pub struct GpuCameraUniform {
     pub sky_ground: [f32; 4],
     pub sun_dir: [f32; 4],
     pub sun_color: [f32; 4],
+    pub light_count: u32,
+    pub pad0: u32,
+    pub pad1: u32,
+    pub pad2: u32,
 }
 
 impl GpuCameraUniform {
@@ -85,6 +101,16 @@ struct CameraUniform {
     sky_ground: vec4<f32>,
     sun_dir: vec4<f32>,
     sun_color: vec4<f32>,
+    light_count: u32,
+    pad0: u32,
+    pad1: u32,
+    pad2: u32,
+};
+
+struct PtLight {
+    pos_or_dir: vec4<f32>,
+    color_intensity: vec4<f32>,
+    params: vec4<f32>,
 };
 
 struct BvhNode {
@@ -125,6 +151,7 @@ struct HitInfo {
 @group(0) @binding(2) var<storage, read> triangles: array<Triangle>;
 @group(0) @binding(3) var<storage, read> materials: array<Material>;
 @group(0) @binding(4) var accumulation_tex: texture_storage_2d<rgba32float, read_write>;
+@group(0) @binding(5) var<storage, read> lights: array<PtLight>;
 
 fn pcg_next(state: ptr<function, u32>) -> f32 {
     let s = *state * 747796405u + 2891336453u;
@@ -307,14 +334,47 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             continue;
         }
 
-        // Soft Physical Sun Disk NEE (jittered cone for realistic penumbras)
-        let jitter_sun = normalize(sun_dir + (vec3<f32>(pcg_next(&rng), pcg_next(&rng), pcg_next(&rng)) - 0.5) * 0.045);
-        if (dot(n, jitter_sun) > 0.0) {
-            let sh = trace_bvh(hit_pos + n * 0.002, jitter_sun, 1e19);
-            if (sh.t >= 1e19) {
-                let bsdf = eval_ggx_direct(n, v, jitter_sun, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0));
-                let direct = throughput * bsdf * sun_rad;
-                radiance += select(direct, min(direct, vec3<f32>(10.0)), bounce > 0u);
+        // Multi-Light NEE (Scene Directional & Point lights) with Fallback Sun Disk
+        if (camera.light_count > 0u) {
+            for (var li = 0u; li < camera.light_count; li = li + 1u) {
+                let lt = lights[li];
+                if (lt.pos_or_dir.w < 0.5) {
+                    let jitter_l = normalize(lt.pos_or_dir.xyz + (vec3<f32>(pcg_next(&rng), pcg_next(&rng), pcg_next(&rng)) - 0.5) * 0.035);
+                    if (dot(n, jitter_l) > 0.0) {
+                        let sh = trace_bvh(hit_pos + n * 0.002, jitter_l, 1e19);
+                        if (sh.t >= 1e19) {
+                            let bsdf = eval_ggx_direct(n, v, jitter_l, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0));
+                            let direct = throughput * bsdf * (lt.color_intensity.rgb * lt.color_intensity.w * 3.14159265);
+                            radiance += select(direct, min(direct, vec3<f32>(10.0)), bounce > 0u);
+                        }
+                    }
+                } else {
+                    let to_l = lt.pos_or_dir.xyz - hit_pos;
+                    let d2 = dot(to_l, to_l);
+                    let d = sqrt(d2);
+                    let l_dir = to_l / max(d, 1e-4);
+                    if (dot(n, l_dir) > 0.0 && d < lt.params.x) {
+                        let sh = trace_bvh(hit_pos + n * 0.002, l_dir, d - 0.002);
+                        if (sh.t >= d - 0.002) {
+                            let ratio = clamp(d / max(lt.params.x, 1e-3), 0.0, 1.0);
+                            let win = max(1.0 - ratio * ratio * ratio * ratio, 0.0);
+                            let att = (win * win) / (d2 + 1.0);
+                            let bsdf = eval_ggx_direct(n, v, l_dir, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0));
+                            let direct = throughput * bsdf * (lt.color_intensity.rgb * lt.color_intensity.w * 3.14159265 * att);
+                            radiance += select(direct, min(direct, vec3<f32>(10.0)), bounce > 0u);
+                        }
+                    }
+                }
+            }
+        } else {
+            let jitter_sun = normalize(sun_dir + (vec3<f32>(pcg_next(&rng), pcg_next(&rng), pcg_next(&rng)) - 0.5) * 0.045);
+            if (dot(n, jitter_sun) > 0.0) {
+                let sh = trace_bvh(hit_pos + n * 0.002, jitter_sun, 1e19);
+                if (sh.t >= 1e19) {
+                    let bsdf = eval_ggx_direct(n, v, jitter_sun, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0));
+                    let direct = throughput * bsdf * sun_rad;
+                    radiance += select(direct, min(direct, vec3<f32>(10.0)), bounce > 0u);
+                }
             }
         }
 
@@ -461,6 +521,28 @@ pub fn pack_scene_for_gpu(
     let mut gpu_nodes = Vec::new();
     flatten_bvh_node(&scene.bvh, &mut gpu_nodes, &mut gpu_triangles);
     (gpu_nodes, gpu_triangles, gpu_materials)
+}
+
+/// Packs all scene directional and point lights into GPU-aligned `GpuPtLight` records.
+#[must_use]
+pub fn pack_lights_for_gpu(scene: &PathTracerScene) -> Vec<GpuPtLight> {
+    let mut out = Vec::with_capacity(scene.directional_lights.len() + scene.point_lights.len());
+    for dl in &scene.directional_lights {
+        let d = dl.to_light.normalize_or_zero();
+        out.push(GpuPtLight {
+            pos_or_dir: [d.x, d.y, d.z, 0.0],
+            color_intensity: [dl.color.x, dl.color.y, dl.color.z, dl.intensity],
+            params: [0.0; 4],
+        });
+    }
+    for pl in &scene.point_lights {
+        out.push(GpuPtLight {
+            pos_or_dir: [pl.position.x, pl.position.y, pl.position.z, 1.0],
+            color_intensity: [pl.color.x, pl.color.y, pl.color.z, pl.intensity],
+            params: [pl.range, 0.0, 0.0, 0.0],
+        });
+    }
+    out
 }
 
 fn flatten_bvh_node(

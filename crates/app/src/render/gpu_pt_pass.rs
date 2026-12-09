@@ -95,6 +95,8 @@ pub struct GpuPathTracerPass {
     bvh_buf: Option<wgpu::Buffer>,
     tri_buf: Option<wgpu::Buffer>,
     mat_buf: Option<wgpu::Buffer>,
+    light_buf: Option<wgpu::Buffer>,
+    light_count: u32,
     accum_tex: Option<(u32, u32, wgpu::Texture, wgpu::TextureView)>,
     compute_bg: Option<wgpu::BindGroup>,
     blit_bg: Option<wgpu::BindGroup>,
@@ -168,6 +170,16 @@ impl GpuPathTracerPass {
                         access: wgpu::StorageTextureAccess::ReadWrite,
                         format: wgpu::TextureFormat::Rgba32Float,
                         view_dimension: wgpu::TextureViewDimension::D2,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 5,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
                     },
                     count: None,
                 },
@@ -249,6 +261,10 @@ impl GpuPathTracerPass {
             sky_ground: [0.10, 0.11, 0.13, 1.0],
             sun_dir: [0.55, 0.80, 0.35, 2.4],
             sun_color: [1.0, 0.96, 0.88, 1.0],
+            light_count: 0,
+            pad0: 0,
+            pad1: 0,
+            pad2: 0,
         };
         let cam_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("gpu_pt_cam_buf"),
@@ -265,6 +281,8 @@ impl GpuPathTracerPass {
             bvh_buf: None,
             tri_buf: None,
             mat_buf: None,
+            light_buf: None,
+            light_count: 0,
             accum_tex: None,
             compute_bg: None,
             blit_bg: None,
@@ -310,6 +328,13 @@ impl GpuPathTracerPass {
                 contents: &mats,
                 usage: wgpu::BufferUsages::STORAGE,
             }));
+            let (light_bytes, l_count) = delegate.pack_lights_for_gpu_bytes();
+            self.light_buf = Some(device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("gpu_pt_lights"),
+                contents: &light_bytes,
+                usage: wgpu::BufferUsages::STORAGE,
+            }));
+            self.light_count = l_count;
             self.last_scene_hash = scene_hash;
             self.samples_accumulated = 0;
             self.compute_bg = None;
@@ -354,9 +379,13 @@ impl GpuPathTracerPass {
         }
 
         if self.compute_bg.is_none() {
-            let (Some(bvh), Some(tri), Some(mat), Some((_, _, _, view))) =
-                (&self.bvh_buf, &self.tri_buf, &self.mat_buf, &self.accum_tex)
-            else {
+            let (Some(bvh), Some(tri), Some(mat), Some(light), Some((_, _, _, view))) = (
+                &self.bvh_buf,
+                &self.tri_buf,
+                &self.mat_buf,
+                &self.light_buf,
+                &self.accum_tex,
+            ) else {
                 return None;
             };
             self.compute_bg = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -383,6 +412,10 @@ impl GpuPathTracerPass {
                         binding: 4,
                         resource: wgpu::BindingResource::TextureView(view),
                     },
+                    wgpu::BindGroupEntry {
+                        binding: 5,
+                        resource: light.as_entire_binding(),
+                    },
                 ],
             }));
         }
@@ -407,6 +440,10 @@ impl GpuPathTracerPass {
                 sky_ground,
                 sun_dir,
                 sun_color,
+                light_count: self.light_count,
+                pad0: 0,
+                pad1: 0,
+                pad2: 0,
             };
             queue.write_buffer(&self.cam_buf, 0, cam_uni.as_bytes());
 

@@ -84,6 +84,31 @@ impl PathTracerDelegate {
         ))
     }
 
+    /// Returns `(light_bytes, light_count)` for GPU storage buffer upload (always non-empty).
+    #[must_use]
+    pub fn pack_lights_for_gpu_bytes(&self) -> (Vec<u8>, u32) {
+        let Some(scene) = &self.scene else {
+            let dummy = [crate::gpu_pathtracer::GpuPtLight {
+                pos_or_dir: [0.0; 4],
+                color_intensity: [0.0; 4],
+                params: [0.0; 4],
+            }];
+            return (bytemuck::cast_slice(&dummy).to_vec(), 0);
+        };
+        let lights = crate::gpu_pathtracer::pack_lights_for_gpu(scene);
+        let count = lights.len() as u32;
+        if lights.is_empty() {
+            let dummy = [crate::gpu_pathtracer::GpuPtLight {
+                pos_or_dir: [0.0; 4],
+                color_intensity: [0.0; 4],
+                params: [0.0; 4],
+            }];
+            (bytemuck::cast_slice(&dummy).to_vec(), 0)
+        } else {
+            (bytemuck::cast_slice(&lights).to_vec(), count)
+        }
+    }
+
     /// Returns `(sky_top, sky_horizon, sky_ground, sun_dir_and_intensity, sun_color)` for GPU PT uniforms.
     #[must_use]
     pub fn gpu_env_params(&self) -> ([f32; 4], [f32; 4], [f32; 4], [f32; 4], [f32; 4]) {
