@@ -84,7 +84,7 @@ pub struct GpuCameraUniform {
     pub light_count: u32,
     pub aperture_radius: f32,
     pub focal_distance: f32,
-    pub pad2: u32,
+    pub emissive_tri_count: u32,
 }
 
 impl GpuCameraUniform {
@@ -114,7 +114,7 @@ struct CameraUniform {
     light_count: u32,
     aperture_radius: f32,
     focal_distance: f32,
-    pad2: u32,
+    emissive_tri_count: u32,
 };
 
 struct PtLight {
@@ -171,6 +171,7 @@ struct HitInfo {
 @group(0) @binding(3) var<storage, read> materials: array<Material>;
 @group(0) @binding(4) var accumulation_tex: texture_storage_2d<rgba32float, read_write>;
 @group(0) @binding(5) var<storage, read> lights: array<PtLight>;
+@group(0) @binding(6) var<storage, read> emissive_tris: array<u32>;
 
 fn pcg_next(state: ptr<function, u32>) -> f32 {
     let s = *state * 747796405u + 2891336453u;
@@ -358,7 +359,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let sun_dir = normalize(camera.sun_dir.xyz);
     let sun_rad = camera.sun_color.rgb * camera.sun_dir.w;
 
-    for (var bounce = 0u; bounce < 4u; bounce += 1u) {
+    for (var bounce = 0u; bounce < 6u; bounce += 1u) {
         let hit = trace_bvh(ray_orig, ray_dir, 1e20);
         if (hit.t >= 1e19) {
             let y = clamp(ray_dir.y, -1.0, 1.0);
@@ -487,6 +488,36 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
                 if (sh.t >= 1e19) {
                     let bsdf = eval_ggx_direct(n, v, jitter_sun, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0), mat.clearcoat, mat.sheen);
                     let direct = throughput * bsdf * sun_rad;
+                    radiance += select(direct, min(direct, vec3<f32>(10.0)), bounce > 0u);
+                }
+            }
+        }
+
+        // Emissive Mesh NEE (Direct Area-Light Triangle Sampling)
+        if (camera.emissive_tri_count > 0u) {
+            let e_idx = min(u32(pcg_next(&rng) * f32(camera.emissive_tri_count)), camera.emissive_tri_count - 1u);
+            let e_tri = triangles[emissive_tris[e_idx]];
+            let r1 = sqrt(pcg_next(&rng));
+            let r2 = pcg_next(&rng);
+            let bu = 1.0 - r1;
+            let bv = r2 * r1;
+            let bw = 1.0 - bu - bv;
+            let e_pos = e_tri.v0 * bu + e_tri.v1 * bv + e_tri.v2 * bw;
+            let e_to = e_pos - hit_pos;
+            let e_d2 = dot(e_to, e_to);
+            let e_d = sqrt(e_d2);
+            let e_dir = e_to / max(e_d, 1e-4);
+            let e_cos = dot(n, e_dir);
+            let e_norm = normalize(e_tri.n0 * bu + e_tri.n1 * bv + e_tri.n2 * bw);
+            let e_cos_l = dot(-e_dir, e_norm);
+            if (e_cos > 0.0 && e_cos_l > 0.0 && e_d > 0.004) {
+                let sh = trace_bvh(hit_pos + n * 0.002, e_dir, e_d - 0.003);
+                if (sh.t >= e_d - 0.003) {
+                    let e_mat = materials[min(e_tri.material_id, arrayLength(&materials) - 1u)];
+                    let e_area = 0.5 * length(cross(e_tri.v1 - e_tri.v0, e_tri.v2 - e_tri.v0));
+                    let light_pdf = e_d2 / max(e_area * e_cos_l * f32(camera.emissive_tri_count), 1e-6);
+                    let bsdf = eval_ggx_direct(n, v, e_dir, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0), mat.clearcoat, mat.sheen);
+                    let direct = throughput * bsdf * (e_mat.albedo * e_mat.emissive) / max(light_pdf, 1e-4);
                     radiance += select(direct, min(direct, vec3<f32>(10.0)), bounce > 0u);
                 }
             }
@@ -666,6 +697,24 @@ pub fn pack_scene_for_gpu(
     (gpu_nodes, gpu_triangles, gpu_materials)
 }
 
+/// Collects triangle indices whose material has `emissive > 0.0` for GPU emissive mesh NEE.
+#[must_use]
+pub fn pack_emissive_indices_for_gpu(
+    triangles: &[GpuTriangle],
+    materials: &[GpuMaterial],
+) -> Vec<u32> {
+    let mut out = Vec::new();
+    for (idx, tri) in triangles.iter().enumerate() {
+        let is_emissive = materials
+            .get(tri.material_id as usize)
+            .is_some_and(|m| m.emissive > 0.0);
+        if is_emissive {
+            out.push(idx as u32);
+        }
+    }
+    out
+}
+
 /// Packs all scene directional, point, spot, and rectangular area lights into GPU-aligned `GpuPtLight` records.
 #[must_use]
 pub fn pack_lights_for_gpu(scene: &PathTracerScene) -> Vec<GpuPtLight> {
@@ -808,6 +857,7 @@ mod tests {
         assert!(GPU_PATHTRACER_WGSL.contains("intersect_triangle"));
         assert!(GPU_PATHTRACER_WGSL.contains("trace_bvh"));
         assert!(GPU_PATHTRACER_WGSL.contains("sample_ggx_vndf"));
+        assert!(GPU_PATHTRACER_WGSL.contains("emissive_tris"));
         assert!(GPU_PATHTRACER_WGSL.contains("eval_ggx_direct"));
         assert!(GPU_PATHTRACER_WGSL.contains("refract("));
         assert!(GPU_PATHTRACER_WGSL.contains("accumulation_tex"));
@@ -855,6 +905,49 @@ mod tests {
         assert!((packed[2].edge_v_and_params[1] - 0.7).abs() < 1e-6);
         assert_eq!(packed[3].pos_or_dir[3], 3.0);
         assert!((packed[3].dir_or_edge_u[3] - 4.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_pack_emissive_indices_for_gpu_filters_emissive_triangles() {
+        let mut scene = PathTracerScene::new(
+            vec![
+                Triangle::new(
+                    Vec3::ZERO,
+                    Vec3::X,
+                    Vec3::Y,
+                    Vec3::Z,
+                    Vec3::Z,
+                    Vec3::Z,
+                    Vec2::ZERO,
+                    Vec2::X,
+                    Vec2::Y,
+                    0,
+                ),
+                Triangle::new(
+                    Vec3::ZERO,
+                    Vec3::X,
+                    Vec3::Z,
+                    Vec3::Y,
+                    Vec3::Y,
+                    Vec3::Y,
+                    Vec2::ZERO,
+                    Vec2::X,
+                    Vec2::Y,
+                    1,
+                ),
+            ],
+            vec![
+                Material::principled(Vec3::ONE, 0.0, 0.5, 1.5, 0.0, Vec3::ZERO),
+                Material::Emissive {
+                    radiance: Vec3::splat(5.0),
+                },
+            ],
+        );
+        scene.directional_lights.clear();
+        let (_nodes, tris, mats) = pack_scene_for_gpu(&scene);
+        let emissive = pack_emissive_indices_for_gpu(&tris, &mats);
+        assert_eq!(emissive.len(), 1);
+        assert_eq!(tris[emissive[0] as usize].material_id, 1);
     }
 
     #[test]

@@ -96,7 +96,9 @@ pub struct GpuPathTracerPass {
     tri_buf: Option<wgpu::Buffer>,
     mat_buf: Option<wgpu::Buffer>,
     light_buf: Option<wgpu::Buffer>,
+    emissive_buf: Option<wgpu::Buffer>,
     light_count: u32,
+    emissive_count: u32,
     accum_tex: Option<(u32, u32, wgpu::Texture, wgpu::TextureView)>,
     compute_bg: Option<wgpu::BindGroup>,
     blit_bg: Option<wgpu::BindGroup>,
@@ -175,6 +177,16 @@ impl GpuPathTracerPass {
                 },
                 wgpu::BindGroupLayoutEntry {
                     binding: 5,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 6,
                     visibility: wgpu::ShaderStages::COMPUTE,
                     ty: wgpu::BindingType::Buffer {
                         ty: wgpu::BufferBindingType::Storage { read_only: true },
@@ -264,7 +276,7 @@ impl GpuPathTracerPass {
             light_count: 0,
             aperture_radius: 0.0,
             focal_distance: 10.0,
-            pad2: 0,
+            emissive_tri_count: 0,
         };
         let cam_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("gpu_pt_cam_buf"),
@@ -282,7 +294,9 @@ impl GpuPathTracerPass {
             tri_buf: None,
             mat_buf: None,
             light_buf: None,
+            emissive_buf: None,
             light_count: 0,
+            emissive_count: 0,
             accum_tex: None,
             compute_bg: None,
             blit_bg: None,
@@ -312,7 +326,8 @@ impl GpuPathTracerPass {
 
         let scene_changed = self.bvh_buf.is_none() || scene_hash != self.last_scene_hash;
         if scene_changed {
-            let (bvh, tris, mats) = delegate.pack_for_gpu_bytes()?;
+            let (bvh, tris, mats, emissives, e_count) =
+                delegate.pack_for_gpu_bytes_with_emissives()?;
             self.bvh_buf = Some(device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("gpu_pt_bvh"),
                 contents: &bvh,
@@ -328,6 +343,12 @@ impl GpuPathTracerPass {
                 contents: &mats,
                 usage: wgpu::BufferUsages::STORAGE,
             }));
+            self.emissive_buf = Some(device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("gpu_pt_emissive_tris"),
+                contents: &emissives,
+                usage: wgpu::BufferUsages::STORAGE,
+            }));
+            self.emissive_count = e_count;
             let (light_bytes, l_count) = delegate.pack_lights_for_gpu_bytes();
             self.light_buf = Some(device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("gpu_pt_lights"),
@@ -379,11 +400,12 @@ impl GpuPathTracerPass {
         }
 
         if self.compute_bg.is_none() {
-            let (Some(bvh), Some(tri), Some(mat), Some(light), Some((_, _, _, view))) = (
+            let (Some(bvh), Some(tri), Some(mat), Some(light), Some(emissive), Some((_, _, _, view))) = (
                 &self.bvh_buf,
                 &self.tri_buf,
                 &self.mat_buf,
                 &self.light_buf,
+                &self.emissive_buf,
                 &self.accum_tex,
             ) else {
                 return None;
@@ -416,6 +438,10 @@ impl GpuPathTracerPass {
                         binding: 5,
                         resource: light.as_entire_binding(),
                     },
+                    wgpu::BindGroupEntry {
+                        binding: 6,
+                        resource: emissive.as_entire_binding(),
+                    },
                 ],
             }));
         }
@@ -443,7 +469,7 @@ impl GpuPathTracerPass {
                 light_count: self.light_count,
                 aperture_radius: 0.0,
                 focal_distance: 10.0,
-                pad2: 0,
+                emissive_tri_count: self.emissive_count,
             };
             queue.write_buffer(&self.cam_buf, 0, cam_uni.as_bytes());
 

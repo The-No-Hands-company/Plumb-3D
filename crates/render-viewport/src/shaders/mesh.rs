@@ -61,9 +61,12 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     out.world_pos = world_pos4.xyz;
     out.clip_position = camera.view_proj * world_pos4;
     
-    // Normal transform (assuming uniform scale; for non-uniform, inverse transpose)
-    let normal_mat = mat3x3<f32>(object.model[0].xyz, object.model[1].xyz, object.model[2].xyz);
-    out.world_normal = normalize(normal_mat * in.normal);
+    // Exact cofactor (adjugate-transpose) normal transform for arbitrary non-uniform scales
+    let m0 = object.model[0].xyz;
+    let m1 = object.model[1].xyz;
+    let m2 = object.model[2].xyz;
+    let cofactor = mat3x3<f32>(cross(m1, m2), cross(m2, m0), cross(m0, m1));
+    out.world_normal = normalize(cofactor * in.normal);
     out.uv = in.uv;
     out.color = in.color * object.color;
     return out;
@@ -131,6 +134,7 @@ fn env_brdf_approx(f0: vec3<f32>, roughness: f32, n_dot_v: f32) -> vec3<f32> {
 
 fn eval_pbr_ibl(
     normal: vec3<f32>,
+    geom_normal: vec3<f32>,
     v: vec3<f32>,
     n_dot_v: f32,
     albedo: vec3<f32>,
@@ -147,11 +151,13 @@ fn eval_pbr_ibl(
     let refl = reflect(-v, normal);
     let prefiltered = sample_studio_env(refl, roughness);
     let spec_brdf = env_brdf_approx(f0, roughness, n_dot_v);
-    // Multi-scattering energy compensation (Fdez-Aguera) so rough metals retain energy
+    // Multi-scattering energy compensation (Fdez-Aguera) + Lagarde specular horizon occlusion
     let f_avg = f0 + (vec3<f32>(1.0) - f0) / 21.0;
     let ess = clamp(max(spec_brdf.r, max(spec_brdf.g, spec_brdf.b)), 0.05, 1.0);
     let multi_scatter = vec3<f32>(1.0) + f_avg * ((1.0 - ess) / ess) * roughness * 0.65;
-    return k_d * diffuse + prefiltered * spec_brdf * multi_scatter;
+    let horizon = clamp(1.0 + dot(refl, geom_normal), 0.0, 1.0);
+    let horizon_occ = horizon * horizon;
+    return k_d * diffuse + prefiltered * spec_brdf * multi_scatter * horizon_occ;
 }
 
 fn eval_pbr_direct(
@@ -164,6 +170,7 @@ fn eval_pbr_direct(
     metallic: f32,
     roughness: f32,
     f0: vec3<f32>,
+    clearcoat: f32,
 ) -> vec3<f32> {
     let n_dot_l = max(dot(normal, l_dir), 0.0);
     if (n_dot_l <= 0.0 || length(radiance) <= 1e-4) {
@@ -174,9 +181,12 @@ fn eval_pbr_direct(
     let g = geometry_smith(normal, v, l_dir, roughness);
     let f = fresnel_schlick(max(dot(h, v), 0.0), f0);
     let k_d = (vec3<f32>(1.0) - f) * (1.0 - metallic);
-    let spec = (ndf * g * f) / (4.0 * n_dot_v * n_dot_l + 1e-4);
-    // Dielectric clearcoat micro-lobe on glossy non-metals
-    let coat_strength = select(0.0, 0.25, metallic < 0.35 && roughness < 0.35);
+    let spec_brdf = env_brdf_approx(f0, roughness, n_dot_v);
+    let ess = clamp(max(spec_brdf.r, max(spec_brdf.g, spec_brdf.b)), 0.05, 1.0);
+    let multi_scatter = vec3<f32>(1.0) + f0 * ((1.0 - ess) / ess) * roughness * 0.5;
+    let spec = ((ndf * g * f) / (4.0 * n_dot_v * n_dot_l + 1e-4)) * multi_scatter;
+    // Dielectric clearcoat micro-lobe (IOR 1.5, roughness 0.08)
+    let coat_strength = clamp(clearcoat, 0.0, 1.0);
     let coat_ndf = distribution_ggx(normal, h, 0.08);
     let coat_g = geometry_smith(normal, v, l_dir, 0.08);
     let coat_f = fresnel_schlick(max(dot(h, v), 0.0), vec3<f32>(0.04));
@@ -298,7 +308,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let n = normalize(in.world_normal);
 
     // Two-sided lighting for DCC viewports
-    var normal = select(-n, n, dot(n, view_dir) > 0.0);
+    let geom_normal = select(-n, n, dot(n, view_dir) > 0.0);
+    var normal = geom_normal;
 
     // Tangent-space normal mapping via screen-space cotangent frame
     let map_norm_raw = textureSample(normal_tex, normal_samp, in.uv).xyz * 2.0 - 1.0;
@@ -380,6 +391,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let metallic = clamp(object.material.x * rm_sample.b, 0.0, 1.0);
         let roughness = clamp(object.material.y * rm_sample.g, 0.04, 1.0);
         let emissive = object.material.z;
+        let clearcoat = f32((raw_mat_w >> 8u) & 255u) / 255.0;
 
         let f0 = mix(vec3<f32>(0.04, 0.04, 0.04), albedo, metallic);
         let v = view_dir;
@@ -423,27 +435,27 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
                 }
 
                 let radiance = l_col * (l_intensity * attenuation * shadow_factor);
-                lo += eval_pbr_direct(normal, v, n_dot_v, l_dir, radiance, albedo, metallic, roughness, f0);
+                lo += eval_pbr_direct(normal, v, n_dot_v, l_dir, radiance, albedo, metallic, roughness, f0, clearcoat);
             }
         } else if (lighting_mode == 1u) {
             // 1-Light Camera Headlight (Maya / Wings 3D modeling style)
             let l1 = normalize(view_dir * 0.85 + cam_right * 0.25 + cam_up * 0.45);
             let shadow1 = calculate_shadow(in.world_pos, normal, l1);
             let l1_col = vec3<f32>(1.0, 0.99, 0.96) * (2.2 * shadow1);
-            lo += eval_pbr_direct(normal, v, n_dot_v, l1, l1_col, albedo, metallic, roughness, f0);
+            lo += eval_pbr_direct(normal, v, n_dot_v, l1, l1_col, albedo, metallic, roughness, f0, clearcoat);
         } else {
             // Default 2-Light Camera-Locked Key/Fill Rig (3ds Max / modeling readability)
             let l1 = normalize(view_dir * 0.65 + cam_right * 0.55 + cam_up * 0.52);
             let shadow1 = calculate_shadow(in.world_pos, normal, l1);
             let l1_col = vec3<f32>(1.0, 0.98, 0.95) * (2.3 * shadow1);
-            lo += eval_pbr_direct(normal, v, n_dot_v, l1, l1_col, albedo, metallic, roughness, f0);
+            lo += eval_pbr_direct(normal, v, n_dot_v, l1, l1_col, albedo, metallic, roughness, f0, clearcoat);
 
             let l2 = normalize(-view_dir * 0.25 - cam_right * 0.72 - cam_up * 0.42);
             let l2_col = vec3<f32>(0.55, 0.70, 0.92) * 1.15;
-            lo += eval_pbr_direct(normal, v, n_dot_v, l2, l2_col, albedo, metallic, roughness, f0);
+            lo += eval_pbr_direct(normal, v, n_dot_v, l2, l2_col, albedo, metallic, roughness, f0, clearcoat);
         }
 
-        let ambient = eval_pbr_ibl(normal, v, n_dot_v, albedo, metallic, roughness, f0);
+        let ambient = eval_pbr_ibl(normal, geom_normal, v, n_dot_v, albedo, metallic, roughness, f0);
         let final_pbr = ambient + lo + albedo * emissive + sel_rim;
         return vec4<f32>(apply_tonemapping(final_pbr, normal, exposure, tonemap_mode, cavity), in.color.a);
     }

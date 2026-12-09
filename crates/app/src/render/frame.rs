@@ -164,14 +164,13 @@ pub fn render_frame(state: &mut AppState) {
         if let NodeData::Mesh { materials, .. } = &node.data {
             let sm_mats: Vec<SubMeshMaterial> = materials
                 .iter()
-                .map(|m| SubMeshMaterial {
-                    color: m.base_color,
-                    material: [
-                        m.metallic,
-                        m.roughness,
-                        m.emissive,
-                        m.texture_pattern as f32,
-                    ],
+                .map(|m| {
+                    let coat_bits = ((m.clearcoat.clamp(0.0, 1.0) * 255.0).round() as u32) << 8;
+                    let packed_w = (m.texture_pattern & 15) | coat_bits;
+                    SubMeshMaterial {
+                        color: m.base_color,
+                        material: [m.metallic, m.roughness, m.emissive, packed_w as f32],
+                    }
                 })
                 .collect();
             scratch.submesh_materials_storage.insert(node_id, sm_mats);
@@ -296,7 +295,7 @@ pub fn render_frame(state: &mut AppState) {
                     } else {
                         0.0
                     };
-                    base_mat[3] = (base_mat[3].round() as u32 & 15) as f32 + sel_flag;
+                    base_mat[3] = (base_mat[3].round() as u32 & 0xFF0F) as f32 + sel_flag;
 
                     if state.enable_meshlet_pipeline && state.meshlet_cache.contains_key(&node_id) {
                         scratch.meshlets_to_render.push((node_id, node.world_matrix, color, base_mat));

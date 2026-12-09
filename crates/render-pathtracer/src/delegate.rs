@@ -73,14 +73,32 @@ impl PathTracerDelegate {
     /// Packs the synced `PathTracerScene` into raw byte slices for zero-dependency GPU buffer upload.
     #[must_use]
     pub fn pack_for_gpu_bytes(&self) -> Option<(Vec<u8>, Vec<u8>, Vec<u8>)> {
+        let (bvh, tris, mats, _, _) = self.pack_for_gpu_bytes_with_emissives()?;
+        Some((bvh, tris, mats))
+    }
+
+    /// Packs the synced `PathTracerScene` including emissive triangle indices `(bvh, tris, mats, emissive_tris, emissive_count)`.
+    #[must_use]
+    pub fn pack_for_gpu_bytes_with_emissives(
+        &self,
+    ) -> Option<(Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>, u32)> {
         let (bvh, tris, mats) = self.pack_for_gpu()?;
         if bvh.is_empty() || tris.is_empty() || mats.is_empty() {
             return None;
         }
+        let emissives = crate::gpu_pathtracer::pack_emissive_indices_for_gpu(&tris, &mats);
+        let e_count = emissives.len() as u32;
+        let e_bytes = if emissives.is_empty() {
+            bytemuck::cast_slice(&[0_u32]).to_vec()
+        } else {
+            bytemuck::cast_slice(&emissives).to_vec()
+        };
         Some((
             bytemuck::cast_slice(&bvh).to_vec(),
             bytemuck::cast_slice(&tris).to_vec(),
             bytemuck::cast_slice(&mats).to_vec(),
+            e_bytes,
+            e_count,
         ))
     }
 
