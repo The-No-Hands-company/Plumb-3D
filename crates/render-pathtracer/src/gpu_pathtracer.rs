@@ -34,7 +34,7 @@ pub struct GpuTriangle {
     pub pad4: f32,
 }
 
-/// GPU-aligned PBR Material definition with Clearcoat and Sheen lobes.
+/// GPU-aligned PBR Material definition with Clearcoat, Sheen, and Subsurface Scattering lobes.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuMaterial {
@@ -46,8 +46,8 @@ pub struct GpuMaterial {
     pub ior: f32,
     pub clearcoat: f32,
     pub sheen: f32,
-    pub pad0: f32,
-    pub pad1: f32,
+    pub subsurface: f32,
+    pub subsurface_radius: f32,
 }
 
 /// GPU-aligned Light definition for compute path tracing (Directional, Point, Spot, Rect Area).
@@ -155,8 +155,8 @@ struct Material {
     ior: f32,
     clearcoat: f32,
     sheen: f32,
-    pad0: f32,
-    pad1: f32,
+    subsurface: f32,
+    subsurface_radius: f32,
 };
 
 struct HitInfo {
@@ -408,6 +408,16 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             continue;
         }
 
+        // Subsurface Scattering (Random-walk / wrap-diffuse + Beer-Lambert volume attenuation)
+        if (mat.subsurface > 0.05 && pcg_next(&rng) < mat.subsurface) {
+            let walk_dist = max(mat.subsurface_radius, 0.02) * (0.25 + 1.5 * pcg_next(&rng));
+            let sigma_sss = max(vec3<f32>(1.0) - mat.albedo, vec3<f32>(0.04)) / max(mat.subsurface_radius, 0.02);
+            throughput *= exp(-sigma_sss * walk_dist * 0.35) * mat.albedo;
+            ray_orig = hit_pos + n * 0.002;
+            ray_dir = sample_hemisphere_cosine(n, pcg_next(&rng), pcg_next(&rng));
+            continue;
+        }
+
         // Multi-Light NEE (Directional, Point, Spot, Rect Area) with Fallback Sun Disk
         if (camera.light_count > 0u) {
             for (var li = 0u; li < camera.light_count; li = li + 1u) {
@@ -584,84 +594,112 @@ pub fn pack_scene_for_gpu(
     let mut gpu_materials = Vec::new();
 
     for mat in &scene.materials {
-        let (albedo_vec, roughness, metallic, emissive, transmission, ior, clearcoat, sheen) =
-            match mat {
-                Material::Lambertian { albedo } => (
-                    albedo.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
-                    1.0,
-                    0.0,
-                    0.0,
-                    0.0,
-                    1.5,
-                    0.0,
-                    0.0,
-                ),
-                Material::Metal { albedo, roughness } => (
-                    albedo.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
+        let (
+            albedo_vec,
+            roughness,
+            metallic,
+            emissive,
+            transmission,
+            ior,
+            clearcoat,
+            sheen,
+            subsurface,
+            subsurface_radius,
+        ) = match mat {
+            Material::Lambertian { albedo } => (
+                albedo.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                1.5,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+            ),
+            Material::Metal { albedo, roughness } => (
+                albedo.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
+                *roughness,
+                1.0,
+                0.0,
+                0.0,
+                1.5,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+            ),
+            Material::Dielectric { albedo, ior } => (
+                albedo.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
+                0.05,
+                0.0,
+                0.0,
+                1.0,
+                *ior,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+            ),
+            Material::Emissive { radiance } => (
+                *radiance,
+                1.0,
+                0.0,
+                radiance.x.max(radiance.y).max(radiance.z),
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+            ),
+            Material::Principled {
+                base_color,
+                metallic,
+                roughness,
+                ior,
+                transmission,
+                emission,
+                clearcoat,
+                sheen,
+                ..
+            } => (
+                base_color.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
+                *roughness,
+                *metallic,
+                emission.x.max(emission.y).max(emission.z),
+                *transmission,
+                *ior,
+                *clearcoat,
+                *sheen,
+                0.0,
+                0.0,
+            ),
+            Material::Subsurface {
+                albedo,
+                subsurface_color,
+                radius,
+                roughness,
+                ior,
+            } => {
+                let sss_col = subsurface_color.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y);
+                let base = albedo.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y);
+                let avg_r = ((radius.x + radius.y + radius.z) / 3.0).max(0.01);
+                (
+                    base.lerp(sss_col, 0.5),
                     *roughness,
-                    1.0,
                     0.0,
                     0.0,
-                    1.5,
                     0.0,
-                    0.0,
-                ),
-                Material::Dielectric { albedo, ior } => (
-                    albedo.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
-                    0.05,
-                    0.0,
-                    0.0,
-                    1.0,
                     *ior,
                     0.0,
                     0.0,
-                ),
-                Material::Emissive { radiance } => (
-                    *radiance,
-                    1.0,
-                    0.0,
-                    radiance.x.max(radiance.y).max(radiance.z),
-                    0.0,
-                    1.0,
-                    0.0,
-                    0.0,
-                ),
-                Material::Principled {
-                    base_color,
-                    metallic,
-                    roughness,
-                    ior,
-                    transmission,
-                    emission,
-                    clearcoat,
-                    sheen,
-                    ..
-                } => (
-                    base_color.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
-                    *roughness,
-                    *metallic,
-                    emission.x.max(emission.y).max(emission.z),
-                    *transmission,
-                    *ior,
-                    *clearcoat,
-                    *sheen,
-                ),
-                Material::Subsurface {
-                    albedo,
-                    roughness,
-                    ior,
-                    ..
-                } => (
-                    albedo.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
-                    *roughness,
-                    0.0,
-                    0.0,
-                    0.15,
-                    *ior,
-                    0.0,
-                    0.0,
-                ),
-            };
+                    0.85,
+                    avg_r,
+                )
+            }
+        };
 
         gpu_materials.push(GpuMaterial {
             albedo: [albedo_vec.x, albedo_vec.y, albedo_vec.z],
@@ -672,8 +710,8 @@ pub fn pack_scene_for_gpu(
             ior,
             clearcoat,
             sheen,
-            pad0: 0.0,
-            pad1: 0.0,
+            subsurface,
+            subsurface_radius,
         });
     }
 
@@ -687,8 +725,8 @@ pub fn pack_scene_for_gpu(
             ior: 1.5,
             clearcoat: 0.0,
             sheen: 0.0,
-            pad0: 0.0,
-            pad1: 0.0,
+            subsurface: 0.0,
+            subsurface_radius: 0.0,
         });
     }
 
@@ -948,6 +986,36 @@ mod tests {
         let emissive = pack_emissive_indices_for_gpu(&tris, &mats);
         assert_eq!(emissive.len(), 1);
         assert_eq!(tris[emissive[0] as usize].material_id, 1);
+    }
+
+    #[test]
+    fn test_pack_scene_encodes_subsurface_material_lobe() {
+        let mut scene = PathTracerScene::new(
+            vec![Triangle::new(
+                Vec3::ZERO,
+                Vec3::X,
+                Vec3::Y,
+                Vec3::Z,
+                Vec3::Z,
+                Vec3::Z,
+                Vec2::ZERO,
+                Vec2::X,
+                Vec2::Y,
+                0,
+            )],
+            vec![Material::subsurface(
+                Vec3::new(0.9, 0.7, 0.6),
+                Vec3::new(0.8, 0.25, 0.15),
+                Vec3::new(0.06, 0.03, 0.03),
+                0.35,
+                1.4,
+            )],
+        );
+        scene.directional_lights.clear();
+        let (_nodes, _tris, mats) = pack_scene_for_gpu(&scene);
+        assert_eq!(mats.len(), 1);
+        assert!(mats[0].subsurface > 0.5);
+        assert!((mats[0].subsurface_radius - 0.04).abs() < 1e-4);
     }
 
     #[test]

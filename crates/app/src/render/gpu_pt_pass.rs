@@ -4,6 +4,14 @@ use geo_kernel::render_delegate::RenderCameraSnapshot;
 use render_pathtracer::{GpuCameraUniform, PathTracerDelegate, GPU_PATHTRACER_WGSL};
 use wgpu::util::DeviceExt;
 
+fn pack_blit_params(exposure: f32, bloom_intensity: f32, bloom_threshold: f32) -> [u8; 16] {
+    let mut bytes = [0u8; 16];
+    bytes[0..4].copy_from_slice(&exposure.to_le_bytes());
+    bytes[4..8].copy_from_slice(&bloom_intensity.to_le_bytes());
+    bytes[8..12].copy_from_slice(&bloom_threshold.to_le_bytes());
+    bytes
+}
+
 const ACCUM_BLIT_WGSL: &str = r#"
 struct VsOut {
     @builtin(position) pos: vec4<f32>,
@@ -26,6 +34,15 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
 
 @group(0) @binding(0)
 var t_accum: texture_2d<f32>;
+@group(0) @binding(1)
+var<uniform> blit_params: BlitParams;
+
+struct BlitParams {
+    exposure: f32,
+    bloom_intensity: f32,
+    bloom_threshold: f32,
+    pad: f32,
+};
 
 fn agx_tonemap(col: vec3<f32>) -> vec3<f32> {
     let agx_mat = mat3x3<f32>(
@@ -73,14 +90,38 @@ fn bilateral_atrous_sample(coord: vec2<i32>, dims_i: vec2<i32>) -> vec3<f32> {
     return sum / w_sum;
 }
 
+fn sample_hdr_bloom(coord: vec2<i32>, dims_i: vec2<i32>, threshold: f32) -> vec3<f32> {
+    var bloom = vec3<f32>(0.0);
+    var w_sum = 0.0;
+    var offsets = array<vec2<i32>, 8>(
+        vec2<i32>(-4, 0), vec2<i32>(4, 0), vec2<i32>(0, -4), vec2<i32>(0, 4),
+        vec2<i32>(-3, -3), vec2<i32>(3, -3), vec2<i32>(-3, 3), vec2<i32>(3, 3),
+    );
+    for (var i = 0u; i < 8u; i = i + 1u) {
+        let sc = clamp(coord + offsets[i], vec2<i32>(0), dims_i - vec2<i32>(1));
+        let col = textureLoad(t_accum, sc, 0).rgb * blit_params.exposure;
+        let lum = dot(col, vec3<f32>(0.2126, 0.7152, 0.0722));
+        let excess = max(lum - threshold, 0.0) / max(lum, 1e-4);
+        let w = select(0.55, 1.0, i < 4u);
+        bloom += col * excess * w;
+        w_sum += w;
+    }
+    return bloom / max(w_sum, 1.0);
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let dims = vec2<f32>(textureDimensions(t_accum));
     let dims_i = vec2<i32>(dims);
     let coord = clamp(vec2<i32>(in.uv * dims), vec2<i32>(0), dims_i - vec2<i32>(1));
-    let hdr = bilateral_atrous_sample(coord, dims_i);
-    let mapped = agx_tonemap(hdr);
-    let srgb = pow(mapped, vec3<f32>(1.0 / 2.2));
+    let hdr = bilateral_atrous_sample(coord, dims_i) * max(blit_params.exposure, 0.01);
+    let bloom = sample_hdr_bloom(coord, dims_i, blit_params.bloom_threshold);
+    let combined = hdr + bloom * blit_params.bloom_intensity;
+    let mapped = agx_tonemap(combined);
+    var srgb = pow(mapped, vec3<f32>(1.0 / 2.2));
+    // 1-LSB triangular Interleaved Gradient Noise (IGN) dithering to eliminate 8-bit banding
+    let ign = fract(52.9829189 * fract(dot(vec2<f32>(coord), vec2<f32>(0.06711056, 0.00583715))));
+    srgb = clamp(srgb + vec3<f32>((ign - 0.5) / 255.0), vec3<f32>(0.0), vec3<f32>(1.0));
     return vec4<f32>(srgb, 1.0);
 }
 "#;
@@ -92,6 +133,7 @@ pub struct GpuPathTracerPass {
     blit_pipeline: wgpu::RenderPipeline,
     blit_bgl: wgpu::BindGroupLayout,
     cam_buf: wgpu::Buffer,
+    blit_buf: wgpu::Buffer,
     bvh_buf: Option<wgpu::Buffer>,
     tri_buf: Option<wgpu::Buffer>,
     mat_buf: Option<wgpu::Buffer>,
@@ -104,6 +146,7 @@ pub struct GpuPathTracerPass {
     blit_bg: Option<wgpu::BindGroup>,
     last_scene_hash: u64,
     last_camera_hash: u64,
+    last_dof_bits: (u32, u32),
     pub samples_accumulated: u32,
 }
 
@@ -217,16 +260,28 @@ impl GpuPathTracerPass {
         });
         let blit_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("gpu_pt_blit_bgl"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
                 },
-                count: None,
-            }],
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+            ],
         });
         let blit_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("gpu_pt_blit_layout"),
@@ -283,6 +338,12 @@ impl GpuPathTracerPass {
             contents: zero_cam.as_bytes(),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
+        let zero_blit = pack_blit_params(1.0, 0.18, 1.15);
+        let blit_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("gpu_pt_blit_buf"),
+            contents: &zero_blit,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
 
         Some(Self {
             compute_pipeline,
@@ -290,6 +351,7 @@ impl GpuPathTracerPass {
             blit_pipeline,
             blit_bgl,
             cam_buf,
+            blit_buf,
             bvh_buf: None,
             tri_buf: None,
             mat_buf: None,
@@ -302,11 +364,13 @@ impl GpuPathTracerPass {
             blit_bg: None,
             last_scene_hash: 0,
             last_camera_hash: 0,
+            last_dof_bits: (0, 0),
             samples_accumulated: 0,
         })
     }
 
     /// Dispatches one GPU compute sample pass (if `< max_samples`) and blits to `target_view`.
+    #[allow(clippy::too_many_arguments)]
     pub fn dispatch_and_blit(
         &mut self,
         device: &wgpu::Device,
@@ -317,6 +381,9 @@ impl GpuPathTracerPass {
         cam: &RenderCameraSnapshot,
         delegate: &PathTracerDelegate,
         max_samples: u32,
+        aperture_radius: f32,
+        focal_distance: f32,
+        exposure: f32,
     ) -> Option<u32> {
         if width == 0 || height == 0 {
             return None;
@@ -384,18 +451,26 @@ impl GpuPathTracerPass {
             self.blit_bg = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("gpu_pt_blit_bg"),
                 layout: &self.blit_bgl,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                }],
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: self.blit_buf.as_entire_binding(),
+                    },
+                ],
             }));
             self.accum_tex = Some((width, height, tex, view));
             self.compute_bg = None;
             self.samples_accumulated = 0;
         }
 
-        if cam_hash != self.last_camera_hash {
+        let dof_bits = (aperture_radius.to_bits(), focal_distance.to_bits());
+        if cam_hash != self.last_camera_hash || dof_bits != self.last_dof_bits {
             self.last_camera_hash = cam_hash;
+            self.last_dof_bits = dof_bits;
             self.samples_accumulated = 0;
         }
 
@@ -467,8 +542,8 @@ impl GpuPathTracerPass {
                 sun_dir,
                 sun_color,
                 light_count: self.light_count,
-                aperture_radius: 0.0,
-                focal_distance: 10.0,
+                aperture_radius: aperture_radius.max(0.0),
+                focal_distance: focal_distance.max(0.2),
                 emissive_tri_count: self.emissive_count,
             };
             queue.write_buffer(&self.cam_buf, 0, cam_uni.as_bytes());
@@ -484,6 +559,9 @@ impl GpuPathTracerPass {
             }
             self.samples_accumulated += 1;
         }
+
+        let blit_params = pack_blit_params(exposure.clamp(0.05, 16.0), 0.18, 1.15);
+        queue.write_buffer(&self.blit_buf, 0, &blit_params);
 
         if let Some(blit_bg) = &self.blit_bg {
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
