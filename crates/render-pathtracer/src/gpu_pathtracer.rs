@@ -16,7 +16,7 @@ pub struct GpuBvhNode {
     pub right_child_or_prim: u32,
 }
 
-/// GPU-aligned triangle structure for hardware-accelerated intersection
+/// GPU-aligned triangle structure for hardware-accelerated intersection with smooth vertex normals.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuTriangle {
@@ -26,11 +26,15 @@ pub struct GpuTriangle {
     pub pad1: f32,
     pub v2: [f32; 3],
     pub material_id: u32,
-    pub normal: [f32; 3],
+    pub n0: [f32; 3],
     pub pad2: f32,
+    pub n1: [f32; 3],
+    pub pad3: f32,
+    pub n2: [f32; 3],
+    pub pad4: f32,
 }
 
-/// GPU-aligned PBR Material definition
+/// GPU-aligned PBR Material definition with Clearcoat and Sheen lobes.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuMaterial {
@@ -40,18 +44,24 @@ pub struct GpuMaterial {
     pub emissive: f32,
     pub transmission: f32,
     pub ior: f32,
+    pub clearcoat: f32,
+    pub sheen: f32,
+    pub pad0: f32,
+    pub pad1: f32,
 }
 
-/// GPU-aligned Light definition for compute path tracing (Directional + Point lights).
+/// GPU-aligned Light definition for compute path tracing (Directional, Point, Spot, Rect Area).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuPtLight {
-    /// `xyz` = position (Point) or direction-to-light (Directional); `w` = type (`0.0` = Dir, `1.0` = Point).
+    /// `xyz` = position / dir-to-light / area corner; `w` = type (`0` Dir, `1` Point, `2` Spot, `3` Area).
     pub pos_or_dir: [f32; 4],
     /// `rgb` = linear color, `w` = intensity.
     pub color_intensity: [f32; 4],
-    /// `x` = range (Point), `yzw` = padding.
-    pub params: [f32; 4],
+    /// `xyz` = spot direction or area `edge_u`; `w` = `cos_inner` (Spot) or `area` (Area).
+    pub dir_or_edge_u: [f32; 4],
+    /// `xyz` = area `edge_v` or `[range, cos_outer, 0.0]` (Spot); `w` = `range` (Point).
+    pub edge_v_and_params: [f32; 4],
 }
 
 /// GPU Camera + Scene Environment uniform buffer
@@ -110,7 +120,8 @@ struct CameraUniform {
 struct PtLight {
     pos_or_dir: vec4<f32>,
     color_intensity: vec4<f32>,
-    params: vec4<f32>,
+    dir_or_edge_u: vec4<f32>,
+    edge_v_and_params: vec4<f32>,
 };
 
 struct BvhNode {
@@ -127,8 +138,12 @@ struct Triangle {
     pad1: f32,
     v2: vec3<f32>,
     material_id: u32,
-    normal: vec3<f32>,
+    n0: vec3<f32>,
     pad2: f32,
+    n1: vec3<f32>,
+    pad3: f32,
+    n2: vec3<f32>,
+    pad4: f32,
 };
 
 struct Material {
@@ -138,6 +153,10 @@ struct Material {
     emissive: f32,
     transmission: f32,
     ior: f32,
+    clearcoat: f32,
+    sheen: f32,
+    pad0: f32,
+    pad1: f32,
 };
 
 struct HitInfo {
@@ -168,21 +187,22 @@ fn intersect_aabb(orig: vec3<f32>, inv_dir: vec3<f32>, bmin: vec3<f32>, bmax: ve
     return tmax >= tmin;
 }
 
-fn intersect_triangle(orig: vec3<f32>, dir: vec3<f32>, tri: Triangle) -> f32 {
+fn intersect_triangle(orig: vec3<f32>, dir: vec3<f32>, tri: Triangle) -> vec3<f32> {
     let edge1 = tri.v1 - tri.v0;
     let edge2 = tri.v2 - tri.v0;
     let pvec = cross(dir, edge2);
     let det = dot(edge1, pvec);
-    if (abs(det) < 1e-7) { return -1.0; }
+    if (abs(det) < 1e-7) { return vec3<f32>(-1.0, 0.0, 0.0); }
     let inv_det = 1.0 / det;
     let tvec = orig - tri.v0;
     let u = dot(tvec, pvec) * inv_det;
-    if (u < 0.0 || u > 1.0) { return -1.0; }
+    if (u < 0.0 || u > 1.0) { return vec3<f32>(-1.0, 0.0, 0.0); }
     let qvec = cross(tvec, edge1);
     let v = dot(dir, qvec) * inv_det;
-    if (v < 0.0 || u + v > 1.0) { return -1.0; }
+    if (v < 0.0 || u + v > 1.0) { return vec3<f32>(-1.0, 0.0, 0.0); }
     let t = dot(edge2, qvec) * inv_det;
-    return select(-1.0, t, t > 0.001);
+    if (t > 0.001) { return vec3<f32>(t, u, v); }
+    return vec3<f32>(-1.0, 0.0, 0.0);
 }
 
 fn trace_bvh(orig: vec3<f32>, dir: vec3<f32>, max_t: f32) -> HitInfo {
@@ -207,11 +227,12 @@ fn trace_bvh(orig: vec3<f32>, dir: vec3<f32>, max_t: f32) -> HitInfo {
             let start = node.left_child;
             for (var i = 0u; i < count; i += 1u) {
                 let tri = triangles[start + i];
-                let t = intersect_triangle(orig, dir, tri);
-                if (t > 0.0 && t < hit.t) {
-                    hit.t = t;
+                let res = intersect_triangle(orig, dir, tri);
+                if (res.x > 0.0 && res.x < hit.t) {
+                    hit.t = res.x;
                     hit.mat_id = tri.material_id;
-                    hit.normal = normalize(tri.normal);
+                    let w = 1.0 - res.y - res.z;
+                    hit.normal = normalize(tri.n0 * w + tri.n1 * res.y + tri.n2 * res.z);
                 }
             }
         } else if (sp + 2u < 32u) {
@@ -233,20 +254,44 @@ fn sample_hemisphere_cosine(n: vec3<f32>, u1: f32, u2: f32) -> vec3<f32> {
     return normalize(t * local.x + b * local.y + n * local.z);
 }
 
-fn sample_ggx_halfvector(n: vec3<f32>, rough: f32, u1: f32, u2: f32) -> vec3<f32> {
-    let a = max(rough * rough, 0.002);
-    let a2 = a * a;
-    let phi = 6.2831853 * u1;
-    let cos_theta = sqrt((1.0 - u2) / max(1.0 + (a2 - 1.0) * u2, 1e-6));
-    let sin_theta = sqrt(max(0.0, 1.0 - cos_theta * cos_theta));
-    let local_h = vec3<f32>(sin_theta * cos(phi), sin_theta * sin(phi), cos_theta);
+fn geometry_smith_g1(n_dot_x: f32, alpha: f32) -> f32 {
+    let cos_t = clamp(n_dot_x, 1e-4, 1.0);
+    let a2 = alpha * alpha;
+    let tan2 = (1.0 - cos_t * cos_t) / (cos_t * cos_t);
+    return 2.0 / (1.0 + sqrt(1.0 + a2 * tan2));
+}
+
+fn sample_ggx_vndf(wo: vec3<f32>, n: vec3<f32>, rough: f32, u1: f32, u2: f32) -> vec3<f32> {
+    let alpha = clamp(rough * rough, 0.002, 1.0);
     let up = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(n.y) > 0.99);
     let t = normalize(cross(up, n));
     let b = cross(n, t);
-    return normalize(t * local_h.x + b * local_h.y + n * local_h.z);
+    let ve = vec3<f32>(dot(wo, t), dot(wo, b), max(dot(wo, n), 1e-4));
+    let vh = normalize(vec3<f32>(alpha * ve.x, alpha * ve.y, ve.z));
+    let lensq = vh.x * vh.x + vh.y * vh.y;
+    let t1 = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(-vh.y, vh.x, 0.0) / sqrt(lensq), lensq > 1e-7);
+    let t2 = cross(vh, t1);
+    let r = sqrt(clamp(u1, 0.0, 0.99999));
+    let phi = 6.2831853 * u2;
+    let p1 = r * cos(phi);
+    var p2 = r * sin(phi);
+    let s = 0.5 * (1.0 + vh.z);
+    p2 = (1.0 - s) * sqrt(max(0.0, 1.0 - p1 * p1)) + s * p2;
+    let nh = t1 * p1 + t2 * p2 + vh * sqrt(max(0.0, 1.0 - p1 * p1 - p2 * p2));
+    let ne = normalize(vec3<f32>(alpha * nh.x, alpha * nh.y, max(0.0, nh.z)));
+    return normalize(t * ne.x + b * ne.y + n * ne.z);
 }
 
-fn eval_ggx_direct(n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, albedo: vec3<f32>, metallic: f32, rough: f32) -> vec3<f32> {
+fn eval_ggx_direct(
+    n: vec3<f32>,
+    v: vec3<f32>,
+    l: vec3<f32>,
+    albedo: vec3<f32>,
+    metallic: f32,
+    rough: f32,
+    clearcoat: f32,
+    sheen: f32,
+) -> vec3<f32> {
     let n_dot_l = max(dot(n, l), 0.0);
     let n_dot_v = max(dot(n, v), 1e-4);
     let h = normalize(v + l);
@@ -263,7 +308,27 @@ fn eval_ggx_direct(n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, albedo: vec3<f32>, 
     let f = f0 + (vec3<f32>(1.0) - f0) * pow(clamp(1.0 - v_dot_h, 0.0, 1.0), 5.0);
     let k_d = (vec3<f32>(1.0) - f) * (1.0 - metallic);
     let spec = (ndf * g * f) / max(4.0 * n_dot_v * n_dot_l, 1e-4);
-    return (k_d * albedo / 3.14159265 + spec) * n_dot_l;
+
+    // Clearcoat micro-lobe (IOR 1.5, roughness 0.08)
+    var coat_spec = 0.0;
+    if (clearcoat > 0.001) {
+        let ca2 = 0.08 * 0.08 * 0.08 * 0.08;
+        let cd = n_dot_h * n_dot_h * (ca2 - 1.0) + 1.0;
+        let c_ndf = ca2 / max(3.14159265 * cd * cd, 1e-6);
+        let ck = (1.08 * 1.08) / 8.0;
+        let cg = (n_dot_v / (n_dot_v * (1.0 - ck) + ck)) * (n_dot_l / (n_dot_l * (1.0 - ck) + ck));
+        let cf = 0.04 + 0.96 * pow(clamp(1.0 - v_dot_h, 0.0, 1.0), 5.0);
+        coat_spec = ((c_ndf * cg * cf) / max(4.0 * n_dot_v * n_dot_l, 1e-4)) * clearcoat;
+    }
+
+    // Retroreflective grazing sheen lobe
+    var sheen_col = vec3<f32>(0.0);
+    if (sheen > 0.001) {
+        let grazing = pow(clamp(1.0 - v_dot_h, 0.0, 1.0), 5.0);
+        sheen_col = mix(albedo, vec3<f32>(1.0), 0.5) * (sheen * grazing * 0.5 / 3.14159265);
+    }
+
+    return (k_d * albedo / 3.14159265 + spec + vec3<f32>(coat_spec) + sheen_col) * n_dot_l;
 }
 
 @compute @workgroup_size(8, 8, 1)
@@ -342,33 +407,74 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             continue;
         }
 
-        // Multi-Light NEE (Scene Directional & Point lights) with Fallback Sun Disk
+        // Multi-Light NEE (Directional, Point, Spot, Rect Area) with Fallback Sun Disk
         if (camera.light_count > 0u) {
             for (var li = 0u; li < camera.light_count; li = li + 1u) {
                 let lt = lights[li];
-                if (lt.pos_or_dir.w < 0.5) {
+                let ltype = lt.pos_or_dir.w;
+                if (ltype < 0.5) {
                     let jitter_l = normalize(lt.pos_or_dir.xyz + (vec3<f32>(pcg_next(&rng), pcg_next(&rng), pcg_next(&rng)) - 0.5) * 0.035);
                     if (dot(n, jitter_l) > 0.0) {
                         let sh = trace_bvh(hit_pos + n * 0.002, jitter_l, 1e19);
                         if (sh.t >= 1e19) {
-                            let bsdf = eval_ggx_direct(n, v, jitter_l, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0));
+                            let bsdf = eval_ggx_direct(n, v, jitter_l, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0), mat.clearcoat, mat.sheen);
                             let direct = throughput * bsdf * (lt.color_intensity.rgb * lt.color_intensity.w * 3.14159265);
                             radiance += select(direct, min(direct, vec3<f32>(10.0)), bounce > 0u);
                         }
                     }
-                } else {
+                } else if (ltype < 1.5) {
                     let to_l = lt.pos_or_dir.xyz - hit_pos;
                     let d2 = dot(to_l, to_l);
                     let d = sqrt(d2);
                     let l_dir = to_l / max(d, 1e-4);
-                    if (dot(n, l_dir) > 0.0 && d < lt.params.x) {
+                    let range = max(lt.edge_v_and_params.w, 1e-3);
+                    if (dot(n, l_dir) > 0.0 && d < range) {
                         let sh = trace_bvh(hit_pos + n * 0.002, l_dir, d - 0.002);
                         if (sh.t >= d - 0.002) {
-                            let ratio = clamp(d / max(lt.params.x, 1e-3), 0.0, 1.0);
+                            let ratio = clamp(d / range, 0.0, 1.0);
                             let win = max(1.0 - ratio * ratio * ratio * ratio, 0.0);
                             let att = (win * win) / (d2 + 1.0);
-                            let bsdf = eval_ggx_direct(n, v, l_dir, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0));
+                            let bsdf = eval_ggx_direct(n, v, l_dir, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0), mat.clearcoat, mat.sheen);
                             let direct = throughput * bsdf * (lt.color_intensity.rgb * lt.color_intensity.w * 3.14159265 * att);
+                            radiance += select(direct, min(direct, vec3<f32>(10.0)), bounce > 0u);
+                        }
+                    }
+                } else if (ltype < 2.5) {
+                    let to_l = lt.pos_or_dir.xyz - hit_pos;
+                    let d2 = dot(to_l, to_l);
+                    let d = sqrt(d2);
+                    let l_dir = to_l / max(d, 1e-4);
+                    let range = max(lt.edge_v_and_params.x, 1e-3);
+                    let cos_outer = lt.edge_v_and_params.y;
+                    let cos_inner = lt.dir_or_edge_u.w;
+                    let cos_cone = dot(-l_dir, normalize(lt.dir_or_edge_u.xyz));
+                    if (dot(n, l_dir) > 0.0 && d < range && cos_cone > cos_outer) {
+                        let sh = trace_bvh(hit_pos + n * 0.002, l_dir, d - 0.002);
+                        if (sh.t >= d - 0.002) {
+                            let cone_t = clamp((cos_cone - cos_outer) / max(cos_inner - cos_outer, 1e-4), 0.0, 1.0);
+                            let cone_falloff = cone_t * cone_t * (3.0 - 2.0 * cone_t);
+                            let ratio = clamp(d / range, 0.0, 1.0);
+                            let win = max(1.0 - ratio * ratio * ratio * ratio, 0.0);
+                            let att = (win * win * cone_falloff) / (d2 + 1.0);
+                            let bsdf = eval_ggx_direct(n, v, l_dir, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0), mat.clearcoat, mat.sheen);
+                            let direct = throughput * bsdf * (lt.color_intensity.rgb * lt.color_intensity.w * 3.14159265 * att);
+                            radiance += select(direct, min(direct, vec3<f32>(10.0)), bounce > 0u);
+                        }
+                    }
+                } else {
+                    let area_pos = lt.pos_or_dir.xyz + lt.dir_or_edge_u.xyz * pcg_next(&rng) + lt.edge_v_and_params.xyz * pcg_next(&rng);
+                    let to_l = area_pos - hit_pos;
+                    let d2 = dot(to_l, to_l);
+                    let d = sqrt(d2);
+                    let l_dir = to_l / max(d, 1e-4);
+                    let area_n = normalize(cross(lt.dir_or_edge_u.xyz, lt.edge_v_and_params.xyz));
+                    let cos_l = dot(-l_dir, area_n);
+                    if (dot(n, l_dir) > 0.0 && cos_l > 0.0) {
+                        let sh = trace_bvh(hit_pos + n * 0.002, l_dir, d - 0.002);
+                        if (sh.t >= d - 0.002) {
+                            let area = lt.dir_or_edge_u.w;
+                            let bsdf = eval_ggx_direct(n, v, l_dir, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0), mat.clearcoat, mat.sheen);
+                            let direct = throughput * bsdf * (lt.color_intensity.rgb * lt.color_intensity.w * area * cos_l / max(d2, 1e-4));
                             radiance += select(direct, min(direct, vec3<f32>(10.0)), bounce > 0u);
                         }
                     }
@@ -379,40 +485,46 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             if (dot(n, jitter_sun) > 0.0) {
                 let sh = trace_bvh(hit_pos + n * 0.002, jitter_sun, 1e19);
                 if (sh.t >= 1e19) {
-                    let bsdf = eval_ggx_direct(n, v, jitter_sun, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0));
+                    let bsdf = eval_ggx_direct(n, v, jitter_sun, mat.albedo, mat.metallic, clamp(mat.roughness, 0.04, 1.0), mat.clearcoat, mat.sheen);
                     let direct = throughput * bsdf * sun_rad;
                     radiance += select(direct, min(direct, vec3<f32>(10.0)), bounce > 0u);
                 }
             }
         }
 
-        // GGX Microfacet Importance Sampling + Energy-Conserving Indirect Scatter
+        // GGX VNDF Microfacet Importance Sampling + Clearcoat + Sheen Indirect Scatter
         let rough = clamp(mat.roughness, 0.04, 1.0);
         let f0 = mix(vec3<f32>(0.04), mat.albedo, mat.metallic);
         let n_dot_v = max(dot(n, v), 1e-4);
         let f_view = f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - n_dot_v, 5.0);
+        let coat_prob = 0.25 * clamp(mat.clearcoat, 0.0, 1.0);
         let spec_prob = clamp(max(f_view.x, max(f_view.y, f_view.z)) * (0.5 + 0.5 * mat.metallic) + 0.15 * mat.metallic, 0.08, 0.95);
 
-        if (pcg_next(&rng) < spec_prob) {
-            let h = sample_ggx_halfvector(n, rough, pcg_next(&rng), pcg_next(&rng));
+        if (mat.clearcoat > 0.001 && pcg_next(&rng) < coat_prob) {
+            let h = sample_ggx_vndf(v, n, 0.08, pcg_next(&rng), pcg_next(&rng));
             let l = reflect(-v, h);
             let n_dot_l = dot(n, l);
-            if (n_dot_l <= 0.0) {
-                break;
-            }
-            let n_dot_h = max(dot(n, h), 1e-4);
+            if (n_dot_l <= 0.0) { break; }
             let v_dot_h = max(dot(v, h), 1e-4);
-            let a = rough * rough;
-            let r1 = rough + 1.0;
-            let k = (r1 * r1) / 8.0;
-            let g = (n_dot_v / (n_dot_v * (1.0 - k) + k)) * (n_dot_l / (n_dot_l * (1.0 - k) + k));
+            let f_coat = 0.04 + 0.96 * pow(1.0 - v_dot_h, 5.0);
+            let g_l = geometry_smith_g1(n_dot_l, 0.08 * 0.08);
+            throughput *= (f_coat * g_l * mat.clearcoat) / max(coat_prob, 1e-4);
+            ray_dir = l;
+        } else if (pcg_next(&rng) < spec_prob) {
+            let h = sample_ggx_vndf(v, n, rough, pcg_next(&rng), pcg_next(&rng));
+            let l = reflect(-v, h);
+            let n_dot_l = dot(n, l);
+            if (n_dot_l <= 0.0) { break; }
+            let v_dot_h = max(dot(v, h), 1e-4);
+            let g_l = geometry_smith_g1(n_dot_l, clamp(rough * rough, 0.002, 1.0));
             let f_h = f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - v_dot_h, 5.0);
-            throughput *= (f_h * g * v_dot_h) / max(n_dot_v * n_dot_h * spec_prob, 1e-4);
+            throughput *= (f_h * g_l) / max(spec_prob * max(1.0 - coat_prob, 1e-4), 1e-4);
             ray_dir = l;
         } else {
             let l = sample_hemisphere_cosine(n, pcg_next(&rng), pcg_next(&rng));
             let k_d = (vec3<f32>(1.0) - f_view) * (1.0 - mat.metallic);
-            throughput *= (k_d * mat.albedo) / max(1.0 - spec_prob, 1e-4);
+            let sheen_boost = vec3<f32>(1.0) + mix(mat.albedo, vec3<f32>(1.0), 0.5) * (mat.sheen * pow(1.0 - n_dot_v, 5.0) * 0.5);
+            throughput *= (k_d * mat.albedo * sheen_boost) / max((1.0 - spec_prob) * max(1.0 - coat_prob, 1e-4), 1e-4);
             ray_dir = l;
         }
         ray_orig = hit_pos + n * 0.002;
@@ -441,69 +553,84 @@ pub fn pack_scene_for_gpu(
     let mut gpu_materials = Vec::new();
 
     for mat in &scene.materials {
-        let (albedo_vec, roughness, metallic, emissive, transmission, ior) = match mat {
-            Material::Lambertian { albedo } => (
-                albedo.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
-                1.0,
-                0.0,
-                0.0,
-                0.0,
-                1.5,
-            ),
-            Material::Metal { albedo, roughness } => (
-                albedo.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
-                *roughness,
-                1.0,
-                0.0,
-                0.0,
-                1.5,
-            ),
-            Material::Dielectric { albedo, ior } => (
-                albedo.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
-                0.05,
-                0.0,
-                0.0,
-                1.0,
-                *ior,
-            ),
-            Material::Emissive { radiance } => (
-                *radiance,
-                1.0,
-                0.0,
-                radiance.x.max(radiance.y).max(radiance.z),
-                0.0,
-                1.0,
-            ),
-            Material::Principled {
-                base_color,
-                metallic,
-                roughness,
-                ior,
-                transmission,
-                emission,
-                ..
-            } => (
-                base_color.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
-                *roughness,
-                *metallic,
-                emission.x.max(emission.y).max(emission.z),
-                *transmission,
-                *ior,
-            ),
-            Material::Subsurface {
-                albedo,
-                roughness,
-                ior,
-                ..
-            } => (
-                albedo.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
-                *roughness,
-                0.0,
-                0.0,
-                0.15,
-                *ior,
-            ),
-        };
+        let (albedo_vec, roughness, metallic, emissive, transmission, ior, clearcoat, sheen) =
+            match mat {
+                Material::Lambertian { albedo } => (
+                    albedo.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.5,
+                    0.0,
+                    0.0,
+                ),
+                Material::Metal { albedo, roughness } => (
+                    albedo.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
+                    *roughness,
+                    1.0,
+                    0.0,
+                    0.0,
+                    1.5,
+                    0.0,
+                    0.0,
+                ),
+                Material::Dielectric { albedo, ior } => (
+                    albedo.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
+                    0.05,
+                    0.0,
+                    0.0,
+                    1.0,
+                    *ior,
+                    0.0,
+                    0.0,
+                ),
+                Material::Emissive { radiance } => (
+                    *radiance,
+                    1.0,
+                    0.0,
+                    radiance.x.max(radiance.y).max(radiance.z),
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                ),
+                Material::Principled {
+                    base_color,
+                    metallic,
+                    roughness,
+                    ior,
+                    transmission,
+                    emission,
+                    clearcoat,
+                    sheen,
+                    ..
+                } => (
+                    base_color.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
+                    *roughness,
+                    *metallic,
+                    emission.x.max(emission.y).max(emission.z),
+                    *transmission,
+                    *ior,
+                    *clearcoat,
+                    *sheen,
+                ),
+                Material::Subsurface {
+                    albedo,
+                    roughness,
+                    ior,
+                    ..
+                } => (
+                    albedo.evaluate(Vec2::ZERO, Vec3::ZERO, Vec3::Y),
+                    *roughness,
+                    0.0,
+                    0.0,
+                    0.15,
+                    *ior,
+                    0.0,
+                    0.0,
+                ),
+            };
 
         gpu_materials.push(GpuMaterial {
             albedo: [albedo_vec.x, albedo_vec.y, albedo_vec.z],
@@ -512,6 +639,10 @@ pub fn pack_scene_for_gpu(
             emissive,
             transmission,
             ior,
+            clearcoat,
+            sheen,
+            pad0: 0.0,
+            pad1: 0.0,
         });
     }
 
@@ -523,6 +654,10 @@ pub fn pack_scene_for_gpu(
             emissive: 0.0,
             transmission: 0.0,
             ior: 1.5,
+            clearcoat: 0.0,
+            sheen: 0.0,
+            pad0: 0.0,
+            pad1: 0.0,
         });
     }
 
@@ -531,30 +666,47 @@ pub fn pack_scene_for_gpu(
     (gpu_nodes, gpu_triangles, gpu_materials)
 }
 
-/// Packs all scene directional and point lights into GPU-aligned `GpuPtLight` records.
+/// Packs all scene directional, point, spot, and rectangular area lights into GPU-aligned `GpuPtLight` records.
 #[must_use]
 pub fn pack_lights_for_gpu(scene: &PathTracerScene) -> Vec<GpuPtLight> {
-    let mut out = Vec::with_capacity(scene.directional_lights.len() + scene.point_lights.len());
+    let mut out = Vec::with_capacity(
+        scene.directional_lights.len()
+            + scene.point_lights.len()
+            + scene.spot_lights.len()
+            + scene.area_lights.len(),
+    );
     for dl in &scene.directional_lights {
         let d = dl.to_light.normalize_or_zero();
         out.push(GpuPtLight {
             pos_or_dir: [d.x, d.y, d.z, 0.0],
             color_intensity: [dl.color.x, dl.color.y, dl.color.z, dl.intensity],
-            params: [0.0; 4],
+            dir_or_edge_u: [0.0; 4],
+            edge_v_and_params: [0.0; 4],
         });
     }
     for pl in &scene.point_lights {
         out.push(GpuPtLight {
             pos_or_dir: [pl.position.x, pl.position.y, pl.position.z, 1.0],
             color_intensity: [pl.color.x, pl.color.y, pl.color.z, pl.intensity],
-            params: [pl.range, 0.0, 0.0, 0.0],
+            dir_or_edge_u: [0.0; 4],
+            edge_v_and_params: [0.0, 0.0, 0.0, pl.range],
         });
     }
     for sp in &scene.spot_lights {
+        let d = sp.direction.normalize_or_zero();
         out.push(GpuPtLight {
-            pos_or_dir: [sp.position.x, sp.position.y, sp.position.z, 1.0],
+            pos_or_dir: [sp.position.x, sp.position.y, sp.position.z, 2.0],
             color_intensity: [sp.color.x, sp.color.y, sp.color.z, sp.intensity],
-            params: [sp.range, 0.0, 0.0, 0.0],
+            dir_or_edge_u: [d.x, d.y, d.z, sp.cos_inner],
+            edge_v_and_params: [sp.range, sp.cos_outer, 0.0, 0.0],
+        });
+    }
+    for al in &scene.area_lights {
+        out.push(GpuPtLight {
+            pos_or_dir: [al.corner.x, al.corner.y, al.corner.z, 3.0],
+            color_intensity: [al.color.x, al.color.y, al.color.z, al.intensity],
+            dir_or_edge_u: [al.edge_u.x, al.edge_u.y, al.edge_u.z, al.area],
+            edge_v_and_params: [al.edge_v.x, al.edge_v.y, al.edge_v.z, 0.0],
         });
     }
     out
@@ -570,7 +722,9 @@ fn flatten_bvh_node(
         BvhNode::Leaf { aabb, triangles } => {
             let start = out_tris.len() as u32;
             for tri in triangles {
-                let n = (tri.n0 + tri.n1 + tri.n2).normalize_or_zero();
+                let n0 = tri.n0.normalize_or_zero();
+                let n1 = tri.n1.normalize_or_zero();
+                let n2 = tri.n2.normalize_or_zero();
                 out_tris.push(GpuTriangle {
                     v0: [tri.v0.x, tri.v0.y, tri.v0.z],
                     pad0: 0.0,
@@ -578,8 +732,12 @@ fn flatten_bvh_node(
                     pad1: 0.0,
                     v2: [tri.v2.x, tri.v2.y, tri.v2.z],
                     material_id: tri.material_id as u32,
-                    normal: [n.x, n.y, n.z],
+                    n0: [n0.x, n0.y, n0.z],
                     pad2: 0.0,
+                    n1: [n1.x, n1.y, n1.z],
+                    pad3: 0.0,
+                    n2: [n2.x, n2.y, n2.z],
+                    pad4: 0.0,
                 });
             }
             out_nodes.push(GpuBvhNode {
@@ -624,7 +782,9 @@ mod tests {
 
     #[test]
     fn test_gpu_triangle_packing() {
-        assert_eq!(std::mem::size_of::<GpuTriangle>(), 64);
+        assert_eq!(std::mem::size_of::<GpuTriangle>(), 96);
+        assert_eq!(std::mem::size_of::<GpuMaterial>(), 48);
+        assert_eq!(std::mem::size_of::<GpuPtLight>(), 64);
         let tri = GpuTriangle {
             v0: [0.0, 0.0, 0.0],
             pad0: 0.0,
@@ -632,8 +792,12 @@ mod tests {
             pad1: 0.0,
             v2: [0.0, 1.0, 0.0],
             material_id: 0,
-            normal: [0.0, 0.0, 1.0],
+            n0: [0.0, 0.0, 1.0],
             pad2: 0.0,
+            n1: [0.0, 0.0, 1.0],
+            pad3: 0.0,
+            n2: [0.0, 0.0, 1.0],
+            pad4: 0.0,
         };
         assert_eq!(tri.material_id, 0);
     }
@@ -643,9 +807,54 @@ mod tests {
         assert!(GPU_PATHTRACER_WGSL.contains("@compute"));
         assert!(GPU_PATHTRACER_WGSL.contains("intersect_triangle"));
         assert!(GPU_PATHTRACER_WGSL.contains("trace_bvh"));
+        assert!(GPU_PATHTRACER_WGSL.contains("sample_ggx_vndf"));
         assert!(GPU_PATHTRACER_WGSL.contains("eval_ggx_direct"));
         assert!(GPU_PATHTRACER_WGSL.contains("refract("));
         assert!(GPU_PATHTRACER_WGSL.contains("accumulation_tex"));
+    }
+
+    #[test]
+    fn test_pack_lights_for_gpu_encodes_all_four_light_types() {
+        let mut scene = PathTracerScene::new(Vec::new(), Vec::new());
+        scene.directional_lights.push(crate::scene::DirectionalLightSource {
+            to_light: Vec3::Y,
+            color: Vec3::ONE,
+            intensity: 2.0,
+        });
+        scene.point_lights.push(crate::scene::PointLightSource {
+            position: Vec3::new(1.0, 2.0, 3.0),
+            color: Vec3::ONE,
+            intensity: 4.0,
+            range: 15.0,
+        });
+        scene.spot_lights.push(crate::scene::SpotLightSource {
+            position: Vec3::new(0.0, 5.0, 0.0),
+            direction: -Vec3::Y,
+            color: Vec3::ONE,
+            intensity: 6.0,
+            range: 20.0,
+            cos_inner: 0.9,
+            cos_outer: 0.7,
+        });
+        scene.area_lights.push(crate::scene::AreaLightSource {
+            corner: Vec3::new(-1.0, 4.0, -1.0),
+            edge_u: Vec3::new(2.0, 0.0, 0.0),
+            edge_v: Vec3::new(0.0, 0.0, 2.0),
+            normal: -Vec3::Y,
+            area: 4.0,
+            color: Vec3::ONE,
+            intensity: 3.0,
+        });
+
+        let packed = pack_lights_for_gpu(&scene);
+        assert_eq!(packed.len(), 4);
+        assert_eq!(packed[0].pos_or_dir[3], 0.0);
+        assert_eq!(packed[1].pos_or_dir[3], 1.0);
+        assert_eq!(packed[2].pos_or_dir[3], 2.0);
+        assert!((packed[2].dir_or_edge_u[3] - 0.9).abs() < 1e-6);
+        assert!((packed[2].edge_v_and_params[1] - 0.7).abs() < 1e-6);
+        assert_eq!(packed[3].pos_or_dir[3], 3.0);
+        assert!((packed[3].dir_or_edge_u[3] - 4.0).abs() < 1e-6);
     }
 
     #[test]

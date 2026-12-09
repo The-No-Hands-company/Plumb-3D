@@ -91,7 +91,8 @@ impl PathTracerDelegate {
             let dummy = [crate::gpu_pathtracer::GpuPtLight {
                 pos_or_dir: [0.0; 4],
                 color_intensity: [0.0; 4],
-                params: [0.0; 4],
+                dir_or_edge_u: [0.0; 4],
+                edge_v_and_params: [0.0; 4],
             }];
             return (bytemuck::cast_slice(&dummy).to_vec(), 0);
         };
@@ -101,7 +102,8 @@ impl PathTracerDelegate {
             let dummy = [crate::gpu_pathtracer::GpuPtLight {
                 pos_or_dir: [0.0; 4],
                 color_intensity: [0.0; 4],
-                params: [0.0; 4],
+                dir_or_edge_u: [0.0; 4],
+                edge_v_and_params: [0.0; 4],
             }];
             (bytemuck::cast_slice(&dummy).to_vec(), 0)
         } else {

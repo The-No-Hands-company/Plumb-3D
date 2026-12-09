@@ -188,7 +188,7 @@ pub enum Material {
     Dielectric { ior: f32, albedo: TextureSource },
     /// Radiance emitter (mesh area light / studio light)
     Emissive { radiance: Vec3 },
-    /// Disney / Unreal Engine Principled PBR BSDF with microfacet reflection, refraction, and emission
+    /// Disney / Unreal Engine Principled PBR BSDF with microfacet reflection, refraction, clearcoat, sheen, and emission
     Principled {
         base_color: TextureSource,
         normal_map: Option<TextureSource>,
@@ -197,6 +197,8 @@ pub enum Material {
         ior: f32,
         transmission: f32,
         emission: Vec3,
+        clearcoat: f32,
+        sheen: f32,
     },
     /// Subsurface scattering (BSSRDF dipole/random-walk approximation for skin, marble, jade, wax)
     Subsurface {
@@ -273,6 +275,31 @@ impl Material {
         transmission: f32,
         emission: Vec3,
     ) -> Self {
+        Self::principled_full(
+            base_color,
+            normal_map,
+            metallic,
+            roughness,
+            ior,
+            transmission,
+            emission,
+            0.0,
+            0.0,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn principled_full(
+        base_color: impl Into<TextureSource>,
+        normal_map: Option<TextureSource>,
+        metallic: f32,
+        roughness: f32,
+        ior: f32,
+        transmission: f32,
+        emission: Vec3,
+        clearcoat: f32,
+        sheen: f32,
+    ) -> Self {
         Self::Principled {
             base_color: base_color.into(),
             normal_map,
@@ -281,6 +308,8 @@ impl Material {
             ior: ior.max(1.0),
             transmission: transmission.clamp(0.0, 1.0),
             emission,
+            clearcoat: clearcoat.clamp(0.0, 1.0),
+            sheen: sheen.clamp(0.0, 1.0),
         }
     }
 
@@ -380,14 +409,20 @@ impl Material {
             }
             Material::Metal { albedo, roughness } => {
                 let albedo_eval = albedo.evaluate(uv, hit_pos, normal);
-                let r = roughness.clamp(0.0, 1.0);
-                let reflected = reflect(ray_in.direction.normalize(), normal);
-                let scatter_dir = reflected + random_in_unit_sphere(rng) * r;
+                let r = roughness.clamp(0.02, 1.0);
+                let wo = (-ray_in.direction).normalize_or_zero();
+                let h = crate::bsdf::sample_ggx_vndf(wo, normal, r, rng(), rng());
+                let scatter_dir = reflect(-wo, h);
 
                 if scatter_dir.dot(normal) > 0.0 {
+                    let alpha = (r * r).clamp(0.002, 1.0);
+                    let g_l = crate::bsdf::geometry_smith_g1(scatter_dir.dot(normal), alpha);
+                    let v_dot_h = wo.dot(h).clamp(0.0, 1.0);
+                    let fresnel = albedo_eval
+                        + (Vec3::ONE - albedo_eval) * (1.0 - v_dot_h).powi(5);
                     Some(BsdfSample {
                         scattered_ray: Ray::new(hit_pos + normal * 1e-4, scatter_dir.normalize()),
-                        attenuation: albedo_eval,
+                        attenuation: fresnel * g_l,
                         is_specular: true,
                     })
                 } else {
@@ -432,15 +467,18 @@ impl Material {
                 roughness,
                 ior,
                 transmission,
+                clearcoat,
+                sheen,
                 ..
             } => {
                 let eff_normal = self.perturbed_normal(uv, hit_pos, normal);
                 let albedo_eval = base_color.evaluate(uv, hit_pos, eff_normal);
                 let unit_dir = ray_in.direction.normalize();
+                let wo = -unit_dir;
 
                 // 1. Specular Transmission (Refraction / Glass)
                 if *transmission > 0.001 && rng() < *transmission {
-                    let cos_theta = (-unit_dir).dot(eff_normal).clamp(0.0, 1.0);
+                    let cos_theta = wo.dot(eff_normal).clamp(0.0, 1.0);
                     let sin_theta = (1.0 - cos_theta * cos_theta).max(0.0).sqrt();
                     let refraction_ratio = if unit_dir.dot(eff_normal) > 0.0 {
                         *ior
@@ -466,29 +504,66 @@ impl Material {
                     });
                 }
 
-                // 2. Metallic vs Dielectric (Cook-Torrance Microfacet Model)
-                let f0 = 0.04 * (1.0 - *metallic) + *metallic;
-                let is_specular_bounce = rng() < f0;
-
-                if is_specular_bounce {
-                    let r = roughness.clamp(0.001, 1.0);
-                    let reflected = reflect(unit_dir, eff_normal);
-                    let scatter_dir = reflected + random_in_unit_sphere(rng) * r;
+                // 2. Optional Dielectric Clearcoat Lobe (IOR 1.5, roughness 0.08)
+                let coat_w = clearcoat.clamp(0.0, 1.0);
+                let coat_prob = 0.25 * coat_w;
+                if coat_w > 0.001 && rng() < coat_prob {
+                    let h = crate::bsdf::sample_ggx_vndf(wo, eff_normal, 0.08, rng(), rng());
+                    let scatter_dir = reflect(-wo, h);
                     if scatter_dir.dot(eff_normal) > 0.0 {
-                        let tint = albedo_eval * *metallic + Vec3::ONE * (1.0 - *metallic);
+                        let v_dot_h = wo.dot(h).clamp(0.0, 1.0);
+                        let f_coat = 0.04 + 0.96 * (1.0 - v_dot_h).powi(5);
+                        let g_l = crate::bsdf::geometry_smith_g1(
+                            scatter_dir.dot(eff_normal),
+                            0.08 * 0.08,
+                        );
+                        return Some(BsdfSample {
+                            scattered_ray: Ray::new(
+                                hit_pos + eff_normal * 1e-4,
+                                scatter_dir.normalize(),
+                            ),
+                            attenuation: Vec3::splat((f_coat * g_l * coat_w) / coat_prob),
+                            is_specular: true,
+                        });
+                    }
+                    return None;
+                }
+
+                // 3. Base Metallic vs Dielectric (GGX VNDF + Schlick Fresnel)
+                let f0_dielectric = ((ior - 1.0) / (ior + 1.0)).powi(2);
+                let f0 = Vec3::splat(f0_dielectric).lerp(albedo_eval, *metallic);
+                let n_dot_v = wo.dot(eff_normal).clamp(1e-4, 1.0);
+                let f_view = f0 + (Vec3::ONE - f0) * (1.0 - n_dot_v).powi(5);
+                let f_max = f_view.x.max(f_view.y).max(f_view.z);
+                let spec_prob = if *metallic >= 0.999 {
+                    1.0
+                } else {
+                    (f_max * (0.5 + 0.5 * *metallic) + 0.15 * *metallic).clamp(0.08, 0.95)
+                };
+                let coat_scale = 1.0 / (1.0 - coat_prob).max(1e-4);
+
+                if spec_prob >= 1.0 || rng() < spec_prob {
+                    let r = roughness.clamp(0.02, 1.0);
+                    let h = crate::bsdf::sample_ggx_vndf(wo, eff_normal, r, rng(), rng());
+                    let scatter_dir = reflect(-wo, h);
+                    if scatter_dir.dot(eff_normal) > 0.0 {
+                        let alpha = (r * r).clamp(0.002, 1.0);
+                        let g_l = crate::bsdf::geometry_smith_g1(scatter_dir.dot(eff_normal), alpha);
+                        let v_dot_h = wo.dot(h).clamp(0.0, 1.0);
+                        let f_h = f0 + (Vec3::ONE - f0) * (1.0 - v_dot_h).powi(5);
                         Some(BsdfSample {
                             scattered_ray: Ray::new(
                                 hit_pos + eff_normal * 1e-4,
                                 scatter_dir.normalize(),
                             ),
-                            attenuation: tint,
+                            attenuation: (f_h * g_l * coat_scale) / spec_prob,
                             is_specular: true,
                         })
                     } else {
                         None
                     }
                 } else {
-                    // Diffuse Lambertian
+                    // Cosine-weighted diffuse + retroreflective sheen boost
                     let random_unit = random_in_unit_sphere(rng);
                     let mut scatter_dir = eff_normal + random_unit;
                     if scatter_dir.length_squared() < 1e-6 {
@@ -496,9 +571,14 @@ impl Material {
                     } else {
                         scatter_dir = scatter_dir.normalize();
                     }
+                    let k_d = (Vec3::ONE - f_view) * (1.0 - *metallic);
+                    let sheen_boost = Vec3::ONE
+                        + albedo_eval.lerp(Vec3::ONE, 0.5)
+                            * (sheen.clamp(0.0, 1.0) * (1.0 - n_dot_v).powi(5) * 0.5);
                     Some(BsdfSample {
                         scattered_ray: Ray::new(hit_pos + eff_normal * 1e-4, scatter_dir),
-                        attenuation: albedo_eval * (1.0 - *metallic),
+                        attenuation: (k_d * albedo_eval * sheen_boost * coat_scale)
+                            / (1.0 - spec_prob).max(1e-4),
                         is_specular: false,
                     })
                 }

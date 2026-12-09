@@ -404,7 +404,7 @@ impl PathTracerScene {
                                     m.subsurface.clamp(0.0, 1.0),
                                 )
                             } else {
-                                Material::principled_with_normal(
+                                Material::principled_full(
                                     tex_src,
                                     norm_src,
                                     m.metallic,
@@ -412,6 +412,8 @@ impl PathTracerScene {
                                     m.ior.clamp(1.0, 2.5),
                                     transmission,
                                     emission,
+                                    m.clearcoat,
+                                    0.0,
                                 )
                             };
                             materials.push(pt_mat);
