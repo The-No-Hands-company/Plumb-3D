@@ -9,14 +9,14 @@ pub fn draw_tab_tutorials(ui: &mut egui::Ui, state: &mut AppState, query: &str) 
     let tutorials: &[(&str, &str, &str, &[(&str, &str)])] = &[
         (
             "0. Absolute Beginner: First 5 Minutes (Noob to Pro)",
-            "Start Here — Zero Experience Needed",
-            "Learn camera navigation, Object vs Edit Mode, and the core tools to build your first 3D model.",
+            "Start Here — Menu-First Walkthrough",
+            "Learn where every menu and tool button lives first, with optional keyboard shortcuts in parentheses.",
             &[
-                ("1. Move the Camera", "Hold Alt + Left-Drag (or Middle-Drag) to orbit around the model. Scroll the wheel to zoom. Hold Shift + Middle-Drag to pan. Press 'F' anytime to center the camera on your selection."),
-                ("2. Move, Rotate, Scale (W / E / R)", "Click an object in Object Mode. Press W (Move), E (Rotate), or R (Scale) and drag the colored arrows. Or press G/R/S, then X/Y/Z, type a number, and press Enter."),
-                ("3. Enter Edit Mode (Tab)", "Press Tab to edit the object's shape. Press 1 for Vertices (dots), 2 for Edges (lines), or 3 for Faces (surfaces)."),
-                ("4. Shape with E, I, Ctrl+B, Ctrl+R", "Select a face and press E (Extrude) to pull it out, or I (Inset) to make an inner panel. Press Ctrl+B to Bevel sharp edges (scroll wheel for smoothness), or Ctrl+R to add a Loop Cut."),
-                ("5. Polish, Shade & Render (F12)", "Open 'Shaders' in the left Tool Strip to build PBR node materials, click 'Assets' to spawn ready-made props, or press F12 to render a path-traced PNG! (Full guide: docs/PLUMB_MODELER_NOOB_TO_PRO_GUIDE.md)"),
+                ("1. Move the Camera (Viewport Menu)", "Drag with Middle Mouse (or Alt + Left-Drag) to orbit, scroll the wheel to zoom, and Shift + Middle-Drag to pan. If you get lost, click an object in the Outliner and choose Viewport -> Frame Selected (F) or Viewport -> Reset Camera."),
+                ("2. Add & Move Objects (Add Menu / Assets)", "Use Add -> Mesh Primitives -> Box / Cube (or click 'Assets' in the Left Tool Strip to spawn ready-made props). Use the Left Tool Strip buttons Move (W), Rotate (E), and Scale (R) to position your object."),
+                ("3. Enter Edit Mode (Mode Menu -> Edit)", "Click Mode -> Edit in the top menu (or press Tab) to shape the object. In the Left Tool Strip, click Vertex (1), Edge (2), or Face (3) to pick what you want to edit."),
+                ("4. Shape with Left Tool Strip Buttons", "Select a face and click Extrude (E) to pull it out, or Inset (I) to make an inner panel. Select edges and click Bevel (Ctrl+B) to round corners, or Loop Cut (Ctrl+R) to add a slice ring."),
+                ("5. Shade, Annotate & Render (Render Menu)", "Click 'Shaders' in the Left Tool Strip for node materials, 'Annotate' for 3D Grease Pencil notes, or Render -> Render Image - Path Tracer (F12) to export a PNG! (Full guide: docs/PLUMB_MODELER_NOOB_TO_PRO_GUIDE.md)"),
             ],
         ),
         (
@@ -24,13 +24,13 @@ pub fn draw_tab_tutorials(ui: &mut egui::Ui, state: &mut AppState, query: &str) 
             "Hard-Surface / Game Prop",
             "Learn core polygonal box modeling: Inset, Extrude, Bevel, and Modifier-based edge chamfering.",
             &[
-                ("1. Base Primitive", "Start with the Default Cube (or add one via Add -> Primitive -> Cube). Ensure you are in Object Mode, then press Tab to enter Edit Mode."),
-                ("2. Face Selection Level", "Press '3' on your keyboard to switch to Face Selection level. Click Left-Mouse (LMB) on the top face of the cube to select it."),
-                ("3. Inset Top & Side Panels", "Press 'I' to activate Inset. Drag the mouse inward slightly to create an outer border frame (approx 0.15m). Left-click or press Enter to confirm."),
-                ("4. Extrude Recessed Inset", "With the newly inset face still selected, press 'E' to Extrude. Move your mouse down slightly to recess the panel inwards (-0.2m), then Left-click to confirm."),
-                ("5. Corner Reinforcements", "Repeat the Inset ('I') and negative Extrude ('E') on the 4 side faces of the cube to create a reinforced outer cage look."),
-                ("6. Smooth Edge Chamfers", "In the Inspector on the right under 'Modifier Stack', click '+ Bevel'. Set Width to 0.05m and Segments to 2. Your cube now has pristine beveled industrial edges!"),
-                ("7. Materials", "Under 'Material Slots & PBR Shading', set Base Color to Dark Metallic Slate, Metallic to 0.85, and Roughness to 0.25."),
+                ("1. Base Primitive (Add Menu)", "Start with the Default Cube (or add one via Add -> Mesh Primitives -> Box / Cube). In the top menu, click Mode -> Edit (or press Tab) to enter Edit Mode."),
+                ("2. Face Selection Level", "Click 'Face' in the Left Tool Strip (or press '3'). Click Left-Mouse (LMB) on the top face of the cube to select it."),
+                ("3. Inset Top & Side Panels", "Click 'Inset' in the Left Tool Strip (or press 'I'). Drag the mouse inward slightly to create an outer border frame (approx 0.15m), then click Apply or press Enter."),
+                ("4. Extrude Recessed Inset", "With the newly inset face still selected, click 'Extrude' in the Left Tool Strip (or press 'E'). Push inward slightly (-0.2m), then confirm."),
+                ("5. Corner Reinforcements", "Repeat Inset ('I') and negative Extrude ('E') on the 4 side faces of the cube to create a reinforced outer cage look."),
+                ("6. Smooth Edge Chamfers (Mesh / Inspector)", "Click Mesh -> Add Live Bevel (or in Inspector -> Modifier Stack, click '+ Bevel'). Set Width to 0.05m and Segments to 2."),
+                ("7. Materials (Inspector -> Materials)", "Open Inspector -> Materials -> 'Material Slots & PBR Shading', set Base Color to Dark Metallic Slate, Metallic to 0.85, and Roughness to 0.25 (or open 'Shaders' in the Left Tool Strip)."),
             ],
         ),
         (
