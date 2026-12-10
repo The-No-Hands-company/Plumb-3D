@@ -119,7 +119,7 @@ impl ApplicationHandler for App {
             } else {
                 match self.profile {
                     AppProfile::Modeler => {
-                        "Plumb Modeler v1.138.0 — Shader Node Expansion Phase 1"
+                        "Plumb Modeler v1.139.0 — Geo-Nodes Topology & Instances"
                     }
                     AppProfile::Cad => {
                         "Plumb CAD v1.28.0 — Parametric CAD, Assemblies, Drafting & Simulation"

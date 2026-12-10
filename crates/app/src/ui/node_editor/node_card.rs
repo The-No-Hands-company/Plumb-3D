@@ -259,10 +259,12 @@ fn draw_socket_dot(
 
 fn category_color(cat: NodeCategory) -> Color32 {
     match cat {
-        NodeCategory::Primitives => Color32::from_rgb(38, 92, 140), // Blue slate
+        NodeCategory::Primitives => Color32::from_rgb(38, 92, 140),  // Blue slate
         NodeCategory::GeometryOps => Color32::from_rgb(32, 115, 80), // Teal / Green
         NodeCategory::CurveOps => Color32::from_rgb(110, 48, 140),  // Purple
         NodeCategory::PointOps => Color32::from_rgb(170, 50, 190),  // Magenta
+        NodeCategory::Instances => Color32::from_rgb(200, 90, 40),  // Burnt Orange
+        NodeCategory::Topology => Color32::from_rgb(20, 140, 160),  // Deep Cyan
         NodeCategory::Math => Color32::from_rgb(130, 85, 30),       // Amber / Orange
         NodeCategory::Inputs => Color32::from_rgb(60, 65, 75),      // Grey
         NodeCategory::Output => Color32::from_rgb(140, 40, 40),     // Deep Red / Crimson

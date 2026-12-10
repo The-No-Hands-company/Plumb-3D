@@ -371,6 +371,8 @@ pub enum NodeCategory {
     GeometryOps,
     CurveOps,
     PointOps,
+    Instances,
+    Topology,
     Math,
     Output,
 }
