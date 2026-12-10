@@ -1,0 +1,23 @@
+[package]
+name = "plumb-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+geo-kernel = { path = "../crates/geo-kernel" }
+core-math = { path = "../crates/core-math" }
+
+[[bin]]
+name = "fuzz_mesh_importers"
+path = "fuzz_targets/fuzz_mesh_importers.rs"
+doc = false
+
+[[bin]]
+name = "fuzz_boolean"
+path = "fuzz_targets/fuzz_boolean.rs"
+doc = false

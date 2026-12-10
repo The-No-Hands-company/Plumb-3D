@@ -38,6 +38,8 @@ struct VertexBinding {
 #[derive(Clone, Debug, Default)]
 pub struct CageBinding {
     bindings: Vec<VertexBinding>,
+    /// Optional 3D Mean Value Coordinates weights per high-res vertex: `(vertex_key, [(cage_vk, weight)])`.
+    mvc_bindings: Vec<(VertexKey, Vec<(VertexKey, f32)>)>,
     /// How much the cage deformation influences the high-res mesh [0,1].
     pub strength: f32,
 }
@@ -84,6 +86,39 @@ impl CageBinding {
             .collect();
         Self {
             bindings,
+            mvc_bindings: Vec::new(),
+            strength: 1.0,
+        }
+    }
+
+    /// Binds every vertex of `high_mesh` to `cage` using 3D Mean Value Coordinates (Ju et al. 2005),
+    /// yielding smooth, C^infinity interior deformation without nearest-triangle discontinuities.
+    #[must_use]
+    pub fn bind_mean_value(high_mesh: &Mesh, cage: &Mesh) -> Self {
+        let cage_tris: Vec<[VertexKey; 3]> = cage
+            .faces
+            .keys()
+            .flat_map(|fk| {
+                let vks = cage.face_vertices(fk);
+                (1..vks.len().saturating_sub(1))
+                    .map(move |i| [vks[0], vks[i], vks[i + 1]])
+            })
+            .collect();
+        let cage_vks: Vec<VertexKey> = cage.vertices.keys().collect();
+        let verts: Vec<(VertexKey, Vec3)> = high_mesh
+            .vertices
+            .iter()
+            .map(|(vk, v)| (vk, v.position))
+            .collect();
+
+        let mvc_bindings: Vec<(VertexKey, Vec<(VertexKey, f32)>)> = verts
+            .par_iter()
+            .map(|&(vk, x)| (vk, compute_3d_mvc(x, cage, &cage_vks, &cage_tris)))
+            .collect();
+
+        Self {
+            bindings: Vec::new(),
+            mvc_bindings,
             strength: 1.0,
         }
     }
@@ -91,6 +126,31 @@ impl CageBinding {
     /// Apply cage deformation to `high_mesh` using the current cage state.
     pub fn apply(&self, high_mesh: &mut Mesh, cage: &Mesh) {
         if self.strength < 1e-9 { return; }
+
+        if !self.mvc_bindings.is_empty() {
+            for (vk, weights) in &self.mvc_bindings {
+                let mut new_pos = Vec3::ZERO;
+                let mut w_sum = 0.0_f32;
+                for &(cage_vk, w) in weights {
+                    if let Some(cv) = cage.vertices.get(cage_vk) {
+                        new_pos += cv.position * w;
+                        w_sum += w;
+                    }
+                }
+                if w_sum.abs() > 1e-6 {
+                    new_pos /= w_sum;
+                    if let Some(v) = high_mesh.vertices.get_mut(*vk) {
+                        v.position = if self.strength >= 1.0 - 1e-9 {
+                            new_pos
+                        } else {
+                            v.position + (new_pos - v.position) * self.strength
+                        };
+                    }
+                }
+            }
+            high_mesh.update_normals();
+            return;
+        }
 
         for b in &self.bindings {
             let Some((tri, normal)) = cage_triangle(cage, b.cage_face) else { continue };
@@ -155,7 +215,7 @@ impl Modifier for MeshDeformModifier {
         if !self.enabled || self.rest_cage.faces.is_empty() || self.deformed_cage.faces.is_empty() {
             return Ok(out);
         }
-        let mut binding = CageBinding::bind(&out, &self.rest_cage);
+        let mut binding = CageBinding::bind_mean_value(&out, &self.rest_cage);
         binding.strength = if self.strength.is_finite() {
             self.strength.clamp(0.0, 1.0)
         } else {
@@ -211,6 +271,80 @@ fn barycentric_project(tri: [Vec3; 3], p: Vec3) -> ([f32; 3], Vec3) {
     ([u, v, w], proj)
 }
 
+fn compute_3d_mvc(
+    x: Vec3,
+    cage: &Mesh,
+    cage_vks: &[VertexKey],
+    cage_tris: &[[VertexKey; 3]],
+) -> Vec<(VertexKey, f32)> {
+    use std::collections::HashMap;
+    let mut u_map: HashMap<VertexKey, (Vec3, f32)> = HashMap::with_capacity(cage_vks.len());
+    for &vk in cage_vks {
+        let p = cage.vertices[vk].position;
+        let diff = p - x;
+        let d = diff.length();
+        if d < 1e-5 {
+            return vec![(vk, 1.0)];
+        }
+        u_map.insert(vk, (diff / d, d));
+    }
+
+    let mut weights: HashMap<VertexKey, f32> = HashMap::with_capacity(cage_vks.len());
+    for tri in cage_tris {
+        let (u0, d0) = u_map[&tri[0]];
+        let (u1, d1) = u_map[&tri[1]];
+        let (u2, d2) = u_map[&tri[2]];
+
+        let l0 = (u1 - u2).length();
+        let l1 = (u2 - u0).length();
+        let l2 = (u0 - u1).length();
+        let t0 = 2.0 * (l0 * 0.5).clamp(-1.0, 1.0).asin();
+        let t1 = 2.0 * (l1 * 0.5).clamp(-1.0, 1.0).asin();
+        let t2 = 2.0 * (l2 * 0.5).clamp(-1.0, 1.0).asin();
+        let h = (t0 + t1 + t2) * 0.5;
+        if (std::f32::consts::PI - h).abs() < 1e-5 {
+            let denom = t0.sin() + t1.sin() + t2.sin();
+            if denom > 1e-6 {
+                return vec![
+                    (tri[0], t0.sin() / denom),
+                    (tri[1], t1.sin() / denom),
+                    (tri[2], t2.sin() / denom),
+                ];
+            }
+        }
+        let c0 = (2.0 * h.sin() * (h - t0).sin() / (t1.sin() * t2.sin()).max(1e-8) - 1.0)
+            .clamp(-1.0, 1.0);
+        let c1 = (2.0 * h.sin() * (h - t1).sin() / (t2.sin() * t0.sin()).max(1e-8) - 1.0)
+            .clamp(-1.0, 1.0);
+        let c2 = (2.0 * h.sin() * (h - t2).sin() / (t0.sin() * t1.sin()).max(1e-8) - 1.0)
+            .clamp(-1.0, 1.0);
+        let sign = u0.dot(u1.cross(u2)).signum();
+        let s0 = sign * (1.0 - c0 * c0).max(0.0).sqrt();
+        let s1 = sign * (1.0 - c1 * c1).max(0.0).sqrt();
+        let s2 = sign * (1.0 - c2 * c2).max(0.0).sqrt();
+        if s0.abs() < 1e-6 || s1.abs() < 1e-6 || s2.abs() < 1e-6 {
+            continue;
+        }
+        let w0 = (t0 - c1 * t2 - c2 * t1) / (d0 * t1.sin() * s2).max(1e-8);
+        let w1 = (t1 - c2 * t0 - c0 * t2) / (d1 * t2.sin() * s0).max(1e-8);
+        let w2 = (t2 - c0 * t1 - c1 * t0) / (d2 * t0.sin() * s1).max(1e-8);
+        if w0.is_finite() && w1.is_finite() && w2.is_finite() {
+            *weights.entry(tri[0]).or_insert(0.0) += w0;
+            *weights.entry(tri[1]).or_insert(0.0) += w1;
+            *weights.entry(tri[2]).or_insert(0.0) += w2;
+        }
+    }
+    let sum: f32 = weights.values().sum();
+    if sum.abs() < 1e-6 {
+        return Vec::new();
+    }
+    weights
+        .into_iter()
+        .map(|(vk, w)| (vk, w / sum))
+        .filter(|(_, w)| w.abs() > 1e-6)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -260,5 +394,23 @@ mod tests {
         binding.rebind(&high, &cage);
         assert_eq!(binding.bound_vertex_count(), first_count,
             "rebind should produce the same number of bindings");
+    }
+
+    #[test]
+    fn test_bind_mean_value_when_cage_scales_should_scale_interior_mesh() {
+        let mut high = Primitives::create_cube(0.5);
+        let rest_cage = Primitives::create_cube(2.0);
+        let mut deformed_cage = rest_cage.clone();
+        for v in deformed_cage.vertices.values_mut() {
+            v.position *= 2.0;
+        }
+        let binding = CageBinding::bind_mean_value(&high, &rest_cage);
+        binding.apply(&mut high, &deformed_cage);
+        let max_coord = high
+            .vertices
+            .values()
+            .map(|v| v.position.abs().max_element())
+            .fold(0.0_f32, f32::max);
+        assert!((max_coord - 0.5).abs() < 0.05, "max_coord={max_coord}");
     }
 }

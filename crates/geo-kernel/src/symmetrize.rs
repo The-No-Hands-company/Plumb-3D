@@ -53,8 +53,7 @@ impl Mesh {
             return;
         }
 
-        // For each negative-side vertex, find the nearest positive-side vertex
-        // and mirror that vertex's position back.
+        let topo_map = self.build_topological_symmetry_map(axis);
         let mut updates: Vec<(VertexKey, Vec3, [f32; 4])> = Vec::new();
 
         for &vk in &vkeys {
@@ -62,17 +61,21 @@ impl Mesh {
             if coord(v.position, axis) >= 0.0 {
                 continue; // positive side — keep as-is
             }
-            // Mirror this vertex's position to find its positive-side counterpart
-            let mirrored_pos = mirror(v.position, axis);
-            // Find nearest positive vertex to mirrored_pos
-            let best = positive
-                .iter()
-                .min_by(|(_, a), (_, b)| {
-                    let da = (*a - mirrored_pos).length_squared();
-                    let db = (*b - mirrored_pos).length_squared();
-                    da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+            let src_pair = topo_map
+                .get(&vk)
+                .and_then(|&pos_vk| self.vertices.get(pos_vk).map(|pv| (pos_vk, pv.position)))
+                .or_else(|| {
+                    let mirrored_pos = mirror(v.position, axis);
+                    positive
+                        .iter()
+                        .min_by(|(_, a), (_, b)| {
+                            let da = (*a - mirrored_pos).length_squared();
+                            let db = (*b - mirrored_pos).length_squared();
+                            da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+                        })
+                        .copied()
                 });
-            if let Some(&(src_vk, src_pos)) = best {
+            if let Some((src_vk, src_pos)) = src_pair {
                 let new_pos = mirror(src_pos, axis);
                 let src_color = self.vertices.get(src_vk).map(|v| v.color).unwrap_or([1.0; 4]);
                 updates.push((vk, new_pos, src_color));
@@ -96,6 +99,51 @@ impl Mesh {
             v.position = mirror(v.position, axis);
         }
         self.update_normals();
+    }
+
+    /// `O(V)` topological half-edge mirror traversal across `axis`:
+    /// seeds from centerline vertices and spatial mirror pairs, then propagates
+    /// across half-edge adjacency by matching mirrored neighbor directions.
+    #[must_use]
+    pub fn build_topological_symmetry_map(
+        &self,
+        axis: Axis3D,
+    ) -> std::collections::HashMap<VertexKey, VertexKey> {
+        use std::collections::{HashMap, VecDeque};
+
+        let mut map: HashMap<VertexKey, VertexKey> = self.build_mirror_vertex_map(axis, 1e-3);
+        let mut queue: VecDeque<(VertexKey, VertexKey)> = VecDeque::new();
+        for (&vk, &mk) in &map {
+            if coord(self.vertices[vk].position, axis) < 0.0 {
+                queue.push_back((vk, mk));
+            }
+        }
+
+        while let Some((neg_vk, pos_vk)) = queue.pop_front() {
+            let neg_nbrs = self.vertex_neighbors(neg_vk);
+            let pos_nbrs = self.vertex_neighbors(pos_vk);
+            if neg_nbrs.len() != pos_nbrs.len() {
+                continue;
+            }
+            for &nv in &neg_nbrs {
+                if map.contains_key(&nv) {
+                    continue;
+                }
+                let nv_mir = mirror(self.vertices[nv].position, axis);
+                if let Some(&best_pv) = pos_nbrs.iter().min_by(|&&a, &&b| {
+                    let da = (self.vertices[a].position - nv_mir).length_squared();
+                    let db = (self.vertices[b].position - nv_mir).length_squared();
+                    da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+                }) {
+                    map.insert(nv, best_pv);
+                    map.insert(best_pv, nv);
+                    if coord(self.vertices[nv].position, axis) < 0.0 {
+                        queue.push_back((nv, best_pv));
+                    }
+                }
+            }
+        }
+        map
     }
 
     /// Builds an `O(V)` spatial-hashed mirror lookup mapping each vertex to its

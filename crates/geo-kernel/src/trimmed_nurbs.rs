@@ -154,15 +154,34 @@ impl TrimmedNurbsPatch {
 
         let mut vert_grid: HashMap<(usize, usize), VertexKey> = HashMap::new();
 
-        // 1. Evaluate interior grid vertices
+        let cell_tol = 1.0 / nu.min(nv) as f32;
+
+        // 1. Evaluate interior grid vertices and snap boundary-adjacent vertices onto trim loops
         for j in 0..=nv {
             let v_coord = j as f32 / nv as f32;
             for i in 0..=nu {
                 let u_coord = i as f32 / nu as f32;
-                let uv = Vec2::new(u_coord, v_coord);
+                let mut uv = Vec2::new(u_coord, v_coord);
 
                 if self.is_uv_inside(uv) {
-                    let pos = self.surface.evaluate(u_coord, v_coord);
+                    let has_outside_nbr = [
+                        (i.wrapping_sub(1), j),
+                        (i + 1, j),
+                        (i, j.wrapping_sub(1)),
+                        (i, j + 1),
+                    ]
+                    .iter()
+                    .any(|&(ni, nj)| {
+                        ni <= nu
+                            && nj <= nv
+                            && !self.is_uv_inside(Vec2::new(ni as f32 / nu as f32, nj as f32 / nv as f32))
+                    });
+                    if has_outside_nbr {
+                        if let Some(snapped) = self.nearest_trim_uv(uv, cell_tol) {
+                            uv = snapped;
+                        }
+                    }
+                    let pos = self.surface.evaluate(uv.x, uv.y);
                     let vk = mesh.add_vertex_with_uv(pos, uv);
                     vert_grid.insert((i, j), vk);
                 }
@@ -205,6 +224,34 @@ impl TrimmedNurbsPatch {
 
         mesh.update_face_weighted_normals(true);
         Ok(mesh)
+    }
+
+    fn nearest_trim_uv(&self, uv: Vec2, max_dist: f32) -> Option<Vec2> {
+        let mut best = None;
+        let mut best_d2 = max_dist * max_dist;
+        for poly in std::iter::once(&self.outer_loop).chain(self.inner_loops.iter()) {
+            let n = poly.len();
+            if n < 2 {
+                continue;
+            }
+            for k in 0..n {
+                let a = poly[k];
+                let b = poly[(k + 1) % n];
+                let ab = b - a;
+                let len2 = ab.length_squared();
+                let proj = if len2 > 1e-10 {
+                    a + ab * ((uv - a).dot(ab) / len2).clamp(0.0, 1.0)
+                } else {
+                    a
+                };
+                let d2 = (uv - proj).length_squared();
+                if d2 < best_d2 {
+                    best_d2 = d2;
+                    best = Some(proj);
+                }
+            }
+        }
+        best
     }
 }
 

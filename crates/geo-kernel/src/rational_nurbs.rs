@@ -165,6 +165,163 @@ impl RationalNurbsSurface {
         mesh.update_normals();
         Ok(mesh)
     }
+
+    /// Evaluates `(S(u, v), dS/du, dS/dv)` via central finite differences clamped to `[0, 1]`.
+    #[must_use]
+    pub fn evaluate_partials(&self, u: f32, v: f32) -> (Vec3, Vec3, Vec3) {
+        let eps = 1e-3_f32;
+        let p = self.evaluate(u, v);
+        let u0 = (u - eps).max(0.0);
+        let u1 = (u + eps).min(1.0);
+        let v0 = (v - eps).max(0.0);
+        let v1 = (v + eps).min(1.0);
+        let du = (self.evaluate(u1, v) - self.evaluate(u0, v)) / (u1 - u0).max(1e-5);
+        let dv = (self.evaluate(u, v1) - self.evaluate(u, v0)) / (v1 - v0).max(1e-5);
+        (p, du, dv)
+    }
+
+    /// Predictor-corrector Surface-Surface Intersection (SSI) marching between `self` and `other`.
+    ///
+    /// Finds intersection seeds on a coarse grid, refines each seed via damped Gauss-Newton,
+    /// and marches along the tangent `N_a x N_b` with Newton correction.
+    #[must_use]
+    pub fn intersect_predictor_corrector(
+        &self,
+        other: &RationalNurbsSurface,
+        seed_res: usize,
+        step_size: f32,
+        max_steps: usize,
+    ) -> Vec<Vec<RationalSsiPoint>> {
+        let n = seed_res.clamp(4, 32);
+        let step = step_size.clamp(0.005, 0.25);
+        let mut branches = Vec::new();
+        let mut visited: Vec<Vec3> = Vec::new();
+
+        for i in 0..=n {
+            let ua = i as f32 / n as f32;
+            for j in 0..=n {
+                let va = j as f32 / n as f32;
+                let pa = self.evaluate(ua, va);
+                let Some(seed_b) = coarse_closest_uv(other, pa, n) else {
+                    continue;
+                };
+                let Some(seed) = refine_ssi_pair(self, other, Vec2::new(ua, va), seed_b) else {
+                    continue;
+                };
+                if visited.iter().any(|&p| (p - seed.point).length() < step * 2.0) {
+                    continue;
+                }
+                let branch = march_ssi_branch(self, other, seed, step, max_steps);
+                for pt in &branch {
+                    visited.push(pt.point);
+                }
+                if branch.len() >= 2 {
+                    branches.push(branch);
+                }
+            }
+        }
+        branches
+    }
+}
+
+/// One traced point along a Surface-Surface Intersection (SSI) curve.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RationalSsiPoint {
+    pub point: Vec3,
+    pub uv_a: Vec2,
+    pub uv_b: Vec2,
+}
+
+fn coarse_closest_uv(surf: &RationalNurbsSurface, target: Vec3, n: usize) -> Option<Vec2> {
+    let mut best_uv = None;
+    let mut best_d2 = f32::MAX;
+    for i in 0..=n {
+        let u = i as f32 / n as f32;
+        for j in 0..=n {
+            let v = j as f32 / n as f32;
+            let d2 = (surf.evaluate(u, v) - target).length_squared();
+            if d2 < best_d2 {
+                best_d2 = d2;
+                best_uv = Some(Vec2::new(u, v));
+            }
+        }
+    }
+    best_uv
+}
+
+fn refine_ssi_pair(
+    a: &RationalNurbsSurface,
+    b: &RationalNurbsSurface,
+    mut uv_a: Vec2,
+    mut uv_b: Vec2,
+) -> Option<RationalSsiPoint> {
+    for _ in 0..10 {
+        let (pa, dua, dva) = a.evaluate_partials(uv_a.x, uv_a.y);
+        let (pb, dub, dvb) = b.evaluate_partials(uv_b.x, uv_b.y);
+        let r = pa - pb;
+        if r.length() < 1e-4 {
+            return Some(RationalSsiPoint {
+                point: (pa + pb) * 0.5,
+                uv_a,
+                uv_b,
+            });
+        }
+        let denom = dua.length_squared()
+            + dva.length_squared()
+            + dub.length_squared()
+            + dvb.length_squared()
+            + 1e-4;
+        uv_a.x = (uv_a.x - r.dot(dua) / denom).clamp(0.0, 1.0);
+        uv_a.y = (uv_a.y - r.dot(dva) / denom).clamp(0.0, 1.0);
+        uv_b.x = (uv_b.x + r.dot(dub) / denom).clamp(0.0, 1.0);
+        uv_b.y = (uv_b.y + r.dot(dvb) / denom).clamp(0.0, 1.0);
+    }
+    let pa = a.evaluate(uv_a.x, uv_a.y);
+    let pb = b.evaluate(uv_b.x, uv_b.y);
+    ((pa - pb).length() < 0.02).then_some(RationalSsiPoint {
+        point: (pa + pb) * 0.5,
+        uv_a,
+        uv_b,
+    })
+}
+
+fn march_ssi_branch(
+    a: &RationalNurbsSurface,
+    b: &RationalNurbsSurface,
+    seed: RationalSsiPoint,
+    step_size: f32,
+    max_steps: usize,
+) -> Vec<RationalSsiPoint> {
+    let mut pts = vec![seed];
+    let mut cur = seed;
+    for _ in 0..max_steps {
+        let (_, dua, dva) = a.evaluate_partials(cur.uv_a.x, cur.uv_a.y);
+        let (_, dub, dvb) = b.evaluate_partials(cur.uv_b.x, cur.uv_b.y);
+        let tangent = dua.cross(dva).cross(dub.cross(dvb));
+        if tangent.length_squared() < 1e-8 {
+            break;
+        }
+        let dir = tangent.normalize() * step_size;
+        let pred_a = Vec2::new(
+            (cur.uv_a.x + dir.dot(dua) / dua.length_squared().max(1e-4)).clamp(0.0, 1.0),
+            (cur.uv_a.y + dir.dot(dva) / dva.length_squared().max(1e-4)).clamp(0.0, 1.0),
+        );
+        let pred_b = Vec2::new(
+            (cur.uv_b.x + dir.dot(dub) / dub.length_squared().max(1e-4)).clamp(0.0, 1.0),
+            (cur.uv_b.y + dir.dot(dvb) / dvb.length_squared().max(1e-4)).clamp(0.0, 1.0),
+        );
+        let Some(next) = refine_ssi_pair(a, b, pred_a, pred_b) else {
+            break;
+        };
+        if (next.point - cur.point).length() < 1e-4
+            || ((next.point - seed.point).length() < step_size * 0.5 && pts.len() > 4)
+        {
+            break;
+        }
+        pts.push(next);
+        cur = next;
+    }
+    pts
 }
 
 #[cfg(test)]
@@ -186,5 +343,45 @@ mod tests {
 
         let mesh = high.tessellate_to_mesh(8, 4).expect("tessellate nurbs");
         assert_eq!(mesh.faces.len(), 32);
+    }
+
+    #[test]
+    fn test_rational_ssi_when_intersecting_planes_should_march_branch() {
+        let plane_a = RationalNurbsSurface::new(
+            1,
+            1,
+            vec![
+                vec![
+                    (Vec3::new(-1.0, 0.0, -1.0), 1.0),
+                    (Vec3::new(-1.0, 0.0, 1.0), 1.0),
+                ],
+                vec![
+                    (Vec3::new(1.0, 0.0, -1.0), 1.0),
+                    (Vec3::new(1.0, 0.0, 1.0), 1.0),
+                ],
+            ],
+        )
+        .expect("plane A");
+        let plane_b = RationalNurbsSurface::new(
+            1,
+            1,
+            vec![
+                vec![
+                    (Vec3::new(0.0, -1.0, -1.0), 1.0),
+                    (Vec3::new(0.0, -1.0, 1.0), 1.0),
+                ],
+                vec![
+                    (Vec3::new(0.0, 1.0, -1.0), 1.0),
+                    (Vec3::new(0.0, 1.0, 1.0), 1.0),
+                ],
+            ],
+        )
+        .expect("plane B");
+        let branches = plane_a.intersect_predictor_corrector(&plane_b, 8, 0.1, 20);
+        assert!(!branches.is_empty());
+        for pt in &branches[0] {
+            assert!(pt.point.x.abs() < 0.02);
+            assert!(pt.point.y.abs() < 0.02);
+        }
     }
 }
