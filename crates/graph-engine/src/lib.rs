@@ -24,7 +24,9 @@ pub mod nla;
 pub mod node;
 pub mod physics;
 pub mod scene;
+pub mod material_presets;
 pub mod shader_eval;
+pub mod shader_noise;
 pub mod shader_nodes;
 pub mod usda;
 
@@ -38,10 +40,14 @@ pub use constraint::{
 pub use history::{Command, HistoryManager};
 pub use ik::{solve_two_bone_ik, CcdIkSolver, IkConstraint, TwoBoneIkResult};
 pub use material::{LightType, Material};
+pub use material_presets::{BuiltInPreset, MaterialPreset};
 pub use shader_eval::{
     ShaderBake, ShaderEvalContext, ShaderImageSampler, ShaderSample, ShaderValue,
 };
-pub use shader_nodes::{ShaderLink, ShaderNodeGraph, ShaderNodeKind};
+pub use shader_nodes::{
+    GradientType, MathOp, MixBlendType, ShaderLink, ShaderNodeGraph, ShaderNodeKind,
+    VoronoiFeature, WaveType,
+};
 pub use motion_matching::{
     InertializationBlend, MotionDatabase, MotionFeatureWeights, MotionMatchingController,
     MotionPose, TrajectorySample,

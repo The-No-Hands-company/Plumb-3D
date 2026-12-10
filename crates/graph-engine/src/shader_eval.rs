@@ -5,7 +5,8 @@
 //! evaluates it over the whole UV square so both the viewport and the path tracer can consume
 //! the result through their existing albedo / normal texture paths.
 
-use crate::shader_nodes::{ShaderNodeGraph, ShaderNodeKind};
+use crate::shader_nodes::{ShaderNodeGraph, ShaderNodeKind, VoronoiFeature, WaveType};
+use crate::shader_noise;
 
 const MAX_EVAL_DEPTH: usize = 16;
 
@@ -81,6 +82,26 @@ pub struct ShaderSample {
     pub emissive: f32,
     /// Shading normal after Bump / NormalMap nodes.
     pub normal: [f32; 3],
+    pub transmission: f32,
+    pub ior: f32,
+    pub subsurface: f32,
+    pub clearcoat: f32,
+}
+
+impl Default for ShaderSample {
+    fn default() -> Self {
+        Self {
+            base_color: [0.72, 0.73, 0.75, 1.0],
+            metallic: 0.0,
+            roughness: 0.5,
+            emissive: 0.0,
+            normal: [0.0, 0.0, 1.0],
+            transmission: 0.0,
+            ior: 1.45,
+            subsurface: 0.0,
+            clearcoat: 0.0,
+        }
+    }
 }
 
 /// RGBA8 maps produced by [`ShaderNodeGraph::bake_uv_maps`].
@@ -164,8 +185,8 @@ impl ShaderNodeGraph {
         self.eval_sample(out, ctx, sampler, 0)
     }
 
-    /// Returns `true` when a procedural node (ramp, mapping, image, bump, normal map, fresnel)
-    /// feeds the surface, so the result cannot be expressed as flat PBR constants.
+    /// Returns `true` when a procedural node feeds the surface so the result cannot be expressed
+    /// as flat PBR constants (triggers UV bake path).
     #[must_use]
     pub fn is_procedural(&self) -> bool {
         self.links.iter().any(|l| {
@@ -179,6 +200,18 @@ impl ShaderNodeGraph {
                         | ShaderNodeKind::Bump { .. }
                         | ShaderNodeKind::NormalMap { .. }
                         | ShaderNodeKind::Fresnel { .. }
+                        | ShaderNodeKind::NoiseTexture { .. }
+                        | ShaderNodeKind::VoronoiTexture { .. }
+                        | ShaderNodeKind::WaveTexture { .. }
+                        | ShaderNodeKind::CheckerTexture { .. }
+                        | ShaderNodeKind::GradientTexture { .. }
+                        | ShaderNodeKind::SkyTexture { .. }
+                        | ShaderNodeKind::MathNode { .. }
+                        | ShaderNodeKind::RgbToBw
+                        | ShaderNodeKind::MixRgb { .. }
+                        | ShaderNodeKind::RgbCurves { .. }
+                        | ShaderNodeKind::HueSatValue { .. }
+                        | ShaderNodeKind::Displacement { .. }
                 )
             )
         })
@@ -228,13 +261,7 @@ impl ShaderNodeGraph {
     }
 
     fn default_sample(ctx: &ShaderEvalContext) -> ShaderSample {
-        ShaderSample {
-            base_color: [0.72, 0.73, 0.75, 1.0],
-            metallic: 0.0,
-            roughness: 0.5,
-            emissive: 0.0,
-            normal: ctx.normal,
-        }
+        ShaderSample { normal: ctx.normal, ..ShaderSample::default() }
     }
 
     fn eval_input(
@@ -312,6 +339,127 @@ impl ShaderNodeGraph {
                 sampler,
                 depth,
             ))),
+            // ── Texture nodes (v1.138.0) ─────────────────────────────────────
+            ShaderNodeKind::NoiseTexture { scale, detail, roughness, distortion } => {
+                let uv = ctx.uv;
+                let d = shader_noise::fbm(uv[0] * scale + 1.7, uv[1] * scale + 9.2, 2, 0.5)
+                    * distortion;
+                let n = shader_noise::fbm(
+                    (uv[0] + d) * scale,
+                    (uv[1] + d) * scale,
+                    (*detail as usize).clamp(1, 8),
+                    *roughness,
+                );
+                Some(ShaderValue::Color([n, n, n, 1.0]))
+            }
+            ShaderNodeKind::VoronoiTexture { scale, feature } => {
+                let (x, y) = (ctx.uv[0] * scale, ctx.uv[1] * scale);
+                match feature {
+                    VoronoiFeature::Color => {
+                        Some(ShaderValue::Color(shader_noise::voronoi_color(x, y)))
+                    }
+                    _ => Some(ShaderValue::Float(shader_noise::voronoi_f1(x, y))),
+                }
+            }
+            ShaderNodeKind::WaveTexture { scale, distortion, detail, wave_type } => {
+                let (x, y) = (ctx.uv[0], ctx.uv[1]);
+                let v = match wave_type {
+                    WaveType::Bands => {
+                        shader_noise::wave_bands(x, y, *scale, *distortion, *detail)
+                    }
+                    WaveType::Rings => shader_noise::wave_rings(x, y, *scale, *distortion),
+                };
+                Some(ShaderValue::Float(v))
+            }
+            ShaderNodeKind::CheckerTexture { color1, color2, scale } => {
+                let f = shader_noise::checker2d(ctx.uv[0], ctx.uv[1], *scale);
+                let c1 = self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or(*color1, ShaderValue::as_color);
+                let c2 = self
+                    .eval_input(node, 1, ctx, sampler, depth)
+                    .map_or(*color2, ShaderValue::as_color);
+                Some(ShaderValue::Color(if f < 0.5 { c1 } else { c2 }))
+            }
+            ShaderNodeKind::GradientTexture { gradient_type } => Some(ShaderValue::Float(
+                shader_noise::eval_gradient(*gradient_type, ctx.uv),
+            )),
+            ShaderNodeKind::SkyTexture { sun_direction, turbidity } => Some(ShaderValue::Color(
+                shader_noise::sky_color(*sun_direction, ctx.view_dir[1], *turbidity),
+            )),
+            // ── Utility nodes (v1.138.0) ─────────────────────────────────────
+            ShaderNodeKind::MathNode { operation, value1, value2, clamp_result } => {
+                let a = self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or(*value1, ShaderValue::as_float);
+                let b = self
+                    .eval_input(node, 1, ctx, sampler, depth)
+                    .map_or(*value2, ShaderValue::as_float);
+                let v = shader_noise::apply_math_op(*operation, a, b);
+                Some(ShaderValue::Float(if *clamp_result { v.clamp(0.0, 1.0) } else { v }))
+            }
+            ShaderNodeKind::RgbToBw => {
+                let c = self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or([0.5, 0.5, 0.5, 1.0], ShaderValue::as_color);
+                Some(ShaderValue::Float(0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]))
+            }
+            ShaderNodeKind::MixRgb { blend_type, factor } => {
+                let f = self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or(*factor, ShaderValue::as_float)
+                    .clamp(0.0, 1.0);
+                let a = self
+                    .eval_input(node, 1, ctx, sampler, depth)
+                    .map_or([0.0; 4], ShaderValue::as_color);
+                let b = self
+                    .eval_input(node, 2, ctx, sampler, depth)
+                    .map_or([1.0, 1.0, 1.0, 1.0], ShaderValue::as_color);
+                Some(ShaderValue::Color(shader_noise::apply_mix_blend(*blend_type, a, b, f)))
+            }
+            ShaderNodeKind::RgbCurves { points } => {
+                let c = self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or([0.5, 0.5, 0.5, 1.0], ShaderValue::as_color);
+                Some(ShaderValue::Color(shader_noise::rgb_curves_apply(points, c)))
+            }
+            ShaderNodeKind::HueSatValue { hue, saturation, value, factor } => {
+                let col = self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or([0.5, 0.5, 0.5, 1.0], ShaderValue::as_color);
+                let f = self
+                    .eval_input(node, 1, ctx, sampler, depth)
+                    .map_or(*factor, ShaderValue::as_float)
+                    .clamp(0.0, 1.0);
+                let hsv = shader_noise::rgb_to_hsv([col[0], col[1], col[2]]);
+                let new_hsv = [
+                    (hsv[0] + hue).rem_euclid(1.0),
+                    (hsv[1] * saturation).clamp(0.0, 1.0),
+                    (hsv[2] * value).clamp(0.0, 1.0),
+                ];
+                let rgb = shader_noise::hsv_to_rgb(new_hsv);
+                Some(ShaderValue::Color([
+                    lerp(col[0], rgb[0], f),
+                    lerp(col[1], rgb[1], f),
+                    lerp(col[2], rgb[2], f),
+                    col[3],
+                ]))
+            }
+            ShaderNodeKind::AmbientOcclusion { .. } => {
+                // Real AO requires scene geometry; return fully unoccluded in CPU eval.
+                Some(ShaderValue::Float(1.0))
+            }
+            ShaderNodeKind::Displacement { scale, midlevel } => {
+                let h = self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or(0.5, ShaderValue::as_float);
+                let d = (h - midlevel) * scale;
+                Some(ShaderValue::Vector([
+                    ctx.normal[0] * d,
+                    ctx.normal[1] * d,
+                    ctx.normal[2] * d,
+                ]))
+            }
             _ => None,
         }
     }
@@ -400,7 +548,9 @@ impl ShaderNodeGraph {
                 metallic,
                 roughness,
                 emissive,
-                ..
+                ior,
+                subsurface,
+                coat,
             } => ShaderSample {
                 base_color: self
                     .eval_input(node, 0, ctx, sampler, depth)
@@ -417,6 +567,10 @@ impl ShaderNodeGraph {
                 normal: self
                     .eval_input(node, 3, ctx, sampler, depth)
                     .map_or(ctx.normal, ShaderValue::as_vector),
+                ior: *ior,
+                subsurface: *subsurface,
+                clearcoat: *coat,
+                ..Self::default_sample(ctx)
             },
             ShaderNodeKind::MixShader { factor } => {
                 let f = self
@@ -444,6 +598,86 @@ impl ShaderNodeGraph {
                     roughness: lerp(a.roughness, b.roughness, f),
                     emissive: lerp(a.emissive, b.emissive, f),
                     normal: v3_normalize(blended_normal, ctx.normal),
+                    transmission: lerp(a.transmission, b.transmission, f),
+                    ior: lerp(a.ior, b.ior, f),
+                    subsurface: lerp(a.subsurface, b.subsurface, f),
+                    clearcoat: lerp(a.clearcoat, b.clearcoat, f),
+                }
+            }
+            // ── BSDF nodes (v1.138.0) ─────────────────────────────────────────
+            ShaderNodeKind::GlassBsdf { color, roughness, ior } => ShaderSample {
+                base_color: self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or(*color, ShaderValue::as_color),
+                metallic: 0.05,
+                roughness: self
+                    .eval_input(node, 1, ctx, sampler, depth)
+                    .map_or(*roughness, ShaderValue::as_float)
+                    .clamp(0.0, 1.0),
+                transmission: 1.0,
+                ior: *ior,
+                ..Self::default_sample(ctx)
+            },
+            ShaderNodeKind::TransparentBsdf { color } => {
+                let col = self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or(*color, ShaderValue::as_color);
+                ShaderSample {
+                    base_color: [col[0], col[1], col[2], 0.0],
+                    transmission: 1.0,
+                    ior: 1.0,
+                    ..Self::default_sample(ctx)
+                }
+            }
+            ShaderNodeKind::GlossyBsdf { color, roughness } => ShaderSample {
+                base_color: self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or(*color, ShaderValue::as_color),
+                metallic: 1.0,
+                roughness: self
+                    .eval_input(node, 1, ctx, sampler, depth)
+                    .map_or(*roughness, ShaderValue::as_float)
+                    .clamp(0.0, 1.0),
+                ..Self::default_sample(ctx)
+            },
+            ShaderNodeKind::Emission { color, strength } => ShaderSample {
+                base_color: self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or(*color, ShaderValue::as_color),
+                emissive: self
+                    .eval_input(node, 1, ctx, sampler, depth)
+                    .map_or(*strength, ShaderValue::as_float)
+                    .max(0.0),
+                metallic: 0.0,
+                roughness: 1.0,
+                ..Self::default_sample(ctx)
+            },
+            ShaderNodeKind::SubsurfaceScattering { color, scale, .. } => ShaderSample {
+                base_color: self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or(*color, ShaderValue::as_color),
+                subsurface: scale.clamp(0.0, 1.0),
+                roughness: (1.0 - scale.clamp(0.0, 1.0) * 0.5).clamp(0.0, 1.0),
+                ..Self::default_sample(ctx)
+            },
+            ShaderNodeKind::VolumeScatter { color, density, .. } => {
+                let col = self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or(*color, ShaderValue::as_color);
+                ShaderSample {
+                    base_color: [col[0], col[1], col[2], density.clamp(0.0, 1.0)],
+                    roughness: 0.8,
+                    ..Self::default_sample(ctx)
+                }
+            }
+            ShaderNodeKind::VolumeAbsorption { color, density } => {
+                let col = self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or(*color, ShaderValue::as_color);
+                ShaderSample {
+                    base_color: [col[0], col[1], col[2], density.clamp(0.0, 1.0)],
+                    roughness: 0.8,
+                    ..Self::default_sample(ctx)
                 }
             }
             _ => fallback,

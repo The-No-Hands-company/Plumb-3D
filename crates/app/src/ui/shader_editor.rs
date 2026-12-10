@@ -1,7 +1,13 @@
 //! Visual Shader Node Editor (`ShaderNodeGraph`) UI panel with live PBR compilation.
 
 use crate::state::AppState;
-use graph_engine::{NodeData, ShaderNodeGraph, ShaderNodeKind};
+use crate::ui::shader_editor_nodes::{
+    draw_node_inline_controls, node_header_color, node_sockets, node_title,
+};
+use graph_engine::{
+    BuiltInPreset, GradientType, MathOp, MixBlendType, NodeData, ShaderNodeGraph, ShaderNodeKind,
+    VoronoiFeature, WaveType,
+};
 
 /// Persistent UI state for the visual Shader Node Editor canvas.
 #[derive(Debug, Clone)]
@@ -32,63 +38,6 @@ impl ShaderEditorState {
             self.node_positions
                 .push([60.0 + col * 240.0, 70.0 + row * 170.0]);
         }
-    }
-}
-
-fn node_title(kind: &ShaderNodeKind) -> &'static str {
-    match kind {
-        ShaderNodeKind::PrincipledBsdf { .. } => "Principled BSDF",
-        ShaderNodeKind::MixShader { .. } => "Mix Shader",
-        ShaderNodeKind::ColorRamp { .. } => "Color Ramp",
-        ShaderNodeKind::Mapping { .. } => "Mapping",
-        ShaderNodeKind::TextureCoordinate => "Texture Coord",
-        ShaderNodeKind::ImageTexture { .. } => "Image Texture",
-        ShaderNodeKind::Bump { .. } => "Bump",
-        ShaderNodeKind::NormalMap { .. } => "Normal Map",
-        ShaderNodeKind::WorldShader { .. } => "World Shader",
-        ShaderNodeKind::Fresnel { .. } => "Fresnel",
-        ShaderNodeKind::Value(_) => "Value",
-        ShaderNodeKind::Rgb(_) => "RGB Color",
-        ShaderNodeKind::MaterialOutput => "Material Output",
-    }
-}
-
-fn node_sockets(kind: &ShaderNodeKind) -> (&'static [&'static str], &'static [&'static str]) {
-    match kind {
-        ShaderNodeKind::PrincipledBsdf { .. } => (
-            &["Base Color", "Metallic", "Roughness", "Normal"],
-            &["BSDF"],
-        ),
-        ShaderNodeKind::MixShader { .. } => (&["Factor", "Shader A", "Shader B"], &["Shader"]),
-        ShaderNodeKind::ColorRamp { .. } => (&["Fac"], &["Color"]),
-        ShaderNodeKind::Mapping { .. } => (&["Vector"], &["Vector"]),
-        ShaderNodeKind::TextureCoordinate => (&[], &["UV"]),
-        ShaderNodeKind::ImageTexture { .. } => (&["Vector"], &["Color"]),
-        ShaderNodeKind::Bump { .. } => (&["Height"], &["Normal"]),
-        ShaderNodeKind::NormalMap { .. } => (&["Color"], &["Normal"]),
-        ShaderNodeKind::WorldShader { .. } => (&[], &["Background"]),
-        ShaderNodeKind::Fresnel { .. } => (&[], &["Fac"]),
-        ShaderNodeKind::Value(_) => (&[], &["Value"]),
-        ShaderNodeKind::Rgb(_) => (&[], &["Color"]),
-        ShaderNodeKind::MaterialOutput => (&["Surface"], &[]),
-    }
-}
-
-fn node_header_color(kind: &ShaderNodeKind) -> egui::Color32 {
-    match kind {
-        ShaderNodeKind::PrincipledBsdf { .. } | ShaderNodeKind::MixShader { .. } => {
-            egui::Color32::from_rgb(48, 128, 86)
-        }
-        ShaderNodeKind::MaterialOutput | ShaderNodeKind::WorldShader { .. } => {
-            egui::Color32::from_rgb(138, 52, 58)
-        }
-        ShaderNodeKind::ColorRamp { .. }
-        | ShaderNodeKind::ImageTexture { .. }
-        | ShaderNodeKind::Rgb(_) => egui::Color32::from_rgb(165, 118, 42),
-        ShaderNodeKind::Bump { .. } | ShaderNodeKind::NormalMap { .. } => {
-            egui::Color32::from_rgb(92, 74, 156)
-        }
-        _ => egui::Color32::from_rgb(66, 98, 138),
     }
 }
 
@@ -150,12 +99,16 @@ pub fn draw_shader_editor(state: &mut AppState) {
     let ctx = state.egui_ctx.clone();
     egui::Window::new("Shader Node Editor")
         .open(&mut open)
-        .default_size([780.0, 440.0])
+        .default_size([960.0, 500.0])
         .resizable(true)
         .show(&ctx, |ui| {
             changed |= draw_shader_toolbar(ui, state);
             ui.separator();
-            changed |= draw_shader_canvas(ui, &mut state.shader_editor_state, &mut state.shader_node_graph);
+            changed |= draw_shader_canvas(
+                ui,
+                &mut state.shader_editor_state,
+                &mut state.shader_node_graph,
+            );
         });
 
     state.show_shader_editor = open;
@@ -167,6 +120,7 @@ pub fn draw_shader_editor(state: &mut AppState) {
 fn draw_shader_toolbar(ui: &mut egui::Ui, state: &mut AppState) -> bool {
     let mut changed = false;
     ui.horizontal_wrapped(|ui| {
+        // ── Original nodes ───────────────────────────────────────────────────
         if ui.button("+ Principled").clicked() {
             state.shader_node_graph.add_node(ShaderNodeKind::PrincipledBsdf {
                 base_color: [0.8, 0.8, 0.8, 1.0],
@@ -201,10 +155,9 @@ fn draw_shader_toolbar(ui: &mut egui::Ui, state: &mut AppState) -> bool {
             changed = true;
         }
         if ui.button("+ Normal Map").clicked() {
-            state.shader_node_graph.add_node(ShaderNodeKind::NormalMap {
-                strength: 1.0,
-                texture_path: None,
-            });
+            state
+                .shader_node_graph
+                .add_node(ShaderNodeKind::NormalMap { strength: 1.0, texture_path: None });
             changed = true;
         }
         if ui.button("+ Mapping").clicked() {
@@ -215,18 +168,9 @@ fn draw_shader_toolbar(ui: &mut egui::Ui, state: &mut AppState) -> bool {
             changed = true;
         }
         if ui.button("+ Image Tex").clicked() {
-            state.shader_node_graph.add_node(ShaderNodeKind::ImageTexture {
-                path: String::new(),
-            });
-            changed = true;
-        }
-        if ui.button("+ World Shader").clicked() {
-            state.shader_node_graph.add_node(ShaderNodeKind::WorldShader {
-                sky_top: [0.14, 0.22, 0.36],
-                sky_horizon: [0.32, 0.36, 0.44],
-                ambient: [0.08, 0.08, 0.10],
-                sun_intensity: 1.0,
-            });
+            state
+                .shader_node_graph
+                .add_node(ShaderNodeKind::ImageTexture { path: String::new() });
             changed = true;
         }
         if ui.button("+ Value").clicked() {
@@ -239,7 +183,190 @@ fn draw_shader_toolbar(ui: &mut egui::Ui, state: &mut AppState) -> bool {
                 .add_node(ShaderNodeKind::Rgb([0.85, 0.45, 0.25, 1.0]));
             changed = true;
         }
+
         ui.separator();
+
+        // ── BSDF nodes (v1.138.0) ────────────────────────────────────────────
+        if ui.button("+ Glass").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::GlassBsdf {
+                color: [0.9, 0.95, 1.0, 1.0],
+                roughness: 0.05,
+                ior: 1.52,
+            });
+            changed = true;
+        }
+        if ui.button("+ Transparent").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::TransparentBsdf {
+                color: [1.0, 1.0, 1.0, 1.0],
+            });
+            changed = true;
+        }
+        if ui.button("+ Glossy").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::GlossyBsdf {
+                color: [0.95, 0.95, 0.95, 1.0],
+                roughness: 0.1,
+            });
+            changed = true;
+        }
+        if ui.button("+ Emission").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::Emission {
+                color: [1.0, 0.95, 0.8, 1.0],
+                strength: 1.0,
+            });
+            changed = true;
+        }
+        if ui.button("+ SSS").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::SubsurfaceScattering {
+                color: [0.9, 0.65, 0.5, 1.0],
+                scale: 0.3,
+                sharpness: 0.0,
+            });
+            changed = true;
+        }
+        if ui.button("+ Vol.Scatter").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::VolumeScatter {
+                color: [0.5, 0.7, 1.0, 1.0],
+                density: 1.0,
+                anisotropy: 0.0,
+            });
+            changed = true;
+        }
+        if ui.button("+ Vol.Absorb").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::VolumeAbsorption {
+                color: [0.3, 0.6, 0.9, 1.0],
+                density: 1.0,
+            });
+            changed = true;
+        }
+
+        ui.separator();
+
+        // ── Texture nodes (v1.138.0) ─────────────────────────────────────────
+        if ui.button("+ Noise").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::NoiseTexture {
+                scale: 5.0,
+                detail: 4.0,
+                roughness: 0.5,
+                distortion: 0.0,
+            });
+            changed = true;
+        }
+        if ui.button("+ Voronoi").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::VoronoiTexture {
+                scale: 5.0,
+                feature: VoronoiFeature::F1,
+            });
+            changed = true;
+        }
+        if ui.button("+ Wave").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::WaveTexture {
+                scale: 5.0,
+                distortion: 0.0,
+                detail: 2.0,
+                wave_type: WaveType::Bands,
+            });
+            changed = true;
+        }
+        if ui.button("+ Checker").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::CheckerTexture {
+                color1: [0.1, 0.1, 0.1, 1.0],
+                color2: [0.9, 0.9, 0.9, 1.0],
+                scale: 5.0,
+            });
+            changed = true;
+        }
+        if ui.button("+ Gradient").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::GradientTexture {
+                gradient_type: GradientType::Linear,
+            });
+            changed = true;
+        }
+        if ui.button("+ Sky").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::SkyTexture {
+                sun_direction: [0.0, 1.0, 0.0],
+                turbidity: 2.0,
+            });
+            changed = true;
+        }
+
+        ui.separator();
+
+        // ── Utility nodes (v1.138.0) ─────────────────────────────────────────
+        if ui.button("+ Math").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::MathNode {
+                operation: MathOp::Multiply,
+                value1: 1.0,
+                value2: 1.0,
+                clamp_result: false,
+            });
+            changed = true;
+        }
+        if ui.button("+ RGB→BW").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::RgbToBw);
+            changed = true;
+        }
+        if ui.button("+ Mix RGB").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::MixRgb {
+                blend_type: MixBlendType::Mix,
+                factor: 0.5,
+            });
+            changed = true;
+        }
+        if ui.button("+ RGB Curves").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::RgbCurves {
+                points: vec![(0.0, 0.0), (1.0, 1.0)],
+            });
+            changed = true;
+        }
+        if ui.button("+ Hue/Sat").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::HueSatValue {
+                hue: 0.0,
+                saturation: 1.0,
+                value: 1.0,
+                factor: 1.0,
+            });
+            changed = true;
+        }
+        if ui.button("+ AO").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::AmbientOcclusion {
+                samples: 16,
+                distance: 1.0,
+            });
+            changed = true;
+        }
+        if ui.button("+ Displace").clicked() {
+            state
+                .shader_node_graph
+                .add_node(ShaderNodeKind::Displacement { scale: 0.1, midlevel: 0.5 });
+            changed = true;
+        }
+        if ui.button("+ World").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::WorldShader {
+                sky_top: [0.14, 0.22, 0.36],
+                sky_horizon: [0.32, 0.36, 0.44],
+                ambient: [0.08, 0.08, 0.10],
+                sun_intensity: 1.0,
+            });
+            changed = true;
+        }
+
+        ui.separator();
+
+        // ── Material presets ─────────────────────────────────────────────────
+        egui::ComboBox::from_id_salt("mat_preset")
+            .selected_text("Presets…")
+            .show_ui(ui, |ui| {
+                for &preset in BuiltInPreset::ALL {
+                    if ui.selectable_label(false, preset.label()).clicked() {
+                        state.shader_node_graph = preset.build_graph();
+                        state.shader_editor_state.node_positions.clear();
+                        changed = true;
+                    }
+                }
+            });
+
+        ui.separator();
+
         ui.checkbox(&mut state.shader_editor_state.auto_compile_live, "Live");
         if ui.button("Compile & Apply").clicked() {
             apply_shader_graph_to_selection(state);
@@ -280,13 +407,19 @@ fn draw_shader_canvas(
         let (inputs, outputs) = node_sockets(&graph.nodes[idx]);
         let title = node_title(&graph.nodes[idx]);
         let header_col = node_header_color(&graph.nodes[idx]);
-        let pos = canvas_rect.min + egui::vec2(ed.node_positions[idx][0], ed.node_positions[idx][1]) + ed.pan;
+        let pos = canvas_rect.min
+            + egui::vec2(ed.node_positions[idx][0], ed.node_positions[idx][1])
+            + ed.pan;
         let rows = inputs.len().max(outputs.len()).max(1) as f32;
         let card_h = 34.0 + rows * 18.0 + 48.0;
         let rect = egui::Rect::from_min_size(pos, egui::vec2(card_w, card_h));
 
         painter.rect_filled(rect, 6.0, egui::Color32::from_rgb(38, 41, 48));
-        painter.rect_stroke(rect, 6.0, egui::Stroke::new(1.0_f32, egui::Color32::from_gray(70)));
+        painter.rect_stroke(
+            rect,
+            6.0,
+            egui::Stroke::new(1.0_f32, egui::Color32::from_gray(70)),
+        );
 
         let header_rect = egui::Rect::from_min_size(pos, egui::vec2(card_w, 22.0));
         painter.rect_filled(header_rect, 6.0, header_col);
@@ -298,7 +431,8 @@ fn draw_shader_canvas(
             egui::Color32::WHITE,
         );
 
-        let drag_resp = ui.interact(header_rect, ui.id().with(("shader_hdr", idx)), egui::Sense::drag());
+        let drag_resp =
+            ui.interact(header_rect, ui.id().with(("shader_hdr", idx)), egui::Sense::drag());
         if drag_resp.dragged() {
             ed.node_positions[idx][0] += drag_resp.drag_delta().x;
             ed.node_positions[idx][1] += drag_resp.drag_delta().y;
@@ -371,7 +505,12 @@ fn draw_shader_canvas(
         ) {
             let ctrl = ((*p1 - *p0).x.abs() * 0.45).max(36.0);
             let bezier = egui::epaint::CubicBezierShape::from_points_stroke(
-                [*p0, *p0 + egui::vec2(ctrl, 0.0), *p1 - egui::vec2(ctrl, 0.0), *p1],
+                [
+                    *p0,
+                    *p0 + egui::vec2(ctrl, 0.0),
+                    *p1 - egui::vec2(ctrl, 0.0),
+                    *p1,
+                ],
                 false,
                 egui::Color32::TRANSPARENT,
                 egui::Stroke::new(2.0_f32, egui::Color32::from_rgb(220, 190, 110)),
@@ -380,75 +519,5 @@ fn draw_shader_canvas(
         }
     }
 
-    changed
-}
-
-fn draw_node_inline_controls(ui: &mut egui::Ui, kind: &mut ShaderNodeKind) -> bool {
-    let mut changed = false;
-    match kind {
-        ShaderNodeKind::PrincipledBsdf {
-            base_color,
-            metallic,
-            roughness,
-            ..
-        } => {
-            ui.horizontal(|ui| {
-                changed |= ui.color_edit_button_rgba_unmultiplied(base_color).changed();
-                changed |= ui
-                    .add(egui::DragValue::new(metallic).speed(0.02).range(0.0..=1.0).prefix("M:"))
-                    .changed();
-                changed |= ui
-                    .add(egui::DragValue::new(roughness).speed(0.02).range(0.0..=1.0).prefix("R:"))
-                    .changed();
-            });
-        }
-        ShaderNodeKind::MixShader { factor } => {
-            changed |= ui
-                .add(egui::Slider::new(factor, 0.0..=1.0).text("Fac"))
-                .changed();
-        }
-        ShaderNodeKind::Fresnel { ior } => {
-            changed |= ui
-                .add(egui::DragValue::new(ior).speed(0.02).range(1.0..=3.0).prefix("IOR: "))
-                .changed();
-        }
-        ShaderNodeKind::Value(v) => {
-            changed |= ui.add(egui::DragValue::new(v).speed(0.02)).changed();
-        }
-        ShaderNodeKind::Rgb(c) => {
-            changed |= ui.color_edit_button_rgba_unmultiplied(c).changed();
-        }
-        ShaderNodeKind::Bump { strength, .. } | ShaderNodeKind::NormalMap { strength, .. } => {
-            changed |= ui
-                .add(egui::Slider::new(strength, 0.0..=2.0).text("Str"))
-                .changed();
-        }
-        ShaderNodeKind::WorldShader {
-            sky_top,
-            sun_intensity,
-            ..
-        } => {
-            ui.horizontal(|ui| {
-                changed |= ui.color_edit_button_rgb(sky_top).changed();
-                changed |= ui
-                    .add(egui::DragValue::new(sun_intensity).speed(0.05).range(0.0..=10.0).prefix("Sun:"))
-                    .changed();
-            });
-        }
-        ShaderNodeKind::Mapping { scale, .. } => {
-            changed |= ui
-                .add(egui::DragValue::new(&mut scale[0]).speed(0.05).prefix("Scale:"))
-                .changed();
-        }
-        ShaderNodeKind::ImageTexture { path } => {
-            changed |= ui.text_edit_singleline(path).changed();
-        }
-        ShaderNodeKind::ColorRamp { stops } => {
-            if let Some((_, c)) = stops.last_mut() {
-                changed |= ui.color_edit_button_rgba_unmultiplied(c).changed();
-            }
-        }
-        ShaderNodeKind::TextureCoordinate | ShaderNodeKind::MaterialOutput => {}
-    }
     changed
 }

@@ -3,6 +3,11 @@
 //! Pure-Rust Cycles/EEVEE-style material node graph that compiles down to
 //! `graph_engine::Material` PBR parameters for real-time viewport & path tracer evaluation.
 
+mod kinds;
+pub use kinds::{
+    GradientType, MathOp, MixBlendType, ShaderNodeKind, VoronoiFeature, WaveType,
+};
+
 use crate::material::Material;
 use serde::{Deserialize, Serialize};
 
@@ -24,54 +29,6 @@ impl Default for WorldShaderParams {
             sun_intensity: 1.0,
         }
     }
-}
-
-/// Node types supported in a material `ShaderNodeGraph`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum ShaderNodeKind {
-    PrincipledBsdf {
-        base_color: [f32; 4],
-        metallic: f32,
-        roughness: f32,
-        emissive: f32,
-        ior: f32,
-        subsurface: f32,
-        coat: f32,
-    },
-    MixShader {
-        factor: f32,
-    },
-    ColorRamp {
-        stops: Vec<(f32, [f32; 4])>,
-    },
-    Mapping {
-        offset: [f32; 3],
-        scale: [f32; 3],
-    },
-    TextureCoordinate,
-    ImageTexture {
-        path: String,
-    },
-    Bump {
-        strength: f32,
-        distance: f32,
-    },
-    NormalMap {
-        strength: f32,
-        texture_path: Option<String>,
-    },
-    WorldShader {
-        sky_top: [f32; 3],
-        sky_horizon: [f32; 3],
-        ambient: [f32; 3],
-        sun_intensity: f32,
-    },
-    Fresnel {
-        ior: f32,
-    },
-    Value(f32),
-    Rgb([f32; 4]),
-    MaterialOutput,
 }
 
 /// Directed socket link inside a `ShaderNodeGraph`.
@@ -126,8 +83,15 @@ impl ShaderNodeGraph {
         idx
     }
 
-    pub fn link(&mut self, from_node: usize, from_socket: usize, to_node: usize, to_socket: usize) {
-        self.links.retain(|l| !(l.to_node == to_node && l.to_socket == to_socket));
+    pub fn link(
+        &mut self,
+        from_node: usize,
+        from_socket: usize,
+        to_node: usize,
+        to_socket: usize,
+    ) {
+        self.links
+            .retain(|l| !(l.to_node == to_node && l.to_socket == to_socket));
         self.links.push(ShaderLink {
             from_node,
             from_socket,
@@ -149,7 +113,7 @@ impl ShaderNodeGraph {
         }
         match self.nodes.get(node_idx)? {
             ShaderNodeKind::Value(v) => Some(*v),
-            ShaderNodeKind::Fresnel { ior } => Some(((*ior - 1.0) / (*ior + 1.0)).powi(2)),
+            ShaderNodeKind::Fresnel { ior } => Some(((ior - 1.0) / (ior + 1.0)).powi(2)),
             _ => None,
         }
     }
@@ -266,6 +230,72 @@ impl ShaderNodeGraph {
                     clearcoat: *coat,
                     albedo_texture_path: albedo_tex,
                     normal_texture_path: normal_tex,
+                    ..Default::default()
+                }
+            }
+            ShaderNodeKind::GlassBsdf { color, roughness, ior } => Material {
+                name: self.name.clone(),
+                base_color: self
+                    .upstream_node(node_idx, 0)
+                    .and_then(|src| self.eval_color(src, depth + 1))
+                    .unwrap_or(*color),
+                roughness: roughness.clamp(0.0, 1.0),
+                transmission: 1.0,
+                ior: *ior,
+                ..Default::default()
+            },
+            ShaderNodeKind::TransparentBsdf { color } => Material {
+                name: self.name.clone(),
+                base_color: {
+                    let c = self
+                        .upstream_node(node_idx, 0)
+                        .and_then(|src| self.eval_color(src, depth + 1))
+                        .unwrap_or(*color);
+                    [c[0], c[1], c[2], 0.0]
+                },
+                transmission: 1.0,
+                ior: 1.0,
+                ..Default::default()
+            },
+            ShaderNodeKind::GlossyBsdf { color, roughness } => Material {
+                name: self.name.clone(),
+                base_color: self
+                    .upstream_node(node_idx, 0)
+                    .and_then(|src| self.eval_color(src, depth + 1))
+                    .unwrap_or(*color),
+                metallic: 1.0,
+                roughness: roughness.clamp(0.0, 1.0),
+                ..Default::default()
+            },
+            ShaderNodeKind::Emission { color, strength } => Material {
+                name: self.name.clone(),
+                base_color: self
+                    .upstream_node(node_idx, 0)
+                    .and_then(|src| self.eval_color(src, depth + 1))
+                    .unwrap_or(*color),
+                emissive: *strength,
+                ..Default::default()
+            },
+            ShaderNodeKind::SubsurfaceScattering { color, scale, .. } => Material {
+                name: self.name.clone(),
+                base_color: self
+                    .upstream_node(node_idx, 0)
+                    .and_then(|src| self.eval_color(src, depth + 1))
+                    .unwrap_or(*color),
+                subsurface: scale.clamp(0.0, 1.0),
+                roughness: (1.0 - scale.clamp(0.0, 1.0) * 0.5).clamp(0.0, 1.0),
+                ..Default::default()
+            },
+            ShaderNodeKind::VolumeScatter { color, density, .. }
+            | ShaderNodeKind::VolumeAbsorption { color, density } => {
+                let c = self
+                    .upstream_node(node_idx, 0)
+                    .and_then(|src| self.eval_color(src, depth + 1))
+                    .unwrap_or(*color);
+                Material {
+                    name: self.name.clone(),
+                    base_color: [c[0], c[1], c[2], density.clamp(0.0, 1.0)],
+                    roughness: 0.8,
                     ..Default::default()
                 }
             }
@@ -403,5 +433,37 @@ mod tests {
         assert!(mat.base_color[0] > 0.1 && mat.base_color[0] < 0.9);
         let world = graph.evaluate_world_shader().expect("world shader");
         assert!((world.sun_intensity - 2.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn test_glass_bsdf_when_evaluated_should_set_full_transmission() {
+        let mut g = ShaderNodeGraph::default();
+        g.name = "Glass".into();
+        let glass = g.add_node(ShaderNodeKind::GlassBsdf {
+            color: [0.9, 0.95, 1.0, 1.0],
+            roughness: 0.05,
+            ior: 1.52,
+        });
+        let out = g.add_node(ShaderNodeKind::MaterialOutput);
+        g.output_node = Some(out);
+        g.link(glass, 0, out, 0);
+        let mat = g.evaluate_to_pbr();
+        assert!((mat.transmission - 1.0).abs() < 1e-5);
+        assert!((mat.ior - 1.52).abs() < 1e-4);
+    }
+
+    #[test]
+    fn test_emission_node_when_evaluated_should_set_emissive_strength() {
+        let mut g = ShaderNodeGraph::default();
+        g.name = "Light".into();
+        let em = g.add_node(ShaderNodeKind::Emission {
+            color: [1.0, 0.8, 0.5, 1.0],
+            strength: 5.0,
+        });
+        let out = g.add_node(ShaderNodeKind::MaterialOutput);
+        g.output_node = Some(out);
+        g.link(em, 0, out, 0);
+        let mat = g.evaluate_to_pbr();
+        assert!((mat.emissive - 5.0).abs() < 1e-5);
     }
 }
