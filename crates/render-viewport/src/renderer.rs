@@ -305,7 +305,7 @@ impl ViewportRenderer {
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Mesh Vertex Buffer"),
                 contents: bytemuck::cast_slice(&render_mesh.vertices),
-                usage: wgpu::BufferUsages::VERTEX,
+                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             });
 
         let index_buffer = self
@@ -326,12 +326,27 @@ impl ViewportRenderer {
 
         GpuMesh {
             vertex_buffer,
+            vertex_count: render_mesh.vertices.len() as u32,
             index_buffer,
             index_count: render_mesh.indices.len() as u32,
             wireframe_index_buffer,
             wireframe_index_count: render_mesh.wireframe_indices.len() as u32,
             submeshes: render_mesh.submeshes.clone(),
         }
+    }
+
+    /// Streams updated vertex data in-place into an existing [`GpuMesh`] without reallocating
+    /// buffers or re-uploading indices. Returns `false` if the vertex count changed.
+    pub fn update_mesh_vertices(
+        &self,
+        gpu_mesh: &GpuMesh,
+        vertices: &[geo_kernel::GpuVertex],
+    ) -> bool {
+        if vertices.len() != gpu_mesh.vertex_count as usize {
+            return false;
+        }
+        crate::stream_dirty_slice(&self.queue, &gpu_mesh.vertex_buffer, 0, vertices);
+        true
     }
 
     /// Render the viewport scene

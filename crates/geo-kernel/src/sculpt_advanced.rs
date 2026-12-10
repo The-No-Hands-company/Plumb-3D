@@ -301,14 +301,13 @@ impl Mesh {
         let fallback_axis = if n_unit.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
         let tangent_u = fallback_axis.cross(n_unit).normalize_or_zero();
         let tangent_v = n_unit.cross(tangent_u).normalize_or_zero();
-        let mut affected = Vec::new();
-        for (vk, v) in &self.vertices {
+        let eval_vertex = |vk: VertexKey, v: &crate::mesh::Vertex| -> Option<(VertexKey, f32, f32)> {
             let dist_sq = (v.position - hit_point).length_squared();
             if dist_sq > r_sq {
-                continue;
+                return None;
             }
             if settings.automask_backface && v.normal.dot(hit_normal) < 0.15 {
-                continue;
+                return None;
             }
             let dist = dist_sq.sqrt();
             let local_p = v.position - hit_point;
@@ -323,11 +322,21 @@ impl Mesh {
                 1.0
             };
             let weight = raw_weight * unmasked * cavity_factor;
-            if weight > 1e-5 {
-                affected.push((vk, dist, weight));
-            }
+            (weight > 1e-5).then_some((vk, dist, weight))
+        };
+        if self.vertices.len() > 2_000 {
+            use rayon::prelude::*;
+            self.vertices
+                .iter()
+                .par_bridge()
+                .filter_map(|(vk, v)| eval_vertex(vk, v))
+                .collect()
+        } else {
+            self.vertices
+                .iter()
+                .filter_map(|(vk, v)| eval_vertex(vk, v))
+                .collect()
         }
-        affected
     }
 
     fn cavity_automask_factor(&self, v: &crate::mesh::Vertex, radius: f32) -> f32 {
@@ -352,8 +361,7 @@ impl Mesh {
     }
 
     pub(crate) fn smooth_affected_region(&mut self, affected: &[(VertexKey, f32, f32)], strength: f32) {
-        let mut target_positions: Vec<(VertexKey, Vec3)> = Vec::with_capacity(affected.len());
-        for &(vk, _, weight) in affected {
+        let compute_target = |&(vk, _, weight): &(VertexKey, f32, f32)| -> Option<(VertexKey, Vec3)> {
             let v = &self.vertices[vk];
             let mut neighbor_sum = Vec3::ZERO;
             let mut neighbor_count = 0usize;
@@ -363,12 +371,19 @@ impl Mesh {
                     neighbor_count += 1;
                 }
             }
-            if neighbor_count > 0 {
-                let avg_pos = neighbor_sum / neighbor_count as f32;
-                let alpha = (strength * weight).clamp(0.0, 1.0);
-                target_positions.push((vk, v.position * (1.0 - alpha) + avg_pos * alpha));
+            if neighbor_count == 0 {
+                return None;
             }
-        }
+            let avg_pos = neighbor_sum / neighbor_count as f32;
+            let alpha = (strength * weight).clamp(0.0, 1.0);
+            Some((vk, v.position * (1.0 - alpha) + avg_pos * alpha))
+        };
+        let target_positions: Vec<(VertexKey, Vec3)> = if affected.len() > 256 {
+            use rayon::prelude::*;
+            affected.par_iter().filter_map(compute_target).collect()
+        } else {
+            affected.iter().filter_map(compute_target).collect()
+        };
         for (vk, smoothed) in target_positions {
             if let Some(v) = self.vertices.get_mut(vk) {
                 v.position = smoothed;

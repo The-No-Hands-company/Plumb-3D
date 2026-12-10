@@ -90,7 +90,11 @@ pub fn handle_painting_cursor_moved(state: &mut AppState, position: PhysicalPosi
                 (cam_right * dx - cam_up * dy) * 0.005
             });
             state.sculpt_step(position.x, position.y, motion_delta);
-            state.sync_gpu_meshes();
+            if let Some(sel_id) = state.selected_node {
+                state.sync_sculpt_gpu_mesh(sel_id);
+            } else {
+                state.sync_gpu_meshes();
+            }
         }
     }
 

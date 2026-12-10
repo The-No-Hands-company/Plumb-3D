@@ -469,6 +469,36 @@ impl AppState {
         }
     }
 
+    /// Streams updated vertex positions/normals for a sculpted mesh node in-place
+    /// without reallocating GPU buffers, falling back to `sync_gpu_meshes` when
+    /// modifiers are present or the vertex count changed.
+    pub fn sync_sculpt_gpu_mesh(&mut self, node_id: NodeId) {
+        let can_stream = self
+            .scene
+            .nodes
+            .get(node_id)
+            .is_some_and(|node| match &node.data {
+                NodeData::Mesh { modifier_stack, .. } => modifier_stack.modifiers().is_empty(),
+                _ => false,
+            });
+        if !can_stream {
+            self.sync_gpu_meshes();
+            return;
+        }
+        let updated = if let (Some(gpu_mesh), Some(render_mesh)) = (
+            self.gpu_mesh_cache.get(&node_id),
+            self.scene.evaluate_mesh_with_weights(node_id, None),
+        ) {
+            self.renderer
+                .update_mesh_vertices(gpu_mesh, &render_mesh.vertices)
+        } else {
+            false
+        };
+        if !updated {
+            self.sync_gpu_meshes();
+        }
+    }
+
     pub fn sync_gpu_meshes(&mut self) {
         self.scene.update_transforms();
         self.scene.sync_skeletons();

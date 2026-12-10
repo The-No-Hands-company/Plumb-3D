@@ -26,13 +26,19 @@ impl Mesh {
         let r2 = radius * radius;
 
         // Collect dirty face keys.
-        let dirty_faces: Vec<FaceKey> = self.faces.keys().filter(|&fk| {
+        let is_face_dirty = |&fk: &FaceKey| {
             let Some(face) = self.faces.get(fk) else { return false };
             // Use face stored normal's supporting position: first HE origin.
             let Some(he) = self.half_edges.get(face.half_edge) else { return false };
             let Some(v) = self.vertices.get(he.origin) else { return false };
             (v.position - center).length_squared() <= r2
-        }).collect();
+        };
+        let dirty_faces: Vec<FaceKey> = if self.faces.len() > 2_000 {
+            use rayon::prelude::*;
+            self.faces.keys().par_bridge().filter(is_face_dirty).collect()
+        } else {
+            self.faces.keys().filter(is_face_dirty).collect()
+        };
 
         let count = dirty_faces.len();
 

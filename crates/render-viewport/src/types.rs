@@ -159,6 +159,7 @@ pub struct MeshDrawCall<'a> {
 
 pub struct GpuMesh {
     pub vertex_buffer: wgpu::Buffer,
+    pub vertex_count: u32,
     pub index_buffer: wgpu::Buffer,
     pub index_count: u32,
     pub wireframe_index_buffer: wgpu::Buffer,
