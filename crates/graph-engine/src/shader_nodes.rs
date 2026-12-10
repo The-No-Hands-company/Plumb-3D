@@ -136,7 +136,7 @@ impl ShaderNodeGraph {
         });
     }
 
-    fn upstream_node(&self, to_node: usize, to_socket: usize) -> Option<usize> {
+    pub(crate) fn upstream_node(&self, to_node: usize, to_socket: usize) -> Option<usize> {
         self.links
             .iter()
             .find(|l| l.to_node == to_node && l.to_socket == to_socket)

@@ -255,6 +255,11 @@ pub fn render_frame(state: &mut AppState) {
     }
 
     let mut meshes_to_render = Vec::new();
+    let matcap_override = if state.viewport_shading == render_viewport::ViewportShadingMode::MatCapCustom {
+        state.custom_matcap_bind_group.as_ref()
+    } else {
+        None
+    };
     let gizmo_pos = state.get_gizmo_world_position();
 
     for (node_id, node) in &state.scene.nodes {
@@ -361,7 +366,7 @@ pub fn render_frame(state: &mut AppState) {
                         material: base_mat,
                         show_wireframe: state.show_wireframe,
                         submesh_materials: &[],
-                        texture_bind_group: None,
+                        texture_bind_group: matcap_override,
                     });
                 }
             }
@@ -445,7 +450,7 @@ pub fn render_frame(state: &mut AppState) {
                             material: base_mat,
                             show_wireframe: state.show_wireframe,
                             submesh_materials: &[],
-                            texture_bind_group: None,
+                            texture_bind_group: matcap_override,
                         });
                     }
                 }

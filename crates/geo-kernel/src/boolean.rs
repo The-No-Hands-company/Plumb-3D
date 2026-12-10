@@ -1,4 +1,5 @@
 use crate::mesh::{Mesh, MeshError, VertexKey};
+use crate::tnp::{ProvenanceId, ProvenanceTable};
 use core_math::{Ray, Vec2, Vec3};
 use std::collections::HashMap;
 
@@ -163,12 +164,14 @@ impl BspPlane {
                 if f_verts.len() >= 3 {
                     if let Some(mut p) = BspPolygon::from_vertices(f_verts) {
                         p.material_id = polygon.material_id;
+                        p.provenance_id = polygon.provenance_id;
                         front.push(p);
                     }
                 }
                 if b_verts.len() >= 3 {
                     if let Some(mut p) = BspPolygon::from_vertices(b_verts) {
                         p.material_id = polygon.material_id;
+                        p.provenance_id = polygon.provenance_id;
                         back.push(p);
                     }
                 }
@@ -183,6 +186,7 @@ pub struct BspPolygon {
     pub vertices: Vec<BspVertex>,
     pub plane: BspPlane,
     pub material_id: u32,
+    pub provenance_id: ProvenanceId,
 }
 
 impl BspPolygon {
@@ -209,6 +213,7 @@ impl BspPolygon {
             vertices,
             plane,
             material_id: 0,
+            provenance_id: ProvenanceId(0),
         })
     }
 
@@ -418,12 +423,18 @@ impl Mesh {
 
     /// Convert mesh into a list of planar BSP polygons (preserving convex quads).
     pub fn to_bsp_polygons(&self) -> Vec<BspPolygon> {
+        self.to_bsp_polygons_with_provenance(&ProvenanceTable::default())
+    }
+
+    #[must_use]
+    pub fn to_bsp_polygons_with_provenance(&self, provenance: &ProvenanceTable) -> Vec<BspPolygon> {
         let mut polygons = Vec::new();
         for (fk, face) in &self.faces {
             let v_keys = self.face_vertices(fk);
             if v_keys.len() < 3 {
                 continue;
             }
+            let pid = provenance.face_to_id.get(&fk).copied().unwrap_or(ProvenanceId(0));
             let verts: Vec<BspVertex> = v_keys
                 .iter()
                 .map(|&vk| {
@@ -442,6 +453,7 @@ impl Mesh {
             if verts.len() <= 4 {
                 if let Some(mut poly) = BspPolygon::from_vertices(verts.clone()) {
                     poly.material_id = face.material_id;
+                    poly.provenance_id = pid;
                     polygons.push(poly);
                     continue;
                 }
@@ -450,6 +462,7 @@ impl Mesh {
                 let tri = vec![verts[0], verts[i], verts[i + 1]];
                 if let Some(mut poly) = BspPolygon::from_vertices(tri) {
                     poly.material_id = face.material_id;
+                    poly.provenance_id = pid;
                     polygons.push(poly);
                 }
             }
@@ -460,7 +473,16 @@ impl Mesh {
     /// Reconstruct a manifold mesh from BSP polygons with O(1) vertex welding and degenerate culling.
     #[must_use = "handle or propagate the result"]
     pub fn from_bsp_polygons(polygons: &[BspPolygon]) -> Result<Mesh, MeshError> {
+        Self::from_bsp_polygons_with_provenance(polygons).map(|(m, _)| m)
+    }
+
+    /// Reconstructs a manifold mesh and its propagated [`ProvenanceTable`] from BSP polygons.
+    #[must_use = "handle or propagate the result"]
+    pub fn from_bsp_polygons_with_provenance(
+        polygons: &[BspPolygon],
+    ) -> Result<(Mesh, ProvenanceTable), MeshError> {
         let mut mesh = Mesh::new();
+        let mut provenance = ProvenanceTable::new();
         let mut pos_map: HashMap<(i32, i32, i32), VertexKey> = HashMap::new();
         let quantize = |p: Vec3| -> (i32, i32, i32) {
             (
@@ -509,6 +531,9 @@ impl Mesh {
                             if let Some(f) = mesh.faces.get_mut(fk) {
                                 f.material_id = poly.material_id;
                             }
+                            if poly.provenance_id != ProvenanceId(0) {
+                                provenance.face_to_id.insert(fk, poly.provenance_id);
+                            }
                         }
                         continue;
                     }
@@ -543,6 +568,9 @@ impl Mesh {
                             if let Some(f) = mesh.faces.get_mut(fk) {
                                 f.material_id = poly.material_id;
                             }
+                            if poly.provenance_id != ProvenanceId(0) {
+                                provenance.face_to_id.insert(fk, poly.provenance_id);
+                            }
                         }
                     }
                 }
@@ -550,24 +578,43 @@ impl Mesh {
         }
 
         let _ = mesh.clean_degenerate_geometry(1e-6, 1e-4);
+        provenance.face_to_id.retain(|fk, _| mesh.faces.contains_key(*fk));
         mesh.update_normals();
-        Ok(mesh)
+        Ok((mesh, provenance))
     }
 
     /// Constructive Solid Geometry (CSG) Boolean operation between self (A) and other (B).
     /// Hardened BSP-tree engine: watertight clipping, coplanar face handling, seam welding.
     #[must_use = "handle or propagate the result"]
     pub fn boolean(&self, other: &Mesh, op: BooleanOp) -> Result<Mesh, MeshError> {
+        self.boolean_with_provenance(
+            other,
+            op,
+            &ProvenanceTable::default(),
+            &ProvenanceTable::default(),
+        )
+        .map(|(m, _)| m)
+    }
+
+    /// CSG Boolean operation propagating face [`ProvenanceTable`] lineage from both operands.
+    #[must_use = "handle or propagate the result"]
+    pub fn boolean_with_provenance(
+        &self,
+        other: &Mesh,
+        op: BooleanOp,
+        prov_a: &ProvenanceTable,
+        prov_b: &ProvenanceTable,
+    ) -> Result<(Mesh, ProvenanceTable), MeshError> {
         if self.faces.is_empty() {
             return match op {
-                BooleanOp::Union => Ok(other.clone()),
-                _ => Ok(Mesh::new()),
+                BooleanOp::Union => Ok((other.clone(), prov_b.clone())),
+                _ => Ok((Mesh::new(), ProvenanceTable::new())),
             };
         }
         if other.faces.is_empty() {
             return match op {
-                BooleanOp::Union | BooleanOp::Difference => Ok(self.clone()),
-                BooleanOp::Intersection => Ok(Mesh::new()),
+                BooleanOp::Union | BooleanOp::Difference => Ok((self.clone(), prov_a.clone())),
+                BooleanOp::Intersection => Ok((Mesh::new(), ProvenanceTable::new())),
             };
         }
 
@@ -587,6 +634,7 @@ impl Mesh {
             return match op {
                 BooleanOp::Union => {
                     let mut res = self.clone();
+                    let mut out_prov = prov_a.clone();
                     for (fk, _) in &other.faces {
                         let v_keys = other.face_vertices(fk);
                         let mut new_vks = Vec::with_capacity(v_keys.len());
@@ -594,13 +642,17 @@ impl Mesh {
                             let v = &other.vertices[vk];
                             new_vks.push(res.add_vertex_with_uv(v.position, v.uv));
                         }
-                        let _ = res.add_face(&new_vks);
+                        if let Ok(new_fk) = res.add_face(&new_vks) {
+                            if let Some(&pid) = prov_b.face_to_id.get(&fk) {
+                                out_prov.face_to_id.insert(new_fk, pid);
+                            }
+                        }
                     }
                     res.update_normals();
-                    Ok(res)
+                    Ok((res, out_prov))
                 }
-                BooleanOp::Difference => Ok(self.clone()),
-                BooleanOp::Intersection => Ok(Mesh::new()),
+                BooleanOp::Difference => Ok((self.clone(), prov_a.clone())),
+                BooleanOp::Intersection => Ok((Mesh::new(), ProvenanceTable::new())),
             };
         }
 
@@ -614,9 +666,10 @@ impl Mesh {
 
         if b_inside_a {
             match op {
-                BooleanOp::Union => return Ok(self.clone()),
+                BooleanOp::Union => return Ok((self.clone(), prov_a.clone())),
                 BooleanOp::Difference => {
                     let mut res = self.clone();
+                    let mut out_prov = prov_a.clone();
                     for (fk, _) in &other.faces {
                         let v_keys = other.face_vertices(fk);
                         let mut new_vks = Vec::with_capacity(v_keys.len());
@@ -625,17 +678,21 @@ impl Mesh {
                             new_vks.push(res.add_vertex_with_uv(v.position, v.uv));
                         }
                         new_vks.reverse(); // Invert normal for internal cavity
-                        let _ = res.add_face(&new_vks);
+                        if let Ok(new_fk) = res.add_face(&new_vks) {
+                            if let Some(&pid) = prov_b.face_to_id.get(&fk) {
+                                out_prov.face_to_id.insert(new_fk, pid);
+                            }
+                        }
                     }
                     res.update_normals();
-                    return Ok(res);
+                    return Ok((res, out_prov));
                 }
-                BooleanOp::Intersection => return Ok(other.clone()),
+                BooleanOp::Intersection => return Ok((other.clone(), prov_b.clone())),
             }
         }
 
-        let a_polys = self.to_bsp_polygons();
-        let b_polys = other.to_bsp_polygons();
+        let a_polys = self.to_bsp_polygons_with_provenance(prov_a);
+        let b_polys = other.to_bsp_polygons_with_provenance(prov_b);
 
         let mut a = BspNode::from_polygons(a_polys);
         let mut b = BspNode::from_polygons(b_polys);
@@ -681,11 +738,48 @@ impl Mesh {
             }
         }
 
-        let mut mesh = Self::from_bsp_polygons(&result_polygons)?;
+        let (mut mesh, mut out_prov) = Self::from_bsp_polygons_with_provenance(&result_polygons)?;
         if mesh.faces.is_empty() && (op == BooleanOp::Union || op == BooleanOp::Difference) {
-            return Ok(self.clone());
+            return Ok((self.clone(), prov_a.clone()));
         }
+        out_prov.face_to_id.retain(|fk, _| mesh.faces.contains_key(*fk));
         mesh.update_normals();
-        Ok(mesh)
+        Ok((mesh, out_prov))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::primitives::Primitives;
+    use crate::tnp::TnpLookupOutcome;
+
+    #[test]
+    fn test_boolean_with_provenance_when_difference_should_preserve_face_lineage() {
+        let a = Primitives::create_cube(2.0);
+        let mut b = Primitives::create_cube(1.0);
+        for v in b.vertices.values_mut() {
+            v.position += Vec3::new(0.8, 0.0, 0.0);
+        }
+        let prov_a = ProvenanceTable::seed_from_mesh(&a, 100);
+        let prov_b = ProvenanceTable::seed_from_mesh(&b, 200);
+
+        let (res, out_prov) = a
+            .boolean_with_provenance(&b, BooleanOp::Difference, &prov_a, &prov_b)
+            .expect("boolean");
+        assert!(!res.faces.is_empty());
+        assert!(!out_prov.face_to_id.is_empty());
+
+        let resolved_or_ambiguous = prov_a
+            .face_to_id
+            .values()
+            .filter(|&&pid| {
+                matches!(
+                    out_prov.resolve_face(pid),
+                    TnpLookupOutcome::Resolved(_) | TnpLookupOutcome::Ambiguous(_)
+                )
+            })
+            .count();
+        assert!(resolved_or_ambiguous > 0);
     }
 }

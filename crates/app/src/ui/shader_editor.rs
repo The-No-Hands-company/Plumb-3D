@@ -94,7 +94,18 @@ fn node_header_color(kind: &ShaderNodeKind) -> egui::Color32 {
 
 /// Applies the compiled `ShaderNodeGraph` PBR material to the selected mesh's active slot.
 pub fn apply_shader_graph_to_selection(state: &mut AppState) {
-    let compiled = state.shader_node_graph.evaluate_to_pbr();
+    let mut compiled = state.shader_node_graph.evaluate_to_pbr();
+    if state.shader_node_graph.is_procedural() {
+        match super::shader_graph_bake::bake_shader_graph_to_files(&state.shader_node_graph) {
+            Ok(paths) => {
+                compiled.albedo_texture_path = Some(paths.albedo.to_string_lossy().into_owned());
+                compiled.normal_texture_path =
+                    paths.normal.map(|p| p.to_string_lossy().into_owned());
+                compiled.base_color = [1.0, 1.0, 1.0, compiled.base_color[3]];
+            }
+            Err(err) => state.set_status_message(format!("Shader bake failed: {err}")),
+        }
+    }
     let Some(sel_id) = state.selected_node else {
         return;
     };

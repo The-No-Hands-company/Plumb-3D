@@ -1,0 +1,554 @@
+//! Per-sample evaluation and UV-space baking of a [`ShaderNodeGraph`].
+//!
+//! [`ShaderNodeGraph::evaluate_at`] runs the node network (ColorRamp, Mapping, ImageTexture,
+//! Fresnel, Bump, NormalMap, MixShader) for one surface sample. [`ShaderNodeGraph::bake_uv_maps`]
+//! evaluates it over the whole UV square so both the viewport and the path tracer can consume
+//! the result through their existing albedo / normal texture paths.
+
+use crate::shader_nodes::{ShaderNodeGraph, ShaderNodeKind};
+
+const MAX_EVAL_DEPTH: usize = 16;
+
+/// Image lookup callback: `(path, uv) -> linear RGBA`.
+pub type ShaderImageSampler<'a> = &'a dyn Fn(&str, [f32; 2]) -> [f32; 4];
+
+/// Surface point a shader graph is evaluated at.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShaderEvalContext {
+    pub uv: [f32; 2],
+    pub world_pos: [f32; 3],
+    pub normal: [f32; 3],
+    /// Direction from the surface towards the viewer (zero means "facing the viewer").
+    pub view_dir: [f32; 3],
+}
+
+impl ShaderEvalContext {
+    /// Tangent-space bake context for UV coordinate `uv` (normal `+Z`, viewer along the normal).
+    #[must_use]
+    pub fn tangent_space(uv: [f32; 2]) -> Self {
+        Self {
+            uv,
+            world_pos: [uv[0], uv[1], 0.0],
+            normal: [0.0, 0.0, 1.0],
+            view_dir: [0.0, 0.0, 1.0],
+        }
+    }
+}
+
+/// Typed value flowing through a shader socket.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ShaderValue {
+    Float(f32),
+    Color([f32; 4]),
+    Vector([f32; 3]),
+}
+
+impl ShaderValue {
+    #[must_use]
+    pub fn as_float(self) -> f32 {
+        match self {
+            Self::Float(f) => f,
+            Self::Color(c) => (c[0] + c[1] + c[2]) / 3.0,
+            Self::Vector(v) => v[0],
+        }
+    }
+
+    #[must_use]
+    pub fn as_color(self) -> [f32; 4] {
+        match self {
+            Self::Float(f) => [f, f, f, 1.0],
+            Self::Color(c) => c,
+            Self::Vector(v) => [v[0], v[1], v[2], 1.0],
+        }
+    }
+
+    #[must_use]
+    pub fn as_vector(self) -> [f32; 3] {
+        match self {
+            Self::Float(f) => [f, f, f],
+            Self::Color(c) => [c[0], c[1], c[2]],
+            Self::Vector(v) => v,
+        }
+    }
+}
+
+/// Result of evaluating the graph's surface output at one point.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShaderSample {
+    pub base_color: [f32; 4],
+    pub metallic: f32,
+    pub roughness: f32,
+    pub emissive: f32,
+    /// Shading normal after Bump / NormalMap nodes.
+    pub normal: [f32; 3],
+}
+
+/// RGBA8 maps produced by [`ShaderNodeGraph::bake_uv_maps`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShaderBake {
+    pub size: u32,
+    /// sRGB-encoded base color, `size * size * 4` bytes.
+    pub albedo_rgba: Vec<u8>,
+    /// Tangent-space normal map (`n * 0.5 + 0.5`), `size * size * 4` bytes.
+    pub normal_rgba: Vec<u8>,
+    /// `true` when any texel's shading normal differs from `+Z` (Bump / NormalMap active).
+    pub has_normal_detail: bool,
+}
+
+fn v3_add(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+fn v3_scale(a: [f32; 3], s: f32) -> [f32; 3] {
+    [a[0] * s, a[1] * s, a[2] * s]
+}
+
+fn v3_dot(a: [f32; 3], b: [f32; 3]) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn v3_cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn v3_normalize(a: [f32; 3], fallback: [f32; 3]) -> [f32; 3] {
+    let len = v3_dot(a, a).sqrt();
+    if len < 1e-6 || !len.is_finite() {
+        return fallback;
+    }
+    v3_scale(a, 1.0 / len)
+}
+
+fn lerp(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+/// Orthonormal `(tangent, bitangent)` basis around `normal`.
+fn tangent_basis(normal: [f32; 3]) -> ([f32; 3], [f32; 3]) {
+    let up = if normal[1].abs() > 0.99 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let tangent = v3_normalize(v3_cross(up, normal), [1.0, 0.0, 0.0]);
+    let bitangent = v3_cross(normal, tangent);
+    (tangent, bitangent)
+}
+
+fn linear_to_srgb_byte(c: f32) -> u8 {
+    let c = c.clamp(0.0, 1.0);
+    let s = if c <= 0.003_130_8 {
+        c * 12.92
+    } else {
+        1.055 * c.powf(1.0 / 2.4) - 0.055
+    };
+    (s * 255.0 + 0.5) as u8
+}
+
+impl ShaderNodeGraph {
+    /// Evaluates the graph's `MaterialOutput` at `ctx`.
+    #[must_use]
+    pub fn evaluate_at(
+        &self,
+        ctx: &ShaderEvalContext,
+        sampler: ShaderImageSampler<'_>,
+    ) -> ShaderSample {
+        let fallback = Self::default_sample(ctx);
+        let Some(out) = self.output_node else {
+            return fallback;
+        };
+        self.eval_sample(out, ctx, sampler, 0)
+    }
+
+    /// Returns `true` when a procedural node (ramp, mapping, image, bump, normal map, fresnel)
+    /// feeds the surface, so the result cannot be expressed as flat PBR constants.
+    #[must_use]
+    pub fn is_procedural(&self) -> bool {
+        self.links.iter().any(|l| {
+            matches!(
+                self.nodes.get(l.from_node),
+                Some(
+                    ShaderNodeKind::ColorRamp { .. }
+                        | ShaderNodeKind::Mapping { .. }
+                        | ShaderNodeKind::TextureCoordinate
+                        | ShaderNodeKind::ImageTexture { .. }
+                        | ShaderNodeKind::Bump { .. }
+                        | ShaderNodeKind::NormalMap { .. }
+                        | ShaderNodeKind::Fresnel { .. }
+                )
+            )
+        })
+    }
+
+    /// Bakes base color and tangent-space normal over the full UV square.
+    ///
+    /// Returns `None` when `size` is `0` or larger than 4096.
+    #[must_use]
+    pub fn bake_uv_maps(
+        &self,
+        size: u32,
+        sampler: ShaderImageSampler<'_>,
+    ) -> Option<ShaderBake> {
+        if size == 0 || size > 4096 {
+            return None;
+        }
+        let texels = (size as usize) * (size as usize);
+        let mut albedo_rgba = Vec::with_capacity(texels * 4);
+        let mut normal_rgba = Vec::with_capacity(texels * 4);
+        let mut has_normal_detail = false;
+        let inv = 1.0 / size as f32;
+        for y in 0..size {
+            for x in 0..size {
+                // Image row 0 is the top, matching the viewer's `v = 1 - y` convention.
+                let uv = [(x as f32 + 0.5) * inv, 1.0 - (y as f32 + 0.5) * inv];
+                let s = self.evaluate_at(&ShaderEvalContext::tangent_space(uv), sampler);
+                for c in &s.base_color[..3] {
+                    albedo_rgba.push(linear_to_srgb_byte(*c));
+                }
+                albedo_rgba.push((s.base_color[3].clamp(0.0, 1.0) * 255.0 + 0.5) as u8);
+                if (s.normal[0].abs() + s.normal[1].abs()) > 1e-3 {
+                    has_normal_detail = true;
+                }
+                for c in &s.normal {
+                    normal_rgba.push(((c * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0 + 0.5) as u8);
+                }
+                normal_rgba.push(255);
+            }
+        }
+        Some(ShaderBake {
+            size,
+            albedo_rgba,
+            normal_rgba,
+            has_normal_detail,
+        })
+    }
+
+    fn default_sample(ctx: &ShaderEvalContext) -> ShaderSample {
+        ShaderSample {
+            base_color: [0.72, 0.73, 0.75, 1.0],
+            metallic: 0.0,
+            roughness: 0.5,
+            emissive: 0.0,
+            normal: ctx.normal,
+        }
+    }
+
+    fn eval_input(
+        &self,
+        node: usize,
+        socket: usize,
+        ctx: &ShaderEvalContext,
+        sampler: ShaderImageSampler<'_>,
+        depth: usize,
+    ) -> Option<ShaderValue> {
+        let src = self.upstream_node(node, socket)?;
+        self.eval_value(src, ctx, sampler, depth + 1)
+    }
+
+    fn eval_value(
+        &self,
+        node: usize,
+        ctx: &ShaderEvalContext,
+        sampler: ShaderImageSampler<'_>,
+        depth: usize,
+    ) -> Option<ShaderValue> {
+        if depth > MAX_EVAL_DEPTH {
+            return None;
+        }
+        let uv_vec = [ctx.uv[0], ctx.uv[1], 0.0];
+        match self.nodes.get(node)? {
+            ShaderNodeKind::Value(v) => Some(ShaderValue::Float(*v)),
+            ShaderNodeKind::Rgb(c) => Some(ShaderValue::Color(*c)),
+            ShaderNodeKind::TextureCoordinate => Some(ShaderValue::Vector(uv_vec)),
+            ShaderNodeKind::Fresnel { ior } => {
+                let n = v3_normalize(ctx.normal, [0.0, 0.0, 1.0]);
+                let ndv = v3_dot(n, v3_normalize(ctx.view_dir, n)).abs().clamp(0.0, 1.0);
+                let r0 = ((ior - 1.0) / (ior + 1.0)).powi(2);
+                Some(ShaderValue::Float(r0 + (1.0 - r0) * (1.0 - ndv).powi(5)))
+            }
+            ShaderNodeKind::Mapping { offset, scale } => {
+                let v = self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or(uv_vec, ShaderValue::as_vector);
+                Some(ShaderValue::Vector([
+                    v[0] * scale[0] + offset[0],
+                    v[1] * scale[1] + offset[1],
+                    v[2] * scale[2] + offset[2],
+                ]))
+            }
+            ShaderNodeKind::ImageTexture { path } => {
+                if path.is_empty() {
+                    return Some(ShaderValue::Color([0.8, 0.8, 0.8, 1.0]));
+                }
+                let v = self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or(uv_vec, ShaderValue::as_vector);
+                Some(ShaderValue::Color(sampler(path, [v[0], v[1]])))
+            }
+            ShaderNodeKind::ColorRamp { stops } => {
+                let fac = self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or(0.5, ShaderValue::as_float)
+                    .clamp(0.0, 1.0);
+                Some(ShaderValue::Color(sample_ramp(stops, fac)))
+            }
+            ShaderNodeKind::Bump { strength, distance } => {
+                Some(ShaderValue::Vector(self.eval_bump(
+                    node, *strength, *distance, ctx, sampler, depth,
+                )))
+            }
+            ShaderNodeKind::NormalMap {
+                strength,
+                texture_path,
+            } => Some(ShaderValue::Vector(self.eval_normal_map(
+                node,
+                *strength,
+                texture_path.as_deref(),
+                ctx,
+                sampler,
+                depth,
+            ))),
+            _ => None,
+        }
+    }
+
+    fn eval_bump(
+        &self,
+        node: usize,
+        strength: f32,
+        distance: f32,
+        ctx: &ShaderEvalContext,
+        sampler: ShaderImageSampler<'_>,
+        depth: usize,
+    ) -> [f32; 3] {
+        let n = v3_normalize(ctx.normal, [0.0, 0.0, 1.0]);
+        let height_at = |uv: [f32; 2]| -> Option<f32> {
+            let shifted = ShaderEvalContext { uv, ..*ctx };
+            self.eval_input(node, 0, &shifted, sampler, depth)
+                .map(ShaderValue::as_float)
+        };
+        const EPS: f32 = 1.0 / 512.0;
+        let (Some(h0), Some(hu), Some(hv)) = (
+            height_at(ctx.uv),
+            height_at([ctx.uv[0] + EPS, ctx.uv[1]]),
+            height_at([ctx.uv[0], ctx.uv[1] + EPS]),
+        ) else {
+            return n;
+        };
+        let k = strength * distance * 10.0;
+        let dh_du = (hu - h0) / EPS;
+        let dh_dv = (hv - h0) / EPS;
+        let (t, b) = tangent_basis(n);
+        let offset = v3_add(v3_scale(t, dh_du * k * EPS), v3_scale(b, dh_dv * k * EPS));
+        v3_normalize([n[0] - offset[0], n[1] - offset[1], n[2] - offset[2]], n)
+    }
+
+    fn eval_normal_map(
+        &self,
+        node: usize,
+        strength: f32,
+        texture_path: Option<&str>,
+        ctx: &ShaderEvalContext,
+        sampler: ShaderImageSampler<'_>,
+        depth: usize,
+    ) -> [f32; 3] {
+        let n = v3_normalize(ctx.normal, [0.0, 0.0, 1.0]);
+        let color = if let Some(v) = self.eval_input(node, 0, ctx, sampler, depth) {
+            v.as_color()
+        } else if let Some(path) = texture_path.filter(|p| !p.is_empty()) {
+            sampler(path, ctx.uv)
+        } else {
+            return n;
+        };
+        let ts = [
+            (color[0] * 2.0 - 1.0) * strength,
+            (color[1] * 2.0 - 1.0) * strength,
+            color[2] * 2.0 - 1.0,
+        ];
+        let (t, b) = tangent_basis(n);
+        let world = v3_add(
+            v3_add(v3_scale(t, ts[0]), v3_scale(b, ts[1])),
+            v3_scale(n, ts[2]),
+        );
+        v3_normalize(world, n)
+    }
+
+    fn eval_sample(
+        &self,
+        node: usize,
+        ctx: &ShaderEvalContext,
+        sampler: ShaderImageSampler<'_>,
+        depth: usize,
+    ) -> ShaderSample {
+        let fallback = Self::default_sample(ctx);
+        if depth > MAX_EVAL_DEPTH {
+            return fallback;
+        }
+        let Some(kind) = self.nodes.get(node) else {
+            return fallback;
+        };
+        match kind {
+            ShaderNodeKind::MaterialOutput => self
+                .upstream_node(node, 0)
+                .map_or(fallback, |src| self.eval_sample(src, ctx, sampler, depth + 1)),
+            ShaderNodeKind::PrincipledBsdf {
+                base_color,
+                metallic,
+                roughness,
+                emissive,
+                ..
+            } => ShaderSample {
+                base_color: self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or(*base_color, ShaderValue::as_color),
+                metallic: self
+                    .eval_input(node, 1, ctx, sampler, depth)
+                    .map_or(*metallic, ShaderValue::as_float)
+                    .clamp(0.0, 1.0),
+                roughness: self
+                    .eval_input(node, 2, ctx, sampler, depth)
+                    .map_or(*roughness, ShaderValue::as_float)
+                    .clamp(0.0, 1.0),
+                emissive: *emissive,
+                normal: self
+                    .eval_input(node, 3, ctx, sampler, depth)
+                    .map_or(ctx.normal, ShaderValue::as_vector),
+            },
+            ShaderNodeKind::MixShader { factor } => {
+                let f = self
+                    .eval_input(node, 0, ctx, sampler, depth)
+                    .map_or(*factor, ShaderValue::as_float)
+                    .clamp(0.0, 1.0);
+                let a = self
+                    .upstream_node(node, 1)
+                    .map_or(fallback, |s| self.eval_sample(s, ctx, sampler, depth + 1));
+                let b = self
+                    .upstream_node(node, 2)
+                    .map_or(fallback, |s| self.eval_sample(s, ctx, sampler, depth + 1));
+                let mut color = [0.0; 4];
+                for (i, c) in color.iter_mut().enumerate() {
+                    *c = lerp(a.base_color[i], b.base_color[i], f);
+                }
+                let blended_normal = [
+                    lerp(a.normal[0], b.normal[0], f),
+                    lerp(a.normal[1], b.normal[1], f),
+                    lerp(a.normal[2], b.normal[2], f),
+                ];
+                ShaderSample {
+                    base_color: color,
+                    metallic: lerp(a.metallic, b.metallic, f),
+                    roughness: lerp(a.roughness, b.roughness, f),
+                    emissive: lerp(a.emissive, b.emissive, f),
+                    normal: v3_normalize(blended_normal, ctx.normal),
+                }
+            }
+            _ => fallback,
+        }
+    }
+}
+
+fn sample_ramp(stops: &[(f32, [f32; 4])], fac: f32) -> [f32; 4] {
+    let Some(first) = stops.first() else {
+        return [fac, fac, fac, 1.0];
+    };
+    if fac <= first.0 {
+        return first.1;
+    }
+    for win in stops.windows(2) {
+        let (t0, c0) = win[0];
+        let (t1, c1) = win[1];
+        if fac <= t1 {
+            let f = ((fac - t0) / (t1 - t0).max(1e-6)).clamp(0.0, 1.0);
+            return [
+                lerp(c0[0], c1[0], f),
+                lerp(c0[1], c1[1], f),
+                lerp(c0[2], c1[2], f),
+                lerp(c0[3], c1[3], f),
+            ];
+        }
+    }
+    stops[stops.len() - 1].1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn no_images(_: &str, _: [f32; 2]) -> [f32; 4] {
+        [0.5, 0.5, 1.0, 1.0]
+    }
+
+    fn graph_with_ramp_from_u() -> ShaderNodeGraph {
+        let mut g = ShaderNodeGraph::new_principled("Ramp");
+        let coord = g.add_node(ShaderNodeKind::TextureCoordinate);
+        let ramp = g.add_node(ShaderNodeKind::ColorRamp {
+            stops: vec![(0.0, [0.0, 0.0, 0.0, 1.0]), (1.0, [1.0, 1.0, 1.0, 1.0])],
+        });
+        g.link(coord, 0, ramp, 0);
+        g.link(ramp, 0, 0, 0);
+        g
+    }
+
+    #[test]
+    fn test_evaluate_at_when_ramp_driven_by_uv_should_vary_across_u() {
+        let g = graph_with_ramp_from_u();
+        let lo = g.evaluate_at(&ShaderEvalContext::tangent_space([0.1, 0.5]), &no_images);
+        let hi = g.evaluate_at(&ShaderEvalContext::tangent_space([0.9, 0.5]), &no_images);
+        assert!(hi.base_color[0] > lo.base_color[0] + 0.5);
+        assert!(g.is_procedural());
+    }
+
+    #[test]
+    fn test_bake_uv_maps_when_ramp_graph_should_produce_gradient_albedo() {
+        let g = graph_with_ramp_from_u();
+        let bake = g.bake_uv_maps(8, &no_images).expect("bake");
+        assert_eq!(bake.albedo_rgba.len(), 8 * 8 * 4);
+        let left = bake.albedo_rgba[0];
+        let right = bake.albedo_rgba[7 * 4];
+        assert!(right > left);
+        assert!(!bake.has_normal_detail);
+    }
+
+    #[test]
+    fn test_evaluate_at_when_bump_height_ramps_should_tilt_normal() {
+        let mut g = ShaderNodeGraph::new_principled("Bump");
+        let coord = g.add_node(ShaderNodeKind::TextureCoordinate);
+        let bump = g.add_node(ShaderNodeKind::Bump {
+            strength: 1.0,
+            distance: 1.0,
+        });
+        g.link(coord, 0, bump, 0);
+        g.link(bump, 0, 0, 3);
+        let s = g.evaluate_at(&ShaderEvalContext::tangent_space([0.5, 0.5]), &no_images);
+        assert!(s.normal[0].abs() > 1e-3, "normal must tilt along U: {:?}", s.normal);
+        assert!((v3_dot(s.normal, s.normal) - 1.0).abs() < 1e-3);
+        let bake = g.bake_uv_maps(4, &no_images).expect("bake");
+        assert!(bake.has_normal_detail);
+    }
+
+    #[test]
+    fn test_bake_uv_maps_when_size_invalid_should_return_none() {
+        let g = ShaderNodeGraph::new_principled("x");
+        assert!(g.bake_uv_maps(0, &no_images).is_none());
+        assert!(g.bake_uv_maps(5000, &no_images).is_none());
+    }
+
+    #[test]
+    fn test_evaluate_at_when_fresnel_viewed_at_grazing_angle_should_exceed_normal_incidence() {
+        let mut g = ShaderNodeGraph::new_principled("Fresnel");
+        let f = g.add_node(ShaderNodeKind::Fresnel { ior: 1.45 });
+        g.link(f, 0, 0, 1);
+        let head_on = ShaderEvalContext::tangent_space([0.5, 0.5]);
+        let grazing = ShaderEvalContext {
+            view_dir: [1.0, 0.0, 0.05],
+            ..head_on
+        };
+        let a = g.evaluate_at(&head_on, &no_images).metallic;
+        let b = g.evaluate_at(&grazing, &no_images).metallic;
+        assert!(b > a);
+    }
+}

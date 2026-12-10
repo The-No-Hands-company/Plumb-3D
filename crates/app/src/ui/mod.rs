@@ -16,6 +16,7 @@ pub mod preferences;
 pub mod print_inspector;
 pub mod render_dialog;
 pub mod shader_editor;
+pub mod shader_graph_bake;
 pub mod status_bar;
 pub mod theme;
 pub mod timeline;

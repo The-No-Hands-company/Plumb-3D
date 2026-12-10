@@ -422,6 +422,17 @@ pub fn draw_quick_controls(state: &mut AppState, ui: &mut egui::Ui) {
                                     ui.selectable_value(&mut state.viewport_shading, ViewportShadingMode::GaussianCurvature, "Gaussian Curvature Heatmap");
                                     ui.selectable_value(&mut state.viewport_shading, ViewportShadingMode::MeanCurvature, "Mean Curvature Heatmap");
                                     ui.separator();
+                                    if ui
+                                        .selectable_label(
+                                            state.viewport_shading == ViewportShadingMode::MatCapCustom,
+                                            "MatCap Image...",
+                                        )
+                                        .on_hover_text("Load a spherical MatCap PNG/JPG image")
+                                        .clicked()
+                                    {
+                                        state.load_custom_matcap_from_dialog();
+                                    }
+                                    ui.separator();
                                     ui.selectable_value(&mut state.viewport_shading, ViewportShadingMode::Rendered, "Rendered (Live RT)");
                                 });
 

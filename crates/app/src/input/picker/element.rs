@@ -236,7 +236,60 @@ impl AppState {
             }
         }
 
-        // Object picking (Meshes, Lights, Cameras, Joints, Curves)
+        // Object picking (GPU ID-buffer for cached meshes, CPU raycast for lights/cameras/curves/fallback)
+        let mut gpu_node_ids: Vec<NodeId> = Vec::new();
+        let mut gpu_calls: Vec<render_viewport::MeshDrawCall<'_>> = Vec::new();
+        let mut all_meshes_cached = self.interaction_mode == InteractionMode::Object
+            && !self.quad_view
+            && x >= 0.0
+            && y >= 0.0;
+        if all_meshes_cached {
+            for (node_id, node) in &self.scene.nodes {
+                if !node.visible || !matches!(node.data, NodeData::Mesh { .. }) {
+                    continue;
+                }
+                if let Some(gpu_mesh) = self.gpu_mesh_cache.get(&node_id) {
+                    gpu_node_ids.push(node_id);
+                    gpu_calls.push(render_viewport::MeshDrawCall {
+                        mesh: gpu_mesh,
+                        model_matrix: node.world_matrix,
+                        color: [1.0; 4],
+                        material: [0.0; 4],
+                        show_wireframe: false,
+                        submesh_materials: &[],
+                        texture_bind_group: None,
+                    });
+                } else {
+                    all_meshes_cached = false;
+                    break;
+                }
+            }
+        }
+        let gpu_picked_node = if all_meshes_cached && !gpu_calls.is_empty() {
+            let items: Vec<(render_viewport::PickTargetId, &render_viewport::MeshDrawCall<'_>)> =
+                gpu_calls
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, call)| {
+                        render_viewport::PickTargetId::from_raw((i + 1) as u32)
+                            .map(|id| (id, call))
+                    })
+                    .collect();
+            self.renderer
+                .pick_object_at(
+                    self.surface_config.width,
+                    self.surface_config.height,
+                    x as u32,
+                    y as u32,
+                    self.camera.view_projection_matrix(),
+                    &items,
+                )
+                .and_then(|id| gpu_node_ids.get(id.raw().saturating_sub(1) as usize).copied())
+        } else {
+            None
+        };
+        let used_gpu_mesh_pick = all_meshes_cached && !gpu_calls.is_empty();
+
         let mut closest_hit: Option<(NodeId, Option<FaceKey>, f32)> = None;
         for (node_id, node) in &self.scene.nodes {
             if !node.visible {
@@ -249,7 +302,16 @@ impl AppState {
             }
             match &node.data {
                 NodeData::Mesh { base_mesh, .. } => {
-                    if let Some(hit) = base_mesh.raycast(&ray, &node.world_matrix) {
+                    if used_gpu_mesh_pick {
+                        if Some(node_id) == gpu_picked_node {
+                            let hit_opt = base_mesh.raycast(&ray, &node.world_matrix);
+                            let (fk, dist) = hit_opt
+                                .map_or((None, f32::MAX * 0.5), |h| (Some(h.face_key), h.distance));
+                            if closest_hit.is_none_or(|(_, _, d)| dist < d) {
+                                closest_hit = Some((node_id, fk, dist));
+                            }
+                        }
+                    } else if let Some(hit) = base_mesh.raycast(&ray, &node.world_matrix) {
                         if closest_hit.is_none_or(|(_, _, dist)| hit.distance < dist) {
                             closest_hit = Some((node_id, Some(hit.face_key), hit.distance));
                         }

@@ -27,6 +27,7 @@ pub struct ViewportRenderer {
     shadow_view: wgpu::TextureView,
     pub(crate) reference_pipeline: crate::reference_render::ReferenceImagePipeline,
     model_uniform_pool: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
+    id_pick_pass: crate::IdPickPass,
     pub floating_origin_scratch: crate::FloatingOriginScratch,
     pub clip_region: Option<([f32; 3], [f32; 3])>,
 }
@@ -231,6 +232,8 @@ impl ViewportRenderer {
             &camera_layout,
         );
 
+        let id_pick_pass = crate::IdPickPass::new(&device);
+
         Self {
             device,
             queue,
@@ -253,9 +256,24 @@ impl ViewportRenderer {
             shadow_view,
             reference_pipeline,
             model_uniform_pool: Vec::with_capacity(64),
+            id_pick_pass,
             floating_origin_scratch: crate::FloatingOriginScratch::with_capacity(64),
             clip_region: None,
         }
+    }
+
+    /// Renders `items` to the offscreen `R32Uint` ID buffer and returns the picked target at `(x, y)`.
+    pub fn pick_object_at(
+        &mut self,
+        width: u32,
+        height: u32,
+        x: u32,
+        y: u32,
+        view_proj: core_math::Mat4,
+        items: &[(crate::PickTargetId, &MeshDrawCall)],
+    ) -> Option<crate::PickTargetId> {
+        self.id_pick_pass
+            .pick_at(&self.device, &self.queue, width, height, x, y, view_proj, items)
     }
 
     fn ensure_model_uniform_slot(&mut self, slot: usize, data: &ModelUniform) {
