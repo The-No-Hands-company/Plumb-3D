@@ -692,7 +692,7 @@ pub const MODELING_COMMANDS: &[PaletteItem] = &[
 
 pub static COMMAND_LIST: std::sync::LazyLock<Vec<PaletteItem>> = std::sync::LazyLock::new(|| {
     let mut list = MODELING_COMMANDS.to_vec();
-    list.extend_from_slice(super::items_scene::SCENE_COMMANDS);
+    super::items_scene::extend_scene_commands(&mut list);
     list.extend_from_slice(super::items_gaussian::GAUSSIAN_COMMANDS);
     list.extend_from_slice(super::items_meshlet::MESHLET_COMMANDS);
     list.extend_from_slice(super::items_fracture::FRACTURE_COMMANDS);
