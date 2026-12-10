@@ -309,19 +309,45 @@ pub fn propagate_multires_levels(
                 continue;
             }
             let coarse_keys: Vec<_> = levels[l].vertices.keys().collect();
-            for ck in coarse_keys {
-                let c_pos = levels[l].vertices[ck].position;
-                let mut best_d2 = f32::MAX;
-                let mut best_delta = Vec3::ZERO;
-                for &(b_pos, delta) in &fine_pairs {
-                    let d2 = (b_pos - c_pos).length_squared();
-                    if d2 < best_d2 {
-                        best_d2 = d2;
-                        best_delta = delta;
-                    }
-                }
+            let coarse_deltas: Vec<(_, Vec3)> = if coarse_keys.len() > 512 {
+                use rayon::prelude::*;
+                coarse_keys
+                    .par_iter()
+                    .map(|&ck| {
+                        let c_pos = levels[l].vertices[ck].position;
+                        let mut best_d2 = f32::MAX;
+                        let mut best_delta = Vec3::ZERO;
+                        for &(b_pos, delta) in &fine_pairs {
+                            let d2 = (b_pos - c_pos).length_squared();
+                            if d2 < best_d2 {
+                                best_d2 = d2;
+                                best_delta = delta;
+                            }
+                        }
+                        (ck, c_pos + best_delta * 0.5)
+                    })
+                    .collect()
+            } else {
+                coarse_keys
+                    .iter()
+                    .map(|&ck| {
+                        let c_pos = levels[l].vertices[ck].position;
+                        let mut best_d2 = f32::MAX;
+                        let mut best_delta = Vec3::ZERO;
+                        for &(b_pos, delta) in &fine_pairs {
+                            let d2 = (b_pos - c_pos).length_squared();
+                            if d2 < best_d2 {
+                                best_d2 = d2;
+                                best_delta = delta;
+                            }
+                        }
+                        (ck, c_pos + best_delta * 0.5)
+                    })
+                    .collect()
+            };
+            for (ck, new_pos) in coarse_deltas {
                 if let Some(cv) = levels[l].vertices.get_mut(ck) {
-                    cv.position = c_pos + best_delta * 0.5;
+                    cv.position = new_pos;
                 }
             }
             levels[l].update_normals();

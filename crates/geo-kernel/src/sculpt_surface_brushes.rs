@@ -263,8 +263,7 @@ impl Mesh {
     }
 
     fn taubin_pass(&mut self, affected: &[(VertexKey, f32, f32)], factor: f32) {
-        let mut updates: Vec<(VertexKey, Vec3)> = Vec::with_capacity(affected.len());
-        for &(vk, _, weight) in affected {
+        let eval_vert = |&(vk, _, weight): &(VertexKey, f32, f32)| -> Option<(VertexKey, Vec3)> {
             let v = &self.vertices[vk];
             let mut sum = Vec3::ZERO;
             let mut n_count = 0usize;
@@ -278,12 +277,19 @@ impl Mesh {
                     n_count += 1;
                 }
             }
-            if n_count > 0 {
-                let laplacian = (sum / n_count as f32) - v.position;
-                let alpha = (factor * weight).clamp(-0.85, 0.85);
-                updates.push((vk, v.position + laplacian * alpha));
+            if n_count == 0 {
+                return None;
             }
-        }
+            let laplacian = (sum / n_count as f32) - v.position;
+            let alpha = (factor * weight).clamp(-0.85, 0.85);
+            Some((vk, v.position + laplacian * alpha))
+        };
+        let updates: Vec<(VertexKey, Vec3)> = if affected.len() > 256 {
+            use rayon::prelude::*;
+            affected.par_iter().filter_map(eval_vert).collect()
+        } else {
+            affected.iter().filter_map(eval_vert).collect()
+        };
         for (vk, pos) in updates {
             if let Some(v) = self.vertices.get_mut(vk) {
                 v.position = pos;

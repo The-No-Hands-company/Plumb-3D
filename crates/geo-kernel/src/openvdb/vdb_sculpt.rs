@@ -168,7 +168,6 @@ impl VdbGrid {
                 n_dir.cross(up).normalize_or_zero()
             });
 
-        let mut updates: Vec<(i32, i32, i32, f32)> = Vec::new();
         let smooth_k = (r * 0.25).max(vs);
         let base_stamp_r = r * (0.35 + str_mag * 0.35).clamp(0.25, 0.85);
         let stamp_r = if is_sharp_crease || is_ridge {
@@ -187,7 +186,8 @@ impl VdbGrid {
             hit_point + n_dir * (stamp_r * 0.25)
         };
 
-        for gx in gx0..=gx1 {
+        let eval_gx_slice = |gx: i32| -> Vec<(i32, i32, i32, f32)> {
+            let mut slice_updates = Vec::new();
             for gy in gy0..=gy1 {
                 for gz in gz0..=gz1 {
                     let wp = Vec3::new(gx as f32 * vs, gy as f32 * vs, gz as f32 * vs);
@@ -320,11 +320,19 @@ impl VdbGrid {
                     };
 
                     if (d_new - d).abs() > 1e-6 {
-                        updates.push((gx, gy, gz, d_new));
+                        slice_updates.push((gx, gy, gz, d_new));
                     }
                 }
             }
-        }
+            slice_updates
+        };
+
+        let updates: Vec<(i32, i32, i32, f32)> = if (gx1 - gx0 + 1) > 4 {
+            use rayon::prelude::*;
+            (gx0..=gx1).into_par_iter().flat_map(eval_gx_slice).collect()
+        } else {
+            (gx0..=gx1).flat_map(eval_gx_slice).collect()
+        };
 
         let count = updates.len();
         for (gx, gy, gz, val) in updates {
@@ -343,8 +351,7 @@ impl VdbGrid {
     ) {
         let vs = self.voxel_size.max(0.005);
         let s = strength.clamp(0.0, 1.0);
-        for (_, v) in mesh.vertices.iter_mut() {
-            let p = v.position;
+        let sample_tint = |p: Vec3| -> [f32; 4] {
             let c = self.sample_density(p);
             let avg = (self.sample_density(p + Vec3::X * vs)
                 + self.sample_density(p - Vec3::X * vs)
@@ -354,12 +361,30 @@ impl VdbGrid {
                 + self.sample_density(p - Vec3::Z * vs))
                 / 6.0;
             let cavity = (-(avg - c) / vs).clamp(0.0, 1.0) * s;
-            v.color = [
+            [
                 base_color[0] + (crevice_color[0] - base_color[0]) * cavity,
                 base_color[1] + (crevice_color[1] - base_color[1]) * cavity,
                 base_color[2] + (crevice_color[2] - base_color[2]) * cavity,
                 base_color[3],
-            ];
+            ]
+        };
+        if mesh.vertices.len() > 1_000 {
+            use rayon::prelude::*;
+            let colors: Vec<(crate::mesh::VertexKey, [f32; 4])> = mesh
+                .vertices
+                .iter()
+                .par_bridge()
+                .map(|(vk, v)| (vk, sample_tint(v.position)))
+                .collect();
+            for (vk, col) in colors {
+                if let Some(v) = mesh.vertices.get_mut(vk) {
+                    v.color = col;
+                }
+            }
+        } else {
+            for (_, v) in mesh.vertices.iter_mut() {
+                v.color = sample_tint(v.position);
+            }
         }
     }
 }
