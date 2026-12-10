@@ -249,6 +249,8 @@ pub struct AppState {
 
     // v2.5.0: Morph Targets, Pose Brush, FFD Cage, Brush Dynamics
     pub morph_targets: SculptMorphTargetStack,
+    pub shape_key_mode: crate::types::ShapeKeyMode,
+    pub shape_key_rename: Option<(u64, String)>,
     pub sculpt_morph_hud_active: bool,
     pub pose_brush: PoseBrush,
     pub sculpt_pose_active: bool,

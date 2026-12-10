@@ -1,6 +1,8 @@
 use render_pathtracer::{PathTracerScene, PathtracerCamera, RenderBuffer, RenderSettings};
 use std::time::Instant;
 
+use super::render_layers::RenderLayerStack;
+
 /// Preset output resolutions for production rendering
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResolutionPreset {
@@ -151,6 +153,8 @@ pub struct ProductionRenderState {
     pub sky_intensity: f32,
     pub bevel_radius: f32,
     pub post_process: render_pathtracer::PostProcessSettings,
+    pub render_layers: RenderLayerStack,
+    pub show_render_layers: bool,
 }
 
 impl Default for ProductionRenderState {
@@ -184,6 +188,8 @@ impl Default for ProductionRenderState {
             sky_intensity: 1.0,
             bevel_radius: 0.0,
             post_process: render_pathtracer::PostProcessSettings::default(),
+            render_layers: RenderLayerStack::default(),
+            show_render_layers: false,
         }
     }
 }

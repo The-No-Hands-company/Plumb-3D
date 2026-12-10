@@ -342,6 +342,8 @@ impl AppState {
             sculpt_stencil_opacity: 0.40,
             sculpt_show_facesets: false,
             morph_targets: SculptMorphTargetStack::new(),
+            shape_key_mode: crate::types::ShapeKeyMode::default(),
+            shape_key_rename: None,
             sculpt_morph_hud_active: false,
             pose_brush: PoseBrush::default(),
             sculpt_pose_active: false,

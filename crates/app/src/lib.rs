@@ -119,7 +119,7 @@ impl ApplicationHandler for App {
             } else {
                 match self.profile {
                     AppProfile::Modeler => {
-                        "Plumb Modeler v1.139.0 — Geo-Nodes Topology & Instances"
+                        "Plumb Modeler v1.140.0 — Shape Keys · Render Layers · Extended AOVs"
                     }
                     AppProfile::Cad => {
                         "Plumb CAD v1.28.0 — Parametric CAD, Assemblies, Drafting & Simulation"

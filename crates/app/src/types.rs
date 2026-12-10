@@ -114,6 +114,16 @@ pub enum PanelSide {
     Right,
 }
 
+/// Blending mode for shape keys (morph targets).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum ShapeKeyMode {
+    /// Each key stores a delta from the Basis shape (Blender default).
+    #[default]
+    Relative,
+    /// Each key stores an absolute vertex position; weights blend between them.
+    Absolute,
+}
+
 /// Active tab in the right-hand Inspector panel (Blender / Cinema4D style).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum InspectorTab {
@@ -122,6 +132,7 @@ pub enum InspectorTab {
     Modifiers,
     Materials,
     Tools,
+    ShapeKeys,
     Constraints,
     Physics,
     Assembly,

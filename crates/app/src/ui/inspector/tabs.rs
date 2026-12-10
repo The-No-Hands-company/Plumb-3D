@@ -76,6 +76,7 @@ pub const TABS: &[TabInfo] = &[
     t(InspectorTab::Modifiers, Object, "Modifiers", "Non-destructive effects such as Subdivide, Mirror, Bevel or Boolean. They can be reordered or removed at any time.", true),
     t(InspectorTab::Materials, Object, "Material", "Surface color, roughness, metalness and textures.", true),
     t(InspectorTab::Tools, Object, "Tools", "Mesh editing operations for the current mode.", true),
+    t(InspectorTab::ShapeKeys, Object, "Shape Keys", "Blend between named morph targets (shape keys) with per-key weight sliders, relative/absolute mode, mirror, and apply as basis.", true),
     t(InspectorTab::Assembly, Design, "Assembly", "Connect parts with joints (hinge, slider, fixed), check collisions and make exploded views.", false),
     t(InspectorTab::Drafting, Design, "Drawings", "Create 2D technical drawing sheets with front/top/side views and dimensions.", false),
     t(InspectorTab::SheetMetal, Design, "Sheet Metal", "Bent metal parts: flanges, bends and the flat cutting pattern.", false),

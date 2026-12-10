@@ -4,6 +4,7 @@ use core_math::Vec3;
 use render_pathtracer::{PathTracerScene, PathtracerCamera, RenderBuffer, RenderPassView};
 use std::time::Instant;
 
+use super::render_layers::draw_render_layers_panel;
 use super::sidebar::draw_sidebar_controls;
 use super::types::{RenderEngine, RenderEnvironmentPreset};
 use crate::state::AppState;
@@ -124,9 +125,15 @@ fn draw_preview_canvas(state: &mut AppState, ui: &mut egui::Ui, total_h: f32) {
 
             let mut aov_changed = false;
             for (pv, lbl) in [
-                (RenderPassView::Normal, "Normal"),
-                (RenderPassView::Albedo, "Albedo"),
                 (RenderPassView::Beauty, "Beauty"),
+                (RenderPassView::Albedo, "Albedo"),
+                (RenderPassView::Normal, "Normal"),
+                (RenderPassView::Depth, "Depth"),
+                (RenderPassView::ObjectId, "Object ID"),
+                (RenderPassView::Emission, "Emission"),
+                (RenderPassView::Roughness, "Roughness"),
+                (RenderPassView::Metallic, "Metallic"),
+                (RenderPassView::AmbientOcclusion, "AO"),
             ] {
                 if ui
                     .selectable_label(state.production_render.pass_view == pv, lbl)
@@ -138,6 +145,15 @@ fn draw_preview_canvas(state: &mut AppState, ui: &mut egui::Ui, total_h: f32) {
             }
             if aov_changed {
                 refresh_render_preview_texture(state, true);
+            }
+            ui.separator();
+            if ui
+                .selectable_label(state.production_render.show_render_layers, "Layers")
+                .on_hover_text("Show / hide the Render Layers panel")
+                .clicked()
+            {
+                state.production_render.show_render_layers =
+                    !state.production_render.show_render_layers;
             }
         });
     });
@@ -202,6 +218,12 @@ fn draw_preview_canvas(state: &mut AppState, ui: &mut egui::Ui, total_h: f32) {
                 );
             }
         });
+
+    // ── Render Layers side panel (collapsible) ────────────────────────────────
+    if state.production_render.show_render_layers {
+        ui.separator();
+        draw_render_layers_panel(ui, &mut state.production_render.render_layers);
+    }
 
     if let Some(buf) = &state.production_render.buffer {
         ui.add_space(6.0);

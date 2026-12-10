@@ -1,5 +1,6 @@
 mod assembly;
 mod bridge;
+mod shape_keys;
 mod cad_audit;
 mod cam;
 mod constraints;
@@ -38,6 +39,7 @@ mod volumetrics;
 
 pub use {
     assembly::draw_assembly_panel,
+    shape_keys::draw_shape_keys_panel,
     bridge::draw_bridge_panel,
     cad_audit::draw_cad_audit_panel,
     cam::draw_cam_panel,
@@ -341,13 +343,15 @@ fn draw_tab_panel(
                 mesh_diagnostics_ui::draw_mesh_diagnostics_and_deformers(ui, state, id, &mesh_clone);
             }
         }
+        (InspectorTab::ShapeKeys, Some(_)) => draw_shape_keys_panel(ui, state, actions),
         (
             InspectorTab::Transform
             | InspectorTab::Constraints
             | InspectorTab::Physics
             | InspectorTab::Modifiers
             | InspectorTab::Materials
-            | InspectorTab::Tools,
+            | InspectorTab::Tools
+            | InspectorTab::ShapeKeys,
             None,
         ) => {
             let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);

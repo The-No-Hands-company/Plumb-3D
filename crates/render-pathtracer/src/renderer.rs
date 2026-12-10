@@ -14,6 +14,10 @@ pub enum RenderPassView {
     Normal,
     Depth,
     ObjectId,
+    Emission,
+    Roughness,
+    Metallic,
+    AmbientOcclusion,
 }
 
 /// Configuration parameters for an offline production render job
@@ -50,6 +54,10 @@ pub struct RenderBuffer {
     pub normal_aov: Vec<Vec3>,
     pub depth_aov: Vec<f32>,
     pub id_aov: Vec<u32>,
+    pub emission_aov: Vec<Vec3>,
+    pub roughness_aov: Vec<f32>,
+    pub metallic_aov: Vec<f32>,
+    pub ao_aov: Vec<f32>,
     pub accumulated_lum_sq: Vec<f32>,
     pub pixel_sample_counts: Vec<u32>,
     pub converged_mask: Vec<bool>,
@@ -67,6 +75,10 @@ impl RenderBuffer {
             normal_aov: vec![Vec3::ZERO; size],
             depth_aov: vec![0.0; size],
             id_aov: vec![0; size],
+            emission_aov: vec![Vec3::ZERO; size],
+            roughness_aov: vec![0.0; size],
+            metallic_aov: vec![0.0; size],
+            ao_aov: vec![1.0; size],
             accumulated_lum_sq: vec![0.0; size],
             pixel_sample_counts: vec![0; size],
             converged_mask: vec![false; size],
@@ -80,6 +92,10 @@ impl RenderBuffer {
         self.normal_aov.fill(Vec3::ZERO);
         self.depth_aov.fill(0.0);
         self.id_aov.fill(0);
+        self.emission_aov.fill(Vec3::ZERO);
+        self.roughness_aov.fill(0.0);
+        self.metallic_aov.fill(0.0);
+        self.ao_aov.fill(1.0);
         self.accumulated_lum_sq.fill(0.0);
         self.pixel_sample_counts.fill(0);
         self.converged_mask.fill(false);
@@ -384,6 +400,50 @@ impl RenderBuffer {
                             255,
                         ]
                     }
+                })
+                .collect(),
+            RenderPassView::Emission => self
+                .emission_aov
+                .iter()
+                .enumerate()
+                .flat_map(|(i, &e)| {
+                    let inv = 1.0 / self.pixel_sample_counts.get(i).copied().unwrap_or(self.samples_rendered).max(1) as f32;
+                    let c = (e * inv).clamp(Vec3::ZERO, Vec3::ONE);
+                    let g = 1.0 / 2.2;
+                    [(c.x.powf(g) * 255.0) as u8, (c.y.powf(g) * 255.0) as u8, (c.z.powf(g) * 255.0) as u8, 255]
+                })
+                .collect(),
+            RenderPassView::Roughness => self
+                .roughness_aov
+                .iter()
+                .enumerate()
+                .flat_map(|(i, &r)| {
+                    let inv = 1.0 / self.pixel_sample_counts.get(i).copied().unwrap_or(self.samples_rendered).max(1) as f32;
+                    let v = (r * inv).clamp(0.0, 1.0);
+                    let b = (v * 255.0) as u8;
+                    [b, b, b, 255]
+                })
+                .collect(),
+            RenderPassView::Metallic => self
+                .metallic_aov
+                .iter()
+                .enumerate()
+                .flat_map(|(i, &m)| {
+                    let inv = 1.0 / self.pixel_sample_counts.get(i).copied().unwrap_or(self.samples_rendered).max(1) as f32;
+                    let v = (m * inv).clamp(0.0, 1.0);
+                    let b = (v * 255.0) as u8;
+                    [b, b, b, 255]
+                })
+                .collect(),
+            RenderPassView::AmbientOcclusion => self
+                .ao_aov
+                .iter()
+                .enumerate()
+                .flat_map(|(i, &ao)| {
+                    let inv = 1.0 / self.pixel_sample_counts.get(i).copied().unwrap_or(self.samples_rendered).max(1) as f32;
+                    let v = (ao * inv).clamp(0.0, 1.0);
+                    let b = (v * 255.0) as u8;
+                    [b, b, b, 255]
                 })
                 .collect(),
         }
