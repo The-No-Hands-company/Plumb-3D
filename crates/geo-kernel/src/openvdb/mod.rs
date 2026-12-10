@@ -22,6 +22,7 @@ pub use csg::{
 pub use grid::{
     VdbGrid, VdbGridType, VdbLeafBrick, VolumeGenerators, VolumetricSample, BRICK_DIM, BRICK_SIZE,
 };
+pub use isosurface::{SurfaceNetCell, VdbIsosurfaceCache};
 pub use level_set::{
     create_level_set_box, create_level_set_capsule, create_level_set_sphere,
     create_level_set_torus, mesh_to_level_set, LevelSetConfig,

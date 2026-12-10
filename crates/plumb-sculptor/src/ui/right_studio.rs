@@ -56,6 +56,20 @@ pub(super) fn draw_sculptor_right_studio(state: &mut AppState, actions: &mut UiA
 fn draw_tab_brush(state: &mut AppState, ui: &mut egui::Ui) {
     ui.label(egui::RichText::new(format!("Active: {:?}", state.sculpt_settings.brush)).strong());
     crate::brush_palette::draw_brush_palette(state, ui);
+    if state.sculpt_settings.brush == geo_kernel::SculptBrush::VdmStamp {
+        ui.separator();
+        ui.label(egui::RichText::new("VDM Stamp Preset").strong());
+        ui.horizontal_wrapped(|ui| {
+            for (preset, lbl) in [
+                (geo_kernel::VdmPreset::Horn, "Horn"),
+                (geo_kernel::VdmPreset::Scale, "Scale"),
+                (geo_kernel::VdmPreset::Ear, "Ear"),
+                (geo_kernel::VdmPreset::Crater, "Crater"),
+            ] {
+                ui.selectable_value(&mut state.active_vdm_preset, preset, lbl);
+            }
+        });
+    }
     ui.separator();
     ui.add(
         egui::Slider::new(&mut state.sculpt_settings.radius, 0.05..=3.0)

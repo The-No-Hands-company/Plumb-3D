@@ -397,7 +397,7 @@ pub use sketch::{
 };
 pub use slicer::{InfillPattern, SlicedLayer, SlicerSettings, ToolpathSegment};
 pub use spline::{BezierPoint, HandleType, ProfileShape, Spline};
-pub use stroke::{Axis3D, RadialSymmetry, StrokeMode, VdmStamp};
+pub use stroke::{Axis3D, RadialSymmetry, StrokeMode, VdmPreset, VdmStamp};
 pub use subd_nurbs::{convert_mesh_to_nurbs_patches, export_subd_nurbs_step, BicubicNurbsPatch};
 pub use subdivision::CatmullClarkModifier;
 pub use texture_paint::{PaintBlendMode, PaintChannel, PaintTexture, TexturePaintBrush};

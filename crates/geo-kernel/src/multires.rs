@@ -239,6 +239,97 @@ impl MultiresMesh {
     }
 }
 
+fn tangent_frame(normal: Vec3) -> (Vec3, Vec3, Vec3) {
+    let n = normal.normalize_or_zero();
+    let n = if n.length_squared() > 1e-6 { n } else { Vec3::Y };
+    let up = if n.y.abs() < 0.99 { Vec3::Y } else { Vec3::X };
+    let t = n.cross(up).normalize_or_zero();
+    let b = n.cross(t).normalize_or_zero();
+    (t, b, n)
+}
+
+/// Propagates sculpt edits across multiresolution levels while preserving high-frequency
+/// tangent-space displacement details when stepping up or down.
+pub fn propagate_multires_levels(
+    levels: &mut [Mesh],
+    base_levels: &mut Vec<Mesh>,
+    from_idx: usize,
+    to_idx: usize,
+) {
+    if levels.is_empty() || from_idx == to_idx || from_idx >= levels.len() || to_idx >= levels.len() {
+        return;
+    }
+    if base_levels.len() != levels.len() {
+        *base_levels = levels.to_vec();
+    }
+
+    if from_idx < to_idx {
+        for l in from_idx..to_idx {
+            let Ok(new_base) = CatmullClarkModifier::subdivide_once(&levels[l]) else {
+                break;
+            };
+            if base_levels[l + 1].vertices.len() == new_base.vertices.len()
+                && levels[l + 1].vertices.len() == new_base.vertices.len()
+            {
+                let old_base_verts: Vec<_> = base_levels[l + 1].vertices.values().collect();
+                let old_fine_pos: Vec<Vec3> =
+                    levels[l + 1].vertices.values().map(|v| v.position).collect();
+                let new_base_verts: Vec<_> = new_base.vertices.values().collect();
+                let fine_keys: Vec<_> = levels[l + 1].vertices.keys().collect();
+                for (idx, fk) in fine_keys.into_iter().enumerate() {
+                    let ob = old_base_verts[idx];
+                    let of_pos = old_fine_pos[idx];
+                    let nb = new_base_verts[idx];
+                    let world_delta = of_pos - ob.position;
+                    let (t0, b0, n0) = tangent_frame(ob.normal);
+                    let (t1, b1, n1) = tangent_frame(nb.normal);
+                    let local_t = world_delta.dot(t0);
+                    let local_b = world_delta.dot(b0);
+                    let local_n = world_delta.dot(n0);
+                    let world_reconstructed = t1 * local_t + b1 * local_b + n1 * local_n;
+                    if let Some(fv) = levels[l + 1].vertices.get_mut(fk) {
+                        fv.position = nb.position + world_reconstructed;
+                    }
+                }
+                levels[l + 1].update_normals();
+            } else {
+                levels[l + 1] = new_base.clone();
+            }
+            base_levels[l + 1] = new_base;
+        }
+    } else {
+        for l in (to_idx..from_idx).rev() {
+            let fine_pairs: Vec<(Vec3, Vec3)> = base_levels[l + 1]
+                .vertices
+                .values()
+                .zip(levels[l + 1].vertices.values())
+                .map(|(b, f)| (b.position, f.position - b.position))
+                .collect();
+            if fine_pairs.is_empty() {
+                continue;
+            }
+            let coarse_keys: Vec<_> = levels[l].vertices.keys().collect();
+            for ck in coarse_keys {
+                let c_pos = levels[l].vertices[ck].position;
+                let mut best_d2 = f32::MAX;
+                let mut best_delta = Vec3::ZERO;
+                for &(b_pos, delta) in &fine_pairs {
+                    let d2 = (b_pos - c_pos).length_squared();
+                    if d2 < best_d2 {
+                        best_d2 = d2;
+                        best_delta = delta;
+                    }
+                }
+                if let Some(cv) = levels[l].vertices.get_mut(ck) {
+                    cv.position = c_pos + best_delta * 0.5;
+                }
+            }
+            levels[l].update_normals();
+            base_levels[l] = levels[l].clone();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -345,5 +436,25 @@ mod tests {
 
         let active_layer = multires.active_layers().active_layer().unwrap();
         assert!(!active_layer.deltas.is_empty());
+    }
+
+    #[test]
+    fn test_propagate_multires_levels_preserves_tangent_detail() {
+        let l0 = Primitives::create_cube(1.0);
+        let l1 = CatmullClarkModifier::subdivide_once(&l0).expect("subdiv l1");
+        let mut levels = vec![l0.clone(), l1.clone()];
+        let mut base_levels = vec![l0, l1];
+
+        let vk1 = levels[1].vertices.keys().next().expect("v1");
+        levels[1].vertices[vk1].position += Vec3::new(0.0, 0.25, 0.0);
+
+        propagate_multires_levels(&mut levels, &mut base_levels, 1, 0);
+        let vk0 = levels[0].vertices.keys().next().expect("v0");
+        levels[0].vertices[vk0].position += Vec3::new(0.5, 0.0, 0.0);
+        propagate_multires_levels(&mut levels, &mut base_levels, 0, 1);
+
+        let moved_diff =
+            (levels[1].vertices[vk1].position - base_levels[1].vertices[vk1].position).length();
+        assert!(moved_diff > 0.05);
     }
 }

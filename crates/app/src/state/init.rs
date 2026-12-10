@@ -324,6 +324,7 @@ impl AppState {
             sculpt_decimate_ratio: 0.5,
             sculpt_multires_level: 1,
             sculpt_multires_levels: Vec::new(),
+            sculpt_multires_base_levels: Vec::new(),
             sculpt_radial_hud_active: false,
             sculpt_radial_hud_pos: (0.0, 0.0),
             sculpt_lazy_mouse: LazyMouse {
@@ -346,6 +347,7 @@ impl AppState {
             sculpt_pose_active: false,
             sculpt_ffd_cage: None,
             brush_dynamics: BrushDynamics::default(),
+            active_vdm_preset: geo_kernel::VdmPreset::Horn,
             stylus_pressure: 1.0,
             stylus_pressure_active: false,
             polypaint_active: false,
@@ -569,6 +571,7 @@ impl AppState {
             vdb_sculpt_enabled: false,
             vdb_voxel_size: 0.10,
             vdb_sculpt_grids: HashMap::new(),
+            vdb_isosurface_caches: HashMap::new(),
             vdb_dirty: false,
             last_vdb_extract_time: Instant::now(),
             sketch_solid_links: HashMap::new(),

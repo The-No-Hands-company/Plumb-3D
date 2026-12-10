@@ -99,6 +99,7 @@ fn render_brush_tile(
         SculptBrush::TrimFlat => ("TRMF", "Trim Flat", "-"),
         SculptBrush::GradientMask => ("GMSK", "Grad Mask", "-"),
         SculptBrush::FloodFillMask => ("FFMK", "Flood Mask", "-"),
+        SculptBrush::VdmStamp => ("VDM", "VDM Stamp", "-"),
     };
 
     tile_frame(tokens).show(ui, |ui| {

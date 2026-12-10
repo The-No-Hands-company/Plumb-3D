@@ -1,7 +1,7 @@
 //! Sparse Hierarchical OpenVDB Grid Representation & Volumetric Ray Marching.
 
 use core_math::Vec3;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub const BRICK_DIM: usize = 8;
 pub const BRICK_SIZE: usize = BRICK_DIM * BRICK_DIM * BRICK_DIM; // 512 voxels
@@ -62,6 +62,7 @@ pub struct VdbGrid {
     pub voxel_size: f32,
     pub background_value: f32,
     pub bricks: HashMap<(i32, i32, i32), VdbLeafBrick>,
+    pub dirty_bricks: HashSet<(i32, i32, i32)>,
 }
 
 impl Default for VdbGrid {
@@ -72,6 +73,7 @@ impl Default for VdbGrid {
             voxel_size: 0.1,
             background_value: 0.0,
             bricks: HashMap::new(),
+            dirty_bricks: HashSet::new(),
         }
     }
 }
@@ -85,6 +87,7 @@ impl VdbGrid {
             voxel_size: voxel_size.max(0.001),
             background_value: 0.0,
             bricks: HashMap::new(),
+            dirty_bricks: HashSet::new(),
         }
     }
 
@@ -97,10 +100,12 @@ impl VdbGrid {
             voxel_size: vs,
             background_value: half_width_voxels * vs,
             bricks: HashMap::new(),
+            dirty_bricks: HashSet::new(),
         }
     }
 
-    /// Sets the voxel value at discrete integer grid coordinate (gx, gy, gz).
+    /// Sets the voxel value at discrete integer grid coordinate (gx, gy, gz) and marks
+    /// the owning brick (and any adjacent boundary-sharing bricks) dirty for incremental meshing.
     pub fn set_grid_voxel(&mut self, gx: i32, gy: i32, gz: i32, val: f32) {
         let bx = gx.div_euclid(BRICK_DIM as i32);
         let by = gy.div_euclid(BRICK_DIM as i32);
@@ -116,6 +121,34 @@ impl VdbGrid {
             .entry((bx, by, bz))
             .or_insert_with(|| VdbLeafBrick::with_value(bg));
         brick.set(lx, ly, lz, val);
+
+        self.dirty_bricks.insert((bx, by, bz));
+        if lx == 0 {
+            self.dirty_bricks.insert((bx - 1, by, bz));
+        }
+        if ly == 0 {
+            self.dirty_bricks.insert((bx, by - 1, bz));
+        }
+        if lz == 0 {
+            self.dirty_bricks.insert((bx, by, bz - 1));
+        }
+        if lx == 0 && ly == 0 {
+            self.dirty_bricks.insert((bx - 1, by - 1, bz));
+        }
+        if lx == 0 && lz == 0 {
+            self.dirty_bricks.insert((bx - 1, by, bz - 1));
+        }
+        if ly == 0 && lz == 0 {
+            self.dirty_bricks.insert((bx, by - 1, bz - 1));
+        }
+        if lx == 0 && ly == 0 && lz == 0 {
+            self.dirty_bricks.insert((bx - 1, by - 1, bz - 1));
+        }
+    }
+
+    /// Drains and returns all dirty brick coordinates currently marked for incremental re-meshing.
+    pub fn take_dirty_bricks(&mut self) -> Vec<(i32, i32, i32)> {
+        self.dirty_bricks.drain().collect()
     }
 
     /// Gets the voxel value at discrete grid coordinate (gx, gy, gz).

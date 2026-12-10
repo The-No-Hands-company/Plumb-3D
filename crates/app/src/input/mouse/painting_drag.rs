@@ -293,7 +293,11 @@ impl AppState {
                                 if touched > 0 {
                                     self.vdb_dirty = true;
                                     if self.last_vdb_extract_time.elapsed().as_millis() >= 33 {
-                                        *base_mesh = vdb.extract_isosurface(0.0);
+                                        let cache = self
+                                            .vdb_isosurface_caches
+                                            .entry(sel_id)
+                                            .or_default();
+                                        *base_mesh = cache.update_dirty(vdb, 0.0);
                                         self.scene.mark_dirty(sel_id);
                                         self.vdb_dirty = false;
                                         self.last_vdb_extract_time = std::time::Instant::now();
@@ -315,6 +319,15 @@ impl AppState {
                                     &active_settings,
                                     &self.dyntopo,
                                     motion,
+                                );
+                            } else if active_settings.brush == geo_kernel::SculptBrush::VdmStamp {
+                                let stamp = self.active_vdm_preset.build_stamp(32);
+                                mesh.apply_vdm_stamp(
+                                    pt,
+                                    norm,
+                                    active_settings.radius,
+                                    active_settings.strength * 0.25,
+                                    &stamp,
                                 );
                             } else {
                                 mesh.apply_sculpt_brush(pt, norm, &active_settings, motion);

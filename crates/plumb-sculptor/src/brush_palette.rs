@@ -51,6 +51,7 @@ pub const DETAIL_ORGANIC_BRUSHES: &[BrushEntry] = &[
     BrushEntry { brush: SculptBrush::Scales, label: "Scales" },
     BrushEntry { brush: SculptBrush::Pore, label: "Pore" },
     BrushEntry { brush: SculptBrush::Cloth, label: "Cloth" },
+    BrushEntry { brush: SculptBrush::VdmStamp, label: "VDM" },
 ];
 
 pub const DEFORM_MASK_BRUSHES: &[BrushEntry] = &[
@@ -130,6 +131,6 @@ mod tests {
             + CREASE_HARD_BRUSHES.len()
             + DETAIL_ORGANIC_BRUSHES.len()
             + DEFORM_MASK_BRUSHES.len();
-        assert_eq!(total, 46);
+        assert_eq!(total, 47);
     }
 }

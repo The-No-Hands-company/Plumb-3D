@@ -25,6 +25,7 @@ pub fn multires_subdivide(state: &mut AppState) {
     // Initialize baseline level if empty
     if state.sculpt_multires_levels.is_empty() {
         state.sculpt_multires_levels.push(base_mesh.clone());
+        state.sculpt_multires_base_levels = vec![base_mesh.clone()];
         state.sculpt_multires_level = 1;
     }
 
@@ -45,6 +46,7 @@ pub fn multires_subdivide(state: &mut AppState) {
     match geo_kernel::subdivision::CatmullClarkModifier::subdivide_once(highest) {
         Ok(next_mesh) => {
             state.sculpt_multires_levels.push(next_mesh.clone());
+            state.sculpt_multires_base_levels.push(next_mesh.clone());
             state.sculpt_multires_level = state.sculpt_multires_levels.len();
             *base_mesh = next_mesh;
             node.is_dirty = true;
@@ -64,66 +66,15 @@ pub fn multires_subdivide(state: &mut AppState) {
 }
 
 pub fn multires_step_down(state: &mut AppState) {
-    if state.sculpt_multires_levels.is_empty() || state.sculpt_multires_level <= 1 {
-        return;
+    if state.sculpt_multires_level > 1 {
+        multires_go_to_level(state, state.sculpt_multires_level - 1);
     }
-
-    let Some(sel_id) = state.selected_node else { return };
-    let Some(node) = state.scene.nodes.get_mut(sel_id) else { return };
-    let NodeData::Mesh { base_mesh, .. } = &mut node.data else { return };
-
-    // Stash edits at current level
-    let cur_idx = state.sculpt_multires_level - 1;
-    if cur_idx < state.sculpt_multires_levels.len() {
-        state.sculpt_multires_levels[cur_idx] = base_mesh.clone();
-    }
-
-    state.sculpt_multires_level -= 1;
-    let target_idx = state.sculpt_multires_level - 1;
-    *base_mesh = state.sculpt_multires_levels[target_idx].clone();
-    node.is_dirty = true;
-
-    let v_cnt = base_mesh.vertices.len();
-    state.set_status_message(format!(
-        "Multires Level: {}/{} ({} verts) [Shift+D]",
-        state.sculpt_multires_level,
-        state.sculpt_multires_levels.len(),
-        v_cnt
-    ));
-    state.sync_gpu_meshes();
-    state.window.request_redraw();
 }
 
 pub fn multires_step_up(state: &mut AppState) {
-    if state.sculpt_multires_levels.is_empty()
-        || state.sculpt_multires_level >= state.sculpt_multires_levels.len()
-    {
-        return;
+    if state.sculpt_multires_level < state.sculpt_multires_levels.len() {
+        multires_go_to_level(state, state.sculpt_multires_level + 1);
     }
-
-    let Some(sel_id) = state.selected_node else { return };
-    let Some(node) = state.scene.nodes.get_mut(sel_id) else { return };
-    let NodeData::Mesh { base_mesh, .. } = &mut node.data else { return };
-
-    let cur_idx = state.sculpt_multires_level - 1;
-    if cur_idx < state.sculpt_multires_levels.len() {
-        state.sculpt_multires_levels[cur_idx] = base_mesh.clone();
-    }
-
-    state.sculpt_multires_level += 1;
-    let target_idx = state.sculpt_multires_level - 1;
-    *base_mesh = state.sculpt_multires_levels[target_idx].clone();
-    node.is_dirty = true;
-
-    let v_cnt = base_mesh.vertices.len();
-    state.set_status_message(format!(
-        "Multires Level: {}/{} ({} verts) [D]",
-        state.sculpt_multires_level,
-        state.sculpt_multires_levels.len(),
-        v_cnt
-    ));
-    state.sync_gpu_meshes();
-    state.window.request_redraw();
 }
 
 pub fn multires_go_to_level(state: &mut AppState, target: usize) {
@@ -139,18 +90,25 @@ pub fn multires_go_to_level(state: &mut AppState, target: usize) {
     let NodeData::Mesh { base_mesh, .. } = &mut node.data else { return };
 
     let cur_idx = state.sculpt_multires_level - 1;
+    let target_idx = target - 1;
     if cur_idx < state.sculpt_multires_levels.len() {
         state.sculpt_multires_levels[cur_idx] = base_mesh.clone();
     }
 
+    geo_kernel::multires::propagate_multires_levels(
+        &mut state.sculpt_multires_levels,
+        &mut state.sculpt_multires_base_levels,
+        cur_idx,
+        target_idx,
+    );
+
     state.sculpt_multires_level = target;
-    let target_idx = target - 1;
     *base_mesh = state.sculpt_multires_levels[target_idx].clone();
     node.is_dirty = true;
 
     let v_cnt = base_mesh.vertices.len();
     state.set_status_message(format!(
-        "Multires Level: {}/{} ({} verts)",
+        "Multires Level: {}/{} ({} verts) [PgUp/PgDn]",
         state.sculpt_multires_level,
         state.sculpt_multires_levels.len(),
         v_cnt

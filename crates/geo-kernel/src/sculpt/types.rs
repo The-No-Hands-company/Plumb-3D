@@ -95,6 +95,8 @@ pub enum SculptBrush {
     Chamfer,
     /// Cellular organic pore/pit micro-crater displacement for skin and weathered surfaces
     Pore,
+    /// 3D Vector Displacement Map (VDM) stamp with overhang/undercut support
+    VdmStamp,
 }
 
 /// Falloff curves for sculpt brushes

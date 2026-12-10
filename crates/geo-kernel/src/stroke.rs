@@ -131,6 +131,29 @@ impl RadialSymmetry {
     }
 }
 
+/// Procedural Vector Displacement Map (VDM) brush presets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum VdmPreset {
+    #[default]
+    Horn,
+    Scale,
+    Ear,
+    Crater,
+}
+
+impl VdmPreset {
+    /// Generates the procedural `VdmStamp` for this preset at `resolution x resolution`.
+    #[must_use]
+    pub fn build_stamp(self, resolution: usize) -> VdmStamp {
+        match self {
+            Self::Horn => VdmStamp::preset_horn(resolution),
+            Self::Scale => VdmStamp::preset_scale(resolution),
+            Self::Ear => VdmStamp::preset_ear(resolution),
+            Self::Crater => VdmStamp::preset_crater(resolution),
+        }
+    }
+}
+
 /// A Vector Displacement Mesh (VDM) stamp representation.
 /// Unlike standard heightmaps that can only displace along a single scalar normal,
 /// VDMs store full 3D displacement vectors $(dx, dy, dz)$ enabling severe overhangs,
@@ -236,6 +259,48 @@ impl VdmStamp {
 
         Self::new("Dragon Scale (VDM)", resolution, deltas)
     }
+
+    /// Generates a procedural Stylized Ear VDM stamp with helix rim and concha cavity.
+    pub fn preset_ear(resolution: usize) -> Self {
+        let mut deltas = Vec::with_capacity(resolution * resolution);
+        let res_f = (resolution - 1).max(1) as f32;
+        for y in 0..resolution {
+            let v = (y as f32 / res_f) * 2.0 - 1.0;
+            for x in 0..resolution {
+                let u = (x as f32 / res_f) * 2.0 - 1.0;
+                let r = (u * u * 1.4 + v * v * 0.7).sqrt();
+                if r <= 1.0 {
+                    let helix = (-((r - 0.75) * 4.5).powi(2)).exp() * 0.75;
+                    let concha = -(-((u * 0.8 + 0.1).powi(2) + (v * 0.9).powi(2)) * 5.0).exp() * 0.45;
+                    deltas.push(Vec3::new(u * 0.25, v * 0.15, helix + concha));
+                } else {
+                    deltas.push(Vec3::ZERO);
+                }
+            }
+        }
+        Self::new("Stylized Ear (VDM)", resolution, deltas)
+    }
+
+    /// Generates a procedural Impact Crater VDM stamp with raised rim and depressed center.
+    pub fn preset_crater(resolution: usize) -> Self {
+        let mut deltas = Vec::with_capacity(resolution * resolution);
+        let res_f = (resolution - 1).max(1) as f32;
+        for y in 0..resolution {
+            let v = (y as f32 / res_f) * 2.0 - 1.0;
+            for x in 0..resolution {
+                let u = (x as f32 / res_f) * 2.0 - 1.0;
+                let r = (u * u + v * v).sqrt();
+                if r <= 1.0 {
+                    let rim = (-((r - 0.65) * 5.0).powi(2)).exp() * 0.55;
+                    let bowl = -((1.0 - r * 1.4).max(0.0)).powi(2) * 0.75;
+                    deltas.push(Vec3::new(u * rim * 0.3, v * rim * 0.3, rim + bowl));
+                } else {
+                    deltas.push(Vec3::ZERO);
+                }
+            }
+        }
+        Self::new("Impact Crater (VDM)", resolution, deltas)
+    }
 }
 
 impl crate::mesh::Mesh {
@@ -284,7 +349,7 @@ impl crate::mesh::Mesh {
         }
 
         if count > 0 {
-            self.update_normals();
+            self.update_normals_region(hit_point, r * 1.5);
         }
         count
     }

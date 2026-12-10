@@ -234,6 +234,7 @@ pub struct AppState {
     pub sculpt_decimate_ratio: f32,
     pub sculpt_multires_level: usize,
     pub sculpt_multires_levels: Vec<Mesh>,
+    pub sculpt_multires_base_levels: Vec<Mesh>,
     pub sculpt_radial_hud_active: bool,
     pub sculpt_radial_hud_pos: (f64, f64),
     pub sculpt_lazy_mouse: LazyMouse,
@@ -253,6 +254,7 @@ pub struct AppState {
     pub sculpt_pose_active: bool,
     pub sculpt_ffd_cage: Option<FfdCage>,
     pub brush_dynamics: BrushDynamics,
+    pub active_vdm_preset: geo_kernel::VdmPreset,
     pub stylus_pressure: f32,
     pub stylus_pressure_active: bool,
     // v2.6.0 — Polypaint, Mask Ops, Sculpt History
@@ -537,6 +539,7 @@ pub struct AppState {
     pub vdb_voxel_size: f32,
     /// Cached sparse VDB level-set grids keyed by scene node ID.
     pub vdb_sculpt_grids: HashMap<NodeId, geo_kernel::openvdb::VdbGrid>,
+    pub vdb_isosurface_caches: HashMap<NodeId, geo_kernel::openvdb::VdbIsosurfaceCache>,
     /// True when VDB voxels were modified during a stroke and await surface extraction.
     pub vdb_dirty: bool,
     /// Last timestamp when `VdbGrid::extract_isosurface` ran during an active stroke.

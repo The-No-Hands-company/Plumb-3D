@@ -13,6 +13,17 @@ impl Mesh {
         settings: &SculptSettings,
         motion_delta: Option<Vec3>,
     ) -> usize {
+        if settings.brush == SculptBrush::VdmStamp {
+            let stamp = crate::stroke::VdmStamp::preset_horn(32);
+            return self.apply_vdm_stamp(
+                hit_point,
+                hit_normal,
+                settings.radius,
+                settings.strength * 0.25,
+                &stamp,
+            );
+        }
+
         if matches!(
             settings.brush,
             SculptBrush::Fairing

@@ -41,7 +41,15 @@ pub fn handle_sculpt_key(state: &mut AppState, key_code: KeyCode) -> bool {
             state.window.request_redraw();
             true
         }
-        // Multiresolution Navigation & Draw Brush
+        // Multiresolution Navigation (PgUp/PgDn + Ctrl/Shift+D) & Draw Brush
+        KeyCode::PageUp => {
+            crate::overlays::sculpt_multires_hud::multires_step_up(state);
+            true
+        }
+        KeyCode::PageDown => {
+            crate::overlays::sculpt_multires_hud::multires_step_down(state);
+            true
+        }
         KeyCode::KeyD => {
             if state.ctrl_pressed {
                 crate::overlays::sculpt_multires_hud::multires_subdivide(state);
