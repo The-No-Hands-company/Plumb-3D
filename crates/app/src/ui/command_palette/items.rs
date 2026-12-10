@@ -360,7 +360,7 @@ pub const MODELING_COMMANDS: &[PaletteItem] = &[
                     None,
                     geo_kernel::FilletContinuity::G2Curvature,
                 ));
-                let _ = state.history.execute(cmd, &mut state.scene);
+                state.execute_command(cmd);
                 state.set_status_message("Fillet G2 Curvature Applied to Spline");
             }
         }),
@@ -387,7 +387,7 @@ pub const MODELING_COMMANDS: &[PaletteItem] = &[
                         edges,
                         geo_kernel::RollingBallFilletSettings::default(),
                     ));
-                    let _ = state.history.execute(cmd, &mut state.scene);
+                    state.execute_command(cmd);
                     state.sync_gpu_meshes();
                     state.set_status_message("Applied Rolling-Ball B-Rep Fillet to edges");
                 }
@@ -411,7 +411,7 @@ pub const MODELING_COMMANDS: &[PaletteItem] = &[
                         2,
                         geo_kernel::CoonsPatchType::BicubicHermite,
                     ));
-                    let _ = state.history.execute(cmd, &mut state.scene);
+                    state.execute_command(cmd);
                     state.sync_gpu_meshes();
                     state.set_status_message("Filled N-sided hole with Coons surface network");
                 }
@@ -443,7 +443,7 @@ pub const MODELING_COMMANDS: &[PaletteItem] = &[
                         miter_corners: true,
                     },
                 ));
-                let _ = state.history.execute(cmd, &mut state.scene);
+                state.execute_command(cmd);
                 state.sync_gpu_meshes();
                 state.set_status_message("Shelled solid body with uniform wall thickness");
             }
@@ -464,7 +464,7 @@ pub const MODELING_COMMANDS: &[PaletteItem] = &[
                     spline: arc,
                     created_node_id: None,
                 });
-                let _ = state.history.execute(cmd, &mut state.scene);
+                state.execute_command(cmd);
                 state.set_status_message("CAD 3-Point Circular Arc Created");
             }
         }),

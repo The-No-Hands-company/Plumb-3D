@@ -291,7 +291,7 @@ pub fn draw_topology_cad_panel(
                 if !sel_edges.is_empty() {
                     let settings = geo_kernel::RollingBallFilletSettings::default();
                     let cmd = Box::new(RollingBallFilletCommand::new(sel_id, sel_edges, settings));
-                    let _ = state.history.execute(cmd, &mut state.scene);
+                    state.execute_command(cmd);
                     state.sync_gpu_meshes();
                     state.set_status_message("Applied Rolling-Ball B-Rep Fillet to selected edges.");
                 } else {
@@ -311,7 +311,7 @@ pub fn draw_topology_cad_panel(
                         2,
                         geo_kernel::CoonsPatchType::BicubicHermite,
                     ));
-                    let _ = state.history.execute(cmd, &mut state.scene);
+                    state.execute_command(cmd);
                     state.sync_gpu_meshes();
                     state.set_status_message("Filled N-sided hole with bicubic Coons surface network.");
                 } else {
@@ -331,7 +331,7 @@ pub fn draw_topology_cad_panel(
                     miter_corners: true,
                 };
                 let cmd = Box::new(ShellSolidCommand::new(sel_id, settings));
-                let _ = state.history.execute(cmd, &mut state.scene);
+                state.execute_command(cmd);
                 state.sync_gpu_meshes();
                 state.set_status_message("Shelled solid body with uniform wall thickness.");
             }

@@ -811,6 +811,8 @@ pub struct AppState {
     pub isolated_hidden_nodes: Option<Vec<NodeId>>,
     pub cursor_3d: core_math::Vec3,
     pub transform_pivot_mode: crate::types::TransformPivotMode,
+    /// Last clicked Edit-Mode element (pivot for `TransformPivotMode::ActiveElement`).
+    pub active_sub_element: Option<crate::types::ActiveSubElement>,
     pub custom_orientations: Vec<crate::types::CustomOrientation>,
     pub active_custom_orientation: Option<usize>,
     pub quad_view: bool,

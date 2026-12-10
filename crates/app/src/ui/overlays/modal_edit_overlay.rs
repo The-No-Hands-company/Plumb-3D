@@ -307,7 +307,7 @@ pub fn render(state: &mut AppState) {
                 old_mesh: modal.old_mesh,
                 new_mesh: preview,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            state.execute_command(cmd);
             state.sync_gpu_meshes();
             state.set_status_message(format!("Applied {}", title));
             return;

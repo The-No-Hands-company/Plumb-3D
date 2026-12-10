@@ -181,7 +181,7 @@ pub fn handle_selection_mode_key(state: &mut AppState, key_code: KeyCode) -> boo
                         closed_v: false,
                         created_node_id: None,
                     });
-                    let _ = state.history.execute(cmd, &mut state.scene);
+                    state.execute_command(cmd);
                     state.window.request_redraw();
                     return true;
                 }

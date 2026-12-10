@@ -54,7 +54,7 @@ pub fn handle_modeling_key(state: &mut AppState, key_code: KeyCode) -> bool {
                             sharp: true,
                             old_mesh: None,
                         });
-                        let _ = state.history.execute(cmd, &mut state.scene);
+                        state.execute_command(cmd);
                         state.window.request_redraw();
                     }
                 }
@@ -230,7 +230,7 @@ pub fn handle_modeling_key(state: &mut AppState, key_code: KeyCode) -> bool {
                             offset: state.vertex_bevel_offset,
                             old_mesh: None,
                         });
-                        let _ = state.history.execute(cmd, &mut state.scene);
+                        state.execute_command(cmd);
                         state.selected_vertices.clear();
                         state.window.request_redraw();
                     }
@@ -288,7 +288,7 @@ pub fn handle_modeling_key(state: &mut AppState, key_code: KeyCode) -> bool {
                             inset: state.bevel_inset,
                             old_mesh: None,
                         });
-                        let _ = state.history.execute(cmd, &mut state.scene);
+                        state.execute_command(cmd);
                         state.window.request_redraw();
                     }
                 }
@@ -318,7 +318,7 @@ pub fn handle_modeling_key(state: &mut AppState, key_code: KeyCode) -> bool {
                     min_vertices: state.triangulate_min_vertices,
                     old_mesh: None,
                 });
-                let _ = state.history.execute(cmd, &mut state.scene);
+                state.execute_command(cmd);
                 state.selected_faces.clear();
                 state.window.request_redraw();
             }
@@ -423,7 +423,7 @@ pub fn handle_modeling_key(state: &mut AppState, key_code: KeyCode) -> bool {
                         vertices: target_verts,
                         old_mesh: None,
                     });
-                    let _ = state.history.execute(cmd, &mut state.scene);
+                    state.execute_command(cmd);
                     state.selected_vertices.clear();
                     state.selected_edges.clear();
                     state.selected_faces.clear();
@@ -453,7 +453,7 @@ pub fn handle_modeling_key(state: &mut AppState, key_code: KeyCode) -> bool {
                         offset: state.shrink_fatten_offset,
                         old_mesh: None,
                     });
-                    let _ = state.history.execute(cmd, &mut state.scene);
+                    state.execute_command(cmd);
                     state.window.request_redraw();
                 }
             }

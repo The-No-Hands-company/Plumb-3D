@@ -147,7 +147,7 @@ pub fn handle_scene_history_key(state: &mut AppState, key_code: KeyCode) -> bool
                             offset: state.extrude_distance * 0.5,
                             old_mesh: None,
                         });
-                        let _ = state.history.execute(cmd, &mut state.scene);
+                        state.execute_command(cmd);
                     }
                 }
             } else if state.interaction_mode == InteractionMode::Edit
@@ -174,7 +174,7 @@ pub fn handle_scene_history_key(state: &mut AppState, key_code: KeyCode) -> bool
                         new_parent: None,
                         old_parent: None,
                     });
-                    let _ = state.history.execute(cmd, &mut state.scene);
+                    state.execute_command(cmd);
                 }
             } else {
                 // Maya P: Parent selected child to parent target
@@ -187,7 +187,7 @@ pub fn handle_scene_history_key(state: &mut AppState, key_code: KeyCode) -> bool
                             new_parent: Some(parent_id),
                             old_parent: None,
                         });
-                        let _ = state.history.execute(cmd, &mut state.scene);
+                        state.execute_command(cmd);
                     }
                 }
             }
@@ -228,7 +228,7 @@ pub fn handle_scene_history_key(state: &mut AppState, key_code: KeyCode) -> bool
                                         v1: verts[2],
                                         old_mesh: None,
                                     });
-                                    let _ = state.history.execute(cmd, &mut state.scene);
+                                    state.execute_command(cmd);
                                 }
                             }
                         }
@@ -271,7 +271,7 @@ pub fn handle_scene_history_key(state: &mut AppState, key_code: KeyCode) -> bool
                                 edge_key: ek,
                                 old_mesh: None,
                             });
-                            let _ = state.history.execute(cmd, &mut state.scene);
+                            state.execute_command(cmd);
                         }
                         state.selected_edges.clear();
                         state.selected_vertices.clear();

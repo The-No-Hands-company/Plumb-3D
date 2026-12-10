@@ -12,6 +12,34 @@ impl AppState {
         self.camera.screen_to_ray(screen_uv)
     }
 
+    /// Returns the local-space centre of the active (last picked) element when it is still selected.
+    #[must_use]
+    fn get_active_element_local_position(&self, mesh: &geo_kernel::Mesh) -> Option<Vec3> {
+        match self.active_sub_element? {
+            ActiveSubElement::Vertex(vk) if self.selected_vertices.contains(&vk) => {
+                mesh.vertices.get(vk).map(|v| v.position)
+            }
+            ActiveSubElement::Edge(ek) if self.selected_edges.contains(&ek) => {
+                let he = mesh.half_edges.get(mesh.edges.get(ek)?.half_edge)?;
+                let p0 = mesh.vertices.get(he.origin)?.position;
+                let p1 = mesh.vertices.get(he.target)?.position;
+                Some((p0 + p1) * 0.5)
+            }
+            ActiveSubElement::Face(fk) if self.selected_faces.contains(&fk) => {
+                let pts: Vec<Vec3> = mesh
+                    .face_vertices(fk)
+                    .into_iter()
+                    .filter_map(|vk| mesh.vertices.get(vk).map(|v| v.position))
+                    .collect();
+                if pts.is_empty() {
+                    return None;
+                }
+                Some(pts.iter().copied().sum::<Vec3>() / pts.len() as f32)
+            }
+            _ => None,
+        }
+    }
+
     pub fn get_gizmo_world_position(&self) -> Option<Vec3> {
         if self.interaction_mode == InteractionMode::Sculpt {
             return None;
@@ -36,6 +64,11 @@ impl AppState {
                     modifier_stack,
                 );
                 let base_mesh = edit_mesh.as_ref();
+                if self.transform_pivot_mode == TransformPivotMode::ActiveElement {
+                    if let Some(local) = self.get_active_element_local_position(base_mesh) {
+                        return Some(node.world_matrix.transform_point3(local));
+                    }
+                }
                 match self.sub_element_level {
                     SubElementLevel::Vertex => {
                         if !self.selected_vertices.is_empty() {

@@ -18,7 +18,7 @@ pub fn commit(state: &mut AppState) {
             num_cuts: cuts,
             old_mesh: None,
         });
-        let _ = state.history.execute(cmd, &mut state.scene);
+        state.execute_command(cmd);
         state.last_operator = Some(LastOperatorInfo::LoopCut {
             edge,
             num_cuts: cuts,

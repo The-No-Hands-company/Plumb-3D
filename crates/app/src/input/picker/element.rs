@@ -133,6 +133,7 @@ impl AppState {
                                     0.25,
                                     occlude,
                                 ) {
+                                    self.active_sub_element = Some(ActiveSubElement::Vertex(vk));
                                     if self.ctrl_pressed && self.selected_vertices.len() == 1 {
                                         // Blender Ctrl+Click: Topological shortest path
                                         if let Some(&start) = self.selected_vertices.iter().next() {
@@ -162,6 +163,7 @@ impl AppState {
                                     0.2,
                                     occlude,
                                 ) {
+                                    self.active_sub_element = Some(ActiveSubElement::Edge(ek));
                                     if self.alt_pressed && self.ctrl_pressed {
                                         // Blender / Maya Ctrl+Alt+Click: Edge Ring selection
                                         let ring_edges = base_mesh.select_edge_ring(ek);
@@ -198,6 +200,7 @@ impl AppState {
                                     occlude,
                                 ) {
                                     let fk = hit.face_key;
+                                    self.active_sub_element = Some(ActiveSubElement::Face(fk));
                                     if self.alt_pressed && self.ctrl_pressed {
                                         // CAD / Blender Ctrl+Alt+Click: Coplanar faces
                                         let coplanar = base_mesh.select_coplanar_faces(fk, 1.5);

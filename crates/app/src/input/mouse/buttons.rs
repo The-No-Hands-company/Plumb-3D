@@ -254,7 +254,7 @@ pub fn handle_mouse_left_up(state: &mut AppState) {
                     old_mesh: old_m,
                     new_mesh: new_m,
                 });
-                let _ = state.history.execute(cmd, &mut state.scene);
+                state.execute_command(cmd);
             }
         }
         state.sync_gpu_meshes();
@@ -290,7 +290,7 @@ pub fn handle_mouse_left_up(state: &mut AppState) {
                             end_weight: state.weight_gradient_end_w,
                             old_mesh: None,
                         });
-                        let _ = state.history.execute(cmd, &mut state.scene);
+                        state.execute_command(cmd);
                     }
                 }
             }
@@ -307,7 +307,7 @@ pub fn handle_mouse_left_up(state: &mut AppState) {
                             old_mesh: old_m,
                             new_mesh: base_mesh.clone(),
                         });
-                        let _ = state.history.execute(cmd, &mut state.scene);
+                        state.execute_command(cmd);
                     }
                 }
             }
@@ -324,7 +324,7 @@ pub fn handle_mouse_left_up(state: &mut AppState) {
                         old_mesh: old_m,
                         new_mesh: base_mesh.clone(),
                     });
-                    let _ = state.history.execute(cmd, &mut state.scene);
+                    state.execute_command(cmd);
                 }
             }
         }
@@ -369,7 +369,7 @@ pub fn handle_mouse_left_up(state: &mut AppState) {
                         old_transform: start_t,
                         new_transform: end_t,
                     });
-                    let _ = state.history.execute(cmd, &mut state.scene);
+                    state.execute_command(cmd);
                 }
             }
         }

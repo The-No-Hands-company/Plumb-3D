@@ -23,7 +23,7 @@ pub fn commit(state: &mut AppState) {
             crease_weight: weight,
             old_mesh: None,
         });
-        let _ = state.history.execute(cmd, &mut state.scene);
+        state.execute_command(cmd);
     }
     state.edge_crease_modal_active = false;
     state.window.request_redraw();

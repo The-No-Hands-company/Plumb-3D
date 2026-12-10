@@ -465,7 +465,7 @@ fn render_sketch_toolbar(state: &mut AppState, node_id: NodeId) {
 
 pub fn add_constraint_to_active(state: &mut AppState, node_id: NodeId, c_type: ConstraintType) {
     let cmd = Box::new(AddSketchConstraintCommand::new(node_id, c_type));
-    let _ = state.history.execute(cmd, &mut state.scene);
+    state.execute_command(cmd);
     state.window.request_redraw();
 }
 

@@ -75,7 +75,7 @@ fn vdb_boolean_merge_visible(state: &mut AppState, op: VdbBooleanOp, label: &str
         old_mesh,
         new_mesh,
     });
-    let _ = state.history.execute(cmd, &mut state.scene);
+    state.execute_command(cmd);
     state.sync_gpu_meshes();
     state.set_status_message(format!("Applied {} across {} SubTool(s)", label, others.len()));
 }

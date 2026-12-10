@@ -784,6 +784,7 @@ impl AppState {
             isolated_hidden_nodes: None,
             cursor_3d: core_math::Vec3::ZERO,
             transform_pivot_mode: crate::types::TransformPivotMode::Median,
+            active_sub_element: None,
             custom_orientations: Vec::new(),
             active_custom_orientation: None,
             quad_view: false,

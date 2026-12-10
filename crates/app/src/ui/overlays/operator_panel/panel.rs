@@ -314,7 +314,7 @@ pub fn render(state: &mut AppState) {
                             old_mesh: None,
                             created_faces: Vec::new(),
                         });
-                        let _ = state.history.execute(cmd, &mut state.scene);
+                        state.execute_command(cmd);
                         state.last_operator = Some(new_op);
                     }
                 }
@@ -323,7 +323,7 @@ pub fn render(state: &mut AppState) {
                 } => {
                     if state.history.undo(&mut state.scene).is_ok() {
                         let cmd = Box::new(ExtrudeCommand::new(sel_id, faces.clone(), *distance));
-                        let _ = state.history.execute(cmd, &mut state.scene);
+                        state.execute_command(cmd);
                         state.last_operator = Some(new_op);
                     }
                 }
@@ -348,7 +348,7 @@ pub fn render(state: &mut AppState) {
                             profile,
                             old_mesh: None,
                         });
-                        let _ = state.history.execute(cmd, &mut state.scene);
+                        state.execute_command(cmd);
                         state.last_operator = Some(new_op);
                     }
                 }
@@ -372,7 +372,7 @@ pub fn render(state: &mut AppState) {
                         num_cuts: *num_cuts,
                         old_mesh: None,
                     });
-                    let _ = state.history.execute(cmd, &mut state.scene);
+                    state.execute_command(cmd);
                     state.last_operator = Some(new_op);
                 }
                 LastOperatorInfo::Bridge { edges, twist, cuts } => {
@@ -383,7 +383,7 @@ pub fn render(state: &mut AppState) {
                             *twist,
                             *cuts,
                         ));
-                        let _ = state.history.execute(cmd, &mut state.scene);
+                        state.execute_command(cmd);
                         state.last_operator = Some(new_op);
                     }
                 }

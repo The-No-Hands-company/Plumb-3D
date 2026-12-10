@@ -23,7 +23,7 @@ pub fn commit(state: &mut AppState) {
                 old_mesh: None,
                 created_faces: Vec::new(),
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            state.execute_command(cmd);
             state.last_operator = Some(LastOperatorInfo::Inset {
                 faces: faces.clone(),
                 thickness,
@@ -42,7 +42,7 @@ pub fn commit(state: &mut AppState) {
                                 vec![last_fk],
                                 -depth,
                             ));
-                            let _ = state.history.execute(extrude_cmd, &mut state.scene);
+                            state.execute_command(extrude_cmd);
                         }
                     }
                 }

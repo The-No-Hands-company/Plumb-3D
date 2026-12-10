@@ -21,7 +21,7 @@ pub fn commit(state: &mut AppState) {
                 profile: geo_kernel::BevelProfile::default(),
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            state.execute_command(cmd);
             state.last_operator = Some(LastOperatorInfo::Bevel {
                 edges,
                 width,
@@ -37,7 +37,7 @@ pub fn commit(state: &mut AppState) {
                 inset: width * 0.5,
                 old_mesh: None,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            state.execute_command(cmd);
         }
     }
     state.modal_numeric_buffer.clear();

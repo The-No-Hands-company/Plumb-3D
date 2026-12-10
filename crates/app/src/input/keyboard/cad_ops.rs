@@ -19,7 +19,7 @@ pub fn handle_mesh_key(state: &mut AppState, key_code: KeyCode) -> bool {
                     margin: state.smart_uv_margin,
                     old_mesh: None,
                 });
-                let _ = state.history.execute(cmd, &mut state.scene);
+                state.execute_command(cmd);
                 state.show_uv_editor = true;
                 state.window.request_redraw();
             }

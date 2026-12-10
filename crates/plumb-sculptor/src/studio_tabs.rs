@@ -27,7 +27,7 @@ fn with_selected_mesh_undoable<F: FnOnce(&mut Mesh)>(state: &mut AppState, op_na
                 old_mesh: old_m,
                 new_mesh: new_m,
             });
-            let _ = state.history.execute(cmd, &mut state.scene);
+            state.execute_command(cmd);
             state.sync_gpu_meshes();
         }
     }

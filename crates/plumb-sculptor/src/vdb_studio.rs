@@ -46,7 +46,7 @@ fn apply_vdb_op<F: FnOnce(&VdbGrid) -> VdbGrid>(state: &mut AppState, op_name: &
         old_mesh,
         new_mesh,
     });
-    let _ = state.history.execute(cmd, &mut state.scene);
+    state.execute_command(cmd);
     state.sync_gpu_meshes();
     state.set_status_message(format!("Applied {}", op_name));
 }
@@ -165,7 +165,7 @@ pub fn draw_vdb_studio(state: &mut AppState, ui: &mut egui::Ui) {
                     old_mesh,
                     new_mesh,
                 });
-                let _ = state.history.execute(cmd, &mut state.scene);
+                state.execute_command(cmd);
                 state.sync_gpu_meshes();
                 state.set_status_message("Baked volumetric clay cavity AO");
             }

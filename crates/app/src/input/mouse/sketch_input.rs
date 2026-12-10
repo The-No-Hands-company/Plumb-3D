@@ -76,7 +76,7 @@ impl AppState {
             SketchTool::Line => {
                 if let Some(p_start) = self.sketch_in_progress_point.take() {
                     let cmd = Box::new(AddSketchLineCommand::new(node_id, p_start, uv));
-                    let _ = self.history.execute(cmd, &mut self.scene);
+                    self.execute_command(cmd);
                     self.set_status_message(format!(
                         "CAD Line added: ({:.1}, {:.1}) -> ({:.1}, {:.1})",
                         p_start.x, p_start.y, uv.x, uv.y
@@ -99,22 +99,10 @@ impl AppState {
                     let p3 = vec2(p_min.x, p_max.y);
 
                     // Add 4 lines
-                    let _ = self.history.execute(
-                        Box::new(AddSketchLineCommand::new(node_id, p0, p1)),
-                        &mut self.scene,
-                    );
-                    let _ = self.history.execute(
-                        Box::new(AddSketchLineCommand::new(node_id, p1, p2)),
-                        &mut self.scene,
-                    );
-                    let _ = self.history.execute(
-                        Box::new(AddSketchLineCommand::new(node_id, p2, p3)),
-                        &mut self.scene,
-                    );
-                    let _ = self.history.execute(
-                        Box::new(AddSketchLineCommand::new(node_id, p3, p0)),
-                        &mut self.scene,
-                    );
+                    self.execute_command(Box::new(AddSketchLineCommand::new(node_id, p0, p1)));
+                    self.execute_command(Box::new(AddSketchLineCommand::new(node_id, p1, p2)));
+                    self.execute_command(Box::new(AddSketchLineCommand::new(node_id, p2, p3)));
+                    self.execute_command(Box::new(AddSketchLineCommand::new(node_id, p3, p0)));
 
                     self.set_status_message(format!(
                         "CAD Rectangle added: {:.1}mm x {:.1}mm",
@@ -176,7 +164,7 @@ impl AppState {
                                 distance: dist,
                             };
                             let cmd = Box::new(AddSketchConstraintCommand::new(node_id, c_type));
-                            let _ = self.history.execute(cmd, &mut self.scene);
+                            self.execute_command(cmd);
                             self.set_status_message(format!("Live Dimension added: {:.2}mm", dist));
                             self.window.request_redraw();
                         }

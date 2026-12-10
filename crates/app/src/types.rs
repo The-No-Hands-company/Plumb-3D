@@ -411,6 +411,14 @@ pub struct CustomOrientation {
     pub rotation: core_math::Quat,
 }
 
+/// Most recently picked Edit-Mode element, used by `TransformPivotMode::ActiveElement`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActiveSubElement {
+    Vertex(geo_kernel::VertexKey),
+    Edge(geo_kernel::EdgeKey),
+    Face(geo_kernel::FaceKey),
+}
+
 /// Transform pivot origin mode in Object and Edit modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TransformPivotMode {

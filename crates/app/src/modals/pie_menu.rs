@@ -143,7 +143,7 @@ pub fn commit(state: &mut AppState, actions: &mut UiActions) {
             // SubD Limit
             if let Some(sel_id) = state.selected_node {
                 let cmd = Box::new(crate::commands::SubdLimitCommand::new(sel_id));
-                let _ = state.history.execute(cmd, &mut state.scene);
+                state.execute_command(cmd);
                 state.sync_gpu_meshes();
                 state.set_status_message("Mesh projected to exact Pixar SubD limit surface.");
             }
@@ -157,7 +157,7 @@ pub fn commit(state: &mut AppState, actions: &mut UiActions) {
                     smooth_passes: 4,
                 };
                 let cmd = Box::new(crate::commands::FieldRemeshCommand::new(sel_id, settings));
-                let _ = state.history.execute(cmd, &mut state.scene);
+                state.execute_command(cmd);
                 state.sync_gpu_meshes();
                 state.set_status_message("Mesh remeshed to field-aligned quads.");
             }
