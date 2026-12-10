@@ -26,6 +26,8 @@ pub fn draw_reference_images_section(state: &mut AppState, ui: &mut egui::Ui) {
             .on_hover_text("Allow Box, Lasso, Circle, and click selection through backfaces");
         ui.checkbox(&mut state.quad_view, "Quad View (Ctrl+Alt+Q)")
             .on_hover_text("Split viewport into simultaneous Top / Front / Right / Perspective panes");
+        ui.checkbox(&mut state.show_motion_paths, "Motion Paths")
+            .on_hover_text("Display 3D animation trajectory & keyframe ticks for selected object");
         ui.horizontal(|ui| {
             if ui.small_button("+ Custom Orientation").on_hover_text("Create transform orientation from current selection normal").clicked() {
                 let rot = state.get_gizmo_orientation();

@@ -11,6 +11,7 @@ pub mod hud;
 pub mod measure_overlay;
 pub mod mesh_features;
 pub mod modal_edit_overlay;
+pub mod motion_path;
 pub mod modals;
 pub mod mold_draft_overlay;
 pub mod operator_panel;
@@ -79,6 +80,7 @@ pub fn draw_overlays(state: &mut AppState) {
         sketch_overlay::render(state);
         curvature_comb_overlay::render(state);
         mesh_features::render(state);
+        motion_path::render(state);
         hud::render(state);
         walkthrough::render(state);
     }
