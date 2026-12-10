@@ -313,11 +313,13 @@ mod tests {
         assert_eq!(base.vertices.len(), 8);
         assert_eq!(base.faces.len(), 6);
 
-        let lvl2 = geo_kernel::subdivision::CatmullClarkModifier::subdivide_once(&base).unwrap();
+        let lvl2 = geo_kernel::subdivision::CatmullClarkModifier::subdivide_once(&base)
+            .expect("cube level 2 subdivides");
         assert_eq!(lvl2.vertices.len(), 26);
         assert_eq!(lvl2.faces.len(), 24);
 
-        let lvl3 = geo_kernel::subdivision::CatmullClarkModifier::subdivide_once(&lvl2).unwrap();
+        let lvl3 = geo_kernel::subdivision::CatmullClarkModifier::subdivide_once(&lvl2)
+            .expect("cube level 3 subdivides");
         assert_eq!(lvl3.vertices.len(), 98);
         assert_eq!(lvl3.faces.len(), 96);
     }
@@ -332,7 +334,9 @@ mod tests {
         // Subdivide up to max level 5
         let mut current_mesh = cube;
         while levels.len() < 5 {
-            current_mesh = geo_kernel::subdivision::CatmullClarkModifier::subdivide_once(&current_mesh).unwrap();
+            current_mesh =
+                geo_kernel::subdivision::CatmullClarkModifier::subdivide_once(&current_mesh)
+                    .expect("multires subdivides");
             levels.push(current_mesh.clone());
             cur_level = levels.len();
         }

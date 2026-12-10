@@ -206,7 +206,24 @@ impl AppState {
                         let local_motion_delta = motion_delta.map(|m| inv_mat.transform_vector3(m));
 
                         let mut active_settings = self.sculpt_settings;
-                        active_settings.strength *= stencil_mult;
+                        let pressure = if self.stylus_pressure_active {
+                            self.stylus_pressure
+                        } else {
+                            1.0
+                        };
+                        let velocity = local_motion_delta
+                            .map(|m| m.length() * 60.0)
+                            .unwrap_or(0.0);
+                        let (eff_radius, eff_strength) = self
+                            .brush_dynamics
+                            .effective_radius_and_strength(
+                                active_settings.radius,
+                                active_settings.strength * stencil_mult,
+                                pressure,
+                                velocity,
+                            );
+                        active_settings.radius = eff_radius;
+                        active_settings.strength = eff_strength;
 
                         if self.vdb_sculpt_enabled {
                             let vs = self.vdb_voxel_size.clamp(0.03, 0.25);

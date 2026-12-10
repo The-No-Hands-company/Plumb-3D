@@ -125,7 +125,7 @@ impl ApplicationHandler for App {
                         "Plumb CAD v1.28.0 — Parametric CAD, Assemblies, Drafting & Simulation"
                     }
                     AppProfile::Sculptor => {
-                        "Plumb Sculptor v2.74.0 — Digital Clay & Dynamic Topology"
+                        "Plumb Sculptor v2.75.0 — Digital Clay & Dynamic Topology"
                     }
                     AppProfile::CompleteSuite => "Plumb 3D — Architectural & CAD DCC Suite",
                 }
@@ -275,7 +275,38 @@ impl ApplicationHandler for App {
                 button,
                 ..
             } => {
+                if !state.stylus_pressure_active {
+                    state.stylus_pressure = 1.0;
+                }
                 input::handle_mouse_input(state, button, elem_state == ElementState::Pressed);
+            }
+            WindowEvent::Touch(touch) => {
+                match touch.phase {
+                    winit::event::TouchPhase::Started | winit::event::TouchPhase::Moved => {
+                        if let Some(force) = touch.force {
+                            let normalized = match force {
+                                winit::event::Force::Normalized(v) => v as f32,
+                                winit::event::Force::Calibrated {
+                                    force,
+                                    max_possible_force,
+                                    ..
+                                } => {
+                                    if max_possible_force > 0.0 {
+                                        (force / max_possible_force) as f32
+                                    } else {
+                                        force as f32
+                                    }
+                                }
+                            };
+                            state.stylus_pressure = normalized.clamp(0.05, 1.0);
+                            state.stylus_pressure_active = true;
+                        }
+                    }
+                    winit::event::TouchPhase::Ended | winit::event::TouchPhase::Cancelled => {
+                        state.stylus_pressure_active = false;
+                        state.stylus_pressure = 1.0;
+                    }
+                }
             }
             WindowEvent::CursorMoved { position, .. } => {
                 input::handle_cursor_moved(state, position);

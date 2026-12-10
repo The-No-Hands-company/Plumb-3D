@@ -145,19 +145,54 @@ impl BrushSpacing {
 }
 
 /// Consolidated brush dynamics descriptor combining all dynamic effects.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct BrushDynamics {
     pub velocity: VelocityDynamics,
     pub accumulate: AccumulateMode,
     pub fade: StrokeFade,
     pub jitter: BrushJitter,
     pub spacing: BrushSpacing,
+    /// Scale brush strength by hardware stylus pressure when available.
+    pub pressure_strength: bool,
+    /// Scale brush radius by hardware stylus pressure when available.
+    pub pressure_radius: bool,
+}
+
+impl Default for BrushDynamics {
+    fn default() -> Self {
+        Self {
+            velocity: VelocityDynamics::default(),
+            accumulate: AccumulateMode::default(),
+            fade: StrokeFade::default(),
+            jitter: BrushJitter::default(),
+            spacing: BrushSpacing::default(),
+            pressure_strength: true,
+            pressure_radius: false,
+        }
+    }
 }
 
 impl BrushDynamics {
     /// Resets ephemeral per-stroke state (spacing accumulator) at stroke start.
     pub fn reset_stroke(&mut self) {
         self.spacing.reset();
+    }
+
+    /// Computes effective `(radius, strength)` from hardware stylus `pressure` (`[0.0, 1.0]`)
+    /// and instantaneous stroke `velocity` (fallback curve when `velocity.enabled` is true).
+    #[must_use]
+    pub fn effective_radius_and_strength(
+        &self,
+        base_radius: f32,
+        base_strength: f32,
+        pressure: f32,
+        velocity: f32,
+    ) -> (f32, f32) {
+        let p = pressure.clamp(0.05, 1.0);
+        let vel_scale = self.velocity.radius_scale(velocity);
+        let r_scale = if self.pressure_radius { p } else { 1.0 } * vel_scale;
+        let s_scale = if self.pressure_strength { p } else { 1.0 };
+        (base_radius * r_scale, base_strength * s_scale)
     }
 }
 
@@ -212,5 +247,15 @@ mod tests {
         dyn_.spacing.accumulated = 0.9;
         dyn_.reset_stroke();
         assert_eq!(dyn_.spacing.accumulated, 0.0);
+    }
+
+    #[test]
+    fn test_brush_dynamics_when_pressure_and_velocity_active_should_scale_outputs() {
+        let mut dyn_ = BrushDynamics::default();
+        dyn_.pressure_radius = true;
+        dyn_.velocity.enabled = true;
+        let (r, s) = dyn_.effective_radius_and_strength(2.0, 0.8, 0.5, 0.0);
+        assert!((r - 1.0).abs() < 1e-5);
+        assert!((s - 0.4).abs() < 1e-5);
     }
 }

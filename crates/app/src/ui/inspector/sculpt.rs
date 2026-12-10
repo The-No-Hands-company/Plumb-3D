@@ -540,6 +540,12 @@ pub fn draw_sculpt_tools(
 
     // Brush Stroke Dynamics Panel (v2.5.0)
     ui.collapsing("Brush Stroke Dynamics", |ui| {
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut brush_dynamics.pressure_strength, "Pressure → Strength")
+                .on_hover_text("Scale brush strength by stylus Force pressure");
+            ui.checkbox(&mut brush_dynamics.pressure_radius, "Pressure → Radius")
+                .on_hover_text("Scale brush radius by stylus Force pressure");
+        });
         ui.checkbox(&mut brush_dynamics.velocity.enabled, "Velocity → Radius")
             .on_hover_text("Scale brush radius with stroke velocity for natural taper");
         if brush_dynamics.velocity.enabled {

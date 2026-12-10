@@ -253,6 +253,8 @@ pub struct AppState {
     pub sculpt_pose_active: bool,
     pub sculpt_ffd_cage: Option<FfdCage>,
     pub brush_dynamics: BrushDynamics,
+    pub stylus_pressure: f32,
+    pub stylus_pressure_active: bool,
     // v2.6.0 — Polypaint, Mask Ops, Sculpt History
     pub polypaint_active: bool,
     pub polypaint_settings: PolyPaintSettings,

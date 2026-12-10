@@ -218,9 +218,13 @@ mod tests {
         let mut mesh = original.clone();
         let mut history = SculptHistory::new(8);
         history.push(&mesh);
-        let vk = mesh.vertices.keys().next().unwrap();
+        let vk = mesh.vertices.keys().next().expect("cube has vertices");
         let orig_y = mesh.vertices[vk].position.y;
-        mesh.vertices.get_mut(vk).unwrap().position.y += 10.0;
+        mesh.vertices
+            .get_mut(vk)
+            .expect("vertex key exists")
+            .position
+            .y += 10.0;
         assert!(history.undo(&mut mesh));
         assert!((mesh.vertices[vk].position.y - orig_y).abs() < 1e-5);
     }

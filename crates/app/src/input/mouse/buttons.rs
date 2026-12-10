@@ -233,7 +233,9 @@ pub fn handle_mouse_left_up(state: &mut AppState) {
         state.sculpt_lazy_mouse.reset();
         state.last_sculpt_dab_world = None;
         if let Some(sel_id) = state.selected_node {
-            let mut post_mesh = None;
+            let brush_name = format!("Sculpt: {:?}", state.sculpt_settings.brush);
+            let old_mesh_opt = state.sculpt_stroke_start_mesh.take();
+            let mut undo_cmd: Option<Box<dyn graph_engine::Command>> = None;
             if let Some(node) = state.scene.nodes.get_mut(sel_id) {
                 if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
                     if state.vdb_sculpt_enabled && state.vdb_dirty {
@@ -244,16 +246,37 @@ pub fn handle_mouse_left_up(state: &mut AppState) {
                     } else {
                         base_mesh.update_normals();
                     }
-                    post_mesh = Some(base_mesh.clone());
+                    if let Some(old_m) = old_mesh_opt {
+                        if !state.vdb_sculpt_enabled && !state.dyntopo.enabled {
+                            if let Some(delta_cmd) = crate::commands::DeltaVertexCommand::from_mesh_diff(
+                                sel_id,
+                                brush_name.clone(),
+                                &old_m,
+                                base_mesh,
+                            ) {
+                                if !delta_cmd.is_empty() {
+                                    undo_cmd = Some(Box::new(delta_cmd));
+                                }
+                            } else {
+                                undo_cmd = Some(Box::new(SculptStrokeCommand {
+                                    node_id: sel_id,
+                                    brush_name,
+                                    old_mesh: old_m,
+                                    new_mesh: base_mesh.clone(),
+                                }));
+                            }
+                        } else {
+                            undo_cmd = Some(Box::new(SculptStrokeCommand {
+                                node_id: sel_id,
+                                brush_name,
+                                old_mesh: old_m,
+                                new_mesh: base_mesh.clone(),
+                            }));
+                        }
+                    }
                 }
             }
-            if let (Some(old_m), Some(new_m)) = (state.sculpt_stroke_start_mesh.take(), post_mesh) {
-                let cmd = Box::new(SculptStrokeCommand {
-                    node_id: sel_id,
-                    brush_name: format!("Sculpt: {:?}", state.sculpt_settings.brush),
-                    old_mesh: old_m,
-                    new_mesh: new_m,
-                });
+            if let Some(cmd) = undo_cmd {
                 state.execute_command(cmd);
             }
         }

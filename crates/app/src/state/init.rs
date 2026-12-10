@@ -346,6 +346,8 @@ impl AppState {
             sculpt_pose_active: false,
             sculpt_ffd_cage: None,
             brush_dynamics: BrushDynamics::default(),
+            stylus_pressure: 1.0,
+            stylus_pressure_active: false,
             polypaint_active: false,
             polypaint_settings: PolyPaintSettings::default(),
             sculpt_mask_ops_hud_active: false,
