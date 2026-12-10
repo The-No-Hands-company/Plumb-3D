@@ -252,86 +252,220 @@ impl Mesh {
         uv_map
     }
 
-    /// Conformal Least-Squares-style UV unwrapping (`LSCM`) with 2-extremum pin anchors
-    /// and cotangent-weighted harmonic relaxation for angle preservation.
+    /// True Conformal Least-Squares Conformal Maps (`LSCM`, Lévy et al. 2002) solver:
+    /// minimizes Cauchy-Riemann conformal energy via matrix-free `f64` Conjugate Gradient
+    /// with 2-extremum pinned anchors.
     #[must_use]
     pub fn unwrap_chart_lscm(&self, chart: &[FaceKey]) -> HashMap<VertexKey, Vec2> {
-        let mut uv_map = self.unwrap_chart(chart);
-        if uv_map.len() < 4 {
-            return uv_map;
+        let fallback = self.unwrap_chart(chart);
+        if fallback.len() < 4 {
+            return fallback;
         }
 
-        // Find the two vertices with maximum 3D separation to act as LSCM pins.
-        let keys: Vec<VertexKey> = uv_map.keys().copied().collect();
-        let mut pin_a = keys[0];
-        let mut pin_b = keys[1];
+        // Index chart vertices and pick the two maximally separated vertices as LSCM pins.
+        let keys: Vec<VertexKey> = fallback.keys().copied().collect();
+        let mut vk_to_idx: HashMap<VertexKey, usize> = HashMap::with_capacity(keys.len());
+        for (i, &vk) in keys.iter().enumerate() {
+            vk_to_idx.insert(vk, i);
+        }
+
+        let mut pin_a = 0usize;
+        let mut pin_b = 1usize;
         let mut max_d_sq = -1.0_f32;
         for (i, &va) in keys.iter().enumerate() {
             let pa = self.vertices[va].position;
-            for &vb in keys.iter().skip(i + 1) {
+            for (j, &vb) in keys.iter().enumerate().skip(i + 1) {
                 let d_sq = (pa - self.vertices[vb].position).length_squared();
                 if d_sq > max_d_sq {
                     max_d_sq = d_sq;
-                    pin_a = va;
-                    pin_b = vb;
+                    pin_a = i;
+                    pin_b = j;
                 }
             }
         }
 
-        // Build conformal cotangent weights per vertex within the chart.
-        let chart_set: HashSet<FaceKey> = chart.iter().copied().collect();
-        let mut weights: HashMap<VertexKey, Vec<(VertexKey, f32)>> = HashMap::new();
-        for &fk in &chart_set {
+        // Build per-triangle Cauchy-Riemann rows: (v_idx[3], wr[3], wi[3]).
+        struct TriRow {
+            v: [usize; 3],
+            wr: [f64; 3],
+            wi: [f64; 3],
+        }
+        let mut tris = Vec::new();
+        for &fk in chart {
             let fverts = self.face_vertices(fk);
             if fverts.len() < 3 {
                 continue;
             }
-            let p0 = self.vertices[fverts[0]].position;
+            let (Some(&ia), Some(pa)) = (vk_to_idx.get(&fverts[0]), self.vertices.get(fverts[0]))
+            else {
+                continue;
+            };
             for i in 1..(fverts.len() - 1) {
-                let va = fverts[0];
-                let vb = fverts[i];
-                let vc = fverts[i + 1];
-                let pb = self.vertices[vb].position;
-                let pc = self.vertices[vc].position;
-
-                let cot = |o: Vec3, u: Vec3, v: Vec3| -> f32 {
-                    let e1 = u - o;
-                    let e2 = v - o;
-                    let cross_len = e1.cross(e2).length().max(1e-5);
-                    (e1.dot(e2) / cross_len).clamp(0.05, 10.0)
+                let (Some(&ib), Some(pb)) =
+                    (vk_to_idx.get(&fverts[i]), self.vertices.get(fverts[i]))
+                else {
+                    continue;
                 };
-                let w_ab = cot(pc, p0, pb);
-                let w_bc = cot(p0, pb, pc);
-                let w_ca = cot(pb, pc, p0);
+                let (Some(&ic), Some(pc)) =
+                    (vk_to_idx.get(&fverts[i + 1]), self.vertices.get(fverts[i + 1]))
+                else {
+                    continue;
+                };
+                let e_ab = pb.position - pa.position;
+                let e_ac = pc.position - pa.position;
+                let len_ab = e_ab.length() as f64;
+                let area2_vec = e_ab.cross(e_ac);
+                let area2 = area2_vec.length() as f64;
+                if len_ab < 1e-7 || area2 < 1e-9 {
+                    continue;
+                }
+                let e1 = e_ab / (len_ab as f32);
+                let n = area2_vec / (area2 as f32);
+                let e2 = n.cross(e1);
+                let x1 = len_ab;
+                let x2 = e_ac.dot(e1) as f64;
+                let y2 = e_ac.dot(e2) as f64;
+                let d = x1 * y2;
+                if d.abs() < 1e-10 {
+                    continue;
+                }
+                let inv_sqrt_d = 1.0 / d.abs().sqrt();
+                tris.push(TriRow {
+                    v: [ia, ib, ic],
+                    wr: [
+                        (x2 - x1) * inv_sqrt_d,
+                        (-x2) * inv_sqrt_d,
+                        x1 * inv_sqrt_d,
+                    ],
+                    wi: [y2 * inv_sqrt_d, (-y2) * inv_sqrt_d, 0.0],
+                });
+            }
+        }
+        if tris.is_empty() {
+            return fallback;
+        }
 
-                weights.entry(va).or_default().push((vb, w_ab));
-                weights.entry(vb).or_default().push((va, w_ab));
-                weights.entry(vb).or_default().push((vc, w_bc));
-                weights.entry(vc).or_default().push((vb, w_bc));
-                weights.entry(vc).or_default().push((va, w_ca));
-                weights.entry(va).or_default().push((vc, w_ca));
+        // Map free vertices (all except pin_a, pin_b) to [0..n_free*2].
+        let mut free_map: Vec<Option<usize>> = vec![None; keys.len()];
+        let mut n_free = 0usize;
+        for (i, slot) in free_map.iter_mut().enumerate() {
+            if i != pin_a && i != pin_b {
+                *slot = Some(n_free);
+                n_free += 1;
+            }
+        }
+        let dim = n_free * 2;
+        if dim == 0 {
+            return fallback;
+        }
+
+        // Pinned UV coordinates: pin_a = (0, 0), pin_b = (1, 0).
+        let mut b = vec![0.0_f64; dim];
+        for tri in &tris {
+            let mut rhs_re = 0.0_f64;
+            let mut rhs_im = 0.0_f64;
+            for k in 0..3 {
+                if tri.v[k] == pin_b {
+                    rhs_re -= tri.wr[k];
+                    rhs_im -= tri.wi[k];
+                }
+            }
+            for k in 0..3 {
+                if let Some(fi) = free_map[tri.v[k]] {
+                    b[fi * 2] += tri.wr[k] * rhs_re + tri.wi[k] * rhs_im;
+                    b[fi * 2 + 1] += -tri.wi[k] * rhs_re + tri.wr[k] * rhs_im;
+                }
             }
         }
 
-        for _ in 0..24 {
-            for &vk in &keys {
-                if vk == pin_a || vk == pin_b {
-                    continue;
-                }
-                let Some(nbrs) = weights.get(&vk) else {
-                    continue;
-                };
-                let mut sum_uv = Vec2::ZERO;
-                let mut sum_w = 0.0_f32;
-                for &(nbr, w) in nbrs {
-                    if let Some(&nuv) = uv_map.get(&nbr) {
-                        sum_uv += nuv * w;
-                        sum_w += w;
+        let apply_ata = |x: &[f64], out: &mut [f64]| {
+            out.fill(0.0);
+            for tri in &tris {
+                let mut re = 0.0_f64;
+                let mut im = 0.0_f64;
+                for k in 0..3 {
+                    if let Some(fi) = free_map[tri.v[k]] {
+                        let uk = x[fi * 2];
+                        let vk = x[fi * 2 + 1];
+                        re += tri.wr[k] * uk - tri.wi[k] * vk;
+                        im += tri.wi[k] * uk + tri.wr[k] * vk;
                     }
                 }
-                if sum_w > 1e-6 {
-                    uv_map.insert(vk, sum_uv / sum_w);
+                for k in 0..3 {
+                    if let Some(fi) = free_map[tri.v[k]] {
+                        out[fi * 2] += tri.wr[k] * re + tri.wi[k] * im;
+                        out[fi * 2 + 1] += -tri.wi[k] * re + tri.wr[k] * im;
+                    }
                 }
+            }
+        };
+
+        // Initialize x from fallback parameterization and solve with Conjugate Gradient.
+        let mut x = vec![0.0_f64; dim];
+        for (i, &vk) in keys.iter().enumerate() {
+            if let Some(fi) = free_map[i] {
+                let uv = fallback.get(&vk).copied().unwrap_or(Vec2::ZERO);
+                x[fi * 2] = uv.x as f64;
+                x[fi * 2 + 1] = uv.y as f64;
+            }
+        }
+        let mut ap = vec![0.0_f64; dim];
+        apply_ata(&x, &mut ap);
+        let mut r: Vec<f64> = b.iter().zip(ap.iter()).map(|(bi, api)| bi - api).collect();
+        let mut p = r.clone();
+        let mut rs_old: f64 = r.iter().map(|v| v * v).sum();
+
+        for _ in 0..128 {
+            if rs_old < 1e-12 {
+                break;
+            }
+            apply_ata(&p, &mut ap);
+            let p_ap: f64 = p.iter().zip(ap.iter()).map(|(pi, api)| pi * api).sum();
+            if p_ap.abs() < 1e-18 {
+                break;
+            }
+            let alpha = rs_old / p_ap;
+            for i in 0..dim {
+                x[i] += alpha * p[i];
+                r[i] -= alpha * ap[i];
+            }
+            let rs_new: f64 = r.iter().map(|v| v * v).sum();
+            let beta = rs_new / rs_old;
+            for i in 0..dim {
+                p[i] = r[i] + beta * p[i];
+            }
+            rs_old = rs_new;
+        }
+
+        let mut uv_map = HashMap::with_capacity(keys.len());
+        let mut min_uv = Vec2::splat(f32::MAX);
+        let mut max_uv = Vec2::splat(f32::MIN);
+        for (i, &vk) in keys.iter().enumerate() {
+            let uv = if i == pin_a {
+                Vec2::ZERO
+            } else if i == pin_b {
+                Vec2::new(1.0, 0.0)
+            } else if let Some(fi) = free_map[i] {
+                let u = x[fi * 2] as f32;
+                let v = x[fi * 2 + 1] as f32;
+                if u.is_finite() && v.is_finite() {
+                    Vec2::new(u, v)
+                } else {
+                    fallback.get(&vk).copied().unwrap_or(Vec2::ZERO)
+                }
+            } else {
+                Vec2::ZERO
+            };
+            min_uv = min_uv.min(uv);
+            max_uv = max_uv.max(uv);
+            uv_map.insert(vk, uv);
+        }
+
+        let span = (max_uv - min_uv).max_element();
+        if span > 1e-5 && span.is_finite() {
+            let inv = 1.0 / span;
+            for uv in uv_map.values_mut() {
+                *uv = (*uv - min_uv) * inv;
             }
         }
         uv_map

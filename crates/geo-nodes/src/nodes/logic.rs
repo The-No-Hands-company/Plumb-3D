@@ -524,13 +524,15 @@ impl GeoNodeOp for RepeatZoneNode {
     }
 }
 
-/// Stateful Simulation Zone node that steps vertex integration over `Steps` iterations
-/// with configurable `Delta Time`, `Acceleration` (gravity/wind), and `Damping`.
+/// Stateful Simulation Zone node that steps a nested `GeoNodeGraph` `body` (when provided)
+/// over `Steps` iterations, or falls back to vertex integration with `Delta Time`, `Acceleration`,
+/// and `Damping`.
 #[derive(Debug, Clone)]
 pub struct SimulationZoneNode {
     pub steps: i64,
     pub delta_time: f32,
     pub damping: f32,
+    pub body: Option<crate::graph::GeoNodeGraph>,
 }
 
 impl Default for SimulationZoneNode {
@@ -539,6 +541,7 @@ impl Default for SimulationZoneNode {
             steps: 10,
             delta_time: 1.0 / 60.0,
             damping: 0.98,
+            body: None,
         }
     }
 }
@@ -587,7 +590,31 @@ impl GeoNodeOp for SimulationZoneNode {
             .unwrap_or(self.damping)
             .clamp(0.0, 1.0);
 
-        if steps == 0 || dt <= 0.0 || !accel.is_finite() {
+        if steps == 0 {
+            return Ok(vec![SocketValue::Geometry(Some(mesh))]);
+        }
+
+        if let Some(body_template) = &self.body {
+            for _ in 0..steps {
+                let mut body = body_template.clone();
+                for (_, node) in &mut body.nodes {
+                    if let Some(any) = node.op.as_any_mut() {
+                        if let Some(group_in) = any.downcast_mut::<crate::nodes::GroupInputNode>() {
+                            group_in.input_mesh = Some(mesh.clone());
+                        }
+                    }
+                }
+                if let Some(next_mesh) = {
+                    body.mark_dirty();
+                    body.evaluate()?
+                } {
+                    mesh = next_mesh;
+                }
+            }
+            return Ok(vec![SocketValue::Geometry(Some(mesh))]);
+        }
+
+        if dt <= 0.0 || !accel.is_finite() {
             return Ok(vec![SocketValue::Geometry(Some(mesh))]);
         }
 
@@ -609,6 +636,125 @@ impl GeoNodeOp for SimulationZoneNode {
     fn clone_box(&self) -> Box<dyn GeoNodeOp> {
         Box::new(self.clone())
     }
+}
+
+/// Evaluates a nested `GeoNodeGraph` `body` independently for each connected mesh island
+/// and merges the resulting geometry back into a single `Mesh`.
+#[derive(Debug, Clone, Default)]
+pub struct ForEachElementZoneNode {
+    pub body: Option<crate::graph::GeoNodeGraph>,
+}
+
+impl sealed::Sealed for ForEachElementZoneNode {}
+impl GeoNodeOp for ForEachElementZoneNode {
+    fn name(&self) -> &str {
+        "For Each Element Zone"
+    }
+
+    fn category(&self) -> NodeCategory {
+        NodeCategory::GeometryOps
+    }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Geometry")]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> {
+        vec![NodeSocket::geometry("Geometry")]
+    }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let Some(mesh) = inputs.first().and_then(SocketValue::as_geometry) else {
+            return Ok(vec![SocketValue::Geometry(None)]);
+        };
+        let Some(body_template) = &self.body else {
+            return Ok(vec![SocketValue::Geometry(Some(mesh.clone()))]);
+        };
+        let islands = extract_connected_islands(mesh);
+        let mut results = Vec::with_capacity(islands.len());
+        for island in islands {
+            let mut body = body_template.clone();
+            for (_, node) in &mut body.nodes {
+                if let Some(any) = node.op.as_any_mut() {
+                    if let Some(group_in) = any.downcast_mut::<crate::nodes::GroupInputNode>() {
+                        group_in.input_mesh = Some(island.clone());
+                    }
+                }
+            }
+            if let Some(out) = {
+                body.mark_dirty();
+                body.evaluate()?
+            } {
+                results.push(out);
+            }
+        }
+        if results.is_empty() {
+            return Ok(vec![SocketValue::Geometry(None)]);
+        }
+        Ok(vec![SocketValue::Geometry(Some(
+            geo_kernel::merge_meshes(&results),
+        ))])
+    }
+
+    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+        Some(self)
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> {
+        Box::new(self.clone())
+    }
+}
+
+fn extract_connected_islands(mesh: &geo_kernel::Mesh) -> Vec<geo_kernel::Mesh> {
+    use std::collections::{HashMap, HashSet, VecDeque};
+
+    let mut vert_to_faces: HashMap<geo_kernel::VertexKey, Vec<geo_kernel::FaceKey>> =
+        HashMap::new();
+    for fk in mesh.faces.keys() {
+        for vk in mesh.face_vertices(fk) {
+            vert_to_faces.entry(vk).or_default().push(fk);
+        }
+    }
+
+    let mut visited: HashSet<geo_kernel::FaceKey> = HashSet::with_capacity(mesh.faces.len());
+    let mut islands = Vec::new();
+    for start_fk in mesh.faces.keys() {
+        if !visited.insert(start_fk) {
+            continue;
+        }
+        let mut queue = VecDeque::new();
+        queue.push_back(start_fk);
+        let mut comp_faces = Vec::new();
+        while let Some(fk) = queue.pop_front() {
+            comp_faces.push(fk);
+            for vk in mesh.face_vertices(fk) {
+                if let Some(adj) = vert_to_faces.get(&vk) {
+                    for &nfk in adj {
+                        if visited.insert(nfk) {
+                            queue.push_back(nfk);
+                        }
+                    }
+                }
+            }
+        }
+        let mut sub = geo_kernel::Mesh::new();
+        let mut v_map: HashMap<geo_kernel::VertexKey, geo_kernel::VertexKey> = HashMap::new();
+        for fk in comp_faces {
+            let vks = mesh.face_vertices(fk);
+            let mut new_vks = Vec::with_capacity(vks.len());
+            for vk in vks {
+                let nvk = *v_map.entry(vk).or_insert_with(|| {
+                    let v = &mesh.vertices[vk];
+                    sub.add_vertex_with_uv(v.position, v.uv)
+                });
+                new_vks.push(nvk);
+            }
+            let _ = sub.add_face(&new_vks);
+        }
+        sub.update_normals();
+        islands.push(sub);
+    }
+    islands
 }
 
 #[cfg(test)]
@@ -687,5 +833,66 @@ mod tests {
         let rgb = out[0].as_vec3();
         assert!((rgb.x - 0.25).abs() < 1e-6);
         assert!((out[1].as_float() - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_simulation_zone_when_body_graph_given_should_step_statefully() {
+        let mut body = crate::graph::GeoNodeGraph::new();
+        let gin = body.add_node(Box::new(crate::nodes::GroupInputNode::default()), [0.0, 0.0]);
+        let xform = body.add_node(Box::new(crate::nodes::TransformGeometryNode), [150.0, 0.0]);
+        if let Some(n) = body.nodes.get_mut(xform) {
+            n.input_sockets[1].value = SocketValue::Vector3(core_math::Vec3::new(1.0, 0.0, 0.0));
+        }
+        let gout = body.add_node(Box::new(crate::nodes::GroupOutputNode), [300.0, 0.0]);
+        body.output_node = Some(gout);
+        body.link(gin, 0, xform, 0).expect("link1");
+        body.link(xform, 0, gout, 0).expect("link2");
+
+        let sim = SimulationZoneNode {
+            steps: 3,
+            body: Some(body),
+            ..Default::default()
+        };
+        let cube = geo_kernel::Primitives::create_cube(1.0);
+        let orig_x: f32 = cube.vertices.values().map(|v| v.position.x).sum::<f32>()
+            / cube.vertices.len() as f32;
+        let out = sim
+            .execute(&[SocketValue::Geometry(Some(cube)), SocketValue::Int(3)])
+            .expect("sim body");
+        let res = out[0].as_geometry().expect("mesh");
+        let new_x: f32 = res.vertices.values().map(|v| v.position.x).sum::<f32>()
+            / res.vertices.len() as f32;
+        assert!((new_x - orig_x - 3.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn test_for_each_element_zone_when_two_islands_should_process_each_independently() {
+        let a = geo_kernel::Primitives::create_cube(1.0);
+        let mut b = geo_kernel::Primitives::create_cube(1.0);
+        for v in b.vertices.values_mut() {
+            v.position.x += 5.0;
+        }
+        let combined = geo_kernel::merge_meshes(&[a, b]);
+
+        let mut body = crate::graph::GeoNodeGraph::new();
+        let gin = body.add_node(Box::new(crate::nodes::GroupInputNode::default()), [0.0, 0.0]);
+        let xform = body.add_node(Box::new(crate::nodes::TransformGeometryNode), [150.0, 0.0]);
+        if let Some(n) = body.nodes.get_mut(xform) {
+            n.input_sockets[1].value = SocketValue::Vector3(core_math::Vec3::new(0.0, 2.0, 0.0));
+        }
+        let gout = body.add_node(Box::new(crate::nodes::GroupOutputNode), [300.0, 0.0]);
+        body.output_node = Some(gout);
+        body.link(gin, 0, xform, 0).expect("link1");
+        body.link(xform, 0, gout, 0).expect("link2");
+
+        let node = ForEachElementZoneNode { body: Some(body) };
+        let out = node
+            .execute(&[SocketValue::Geometry(Some(combined))])
+            .expect("for_each");
+        let res = out[0].as_geometry().expect("merged mesh");
+        assert_eq!(res.faces.len(), 12);
+        let avg_y: f32 =
+            res.vertices.values().map(|v| v.position.y).sum::<f32>() / res.vertices.len() as f32;
+        assert!((avg_y - 2.0).abs() < 1e-4);
     }
 }

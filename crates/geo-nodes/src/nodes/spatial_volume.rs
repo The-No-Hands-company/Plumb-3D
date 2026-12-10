@@ -100,6 +100,11 @@ impl GeoNodeOp for VolumeToMeshNode {
     }
 
     fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        if let Some(grid) = inputs.first().and_then(SocketValue::as_volume) {
+            let mut extracted = grid.extract_isosurface(0.0);
+            extracted.update_normals();
+            return Ok(vec![SocketValue::Geometry(Some(extracted))]);
+        }
         let Some(mesh) = inputs.first().and_then(|v| v.as_geometry()) else {
             return Ok(vec![SocketValue::Geometry(None)]);
         };
@@ -200,6 +205,39 @@ impl GeoNodeOp for DistributePointsInVolumeNode {
     }
 
     fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        if let Some(grid) = inputs.first().and_then(SocketValue::as_volume) {
+            let target_count = inputs.get(1).map(|v| v.as_int()).unwrap_or(64).clamp(1, 4096) as usize;
+            let mut seed = (inputs.get(2).map(|v| v.as_int()).unwrap_or(0) as u64).wrapping_add(0x9E37_79B9);
+            let (b_min, b_max) = grid.world_bounds();
+            let span = b_max - b_min;
+            let mut pts = Vec::with_capacity(target_count);
+            for _ in 0..(target_count * 16) {
+                if pts.len() >= target_count {
+                    break;
+                }
+                let mut next_f = || -> f32 {
+                    seed ^= seed << 13;
+                    seed ^= seed >> 7;
+                    seed ^= seed << 17;
+                    (seed & 0xFFFF) as f32 / 65535.0
+                };
+                let p = core_math::Vec3::new(
+                    b_min.x + span.x * next_f(),
+                    b_min.y + span.y * next_f(),
+                    b_min.z + span.z * next_f(),
+                );
+                if grid.sample_density(p) <= 0.0 {
+                    let grad = grid.sample_gradient(p);
+                    let n = if grad.length_squared() > 1e-6 {
+                        grad.normalize()
+                    } else {
+                        core_math::Vec3::Y
+                    };
+                    pts.push(PointInstance::new(p, n));
+                }
+            }
+            return Ok(vec![SocketValue::Points(pts)]);
+        }
         let Some(mesh) = inputs.first().and_then(|v| v.as_geometry()) else {
             return Ok(vec![SocketValue::Points(Vec::new())]);
         };

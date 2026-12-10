@@ -1,5 +1,5 @@
 use core_math::{Transform, Vec3};
-use geo_kernel::Mesh;
+use geo_kernel::{Mesh, VdbGrid};
 use serde::{Deserialize, Serialize};
 use slotmap::new_key_type;
 use thiserror::Error;
@@ -21,6 +21,7 @@ pub enum SocketType {
     Transform,
     String,
     Field,
+    Volume,
 }
 
 impl SocketType {
@@ -35,6 +36,7 @@ impl SocketType {
             SocketType::Transform => "Transform",
             SocketType::String => "String",
             SocketType::Field => "Field",
+            SocketType::Volume => "Volume",
         }
     }
 
@@ -50,6 +52,7 @@ impl SocketType {
             SocketType::Transform => [249, 115, 22, 255], // Orange
             SocketType::String => [156, 163, 175, 255], // Gray
             SocketType::Field => [14, 165, 233, 255],   // Cyan Field
+            SocketType::Volume => [20, 184, 166, 255],  // Teal Volume
         }
     }
 }
@@ -164,6 +167,7 @@ pub enum SocketValue {
     Transform(Transform),
     String(String),
     Field(AttributeContainer),
+    Volume(Option<VdbGrid>),
 }
 
 impl Default for SocketValue {
@@ -184,6 +188,15 @@ impl SocketValue {
             SocketValue::Transform(_) => SocketType::Transform,
             SocketValue::String(_) => SocketType::String,
             SocketValue::Field(_) => SocketType::Field,
+            SocketValue::Volume(_) => SocketType::Volume,
+        }
+    }
+
+    #[must_use]
+    pub fn as_volume(&self) -> Option<&VdbGrid> {
+        match self {
+            SocketValue::Volume(Some(v)) => Some(v),
+            _ => None,
         }
     }
 
@@ -297,6 +310,11 @@ impl NodeSocket {
 
     pub fn geometry(name: impl Into<String>) -> Self {
         Self::new(name, SocketType::Geometry, SocketValue::Geometry(None))
+    }
+
+    #[must_use]
+    pub fn volume(name: impl Into<String>) -> Self {
+        Self::new(name, SocketType::Volume, SocketValue::Volume(None))
     }
 
     pub fn points(name: impl Into<String>) -> Self {
