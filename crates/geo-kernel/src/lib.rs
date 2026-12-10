@@ -199,7 +199,9 @@ pub use cam::{
     CncMotionType, CncTool, CncToolType, CncToolpath, CncToolpathPoint, GCodeConfig, GCodeDialect,
     GCodePostProcessor,
 };
-pub use corner_table::{CornerBrushType, CornerSculptBrush, CornerTable};
+pub use corner_table::{
+    CornerBrushType, CornerSculptBrush, CornerTable, CORNER_TABLE_AUTO_TIER_FACES,
+};
 pub use csg_brush::{CsgBrush, CsgBrushShape, CsgBrushTree, CsgOp};
 pub use spline_cage::{SplineCage, SplineEdge, SplineLoop};
 pub use voxel_grid::VoxelGrid;

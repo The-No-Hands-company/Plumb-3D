@@ -3,7 +3,7 @@ pub mod dyntopo;
 pub mod sculpt;
 pub mod table;
 
-pub use sculpt::{CornerBrushType, CornerSculptBrush};
+pub use sculpt::{CornerBrushType, CornerSculptBrush, CORNER_TABLE_AUTO_TIER_FACES};
 pub use table::CornerTable;
 
 #[cfg(test)]
@@ -95,5 +95,27 @@ mod tests {
             .map(|p| p.y)
             .fold(f32::NEG_INFINITY, f32::max);
         assert!(max_y > 1.0, "Sculpt brush should deform vertices upward");
+    }
+
+    #[test]
+    fn test_corner_table_from_sculpt_settings_and_sync_to_mesh() {
+        let mut cube = Primitives::create_cube(2.0);
+        let mut ct = CornerTable::from_mesh(&cube);
+        let settings = crate::sculpt::SculptSettings {
+            brush: crate::sculpt::SculptBrush::Draw,
+            radius: 1.5,
+            strength: 0.8,
+            ..Default::default()
+        };
+        let brush = CornerSculptBrush::from_sculpt_settings(vec3(0.0, 1.0, 0.0), Vec3::Y, &settings)
+            .expect("Draw brush supported");
+        assert!(ct.apply_sculpt_brush(&brush) > 0);
+        assert!(ct.sync_positions_and_normals_to_mesh(&mut cube));
+        let max_y = cube
+            .vertices
+            .values()
+            .map(|v| v.position.y)
+            .fold(f32::NEG_INFINITY, f32::max);
+        assert!(max_y > 1.0);
     }
 }

@@ -42,6 +42,25 @@ impl AppState {
 
     pub fn get_gizmo_world_position(&self) -> Option<Vec3> {
         if self.interaction_mode == InteractionMode::Sculpt {
+            if !self.sculpt_transpose_active {
+                return None;
+            }
+            let sel_id = self.selected_node?;
+            let node = self.scene.nodes.get(sel_id)?;
+            if let NodeData::Mesh { base_mesh, .. } = &node.data {
+                let mut sum = Vec3::ZERO;
+                let mut weight_sum = 0.0_f32;
+                for v in base_mesh.vertices.values() {
+                    let w = (1.0 - v.sculpt_mask).clamp(0.0, 1.0);
+                    if w > 1e-4 {
+                        sum += v.position * w;
+                        weight_sum += w;
+                    }
+                }
+                if weight_sum > 1e-4 {
+                    return Some(node.world_matrix.transform_point3(sum / weight_sum));
+                }
+            }
             return None;
         }
         if self.transform_pivot_mode == TransformPivotMode::Cursor3D {

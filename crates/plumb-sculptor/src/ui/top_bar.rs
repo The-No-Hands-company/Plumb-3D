@@ -190,6 +190,12 @@ pub(super) fn draw_sculptor_top_bar(state: &mut AppState, actions: &mut UiAction
                         ui.separator();
                         ui.checkbox(&mut state.show_wireframe, "Wireframe Overlay");
                         ui.checkbox(&mut state.show_cavity, "Cavity Shading");
+                        if state.show_cavity {
+                            ui.add(
+                                egui::Slider::new(&mut state.cavity_intensity, 0.0..=1.5)
+                                    .text("Cavity"),
+                            );
+                        }
                         ui.checkbox(&mut state.show_grid, "Floor Grid");
                     });
 
@@ -261,6 +267,13 @@ pub(super) fn draw_sculptor_top_bar(state: &mut AppState, actions: &mut UiAction
                     {
                         state.is_sculpting = false;
                         state.interaction_mode = app::types::InteractionMode::Object;
+                    }
+                    if ui
+                        .selectable_label(state.sculpt_transpose_active, "Transpose")
+                        .on_hover_text("Mask-Weighted Transpose Gizmo (Y)")
+                        .clicked()
+                    {
+                        state.sculpt_transpose_active = !state.sculpt_transpose_active;
                     }
 
                     ui.separator();

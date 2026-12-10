@@ -50,6 +50,16 @@ pub fn handle_sculpt_key(state: &mut AppState, key_code: KeyCode) -> bool {
             crate::overlays::sculpt_multires_hud::multires_step_down(state);
             true
         }
+        KeyCode::KeyY => {
+            state.sculpt_transpose_active = !state.sculpt_transpose_active;
+            state.set_status_message(if state.sculpt_transpose_active {
+                "Transpose Gizmo: ON (Mask-Weighted Move/Rotate/Scale) [Y]"
+            } else {
+                "Transpose Gizmo: OFF [Y]"
+            });
+            state.window.request_redraw();
+            true
+        }
         KeyCode::KeyD => {
             if state.ctrl_pressed {
                 crate::overlays::sculpt_multires_hud::multires_subdivide(state);

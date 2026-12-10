@@ -6,6 +6,29 @@ use graph_engine::NodeData;
 use render_viewport::{GizmoAxis, GizmoMode, TransformGizmo};
 use std::collections::HashSet;
 
+pub fn apply_sculpt_transpose(
+    state: &mut AppState,
+    sel_id: graph_engine::NodeId,
+    transform_fn: impl Fn(Vec3, Vec3, f32) -> Vec3,
+) {
+    let pivot_world = state.get_gizmo_world_position().unwrap_or(Vec3::ZERO);
+    let Some(node) = state.scene.nodes.get_mut(sel_id) else {
+        return;
+    };
+    let inv_mat = node.world_matrix.inverse();
+    let pivot_local = inv_mat.transform_point3(pivot_world);
+    if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
+        for v in base_mesh.vertices.values_mut() {
+            let w = (1.0 - v.sculpt_mask).clamp(0.0, 1.0);
+            if w > 1e-4 {
+                v.position = transform_fn(pivot_local, v.position, w);
+            }
+        }
+        base_mesh.update_normals();
+    }
+    state.scene.mark_dirty(sel_id);
+}
+
 pub fn handle_gizmo_drag(state: &mut AppState, axis: GizmoAxis, dx: f32, dy: f32, move_dist: f32) {
     state.mouse_drag_distance += move_dist;
     let Some(sel_id) = state.selected_node else {
@@ -145,6 +168,14 @@ pub fn handle_gizmo_drag(state: &mut AppState, axis: GizmoAxis, dx: f32, dy: f32
                     node.local_transform.translation += delta;
                     state.scene.mark_dirty(sel_id);
                 }
+            } else if state.interaction_mode == InteractionMode::Sculpt && state.sculpt_transpose_active {
+                let local_delta = state
+                    .scene
+                    .nodes
+                    .get(sel_id)
+                    .map(|n| n.world_matrix.inverse().transform_vector3(delta))
+                    .unwrap_or(delta);
+                apply_sculpt_transpose(state, sel_id, |_, pos, w| pos + local_delta * w);
             } else if state.interaction_mode == InteractionMode::CurveEdit {
                 if let Some(node) = state.scene.nodes.get_mut(sel_id) {
                     if let NodeData::Curve {
@@ -376,6 +407,11 @@ pub fn handle_gizmo_drag(state: &mut AppState, axis: GizmoAxis, dx: f32, dy: f32
                         (delta_rot * node.local_transform.rotation).normalize();
                     state.scene.mark_dirty(sel_id);
                 }
+            } else if state.interaction_mode == InteractionMode::Sculpt && state.sculpt_transpose_active {
+                apply_sculpt_transpose(state, sel_id, |pivot, pos, w| {
+                    let rotated = pivot + delta_rot * (pos - pivot);
+                    pos.lerp(rotated, w)
+                });
             } else if let Some(node) = state.scene.nodes.get_mut(sel_id) {
                 if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
                     let mut direct_verts: HashSet<VertexKey> = HashSet::new();
@@ -495,6 +531,12 @@ pub fn handle_gizmo_drag(state: &mut AppState, axis: GizmoAxis, dx: f32, dy: f32
                         (node.local_transform.scale + delta_scale).max(Vec3::splat(0.01));
                     state.scene.mark_dirty(sel_id);
                 }
+            } else if state.interaction_mode == InteractionMode::Sculpt && state.sculpt_transpose_active {
+                let scale_vec = (Vec3::ONE + delta_scale).max(Vec3::splat(0.01));
+                apply_sculpt_transpose(state, sel_id, |pivot, pos, w| {
+                    let scaled = pivot + (pos - pivot) * scale_vec;
+                    pos.lerp(scaled, w)
+                });
             } else if let Some(node) = state.scene.nodes.get_mut(sel_id) {
                 if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
                     let mut direct_verts: HashSet<VertexKey> = HashSet::new();

@@ -307,6 +307,68 @@ impl AppState {
                             return;
                         }
 
+                        let use_corner_table = !self.dyntopo.enabled
+                            && base_mesh.faces.len() > geo_kernel::CORNER_TABLE_AUTO_TIER_FACES
+                            && geo_kernel::CornerSculptBrush::from_sculpt_settings(
+                                Vec3::ZERO,
+                                local_hit_normal,
+                                &active_settings,
+                            )
+                            .is_some();
+
+                        if use_corner_table {
+                            let ct = self
+                                .corner_table_sculpts
+                                .entry(sel_id)
+                                .or_insert_with(|| geo_kernel::CornerTable::from_mesh(base_mesh));
+                            if ct.positions.len() != base_mesh.vertices.len() {
+                                *ct = geo_kernel::CornerTable::from_mesh(base_mesh);
+                            }
+                            let mut ct_touched = 0usize;
+                            for world_dab in dab_points.into_iter() {
+                                let lp = inv_mat.transform_point3(world_dab);
+                                if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings(
+                                    lp,
+                                    local_hit_normal,
+                                    &active_settings,
+                                ) {
+                                    ct_touched += ct.apply_sculpt_brush(&b);
+                                }
+                                if self.sculpt_symmetry_x {
+                                    if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings(
+                                        Vec3::new(-lp.x, lp.y, lp.z),
+                                        Vec3::new(-local_hit_normal.x, local_hit_normal.y, local_hit_normal.z),
+                                        &active_settings,
+                                    ) {
+                                        ct_touched += ct.apply_sculpt_brush(&b);
+                                    }
+                                }
+                                if self.sculpt_symmetry_y {
+                                    if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings(
+                                        Vec3::new(lp.x, -lp.y, lp.z),
+                                        Vec3::new(local_hit_normal.x, -local_hit_normal.y, local_hit_normal.z),
+                                        &active_settings,
+                                    ) {
+                                        ct_touched += ct.apply_sculpt_brush(&b);
+                                    }
+                                }
+                                if self.sculpt_symmetry_z {
+                                    if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings(
+                                        Vec3::new(lp.x, lp.y, -lp.z),
+                                        Vec3::new(local_hit_normal.x, local_hit_normal.y, -local_hit_normal.z),
+                                        &active_settings,
+                                    ) {
+                                        ct_touched += ct.apply_sculpt_brush(&b);
+                                    }
+                                }
+                            }
+                            if ct_touched > 0 {
+                                ct.sync_positions_and_normals_to_mesh(base_mesh);
+                                node.is_dirty = true;
+                            }
+                            return;
+                        }
+
                         let stamp_dab = |mesh: &mut geo_kernel::Mesh,
                                          pt: Vec3,
                                          norm: Vec3,

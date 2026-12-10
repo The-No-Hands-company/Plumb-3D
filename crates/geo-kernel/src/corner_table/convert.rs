@@ -83,4 +83,21 @@ impl CornerTable {
 
         mesh
     }
+
+    /// Copies deformed positions and normals from a topology-preserving `CornerTable`
+    /// back onto `mesh` in O(V) without rebuilding half-edges.
+    pub fn sync_positions_and_normals_to_mesh(&self, mesh: &mut Mesh) -> bool {
+        if self.positions.len() != mesh.vertices.len() {
+            return false;
+        }
+        for ((_, v), (&pos, &norm)) in mesh
+            .vertices
+            .iter_mut()
+            .zip(self.positions.iter().zip(self.normals.iter()))
+        {
+            v.position = pos;
+            v.normal = norm;
+        }
+        true
+    }
 }

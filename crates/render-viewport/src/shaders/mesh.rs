@@ -282,8 +282,11 @@ fn agx_tonemap(col: vec3<f32>) -> vec3<f32> {
 fn apply_tonemapping(color: vec3<f32>, normal: vec3<f32>, exposure: f32, tonemap_mode: u32, cavity: f32) -> vec3<f32> {
     var c = color;
     if (cavity > 0.01) {
-        let curv = clamp((dpdx(normal).x + dpdy(normal).y) * 2.5 * cavity, -0.6, 0.6);
-        c = select(c * (1.0 + curv * 0.6), c + vec3<f32>(curv * 0.35), curv > 0.0);
+        let dn = dpdx(normal).x + dpdy(normal).y;
+        let curv = clamp(dn * 2.8 * cavity, -0.75, 0.75);
+        let crevice_dark = 1.0 + curv * 0.65;
+        let ridge_lift = vec3<f32>(curv * 0.32);
+        c = select(c * crevice_dark, c + ridge_lift, curv > 0.0);
     }
     let exp_col = max(c, vec3<f32>(0.0)) * max(exposure, 0.01);
     if (tonemap_mode == 1u) {
