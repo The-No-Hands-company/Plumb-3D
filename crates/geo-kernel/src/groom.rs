@@ -257,6 +257,84 @@ impl GroomSystem {
     }
 }
 
+// ── Kajiya-Kay hair BSDF ─────────────────────────────────────────────────────
+
+/// Per-strand shading parameters for Kajiya-Kay hair BSDF evaluation.
+#[derive(Debug, Clone)]
+pub struct HairBsdfParams {
+    pub diffuse_color: [f32; 3],
+    pub specular_color: [f32; 3],
+    pub specular_exp: f32,
+    /// Fraction by which the tip is darkened relative to the root [0, 1].
+    pub root_tip_darken: f32,
+}
+
+impl Default for HairBsdfParams {
+    fn default() -> Self {
+        Self {
+            diffuse_color: [0.55, 0.42, 0.28],
+            specular_color: [1.0, 0.95, 0.85],
+            specular_exp: 80.0,
+            root_tip_darken: 0.25,
+        }
+    }
+}
+
+/// Evaluates the Kajiya-Kay hair BSDF for a single strand segment.
+///
+/// Returns `[r, g, b]` radiance contribution from one light.
+/// `tangent`, `light_dir`, `view_dir` must all be unit vectors.
+/// `strand_progress` is 0 at the root and 1 at the tip.
+#[must_use]
+pub fn eval_kajiya_kay_bsdf(
+    tangent: [f32; 3],
+    light_dir: [f32; 3],
+    view_dir: [f32; 3],
+    light_color: [f32; 3],
+    params: &HairBsdfParams,
+    strand_progress: f32,
+) -> [f32; 3] {
+    let dot3 = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+    let tl = dot3(tangent, light_dir);
+    let tv = dot3(tangent, view_dir);
+
+    // sin(angle between tangent and L/V)
+    let sin_tl = (1.0 - tl * tl).max(0.0).sqrt();
+    let sin_tv = (1.0 - tv * tv).max(0.0).sqrt();
+
+    // Diffuse (Kajiya-Kay): max(0, sinθ_L)
+    let kd_scale = 1.0 - strand_progress * params.root_tip_darken;
+    let diffuse = sin_tl.max(0.0) * kd_scale;
+
+    // Specular (shifted highlight): max(0, cos(θ_L - θ_V))^exp ≈ (sinθ_L * sinθ_V + cosθ_L * cosθ_V)^exp
+    let cos_diff = tl * tv + sin_tl * sin_tv;
+    let specular = cos_diff.max(0.0).powf(params.specular_exp);
+
+    let mut out = [0.0_f32; 3];
+    for i in 0..3 {
+        out[i] = light_color[i]
+            * (params.diffuse_color[i] * diffuse + params.specular_color[i] * specular);
+    }
+    out
+}
+
+/// Linearly interpolates a hair color gradient from root to tip.
+#[must_use]
+pub fn eval_hair_color_gradient(
+    root: [f32; 3],
+    tip: [f32; 3],
+    strand_progress: f32,
+) -> [f32; 3] {
+    [
+        root[0] + (tip[0] - root[0]) * strand_progress,
+        root[1] + (tip[1] - root[1]) * strand_progress,
+        root[2] + (tip[2] - root[2]) * strand_progress,
+    ]
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
 #[cfg(test)]
 mod tests {
     use super::*;

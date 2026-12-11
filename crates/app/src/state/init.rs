@@ -12,8 +12,9 @@ use geo_kernel::{
 };
 use graph_engine::{AnimationManager, ConstraintStack, HistoryManager, SceneGraph, SceneNode};
 use render_viewport::{
-    DofSettings, SsaoSettings, SsrSettings, TonemappingMode, TransformGizmo, ViewportBloomSettings,
-    ViewportCamera, ViewportRenderer, ViewportShadingMode,
+    DofSettings, HairViewportSettings, IblProbeSettings, SsaoSettings, SsrSettings,
+    TonemappingMode, TransformGizmo, ViewportBloomSettings, ViewportCamera, ViewportRenderer,
+    ViewportShadingMode,
 };
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -572,6 +573,8 @@ impl AppState {
             ssr: SsrSettings::default(),
             ssao: SsaoSettings::default(),
             viewport_bloom: ViewportBloomSettings::default(),
+            ibl_probe: IblProbeSettings::default(),
+            hair_viewport: HairViewportSettings::default(),
             ui_drawer: |_| {},
             key_handler: |_, _| false,
             vdb_sculpt_enabled: false,

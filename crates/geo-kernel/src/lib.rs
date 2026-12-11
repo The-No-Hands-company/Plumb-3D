@@ -237,7 +237,10 @@ pub use generative::{
     SimpOptimizer, SpatialSensitivityFilter, TopologyOptimizationConfig,
     TopologyOptimizationReport,
 };
-pub use groom::{GroomBrush, GroomSettings, GroomSystem, HairGuide, HairStrand};
+pub use groom::{
+    eval_hair_color_gradient, eval_kajiya_kay_bsdf, GroomBrush, GroomSettings, GroomSystem,
+    HairBsdfParams, HairGuide, HairStrand,
+};
 pub use half_face::{
     CellHandle, FaceHandle, HalfEdgeHandle, HalfFaceBuilder, HalfFaceHandle, HalfFaceMesh,
     IfsAdjacencyCache, IndexedFaceSet, SeedDistribution, VertexHandle, VolumetricBoundaryExtractor,

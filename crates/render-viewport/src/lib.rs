@@ -25,6 +25,8 @@ pub mod reference_render;
 pub mod rendered_blit;
 pub mod renderer;
 pub mod bloom_viewport;
+pub mod hair_viewport;
+pub mod ibl_probe;
 pub mod rtao;
 pub mod shaders;
 pub mod spatial_xr;
@@ -47,6 +49,11 @@ pub use reference_render::ReferenceImageDrawItem;
 pub use rendered_blit::RenderedBlitPass;
 pub use renderer::ViewportRenderer;
 pub use bloom_viewport::{apply_bloom, ViewportBloomSettings};
+pub use hair_viewport::{upload_hair_strands, GpuHairStrands, HairViewportSettings};
+pub use ibl_probe::{
+    compute_sh_from_procedural, eval_sh_irradiance, IblProbeSettings, IblSh9,
+};
+pub use pipeline::{compute_cascade_view_projections, CsmCascadeView};
 pub use rtao::{RtaoKernel, RtaoSettings};
 pub use spatial_xr::{SpatialController, SpatialModelingSession, SpatialToolMode, StereoRig};
 pub use ssr_dof::{DofKernel, DofSettings, SsrRaymarcher, SsrSettings};

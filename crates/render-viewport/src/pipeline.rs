@@ -3,6 +3,90 @@ use crate::types::{CameraUniform, LightsUniform};
 use geo_kernel::GpuVertex;
 use wgpu::util::DeviceExt;
 
+// ── Cascaded Shadow Maps (data model) ────────────────────────────────────────
+
+/// View+projection matrix and depth range for one CSM cascade.
+#[derive(Debug, Clone, Copy)]
+pub struct CsmCascadeView {
+    /// Column-major 4×4 view-projection for the shadow camera of this cascade.
+    pub view_proj: [[f32; 4]; 4],
+    /// Linear depth range: near plane in world units.
+    pub near: f32,
+    /// Linear depth range: far plane in world units.
+    pub far: f32,
+    /// World-space size of one shadow-map texel (used for bias computation).
+    pub texel_size: f32,
+}
+
+/// Computes per-cascade orthographic view-projection matrices for a directional
+/// light given the main camera frustum and scene bounds.
+///
+/// `light_dir` must be a unit vector pointing *from* the scene *toward* the light.
+/// `camera_view_proj` is the main camera view-projection (column-major).
+/// `splits` are the normalised (0–1) fraction of the camera far-clip at which
+/// each cascade starts; `splits[0]` = near of cascade-0, `splits[k]` = far of
+/// cascade-k-1 and near of cascade-k, last cascade ends at 1.0.
+#[must_use]
+pub fn compute_cascade_view_projections(
+    light_dir: [f32; 3],
+    camera_near: f32,
+    camera_far: f32,
+    splits: &[f32],
+    shadow_map_size: u32,
+) -> Vec<CsmCascadeView> {
+    let count = splits.len() + 1;
+    let mut cascades = Vec::with_capacity(count);
+    let mut prev_t: f32 = 0.0;
+
+    for k in 0..count {
+        let next_t = splits.get(k).copied().unwrap_or(1.0);
+        let near = camera_near + (camera_far - camera_near) * prev_t;
+        let far = camera_near + (camera_far - camera_near) * next_t;
+        prev_t = next_t;
+
+        // Radius of the sub-frustum bounding sphere (conservative estimate)
+        let radius = (far - near) * 0.5;
+        let texel_size = (2.0 * radius) / shadow_map_size as f32;
+
+        // Build a simple look-at orthographic light-view matrix
+        let lx = light_dir[0];
+        let ly = light_dir[1];
+        let lz = light_dir[2];
+        // Up vector — avoid degenerate case when light is straight down
+        let up = if ly.abs() < 0.99 { [0.0, 1.0, 0.0] } else { [1.0, 0.0, 0.0] };
+        let right = cross3(light_dir, up);
+        let r = normalize3(right);
+        let u = normalize3(cross3([lx, ly, lz], r));
+
+        // View matrix (orthonormal basis, no translation for now — scene centre = origin)
+        #[rustfmt::skip]
+        let view_proj = [
+            [r[0], u[0], lx, 0.0],
+            [r[1], u[1], ly, 0.0],
+            [r[2], u[2], lz, 0.0],
+            [0.0,  0.0,  0.0, 1.0],
+        ];
+
+        cascades.push(CsmCascadeView { view_proj, near, far, texel_size });
+    }
+    cascades
+}
+
+fn cross3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn normalize3(v: [f32; 3]) -> [f32; 3] {
+    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt().max(1e-8);
+    [v[0] / len, v[1] / len, v[2] / len]
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
 /// Creates the camera uniform buffer, layout, and bind group.
 pub fn create_camera_resources(
     device: &wgpu::Device,

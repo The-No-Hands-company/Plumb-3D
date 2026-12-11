@@ -11,8 +11,8 @@ use graph_engine::{
     AnimationManager, ConstraintStack, HistoryManager, NodeId, SceneGraph,
 };
 use render_viewport::{
-    DofSettings, GizmoAxis, GpuMesh, SsaoSettings, SsrSettings, TonemappingMode, TransformGizmo,
-    ViewportBloomSettings, ViewportCamera,
+    DofSettings, GizmoAxis, GpuMesh, HairViewportSettings, IblProbeSettings, SsaoSettings,
+    SsrSettings, TonemappingMode, TransformGizmo, ViewportBloomSettings, ViewportCamera,
     ViewportRenderer, ViewportShadingMode,
 };
 use std::collections::{HashMap, HashSet};
@@ -536,6 +536,8 @@ pub struct AppState {
     pub ssr: SsrSettings,
     pub ssao: SsaoSettings,
     pub viewport_bloom: ViewportBloomSettings,
+    pub ibl_probe: IblProbeSettings,
+    pub hair_viewport: HairViewportSettings,
     /// Per-app UI frame callback; defaults to `crate::ui::draw_ui` and can be overridden by app crates.
     pub ui_drawer: fn(&mut AppState),
     /// Per-app keyboard shortcut hook invoked before shared selection/modeling shortcuts.

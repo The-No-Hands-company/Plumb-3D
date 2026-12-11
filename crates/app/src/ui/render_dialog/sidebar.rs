@@ -362,7 +362,7 @@ fn draw_post_process_section(state: &mut AppState, ui: &mut egui::Ui) {
 }
 
 fn draw_viewport_fx_section(state: &mut AppState, ui: &mut egui::Ui) {
-    egui::CollapsingHeader::new("Viewport FX (SSAO · Bloom)")
+    egui::CollapsingHeader::new("Viewport FX (SSAO · Bloom · IBL · Hair)")
         .default_open(false)
         .show(ui, |ui| {
             // SSAO
@@ -384,6 +384,45 @@ fn draw_viewport_fx_section(state: &mut AppState, ui: &mut egui::Ui) {
                 ui.add(egui::Slider::new(&mut state.viewport_bloom.knee, 0.0..=1.0).text("Knee"));
                 ui.add(egui::Slider::new(&mut state.viewport_bloom.intensity, 0.0..=2.0).text("Intensity"));
                 ui.add(egui::Slider::new(&mut state.viewport_bloom.radius, 1.0..=12.0).text("Radius px"));
+            }
+            // IBL Probe
+            ui.separator();
+            ui.label(egui::RichText::new("IBL Light Probe (SH9)").strong());
+            ui.checkbox(&mut state.ibl_probe.enabled, "Enable IBL Probe");
+            if state.ibl_probe.enabled {
+                ui.add(egui::Slider::new(&mut state.ibl_probe.intensity, 0.0..=4.0).text("Intensity"));
+                ui.add(egui::Slider::new(&mut state.ibl_probe.rotation_deg, 0.0..=360.0).text("Env Rotation°"));
+                ui.horizontal(|ui| {
+                    ui.label("Sky Tint:");
+                    ui.color_edit_button_rgb(&mut state.ibl_probe.sky_tint);
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Horizon Tint:");
+                    ui.color_edit_button_rgb(&mut state.ibl_probe.horizon_tint);
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Ground Tint:");
+                    ui.color_edit_button_rgb(&mut state.ibl_probe.ground_tint);
+                });
+            }
+            // Hair / Fur
+            ui.separator();
+            ui.label(egui::RichText::new("Hair / Fur Strands").strong());
+            ui.checkbox(&mut state.hair_viewport.enabled, "Enable Hair Rendering");
+            if state.hair_viewport.enabled {
+                ui.add(egui::Slider::new(&mut state.hair_viewport.strands_per_guide, 1..=32).text("Strands/Guide"));
+                ui.add(egui::Slider::new(&mut state.hair_viewport.strand_length, 0.02..=1.0).text("Length"));
+                ui.add(egui::Slider::new(&mut state.hair_viewport.segments, 2..=16).text("Segments"));
+                ui.add(egui::Slider::new(&mut state.hair_viewport.curl_radius, 0.0..=0.2).text("Curl Radius"));
+                ui.add(egui::Slider::new(&mut state.hair_viewport.specular_exp, 10.0..=200.0).text("Specular"));
+                ui.horizontal(|ui| {
+                    ui.label("Root Color:");
+                    ui.color_edit_button_rgb(&mut state.hair_viewport.root_color);
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Tip Color:");
+                    ui.color_edit_button_rgb(&mut state.hair_viewport.tip_color);
+                });
             }
         });
 }
