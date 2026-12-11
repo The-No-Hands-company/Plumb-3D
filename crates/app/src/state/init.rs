@@ -648,6 +648,7 @@ impl AppState {
             selected_curve_handle: None,
             constraints: ConstraintStack::new(),
             physics: graph_engine::PhysicsWorld::new(),
+            physics_constraints: graph_engine::ConstraintRegistry::new(),
             particle_system: graph_engine::ParticleSystem::new(graph_engine::ParticleEmitter::default()),
             color_management: render_pathtracer::ColorManagementSettings::default(),
             scene_properties: graph_engine::SceneProperties::default(),

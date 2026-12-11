@@ -26,6 +26,7 @@ pub mod motion_matching;
 pub mod nla;
 pub mod node;
 pub mod physics;
+pub mod physics_constraints;
 pub mod scene;
 pub mod material_presets;
 pub mod shader_eval;
@@ -67,6 +68,10 @@ pub use particles::{
     ParticleSystem,
 };
 pub use physics::{CollisionShape, PhysicsWorld, RigidBodyComponent, RigidBodyType};
+pub use physics_constraints::{
+    AngularLimit, ConstraintRegistry, LinearLimit, MotorParams, RbConstraintKind,
+    RigidBodyConstraint, SpringParams,
+};
 pub use scene::SceneGraph;
 pub use scene_properties::{
     ColorDepth as SceneColorDepth, LengthUnit, MassUnit, OutputFormat, OutputProperties,

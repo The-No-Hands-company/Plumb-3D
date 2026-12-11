@@ -50,6 +50,7 @@ pub mod kitbash;
 pub mod line_art;
 pub mod lsystem;
 pub mod mechanical;
+pub mod metaball;
 pub mod mesh;
 pub mod mesh_bvh;
 pub mod meshlet;
@@ -408,6 +409,7 @@ pub use subdivision::CatmullClarkModifier;
 pub use texture_paint::{PaintBlendMode, PaintChannel, PaintTexture, TexturePaintBrush};
 pub use triangulation::{GpuVertex, RenderMesh, ShadingMode, SubMeshRange};
 pub use trimmed_nurbs::{SurfaceIntersectionPoint, TrimmedNurbsPatch};
+pub use metaball::{MetaElement, MetaElementKind, MetaballField};
 pub use render_delegate::{
     RenderAovKind, RenderCameraSnapshot, RenderEngineKind, RenderFrameOutput,
     RenderLightKind, RenderLightSnapshot, RenderPrimitiveSnapshot, RenderSceneSnapshot,

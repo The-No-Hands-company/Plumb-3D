@@ -634,6 +634,7 @@ pub struct AppState {
     // Scene Constraints & Physics Dynamics (Maya / 3ds Max / Blender Style)
     pub constraints: ConstraintStack,
     pub physics: graph_engine::PhysicsWorld,
+    pub physics_constraints: graph_engine::ConstraintRegistry,
     pub physics_sub_tab: crate::ui::inspector::PhysicsSubTab,
     pub particle_system: graph_engine::ParticleSystem,
     pub color_management: render_pathtracer::ColorManagementSettings,

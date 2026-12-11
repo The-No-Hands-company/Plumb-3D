@@ -326,3 +326,104 @@ impl GeoNodeOp for CapsuleNode {
         Box::new(self.clone())
     }
 }
+
+// ── MeshLineNode ──────────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone)]
+pub struct MeshLineNode;
+
+impl crate::nodes::traits::sealed::Sealed for MeshLineNode {}
+impl GeoNodeOp for MeshLineNode {
+    fn name(&self) -> &str { "Mesh Line" }
+    fn category(&self) -> NodeCategory { NodeCategory::Primitives }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::int("Count", 2),
+            NodeSocket::vector("Start", core_math::Vec3::ZERO),
+            NodeSocket::vector("End", core_math::Vec3::Y),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> { vec![NodeSocket::geometry("Mesh")] }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let count = inputs.first().map(|v| v.as_int()).unwrap_or(2).clamp(2, 1024) as usize;
+        let start = inputs.get(1).map(|v| v.as_vec3()).unwrap_or(core_math::Vec3::ZERO);
+        let end   = inputs.get(2).map(|v| v.as_vec3()).unwrap_or(core_math::Vec3::Y);
+        let mut mesh = geo_kernel::Mesh::default();
+        for i in 0..count {
+            let t = i as f32 / (count - 1) as f32;
+            mesh.add_vertex(start + (end - start) * t);
+        }
+        Ok(vec![SocketValue::Geometry(Some(mesh))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> { Box::new(self.clone()) }
+}
+
+// ── MeshGridNode ──────────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone)]
+pub struct MeshGridNode;
+
+impl crate::nodes::traits::sealed::Sealed for MeshGridNode {}
+impl GeoNodeOp for MeshGridNode {
+    fn name(&self) -> &str { "Mesh Grid" }
+    fn category(&self) -> NodeCategory { NodeCategory::Primitives }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::float("Size X", 1.0),
+            NodeSocket::float("Size Y", 1.0),
+            NodeSocket::int("Vertices X", 3),
+            NodeSocket::int("Vertices Y", 3),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> { vec![NodeSocket::geometry("Mesh")] }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let sx = inputs.first().map(|v| v.as_float()).unwrap_or(1.0).max(0.001);
+        let sy = inputs.get(1).map(|v| v.as_float()).unwrap_or(1.0).max(0.001);
+        let nx = inputs.get(2).map(|v| v.as_int()).unwrap_or(3).clamp(2, 256) as u32;
+        let ny = inputs.get(3).map(|v| v.as_int()).unwrap_or(3).clamp(2, 256) as u32;
+        Ok(vec![SocketValue::Geometry(Some(
+            geo_kernel::Primitives::create_plane(sx, sy, nx - 1, ny - 1),
+        ))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> { Box::new(self.clone()) }
+}
+
+// ── UVSphereNode ──────────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone)]
+pub struct UVSphereNode;
+
+impl crate::nodes::traits::sealed::Sealed for UVSphereNode {}
+impl GeoNodeOp for UVSphereNode {
+    fn name(&self) -> &str { "UV Sphere" }
+    fn category(&self) -> NodeCategory { NodeCategory::Primitives }
+
+    fn inputs(&self) -> Vec<NodeSocket> {
+        vec![
+            NodeSocket::float("Radius", 1.0),
+            NodeSocket::int("Segments", 32),
+            NodeSocket::int("Rings", 16),
+        ]
+    }
+
+    fn outputs(&self) -> Vec<NodeSocket> { vec![NodeSocket::geometry("Mesh")] }
+
+    fn execute(&self, inputs: &[SocketValue]) -> Result<Vec<SocketValue>, NodeGraphError> {
+        let radius = inputs.first().map(|v| v.as_float()).unwrap_or(1.0).max(0.001);
+        let segs   = inputs.get(1).map(|v| v.as_int()).unwrap_or(32).clamp(3, 128) as u32;
+        let rings  = inputs.get(2).map(|v| v.as_int()).unwrap_or(16).clamp(2, 64) as u32;
+        Ok(vec![SocketValue::Geometry(Some(
+            geo_kernel::Primitives::create_uv_sphere(radius, segs, rings),
+        ))])
+    }
+
+    fn clone_box(&self) -> Box<dyn GeoNodeOp> { Box::new(self.clone()) }
+}

@@ -4,6 +4,7 @@ mod shape_keys;
 mod cad_audit;
 mod cam;
 mod constraints;
+mod constraints_tab;
 mod drivers;
 mod corner_table;
 mod design_table;

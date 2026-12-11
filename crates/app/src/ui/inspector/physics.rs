@@ -14,6 +14,7 @@ use super::particles_tab::draw_particles_tab;
 pub enum PhysicsSubTab {
     #[default]
     RigidBody,
+    Constraints,
     SphFluids,
     XpbdCloth,
     CatenaryCables,
@@ -65,6 +66,15 @@ pub fn draw_physics_panel(ui: &mut Ui, state: &mut AppState, sel_id: NodeId) {
         }
         if ui
             .selectable_label(
+                state.physics_sub_tab == PhysicsSubTab::Constraints,
+                "Constraints",
+            )
+            .clicked()
+        {
+            state.physics_sub_tab = PhysicsSubTab::Constraints;
+        }
+        if ui
+            .selectable_label(
                 state.physics_sub_tab == PhysicsSubTab::Particles,
                 "Particles",
             )
@@ -80,6 +90,7 @@ pub fn draw_physics_panel(ui: &mut Ui, state: &mut AppState, sel_id: NodeId) {
         PhysicsSubTab::SphFluids => draw_sph_fluids_tab(ui, state),
         PhysicsSubTab::XpbdCloth => draw_xpbd_cloth_tab(ui, state, sel_id),
         PhysicsSubTab::CatenaryCables => draw_catenary_cables_tab(ui, state, sel_id),
+        PhysicsSubTab::Constraints => super::constraints_tab::draw_constraints_tab(ui, state),
         PhysicsSubTab::Particles => draw_particles_tab(ui, state),
     }
 }
