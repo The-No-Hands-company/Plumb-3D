@@ -285,6 +285,98 @@ pub(super) fn draw_shader_toolbar(ui: &mut egui::Ui, state: &mut AppState) -> bo
 
         ui.separator();
 
+        // ── v1.147.0 — Vector nodes ──────────────────────────────────────────
+        if ui.small_button("Vector Math").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::VectorMath { op: graph_engine::VectorMathOp::Add });
+            changed = true;
+        }
+        if ui.small_button("Sep XYZ").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::SeparateXyz);
+            changed = true;
+        }
+        if ui.small_button("Comb XYZ").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::CombineXyz);
+            changed = true;
+        }
+        if ui.small_button("Vec Rotate").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::VectorRotate { angle: 0.0, axis: [0.0, 0.0, 1.0] });
+            changed = true;
+        }
+        if ui.small_button("Normal").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::Normal { direction: [0.0, 0.0, 1.0] });
+            changed = true;
+        }
+
+        ui.separator();
+
+        // ── v1.147.0 — Converter nodes ───────────────────────────────────────
+        if ui.small_button("Map Range").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::MapRange { from_min: 0.0, from_max: 1.0, to_min: 0.0, to_max: 1.0, clamp: true });
+            changed = true;
+        }
+        if ui.small_button("Sep RGB").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::SeparateRgb);
+            changed = true;
+        }
+        if ui.small_button("Comb RGB").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::CombineRgb);
+            changed = true;
+        }
+        if ui.small_button("Sep HSV").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::SeparateHsv);
+            changed = true;
+        }
+        if ui.small_button("Comb HSV").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::CombineHsv);
+            changed = true;
+        }
+        if ui.small_button("Bool Math").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::BooleanMath { op: graph_engine::BooleanMathOp::And });
+            changed = true;
+        }
+        if ui.small_button("Switch").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::Switch);
+            changed = true;
+        }
+        if ui.small_button("Clamp").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::Clamp { min: 0.0, max: 1.0 });
+            changed = true;
+        }
+        if ui.small_button("Random").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::RandomValue { seed: 0 });
+            changed = true;
+        }
+        if ui.small_button("Shader→RGB").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::ShaderToRgb);
+            changed = true;
+        }
+
+        ui.separator();
+
+        // ── v1.147.0 — Input / special nodes ────────────────────────────────
+        if ui.small_button("Geometry").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::Geometry);
+            changed = true;
+        }
+        if ui.small_button("UV Map").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::UvMap);
+            changed = true;
+        }
+        if ui.small_button("Env Texture").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::EnvironmentTexture { path: String::new() });
+            changed = true;
+        }
+        if ui.small_button("Holdout").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::Holdout);
+            changed = true;
+        }
+        if ui.small_button("Wireframe").clicked() {
+            state.shader_node_graph.add_node(ShaderNodeKind::Wireframe);
+            changed = true;
+        }
+
+        ui.separator();
+
         // ── Material presets ─────────────────────────────────────────────────
         egui::ComboBox::from_id_salt("mat_preset")
             .selected_text("Presets…")

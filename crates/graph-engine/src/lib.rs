@@ -46,8 +46,8 @@ pub use shader_eval::{
     ShaderBake, ShaderEvalContext, ShaderImageSampler, ShaderSample, ShaderValue,
 };
 pub use shader_nodes::{
-    GradientType, MathOp, MixBlendType, ShaderLink, ShaderNodeGraph, ShaderNodeKind,
-    VoronoiFeature, WaveType,
+    BooleanMathOp, GradientType, MathOp, MixBlendType, ShaderLink, ShaderNodeGraph,
+    ShaderNodeKind, VectorMathOp, VoronoiFeature, WaveType,
 };
 pub use motion_matching::{
     InertializationBlend, MotionDatabase, MotionFeatureWeights, MotionMatchingController,

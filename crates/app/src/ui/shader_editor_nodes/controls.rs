@@ -1,7 +1,8 @@
 //! Inline parameter controls drawn inside each shader node card.
 
 use graph_engine::{
-    GradientType, MathOp, MixBlendType, ShaderNodeKind, VoronoiFeature, WaveType,
+    BooleanMathOp, GradientType, MathOp, MixBlendType, ShaderNodeKind, VectorMathOp,
+    VoronoiFeature, WaveType,
 };
 
 /// Draws the compact parameter controls inside a shader node card.
@@ -465,6 +466,53 @@ pub fn draw_node_inline_controls(ui: &mut egui::Ui, kind: &mut ShaderNodeKind) -
                     .changed();
             });
         }
+        // ── v1.147.0 nodes ────────────────────────────────────────────────────
+        ShaderNodeKind::VectorMath { op } => {
+            egui::ComboBox::from_id_salt("vm_op").selected_text(vector_math_op_label(*op)).show_ui(ui, |ui| {
+                for candidate in VECTOR_MATH_OPS {
+                    changed |= ui.selectable_value(op, *candidate, vector_math_op_label(*candidate)).changed();
+                }
+            });
+        }
+        ShaderNodeKind::MapRange { from_min, from_max, to_min, to_max, clamp } => {
+            ui.horizontal(|ui| {
+                changed |= ui.add(egui::DragValue::new(from_min).speed(0.05).prefix("Fmin:")).changed();
+                changed |= ui.add(egui::DragValue::new(from_max).speed(0.05).prefix("Fmax:")).changed();
+                changed |= ui.add(egui::DragValue::new(to_min).speed(0.05).prefix("Tmin:")).changed();
+                changed |= ui.add(egui::DragValue::new(to_max).speed(0.05).prefix("Tmax:")).changed();
+                changed |= ui.checkbox(clamp, "Clamp").changed();
+            });
+        }
+        ShaderNodeKind::BooleanMath { op } => {
+            egui::ComboBox::from_id_salt("bm_op").selected_text(bool_op_label(*op)).show_ui(ui, |ui| {
+                for candidate in BOOLEAN_MATH_OPS {
+                    changed |= ui.selectable_value(op, *candidate, bool_op_label(*candidate)).changed();
+                }
+            });
+        }
+        ShaderNodeKind::EnvironmentTexture { path } => {
+            changed |= ui.add(egui::TextEdit::singleline(path).hint_text("HDR path…")).changed();
+        }
+        ShaderNodeKind::RandomValue { seed } => {
+            changed |= ui.add(egui::DragValue::new(seed).speed(1).prefix("Seed:")).changed();
+        }
+        ShaderNodeKind::VectorRotate { angle, .. } => {
+            changed |= ui.add(egui::DragValue::new(angle).speed(0.02).suffix(" rad")).changed();
+        }
+        ShaderNodeKind::Normal { direction } => {
+            ui.horizontal(|ui| {
+                changed |= ui.add(egui::DragValue::new(&mut direction[0]).speed(0.02).prefix("X:")).changed();
+                changed |= ui.add(egui::DragValue::new(&mut direction[1]).speed(0.02).prefix("Y:")).changed();
+                changed |= ui.add(egui::DragValue::new(&mut direction[2]).speed(0.02).prefix("Z:")).changed();
+            });
+        }
+        ShaderNodeKind::Clamp { min, max } => {
+            ui.horizontal(|ui| {
+                changed |= ui.add(egui::DragValue::new(min).speed(0.02).prefix("Min:")).changed();
+                changed |= ui.add(egui::DragValue::new(max).speed(0.02).prefix("Max:")).changed();
+            });
+        }
+        _ => {}
     }
     changed
 }
@@ -570,3 +618,41 @@ fn blend_type_items() -> &'static [(&'static str, MixBlendType)] {
         ("Value", MixBlendType::ValueBlend),
     ]
 }
+
+fn vector_math_op_label(op: VectorMathOp) -> &'static str {
+    match op {
+        VectorMathOp::Add => "Add", VectorMathOp::Subtract => "Subtract",
+        VectorMathOp::Multiply => "Multiply", VectorMathOp::Divide => "Divide",
+        VectorMathOp::Scale => "Scale", VectorMathOp::Normalize => "Normalize",
+        VectorMathOp::Length => "Length", VectorMathOp::Dot => "Dot Product",
+        VectorMathOp::Cross => "Cross Product", VectorMathOp::Reflect => "Reflect",
+        VectorMathOp::Distance => "Distance", VectorMathOp::Project => "Project",
+        VectorMathOp::Wrap => "Wrap", VectorMathOp::Snap => "Snap",
+        VectorMathOp::Modulo => "Modulo", VectorMathOp::Minimum => "Minimum",
+        VectorMathOp::Maximum => "Maximum", VectorMathOp::Absolute => "Absolute",
+        VectorMathOp::Fraction => "Fraction", VectorMathOp::Ceil => "Ceil",
+        VectorMathOp::Floor => "Floor",
+    }
+}
+
+const VECTOR_MATH_OPS: &[VectorMathOp] = &[
+    VectorMathOp::Add, VectorMathOp::Subtract, VectorMathOp::Multiply, VectorMathOp::Divide,
+    VectorMathOp::Scale, VectorMathOp::Normalize, VectorMathOp::Length, VectorMathOp::Dot,
+    VectorMathOp::Cross, VectorMathOp::Reflect, VectorMathOp::Distance, VectorMathOp::Project,
+    VectorMathOp::Wrap, VectorMathOp::Snap, VectorMathOp::Modulo, VectorMathOp::Minimum,
+    VectorMathOp::Maximum, VectorMathOp::Absolute, VectorMathOp::Fraction, VectorMathOp::Ceil,
+    VectorMathOp::Floor,
+];
+
+fn bool_op_label(op: BooleanMathOp) -> &'static str {
+    match op {
+        BooleanMathOp::And => "And", BooleanMathOp::Or => "Or", BooleanMathOp::Not => "Not",
+        BooleanMathOp::Nand => "Nand", BooleanMathOp::Nor => "Nor", BooleanMathOp::Xor => "Xor",
+        BooleanMathOp::XNor => "XNor", BooleanMathOp::Imply => "Imply",
+    }
+}
+
+const BOOLEAN_MATH_OPS: &[BooleanMathOp] = &[
+    BooleanMathOp::And, BooleanMathOp::Or, BooleanMathOp::Not, BooleanMathOp::Nand,
+    BooleanMathOp::Nor, BooleanMathOp::Xor, BooleanMathOp::XNor, BooleanMathOp::Imply,
+];

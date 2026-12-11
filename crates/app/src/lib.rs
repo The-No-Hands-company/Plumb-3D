@@ -119,7 +119,7 @@ impl ApplicationHandler for App {
             } else {
                 match self.profile {
                     AppProfile::Modeler => {
-                        "Plumb Modeler v1.146.0 — Timeline Markers · NLA Mute/Solo · Asset Library+"
+                        "Plumb Modeler v1.147.0 — Shader Node Completeness Phase 3"
                     }
                     AppProfile::Cad => {
                         "Plumb CAD v1.28.0 — Parametric CAD, Assemblies, Drafting & Simulation"

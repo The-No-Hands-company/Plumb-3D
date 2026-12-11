@@ -5,10 +5,30 @@
 //! evaluates it over the whole UV square so both the viewport and the path tracer can consume
 //! the result through their existing albedo / normal texture paths.
 
-use crate::shader_nodes::{ShaderNodeGraph, ShaderNodeKind, VoronoiFeature, WaveType};
+use crate::shader_nodes::{BooleanMathOp, ShaderNodeGraph, ShaderNodeKind, VectorMathOp, VoronoiFeature, WaveType};
 use crate::shader_noise;
 
 const MAX_EVAL_DEPTH: usize = 16;
+
+#[inline] fn safe_div(a: f32, b: f32) -> f32 { if b.abs() < 1e-8 { 0.0 } else { a / b } }
+#[inline] fn snap1(a: f32, b: f32) -> f32 { if b.abs() < 1e-8 { 0.0 } else { (a / b).round() * b } }
+
+fn rgb_to_hsv(r: f32, g: f32, b: f32) -> (f32, f32, f32) {
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let d = max - min;
+    let s = if max < 1e-8 { 0.0 } else { d / max };
+    let h = if d < 1e-8 { 0.0 } else if max == r { ((g - b) / d).rem_euclid(6.0) / 6.0 }
+            else if max == g { ((b - r) / d + 2.0) / 6.0 } else { ((r - g) / d + 4.0) / 6.0 };
+    (h, s, max)
+}
+
+fn hsv_to_rgb(h: f32, s: f32, v: f32) -> (f32, f32, f32) {
+    let i = (h * 6.0).floor() as i32;
+    let f = h * 6.0 - i as f32;
+    let (p, q, t) = (v * (1.0 - s), v * (1.0 - f * s), v * (1.0 - (1.0 - f) * s));
+    match i % 6 { 0 => (v, t, p), 1 => (q, v, p), 2 => (p, v, t), 3 => (p, q, v), 4 => (t, p, v), _ => (v, p, q) }
+}
 
 /// Image lookup callback: `(path, uv) -> linear RGBA`.
 pub type ShaderImageSampler<'a> = &'a dyn Fn(&str, [f32; 2]) -> [f32; 4];
@@ -459,6 +479,123 @@ impl ShaderNodeGraph {
                     ctx.normal[1] * d,
                     ctx.normal[2] * d,
                 ]))
+            }
+            // ── v1.147.0 nodes ───────────────────────────────────────────────
+            ShaderNodeKind::VectorMath { op } => {
+                let a = self.eval_input(node, 0, ctx, sampler, depth).map_or([0.0_f32; 3], ShaderValue::as_vector);
+                let b = self.eval_input(node, 1, ctx, sampler, depth).map_or([0.0_f32; 3], ShaderValue::as_vector);
+                let scale = self.eval_input(node, 2, ctx, sampler, depth).map_or(1.0, ShaderValue::as_float);
+                Some(match op {
+                    VectorMathOp::Add      => ShaderValue::Vector([a[0]+b[0], a[1]+b[1], a[2]+b[2]]),
+                    VectorMathOp::Subtract => ShaderValue::Vector([a[0]-b[0], a[1]-b[1], a[2]-b[2]]),
+                    VectorMathOp::Multiply => ShaderValue::Vector([a[0]*b[0], a[1]*b[1], a[2]*b[2]]),
+                    VectorMathOp::Divide   => ShaderValue::Vector([safe_div(a[0],b[0]), safe_div(a[1],b[1]), safe_div(a[2],b[2])]),
+                    VectorMathOp::Scale    => ShaderValue::Vector([a[0]*scale, a[1]*scale, a[2]*scale]),
+                    VectorMathOp::Normalize => { let len = (a[0]*a[0]+a[1]*a[1]+a[2]*a[2]).sqrt().max(1e-8); ShaderValue::Vector([a[0]/len, a[1]/len, a[2]/len]) }
+                    VectorMathOp::Length   => ShaderValue::Float((a[0]*a[0]+a[1]*a[1]+a[2]*a[2]).sqrt()),
+                    VectorMathOp::Dot      => ShaderValue::Float(a[0]*b[0]+a[1]*b[1]+a[2]*b[2]),
+                    VectorMathOp::Cross    => ShaderValue::Vector([a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]),
+                    VectorMathOp::Distance => { let d = [a[0]-b[0], a[1]-b[1], a[2]-b[2]]; ShaderValue::Float((d[0]*d[0]+d[1]*d[1]+d[2]*d[2]).sqrt()) }
+                    VectorMathOp::Reflect  => { let dn = a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; ShaderValue::Vector([a[0]-2.0*dn*b[0], a[1]-2.0*dn*b[1], a[2]-2.0*dn*b[2]]) }
+                    VectorMathOp::Project  => { let dn = (a[0]*b[0]+a[1]*b[1]+a[2]*b[2]).max(1e-8); let bb = (b[0]*b[0]+b[1]*b[1]+b[2]*b[2]).max(1e-8); let s = dn/bb; ShaderValue::Vector([b[0]*s, b[1]*s, b[2]*s]) }
+                    VectorMathOp::Wrap     => ShaderValue::Vector([a[0].rem_euclid(b[0].max(1e-8)), a[1].rem_euclid(b[1].max(1e-8)), a[2].rem_euclid(b[2].max(1e-8))]),
+                    VectorMathOp::Snap     => ShaderValue::Vector([snap1(a[0],b[0]), snap1(a[1],b[1]), snap1(a[2],b[2])]),
+                    VectorMathOp::Modulo   => ShaderValue::Vector([a[0]%b[0].max(1e-8), a[1]%b[1].max(1e-8), a[2]%b[2].max(1e-8)]),
+                    VectorMathOp::Minimum  => ShaderValue::Vector([a[0].min(b[0]), a[1].min(b[1]), a[2].min(b[2])]),
+                    VectorMathOp::Maximum  => ShaderValue::Vector([a[0].max(b[0]), a[1].max(b[1]), a[2].max(b[2])]),
+                    VectorMathOp::Absolute => ShaderValue::Vector([a[0].abs(), a[1].abs(), a[2].abs()]),
+                    VectorMathOp::Fraction => ShaderValue::Vector([a[0].fract(), a[1].fract(), a[2].fract()]),
+                    VectorMathOp::Ceil     => ShaderValue::Vector([a[0].ceil(), a[1].ceil(), a[2].ceil()]),
+                    VectorMathOp::Floor    => ShaderValue::Vector([a[0].floor(), a[1].floor(), a[2].floor()]),
+                })
+            }
+            ShaderNodeKind::SeparateXyz => {
+                let v = self.eval_input(node, 0, ctx, sampler, depth).map_or([0.0_f32; 3], ShaderValue::as_vector);
+                Some(ShaderValue::Vector(v))
+            }
+            ShaderNodeKind::CombineXyz => {
+                let x = self.eval_input(node, 0, ctx, sampler, depth).map_or(0.0, ShaderValue::as_float);
+                let y = self.eval_input(node, 1, ctx, sampler, depth).map_or(0.0, ShaderValue::as_float);
+                let z = self.eval_input(node, 2, ctx, sampler, depth).map_or(0.0, ShaderValue::as_float);
+                Some(ShaderValue::Vector([x, y, z]))
+            }
+            ShaderNodeKind::SeparateRgb => {
+                let c = self.eval_input(node, 0, ctx, sampler, depth).map_or([0.0_f32; 4], ShaderValue::as_color);
+                Some(ShaderValue::Vector([c[0], c[1], c[2]]))
+            }
+            ShaderNodeKind::CombineRgb => {
+                let r = self.eval_input(node, 0, ctx, sampler, depth).map_or(0.0, ShaderValue::as_float);
+                let g = self.eval_input(node, 1, ctx, sampler, depth).map_or(0.0, ShaderValue::as_float);
+                let b = self.eval_input(node, 2, ctx, sampler, depth).map_or(0.0, ShaderValue::as_float);
+                Some(ShaderValue::Color([r, g, b, 1.0]))
+            }
+            ShaderNodeKind::SeparateHsv => {
+                let c = self.eval_input(node, 0, ctx, sampler, depth).map_or([0.0_f32; 4], ShaderValue::as_color);
+                let (h, s, v) = rgb_to_hsv(c[0], c[1], c[2]);
+                Some(ShaderValue::Vector([h, s, v]))
+            }
+            ShaderNodeKind::CombineHsv => {
+                let h = self.eval_input(node, 0, ctx, sampler, depth).map_or(0.0, ShaderValue::as_float);
+                let s = self.eval_input(node, 1, ctx, sampler, depth).map_or(1.0, ShaderValue::as_float);
+                let v2 = self.eval_input(node, 2, ctx, sampler, depth).map_or(1.0, ShaderValue::as_float);
+                let (r, g, b) = hsv_to_rgb(h, s, v2);
+                Some(ShaderValue::Color([r, g, b, 1.0]))
+            }
+            ShaderNodeKind::MapRange { from_min, from_max, to_min, to_max, clamp } => {
+                let v = self.eval_input(node, 0, ctx, sampler, depth).map_or(0.0, ShaderValue::as_float);
+                let range = from_max - from_min;
+                let t = if range.abs() < 1e-8 { 0.0 } else { (v - from_min) / range };
+                let t = if *clamp { t.clamp(0.0, 1.0) } else { t };
+                Some(ShaderValue::Float(to_min + t * (to_max - to_min)))
+            }
+            ShaderNodeKind::BooleanMath { op } => {
+                let a = self.eval_input(node, 0, ctx, sampler, depth).map_or(0.0, ShaderValue::as_float) >= 0.5;
+                let b = self.eval_input(node, 1, ctx, sampler, depth).map_or(0.0, ShaderValue::as_float) >= 0.5;
+                let result = match op {
+                    BooleanMathOp::And   => a && b,
+                    BooleanMathOp::Or    => a || b,
+                    BooleanMathOp::Not   => !a,
+                    BooleanMathOp::Nand  => !(a && b),
+                    BooleanMathOp::Nor   => !(a || b),
+                    BooleanMathOp::Xor   => a ^ b,
+                    BooleanMathOp::XNor  => !(a ^ b),
+                    BooleanMathOp::Imply => !a || b,
+                };
+                Some(ShaderValue::Float(if result { 1.0 } else { 0.0 }))
+            }
+            ShaderNodeKind::Switch => {
+                let sw = self.eval_input(node, 0, ctx, sampler, depth).map_or(0.0, ShaderValue::as_float) >= 0.5;
+                if sw { self.eval_input(node, 2, ctx, sampler, depth) } else { self.eval_input(node, 1, ctx, sampler, depth) }
+            }
+            ShaderNodeKind::Geometry => Some(ShaderValue::Vector(ctx.normal)),
+            ShaderNodeKind::UvMap => Some(ShaderValue::Vector([ctx.uv[0], ctx.uv[1], 0.0])),
+            ShaderNodeKind::Holdout => Some(ShaderValue::Color([0.0, 0.0, 0.0, 0.0])),
+            ShaderNodeKind::EnvironmentTexture { .. } => Some(ShaderValue::Color([0.5, 0.5, 0.5, 1.0])),
+            ShaderNodeKind::ShaderToRgb => {
+                let c = self.eval_input(node, 0, ctx, sampler, depth).map_or([0.0_f32; 4], ShaderValue::as_color);
+                Some(ShaderValue::Color(c))
+            }
+            ShaderNodeKind::RandomValue { seed } => {
+                let h = (*seed as f32 * 0.618_033_9 + ctx.uv[0] * 127.1 + ctx.uv[1] * 311.7).sin().abs();
+                Some(ShaderValue::Float(h.fract()))
+            }
+            ShaderNodeKind::VectorRotate { angle, axis } => {
+                let v = self.eval_input(node, 0, ctx, sampler, depth).map_or([0.0_f32; 3], ShaderValue::as_vector);
+                let ax = { let len = (axis[0]*axis[0]+axis[1]*axis[1]+axis[2]*axis[2]).sqrt().max(1e-8); [axis[0]/len, axis[1]/len, axis[2]/len] };
+                let (s, c) = (angle.sin(), angle.cos());
+                let dot = v[0]*ax[0]+v[1]*ax[1]+v[2]*ax[2];
+                let cross = [ax[1]*v[2]-ax[2]*v[1], ax[2]*v[0]-ax[0]*v[2], ax[0]*v[1]-ax[1]*v[0]];
+                Some(ShaderValue::Vector([
+                    v[0]*c + cross[0]*s + ax[0]*dot*(1.0-c),
+                    v[1]*c + cross[1]*s + ax[1]*dot*(1.0-c),
+                    v[2]*c + cross[2]*s + ax[2]*dot*(1.0-c),
+                ]))
+            }
+            ShaderNodeKind::Normal { direction } => Some(ShaderValue::Vector(*direction)),
+            ShaderNodeKind::Wireframe => Some(ShaderValue::Float(0.0)),
+            ShaderNodeKind::Clamp { min, max } => {
+                let v = self.eval_input(node, 0, ctx, sampler, depth).map_or(0.0, ShaderValue::as_float);
+                Some(ShaderValue::Float(v.clamp(*min, *max)))
             }
             _ => None,
         }

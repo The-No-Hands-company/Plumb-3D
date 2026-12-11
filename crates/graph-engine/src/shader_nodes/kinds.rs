@@ -328,4 +328,84 @@ pub enum ShaderNodeKind {
         strength: f32,
         smooth: f32,
     },
+    // ── v1.147.0 additions ──────────────────────────────────────────────────
+    VectorMath {
+        op: VectorMathOp,
+    },
+    SeparateXyz,
+    CombineXyz,
+    SeparateRgb,
+    CombineRgb,
+    SeparateHsv,
+    CombineHsv,
+    MapRange {
+        from_min: f32,
+        from_max: f32,
+        to_min: f32,
+        to_max: f32,
+        clamp: bool,
+    },
+    BooleanMath {
+        op: BooleanMathOp,
+    },
+    Switch,
+    Geometry,
+    UvMap,
+    Holdout,
+    EnvironmentTexture {
+        path: String,
+    },
+    ShaderToRgb,
+    RandomValue {
+        seed: u32,
+    },
+    VectorRotate {
+        angle: f32,
+        axis: [f32; 3],
+    },
+    Normal {
+        direction: [f32; 3],
+    },
+    Wireframe,
+    Clamp {
+        min: f32,
+        max: f32,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum VectorMathOp {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+    Scale,
+    Normalize,
+    Length,
+    Dot,
+    Cross,
+    Reflect,
+    Distance,
+    Project,
+    Wrap,
+    Snap,
+    Modulo,
+    Minimum,
+    Maximum,
+    Absolute,
+    Fraction,
+    Ceil,
+    Floor,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum BooleanMathOp {
+    And,
+    Or,
+    Not,
+    Nand,
+    Nor,
+    Xor,
+    XNor,
+    Imply,
 }

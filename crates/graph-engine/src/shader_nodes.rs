@@ -5,7 +5,8 @@
 
 mod kinds;
 pub use kinds::{
-    GradientType, MathOp, MixBlendType, ShaderNodeKind, VoronoiFeature, WaveType,
+    BooleanMathOp, GradientType, MathOp, MixBlendType, ShaderNodeKind, VectorMathOp,
+    VoronoiFeature, WaveType,
 };
 
 use crate::material::Material;
