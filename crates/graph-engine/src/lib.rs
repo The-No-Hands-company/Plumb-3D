@@ -11,6 +11,7 @@
 //! - [`history`]: Transactional [`Command`] trait and [`HistoryManager`] for undo/redo execution.
 //! - [`animation`]: Keyframed parameter and transform tracks with linear and step interpolation.
 
+pub mod action;
 pub mod animation;
 pub mod collab;
 pub mod compositor;
@@ -34,13 +35,19 @@ pub mod shader_noise;
 pub mod shader_nodes;
 pub mod usda;
 
+pub use action::{
+    Action, ActionLibrary, BezierPoint2d, ExtrapolationMode, Fcurve, FcurveHandleKind,
+};
 pub use animation::{
     AnimationManager, AnimationTrack, InterpolationMode, Keyframe, TimeMarker, TransformTrack,
 };
 pub use collab::{CollabChatEntry, CollabMessage, CollabSession, CollabUser};
 pub use constraint::{
-    AimConstraint, Constraint, ConstraintStack, CopyLocationConstraint, CopyRotationConstraint,
-    LimitDistanceConstraint, LimitDistanceMode, ParentConstraint, PathConstraint,
+    AimConstraint, ClampToConstraint, Constraint, ConstraintStack, CopyLocationConstraint,
+    CopyRotationConstraint, CopyScaleConstraint, CopyTransformsConstraint, LimitDistanceConstraint,
+    LimitDistanceMode, LimitLocationConstraint, LimitRotationConstraint, LimitScaleConstraint,
+    ParentConstraint, PathConstraint, StretchToConstraint, TrackAxis, TrackToConstraint,
+    TransformMixMode, UpAxis,
 };
 pub use history::{Command, HistoryManager};
 pub use ik::{solve_two_bone_ik, CcdIkSolver, IkConstraint, TwoBoneIkResult};

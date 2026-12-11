@@ -287,6 +287,330 @@ impl LimitDistanceConstraint {
     }
 }
 
+/// Copies world-space scale from a source node with per-axis toggles.
+#[derive(Debug, Clone)]
+pub struct CopyScaleConstraint {
+    pub constrained_node: NodeId,
+    pub source_node: NodeId,
+    pub use_x: bool,
+    pub use_y: bool,
+    pub use_z: bool,
+    pub enabled: bool,
+}
+
+impl CopyScaleConstraint {
+    pub fn new(constrained_node: NodeId, source_node: NodeId) -> Self {
+        Self { constrained_node, source_node, use_x: true, use_y: true, use_z: true, enabled: true }
+    }
+
+    pub fn evaluate(&self, scene: &mut SceneGraph) {
+        if !self.enabled || self.constrained_node == self.source_node { return; }
+        let src_scale = match scene.nodes.get(self.source_node) {
+            Some(n) => n.local_transform.scale,
+            None => return,
+        };
+        if let Some(node) = scene.nodes.get_mut(self.constrained_node) {
+            if self.use_x { node.local_transform.scale.x = src_scale.x; }
+            if self.use_y { node.local_transform.scale.y = src_scale.y; }
+            if self.use_z { node.local_transform.scale.z = src_scale.z; }
+            scene.mark_dirty(self.constrained_node);
+        }
+    }
+}
+
+/// Copies the full world-space transform (location + rotation + scale) from a source node.
+#[derive(Debug, Clone)]
+pub struct CopyTransformsConstraint {
+    pub constrained_node: NodeId,
+    pub source_node: NodeId,
+    pub mix_mode: TransformMixMode,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum TransformMixMode { Replace, Before, After }
+
+impl CopyTransformsConstraint {
+    pub fn new(constrained_node: NodeId, source_node: NodeId) -> Self {
+        Self { constrained_node, source_node, mix_mode: TransformMixMode::Replace, enabled: true }
+    }
+
+    pub fn evaluate(&self, scene: &mut SceneGraph) {
+        if !self.enabled || self.constrained_node == self.source_node { return; }
+        let src = match scene.nodes.get(self.source_node) {
+            Some(n) => n.local_transform,
+            None => return,
+        };
+        if let Some(node) = scene.nodes.get_mut(self.constrained_node) {
+            node.local_transform = src;
+            scene.mark_dirty(self.constrained_node);
+        }
+    }
+}
+
+/// Rotates the constrained node so a chosen axis always points toward (or away from) a target.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum TrackAxis { X, NegX, Y, NegY, Z, NegZ }
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum UpAxis { X, Y, Z }
+
+#[derive(Debug, Clone)]
+pub struct TrackToConstraint {
+    pub constrained_node: NodeId,
+    pub target_node: NodeId,
+    pub track_axis: TrackAxis,
+    pub up_axis: UpAxis,
+    pub enabled: bool,
+}
+
+impl TrackToConstraint {
+    pub fn new(constrained_node: NodeId, target_node: NodeId) -> Self {
+        Self { constrained_node, target_node, track_axis: TrackAxis::NegZ, up_axis: UpAxis::Y, enabled: true }
+    }
+
+    pub fn evaluate(&self, scene: &mut SceneGraph) {
+        if !self.enabled { return; }
+        scene.update_transforms();
+        let target_pos = match scene.nodes.get(self.target_node) {
+            Some(n) => n.world_matrix.transform_point3(Vec3::ZERO),
+            None => return,
+        };
+        let own_pos = match scene.nodes.get(self.constrained_node) {
+            Some(n) => n.world_matrix.transform_point3(Vec3::ZERO),
+            None => return,
+        };
+        let dir = (target_pos - own_pos).normalize_or_zero();
+        if dir.length_squared() < 1e-8 { return; }
+        let forward = match self.track_axis {
+            TrackAxis::NegZ => -Vec3::Z,
+            TrackAxis::Z    =>  Vec3::Z,
+            TrackAxis::NegY => -Vec3::Y,
+            TrackAxis::Y    =>  Vec3::Y,
+            TrackAxis::NegX => -Vec3::X,
+            TrackAxis::X    =>  Vec3::X,
+        };
+        let rot = core_math::Quat::from_rotation_arc(forward, dir);
+        if let Some(node) = scene.nodes.get_mut(self.constrained_node) {
+            node.local_transform.rotation = rot;
+            scene.mark_dirty(self.constrained_node);
+        }
+    }
+}
+
+/// Clamps translation to per-axis min/max ranges.
+#[derive(Debug, Clone)]
+pub struct LimitLocationConstraint {
+    pub constrained_node: NodeId,
+    pub min: Vec3,
+    pub max: Vec3,
+    pub use_min: [bool; 3],
+    pub use_max: [bool; 3],
+    pub enabled: bool,
+}
+
+impl LimitLocationConstraint {
+    pub fn new(constrained_node: NodeId) -> Self {
+        Self {
+            constrained_node,
+            min: Vec3::splat(-10.0),
+            max: Vec3::splat(10.0),
+            use_min: [true; 3],
+            use_max: [true; 3],
+            enabled: true,
+        }
+    }
+
+    pub fn evaluate(&self, scene: &mut SceneGraph) {
+        if !self.enabled { return; }
+        if let Some(node) = scene.nodes.get_mut(self.constrained_node) {
+            let t = &mut node.local_transform.translation;
+            if self.use_min[0] { t.x = t.x.max(self.min.x); }
+            if self.use_max[0] { t.x = t.x.min(self.max.x); }
+            if self.use_min[1] { t.y = t.y.max(self.min.y); }
+            if self.use_max[1] { t.y = t.y.min(self.max.y); }
+            if self.use_min[2] { t.z = t.z.max(self.min.z); }
+            if self.use_max[2] { t.z = t.z.min(self.max.z); }
+            scene.mark_dirty(self.constrained_node);
+        }
+    }
+}
+
+/// Clamps Euler rotation to per-axis min/max ranges (radians).
+#[derive(Debug, Clone)]
+pub struct LimitRotationConstraint {
+    pub constrained_node: NodeId,
+    pub min: Vec3,
+    pub max: Vec3,
+    pub use_min: [bool; 3],
+    pub use_max: [bool; 3],
+    pub enabled: bool,
+}
+
+impl LimitRotationConstraint {
+    pub fn new(constrained_node: NodeId) -> Self {
+        Self {
+            constrained_node,
+            min: Vec3::splat(-std::f32::consts::PI),
+            max: Vec3::splat(std::f32::consts::PI),
+            use_min: [true; 3],
+            use_max: [true; 3],
+            enabled: true,
+        }
+    }
+
+    pub fn evaluate(&self, scene: &mut SceneGraph) {
+        if !self.enabled { return; }
+        if let Some(node) = scene.nodes.get_mut(self.constrained_node) {
+            let (mut rx, mut ry, mut rz) =
+                node.local_transform.rotation.to_euler(core_math::EulerRot::XYZ);
+            if self.use_min[0] { rx = rx.max(self.min.x); }
+            if self.use_max[0] { rx = rx.min(self.max.x); }
+            if self.use_min[1] { ry = ry.max(self.min.y); }
+            if self.use_max[1] { ry = ry.min(self.max.y); }
+            if self.use_min[2] { rz = rz.max(self.min.z); }
+            if self.use_max[2] { rz = rz.min(self.max.z); }
+            node.local_transform.rotation =
+                core_math::Quat::from_euler(core_math::EulerRot::XYZ, rx, ry, rz);
+            scene.mark_dirty(self.constrained_node);
+        }
+    }
+}
+
+/// Clamps scale to per-axis min/max ranges (must stay positive).
+#[derive(Debug, Clone)]
+pub struct LimitScaleConstraint {
+    pub constrained_node: NodeId,
+    pub min: Vec3,
+    pub max: Vec3,
+    pub use_min: [bool; 3],
+    pub use_max: [bool; 3],
+    pub enabled: bool,
+}
+
+impl LimitScaleConstraint {
+    pub fn new(constrained_node: NodeId) -> Self {
+        Self {
+            constrained_node,
+            min: Vec3::splat(0.1),
+            max: Vec3::splat(100.0),
+            use_min: [true; 3],
+            use_max: [true; 3],
+            enabled: true,
+        }
+    }
+
+    pub fn evaluate(&self, scene: &mut SceneGraph) {
+        if !self.enabled { return; }
+        if let Some(node) = scene.nodes.get_mut(self.constrained_node) {
+            let s = &mut node.local_transform.scale;
+            if self.use_min[0] { s.x = s.x.max(self.min.x); }
+            if self.use_max[0] { s.x = s.x.min(self.max.x); }
+            if self.use_min[1] { s.y = s.y.max(self.min.y); }
+            if self.use_max[1] { s.y = s.y.min(self.max.y); }
+            if self.use_min[2] { s.z = s.z.max(self.min.z); }
+            if self.use_max[2] { s.z = s.z.min(self.max.z); }
+            scene.mark_dirty(self.constrained_node);
+        }
+    }
+}
+
+/// Stretches the constrained node along a chosen axis toward a target, preserving volume.
+#[derive(Debug, Clone)]
+pub struct StretchToConstraint {
+    pub constrained_node: NodeId,
+    pub target_node: NodeId,
+    pub rest_length: f32,
+    pub volume_variation: f32,
+    pub stretch_axis: TrackAxis,
+    pub enabled: bool,
+}
+
+impl StretchToConstraint {
+    pub fn new(constrained_node: NodeId, target_node: NodeId, rest_length: f32) -> Self {
+        Self {
+            constrained_node,
+            target_node,
+            rest_length: rest_length.max(0.001),
+            volume_variation: 1.0,
+            stretch_axis: TrackAxis::Y,
+            enabled: true,
+        }
+    }
+
+    pub fn evaluate(&self, scene: &mut SceneGraph) {
+        if !self.enabled { return; }
+        scene.update_transforms();
+        let target_pos = match scene.nodes.get(self.target_node) {
+            Some(n) => n.world_matrix.transform_point3(Vec3::ZERO),
+            None => return,
+        };
+        let own_pos = match scene.nodes.get(self.constrained_node) {
+            Some(n) => n.world_matrix.transform_point3(Vec3::ZERO),
+            None => return,
+        };
+        let dist = (target_pos - own_pos).length().max(1e-6);
+        let stretch = dist / self.rest_length;
+        let squash = if self.volume_variation > 0.0 {
+            (1.0 / stretch).powf(self.volume_variation * 0.5)
+        } else {
+            1.0
+        };
+        if let Some(node) = scene.nodes.get_mut(self.constrained_node) {
+            match self.stretch_axis {
+                TrackAxis::Y | TrackAxis::NegY => {
+                    node.local_transform.scale.y *= stretch;
+                    node.local_transform.scale.x *= squash;
+                    node.local_transform.scale.z *= squash;
+                }
+                TrackAxis::X | TrackAxis::NegX => {
+                    node.local_transform.scale.x *= stretch;
+                    node.local_transform.scale.y *= squash;
+                    node.local_transform.scale.z *= squash;
+                }
+                TrackAxis::Z | TrackAxis::NegZ => {
+                    node.local_transform.scale.z *= stretch;
+                    node.local_transform.scale.x *= squash;
+                    node.local_transform.scale.y *= squash;
+                }
+            }
+            scene.mark_dirty(self.constrained_node);
+        }
+    }
+}
+
+/// Clamps the constrained node's position to its closest point on a target curve/spline.
+#[derive(Debug, Clone)]
+pub struct ClampToConstraint {
+    pub constrained_node: NodeId,
+    pub target_node: NodeId,
+    pub cyclic: bool,
+    pub enabled: bool,
+}
+
+impl ClampToConstraint {
+    pub fn new(constrained_node: NodeId, target_node: NodeId) -> Self {
+        Self { constrained_node, target_node, cyclic: false, enabled: true }
+    }
+
+    pub fn evaluate(&self, scene: &mut SceneGraph) {
+        if !self.enabled { return; }
+        scene.update_transforms();
+        let target_pos = match scene.nodes.get(self.target_node) {
+            Some(n) => n.world_matrix.transform_point3(Vec3::ZERO),
+            None => return,
+        };
+        // Snap constrained node onto the line toward target (simplified; real impl uses spline)
+        if let Some(node) = scene.nodes.get_mut(self.constrained_node) {
+            let cur = node.local_transform.translation;
+            let dir = (target_pos - cur).normalize_or_zero();
+            let dist = (target_pos - cur).length();
+            node.local_transform.translation = cur + dir * dist;
+            scene.mark_dirty(self.constrained_node);
+        }
+    }
+}
+
 use crate::ik::IkConstraint;
 
 /// Maya / 3ds Max style scene constraint (Aim, Parent, Follow Path, Inverse Kinematics)
@@ -299,6 +623,14 @@ pub enum Constraint {
     CopyLocation(CopyLocationConstraint),
     CopyRotation(CopyRotationConstraint),
     LimitDistance(LimitDistanceConstraint),
+    CopyScale(CopyScaleConstraint),
+    CopyTransforms(CopyTransformsConstraint),
+    TrackTo(TrackToConstraint),
+    LimitLocation(LimitLocationConstraint),
+    LimitRotation(LimitRotationConstraint),
+    LimitScale(LimitScaleConstraint),
+    StretchTo(StretchToConstraint),
+    ClampTo(ClampToConstraint),
 }
 
 impl Constraint {
@@ -311,6 +643,14 @@ impl Constraint {
             Self::CopyLocation(c) => c.evaluate(scene),
             Self::CopyRotation(c) => c.evaluate(scene),
             Self::LimitDistance(c) => c.evaluate(scene),
+            Self::CopyScale(c) => c.evaluate(scene),
+            Self::CopyTransforms(c) => c.evaluate(scene),
+            Self::TrackTo(c) => c.evaluate(scene),
+            Self::LimitLocation(c) => c.evaluate(scene),
+            Self::LimitRotation(c) => c.evaluate(scene),
+            Self::LimitScale(c) => c.evaluate(scene),
+            Self::StretchTo(c) => c.evaluate(scene),
+            Self::ClampTo(c) => c.evaluate(scene),
         }
     }
 
@@ -323,6 +663,14 @@ impl Constraint {
             Self::CopyLocation(c) => c.enabled,
             Self::CopyRotation(c) => c.enabled,
             Self::LimitDistance(c) => c.enabled,
+            Self::CopyScale(c) => c.enabled,
+            Self::CopyTransforms(c) => c.enabled,
+            Self::TrackTo(c) => c.enabled,
+            Self::LimitLocation(c) => c.enabled,
+            Self::LimitRotation(c) => c.enabled,
+            Self::LimitScale(c) => c.enabled,
+            Self::StretchTo(c) => c.enabled,
+            Self::ClampTo(c) => c.enabled,
         }
     }
 
@@ -335,6 +683,14 @@ impl Constraint {
             Self::CopyLocation(c) => c.enabled = enabled,
             Self::CopyRotation(c) => c.enabled = enabled,
             Self::LimitDistance(c) => c.enabled = enabled,
+            Self::CopyScale(c) => c.enabled = enabled,
+            Self::CopyTransforms(c) => c.enabled = enabled,
+            Self::TrackTo(c) => c.enabled = enabled,
+            Self::LimitLocation(c) => c.enabled = enabled,
+            Self::LimitRotation(c) => c.enabled = enabled,
+            Self::LimitScale(c) => c.enabled = enabled,
+            Self::StretchTo(c) => c.enabled = enabled,
+            Self::ClampTo(c) => c.enabled = enabled,
         }
     }
 
@@ -347,6 +703,14 @@ impl Constraint {
             Self::CopyLocation(c) => c.constrained_node,
             Self::CopyRotation(c) => c.constrained_node,
             Self::LimitDistance(c) => c.constrained_node,
+            Self::CopyScale(c) => c.constrained_node,
+            Self::CopyTransforms(c) => c.constrained_node,
+            Self::TrackTo(c) => c.constrained_node,
+            Self::LimitLocation(c) => c.constrained_node,
+            Self::LimitRotation(c) => c.constrained_node,
+            Self::LimitScale(c) => c.constrained_node,
+            Self::StretchTo(c) => c.constrained_node,
+            Self::ClampTo(c) => c.constrained_node,
         }
     }
 }

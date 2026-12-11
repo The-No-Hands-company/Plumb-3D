@@ -635,6 +635,7 @@ pub struct AppState {
     pub constraints: ConstraintStack,
     pub physics: graph_engine::PhysicsWorld,
     pub physics_constraints: graph_engine::ConstraintRegistry,
+    pub action_library: graph_engine::ActionLibrary,
     pub physics_sub_tab: crate::ui::inspector::PhysicsSubTab,
     pub particle_system: graph_engine::ParticleSystem,
     pub color_management: render_pathtracer::ColorManagementSettings,

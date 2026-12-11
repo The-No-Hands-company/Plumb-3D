@@ -1,3 +1,4 @@
+mod actions_panel;
 mod assembly;
 mod bridge;
 mod shape_keys;
@@ -41,6 +42,7 @@ mod vertex_groups;
 mod volumetrics;
 
 pub use {
+    actions_panel::draw_actions_panel,
     assembly::draw_assembly_panel,
     shape_keys::draw_shape_keys_panel,
     bridge::draw_bridge_panel,
@@ -359,7 +361,8 @@ fn draw_tab_panel(
             | InspectorTab::Modifiers
             | InspectorTab::Materials
             | InspectorTab::Tools
-            | InspectorTab::ShapeKeys,
+            | InspectorTab::ShapeKeys
+            | InspectorTab::Animation,
             None,
         ) => {
             let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
@@ -387,5 +390,6 @@ fn draw_tab_panel(
         (InspectorTab::OpenVdb, _) => draw_volumetrics_panel(ui, state),
         (InspectorTab::Differential, s) => draw_differential_panel(ui, state, actions, s),
         (InspectorTab::Bridge, s) => draw_bridge_panel(ui, state, actions, s),
+        (InspectorTab::Animation, _) => draw_actions_panel(ui, state, actions),
     }
 }

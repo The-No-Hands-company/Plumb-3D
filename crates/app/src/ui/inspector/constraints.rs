@@ -234,6 +234,95 @@ pub fn draw_constraints_panel(
                                 ui.selectable_value(&mut c.clamp_region, LimitDistanceMode::OnSurface, "On Surface");
                             });
                     }
+                    Constraint::CopyScale(c) => {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut c.enabled, "Copy Scale");
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.small_button("X").clicked() { remove_idx = Some(i); }
+                            });
+                        });
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut c.use_x, "X");
+                            ui.checkbox(&mut c.use_y, "Y");
+                            ui.checkbox(&mut c.use_z, "Z");
+                        });
+                    }
+                    Constraint::CopyTransforms(c) => {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut c.enabled, "Copy Transforms");
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.small_button("X").clicked() { remove_idx = Some(i); }
+                            });
+                        });
+                    }
+                    Constraint::TrackTo(c) => {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut c.enabled, "Track To");
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.small_button("X").clicked() { remove_idx = Some(i); }
+                            });
+                        });
+                        ui.label(egui::RichText::new("Tracks constrained axis toward target").small().weak());
+                    }
+                    Constraint::LimitLocation(c) => {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut c.enabled, "Limit Location");
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.small_button("X").clicked() { remove_idx = Some(i); }
+                            });
+                        });
+                        ui.horizontal(|ui| {
+                            ui.label("Min:");
+                            ui.add(egui::DragValue::new(&mut c.min.x).speed(0.1).prefix("X "));
+                            ui.add(egui::DragValue::new(&mut c.min.y).speed(0.1).prefix("Y "));
+                            ui.add(egui::DragValue::new(&mut c.min.z).speed(0.1).prefix("Z "));
+                        });
+                        ui.horizontal(|ui| {
+                            ui.label("Max:");
+                            ui.add(egui::DragValue::new(&mut c.max.x).speed(0.1).prefix("X "));
+                            ui.add(egui::DragValue::new(&mut c.max.y).speed(0.1).prefix("Y "));
+                            ui.add(egui::DragValue::new(&mut c.max.z).speed(0.1).prefix("Z "));
+                        });
+                    }
+                    Constraint::LimitRotation(c) => {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut c.enabled, "Limit Rotation");
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.small_button("X").clicked() { remove_idx = Some(i); }
+                            });
+                        });
+                    }
+                    Constraint::LimitScale(c) => {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut c.enabled, "Limit Scale");
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.small_button("X").clicked() { remove_idx = Some(i); }
+                            });
+                        });
+                        ui.horizontal(|ui| {
+                            ui.label("Min:");
+                            ui.add(egui::DragValue::new(&mut c.min.x).speed(0.01).range(0.001..=100.0_f32));
+                        });
+                    }
+                    Constraint::StretchTo(c) => {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut c.enabled, "Stretch To");
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.small_button("X").clicked() { remove_idx = Some(i); }
+                            });
+                        });
+                        ui.add(egui::DragValue::new(&mut c.rest_length).speed(0.01).prefix("Rest: ").range(0.001..=1000.0_f32));
+                        ui.add(egui::Slider::new(&mut c.volume_variation, 0.0..=1.0).text("Volume"));
+                    }
+                    Constraint::ClampTo(c) => {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut c.enabled, "Clamp To");
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.small_button("X").clicked() { remove_idx = Some(i); }
+                            });
+                        });
+                        ui.checkbox(&mut c.cyclic, "Cyclic");
+                    }
                 });
             }
         }

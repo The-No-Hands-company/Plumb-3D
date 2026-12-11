@@ -154,6 +154,7 @@ pub enum InspectorTab {
     OpenVdb,
     Differential,
     Bridge,
+    Animation,
 }
 
 /// Recorded parameters of the most recent modeling operation for the interactive "Adjust Last Operation" panel (Blender F9).

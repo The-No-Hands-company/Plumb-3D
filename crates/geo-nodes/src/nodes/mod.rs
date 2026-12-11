@@ -1,5 +1,6 @@
 pub mod attributes;
 pub mod composition;
+pub mod curve_ops;
 pub mod curve_primitives;
 pub mod simulation;
 pub mod curve_attributes;
@@ -24,6 +25,10 @@ pub mod volume;
 
 pub use attributes::*;
 pub use composition::*;
+pub use curve_ops::{
+    CurveLengthNode, DeformCurvesOnSurfaceNode, MeshToCurveNode, SampleCurveNode,
+    SetSplineCyclicNode, SetSplineResolutionNode, SplineParameterNode, SubdivideCurveNode,
+};
 pub use curve_primitives::{CurveArcNode, CurveStarNode, QuadraticBezierNode};
 pub use simulation::{
     RepeatInputNode, RepeatOutputNode, SimulationInputNode, SimulationOutputNode,

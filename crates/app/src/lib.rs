@@ -119,7 +119,7 @@ impl ApplicationHandler for App {
             } else {
                 match self.profile {
                     AppProfile::Modeler => {
-                        "Plumb Modeler v1.152.0 — Metaballs · Geo-Nodes Primitives · Rigid Body Constraints"
+                        "Plumb Modeler v1.153.0 — F-Curve Actions · Constraint Completeness · Curve Ops"
                     }
                     AppProfile::Cad => {
                         "Plumb CAD v1.28.0 — Parametric CAD, Assemblies, Drafting & Simulation"

@@ -13,7 +13,7 @@ struct ModelerAppDelegate;
 
 impl StudioAppDelegate for ModelerAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Modeler v1.152.0 — Metaballs · Geo-Nodes Primitives · Rigid Body Constraints"
+        "Plumb Modeler v1.153.0 — F-Curve Actions · Constraint Completeness · Curve Ops"
     }
 
     fn profile(&self) -> AppProfile {
