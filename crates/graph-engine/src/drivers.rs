@@ -32,6 +32,12 @@ pub enum DriverExpr {
         scale: f32,
         offset: f32,
     },
+    /// Constant value regardless of time.
+    Constant { value: f32 },
+    /// `time * rate + offset` — linearly increasing over simulation time.
+    LinearRamp { rate: f32, offset: f32 },
+    /// Triangular bounce: `amplitude * (1 - 2 * |fract(time / period) - 0.5|)`
+    PingPong { period: f32, amplitude: f32, offset: f32 },
 }
 
 /// Single property driver binding.
@@ -66,6 +72,12 @@ impl DriverRegistry {
                     phase,
                     offset,
                 } => amplitude * (time_sec * frequency + phase).sin() + offset,
+                DriverExpr::Constant { value } => value,
+                DriverExpr::LinearRamp { rate, offset } => time_sec * rate + offset,
+                DriverExpr::PingPong { period, amplitude, offset } => {
+                    let t = (time_sec / period.max(1e-4)).fract();
+                    amplitude * (1.0 - 2.0 * (t - 0.5).abs()) + offset
+                }
                 DriverExpr::CopySource {
                     source_node,
                     source_channel,

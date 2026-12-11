@@ -169,6 +169,124 @@ impl ParentConstraint {
     }
 }
 
+/// Copies world-space position from a source node, with per-axis toggles.
+#[derive(Debug, Clone)]
+pub struct CopyLocationConstraint {
+    pub constrained_node: NodeId,
+    pub source_node: NodeId,
+    pub use_x: bool,
+    pub use_y: bool,
+    pub use_z: bool,
+    pub offset: Vec3,
+    pub enabled: bool,
+}
+
+impl CopyLocationConstraint {
+    pub fn new(constrained_node: NodeId, source_node: NodeId) -> Self {
+        Self { constrained_node, source_node, use_x: true, use_y: true, use_z: true, offset: Vec3::ZERO, enabled: true }
+    }
+
+    pub fn evaluate(&self, scene: &mut SceneGraph) {
+        if !self.enabled || self.constrained_node == self.source_node { return; }
+        scene.update_transforms();
+        let src_pos = match scene.nodes.get(self.source_node) {
+            Some(n) => n.world_matrix.transform_point3(Vec3::ZERO),
+            None => return,
+        };
+        if let Some(node) = scene.nodes.get_mut(self.constrained_node) {
+            if self.use_x { node.local_transform.translation.x = src_pos.x + self.offset.x; }
+            if self.use_y { node.local_transform.translation.y = src_pos.y + self.offset.y; }
+            if self.use_z { node.local_transform.translation.z = src_pos.z + self.offset.z; }
+            scene.mark_dirty(self.constrained_node);
+        }
+    }
+}
+
+/// Copies world-space rotation from a source node, with per-axis toggles.
+#[derive(Debug, Clone)]
+pub struct CopyRotationConstraint {
+    pub constrained_node: NodeId,
+    pub source_node: NodeId,
+    pub use_x: bool,
+    pub use_y: bool,
+    pub use_z: bool,
+    pub enabled: bool,
+}
+
+impl CopyRotationConstraint {
+    pub fn new(constrained_node: NodeId, source_node: NodeId) -> Self {
+        Self { constrained_node, source_node, use_x: true, use_y: true, use_z: true, enabled: true }
+    }
+
+    pub fn evaluate(&self, scene: &mut SceneGraph) {
+        if !self.enabled || self.constrained_node == self.source_node { return; }
+        scene.update_transforms();
+        let (mut src_rx, mut src_ry, mut src_rz) = match scene.nodes.get(self.source_node) {
+            Some(n) => n.local_transform.rotation.to_euler(core_math::EulerRot::XYZ),
+            None => return,
+        };
+        if let Some(node) = scene.nodes.get_mut(self.constrained_node) {
+            let (mut rx, mut ry, mut rz) = node.local_transform.rotation.to_euler(core_math::EulerRot::XYZ);
+            if self.use_x { rx = src_rx; } else { src_rx = rx; }
+            if self.use_y { ry = src_ry; } else { src_ry = ry; }
+            if self.use_z { rz = src_rz; } else { src_rz = rz; }
+            let _ = (src_rx, src_ry, src_rz);
+            node.local_transform.rotation = core_math::Quat::from_euler(core_math::EulerRot::XYZ, rx, ry, rz);
+            scene.mark_dirty(self.constrained_node);
+        }
+    }
+}
+
+/// Clamps the constrained node's distance from the target within [min_dist, max_dist].
+#[derive(Debug, Clone)]
+pub struct LimitDistanceConstraint {
+    pub constrained_node: NodeId,
+    pub target_node: NodeId,
+    pub distance: f32,
+    pub clamp_region: LimitDistanceMode,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum LimitDistanceMode { Inside, Outside, OnSurface }
+
+impl LimitDistanceConstraint {
+    pub fn new(constrained_node: NodeId, target_node: NodeId, distance: f32) -> Self {
+        Self { constrained_node, target_node, distance, clamp_region: LimitDistanceMode::Inside, enabled: true }
+    }
+
+    pub fn evaluate(&self, scene: &mut SceneGraph) {
+        if !self.enabled { return; }
+        scene.update_transforms();
+        let target_pos = match scene.nodes.get(self.target_node) {
+            Some(n) => n.world_matrix.transform_point3(Vec3::ZERO),
+            None => return,
+        };
+        let constrained_pos = match scene.nodes.get(self.constrained_node) {
+            Some(n) => n.world_matrix.transform_point3(Vec3::ZERO),
+            None => return,
+        };
+        let delta = constrained_pos - target_pos;
+        let dist = delta.length();
+        let new_pos = match self.clamp_region {
+            LimitDistanceMode::Inside if dist > self.distance => {
+                target_pos + delta.normalize_or_zero() * self.distance
+            }
+            LimitDistanceMode::Outside if dist < self.distance => {
+                target_pos + delta.normalize_or_zero() * self.distance
+            }
+            LimitDistanceMode::OnSurface if dist > 1e-5 => {
+                target_pos + delta.normalize_or_zero() * self.distance
+            }
+            _ => return,
+        };
+        if let Some(node) = scene.nodes.get_mut(self.constrained_node) {
+            node.local_transform.translation = new_pos;
+            scene.mark_dirty(self.constrained_node);
+        }
+    }
+}
+
 use crate::ik::IkConstraint;
 
 /// Maya / 3ds Max style scene constraint (Aim, Parent, Follow Path, Inverse Kinematics)
@@ -178,6 +296,9 @@ pub enum Constraint {
     Aim(AimConstraint),
     Parent(ParentConstraint),
     Ik(IkConstraint),
+    CopyLocation(CopyLocationConstraint),
+    CopyRotation(CopyRotationConstraint),
+    LimitDistance(LimitDistanceConstraint),
 }
 
 impl Constraint {
@@ -187,6 +308,9 @@ impl Constraint {
             Self::Aim(c) => c.evaluate(scene),
             Self::Parent(c) => c.evaluate(scene),
             Self::Ik(c) => c.evaluate(scene),
+            Self::CopyLocation(c) => c.evaluate(scene),
+            Self::CopyRotation(c) => c.evaluate(scene),
+            Self::LimitDistance(c) => c.evaluate(scene),
         }
     }
 
@@ -196,6 +320,9 @@ impl Constraint {
             Self::Aim(c) => c.enabled,
             Self::Parent(c) => c.enabled,
             Self::Ik(c) => c.enabled,
+            Self::CopyLocation(c) => c.enabled,
+            Self::CopyRotation(c) => c.enabled,
+            Self::LimitDistance(c) => c.enabled,
         }
     }
 
@@ -205,6 +332,9 @@ impl Constraint {
             Self::Aim(c) => c.enabled = enabled,
             Self::Parent(c) => c.enabled = enabled,
             Self::Ik(c) => c.enabled = enabled,
+            Self::CopyLocation(c) => c.enabled = enabled,
+            Self::CopyRotation(c) => c.enabled = enabled,
+            Self::LimitDistance(c) => c.enabled = enabled,
         }
     }
 
@@ -214,6 +344,9 @@ impl Constraint {
             Self::Aim(c) => c.constrained_node,
             Self::Parent(c) => c.constrained_node,
             Self::Ik(c) => *c.chain.last().unwrap_or(&c.target),
+            Self::CopyLocation(c) => c.constrained_node,
+            Self::CopyRotation(c) => c.constrained_node,
+            Self::LimitDistance(c) => c.constrained_node,
         }
     }
 }

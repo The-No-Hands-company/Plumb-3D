@@ -725,6 +725,12 @@ impl AppState {
             show_line_art: false,
             show_motion_paths: false,
             driver_registry: graph_engine::drivers::DriverRegistry::default(),
+            new_driver_draft: graph_engine::drivers::PropertyDriver {
+                target_node: graph_engine::NodeId::default(),
+                target_channel: graph_engine::drivers::DriverChannel::PosY,
+                expr: graph_engine::drivers::DriverExpr::Constant { value: 0.0 },
+                enabled: true,
+            },
             light_linking: graph_engine::light_linking::LightLinkingTable::default(),
             sketch_active: false,
             sketch_tool: SketchTool::Select,

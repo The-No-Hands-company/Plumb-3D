@@ -35,7 +35,8 @@ pub use animation::{
 };
 pub use collab::{CollabChatEntry, CollabMessage, CollabSession, CollabUser};
 pub use constraint::{
-    AimConstraint, Constraint, ConstraintStack, ParentConstraint, PathConstraint,
+    AimConstraint, Constraint, ConstraintStack, CopyLocationConstraint, CopyRotationConstraint,
+    LimitDistanceConstraint, LimitDistanceMode, ParentConstraint, PathConstraint,
 };
 pub use history::{Command, HistoryManager};
 pub use ik::{solve_two_bone_ik, CcdIkSolver, IkConstraint, TwoBoneIkResult};

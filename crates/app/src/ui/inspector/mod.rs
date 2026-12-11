@@ -4,6 +4,7 @@ mod shape_keys;
 mod cad_audit;
 mod cam;
 mod constraints;
+mod drivers;
 mod corner_table;
 mod design_table;
 mod differential;
@@ -44,6 +45,7 @@ pub use {
     cad_audit::draw_cad_audit_panel,
     cam::draw_cam_panel,
     constraints::draw_constraints_panel,
+    drivers::draw_drivers_panel,
     corner_table::draw_corner_table_panel,
     design_table::draw_design_table_panel,
     differential::draw_differential_panel,
@@ -289,6 +291,10 @@ fn draw_tab_panel(
                     );
                 }
                 reference_images::draw_reference_images_section(state, ui);
+            }
+            if tab == InspectorTab::Constraints || tab == InspectorTab::Transform {
+                draw_constraints_panel(ui, state, actions, id);
+                draw_drivers_panel(ui, state, id);
             }
         }
         (InspectorTab::Modifiers, Some(id)) => {

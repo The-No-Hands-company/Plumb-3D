@@ -3,7 +3,8 @@ use crate::ui::actions::UiActions;
 use core_math::Vec3;
 use geo_kernel::Spline;
 use graph_engine::{
-    AimConstraint, Constraint, IkConstraint, NodeId, ParentConstraint, PathConstraint,
+    AimConstraint, Constraint, CopyLocationConstraint, CopyRotationConstraint, IkConstraint,
+    LimitDistanceConstraint, LimitDistanceMode, NodeId, ParentConstraint, PathConstraint,
 };
 
 #[allow(dead_code)]
@@ -181,6 +182,58 @@ pub fn draw_constraints_panel(
                             }
                         ));
                     }
+                    Constraint::CopyLocation(c) => {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut c.enabled, "Copy Location");
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.small_button("X").clicked() { remove_idx = Some(i); }
+                            });
+                        });
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut c.use_x, "X");
+                            ui.checkbox(&mut c.use_y, "Y");
+                            ui.checkbox(&mut c.use_z, "Z");
+                        });
+                        ui.horizontal(|ui| {
+                            ui.label("Offset:");
+                            ui.add(egui::DragValue::new(&mut c.offset.x).speed(0.01).prefix("X:"));
+                            ui.add(egui::DragValue::new(&mut c.offset.y).speed(0.01).prefix("Y:"));
+                            ui.add(egui::DragValue::new(&mut c.offset.z).speed(0.01).prefix("Z:"));
+                        });
+                    }
+                    Constraint::CopyRotation(c) => {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut c.enabled, "Copy Rotation");
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.small_button("X").clicked() { remove_idx = Some(i); }
+                            });
+                        });
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut c.use_x, "X");
+                            ui.checkbox(&mut c.use_y, "Y");
+                            ui.checkbox(&mut c.use_z, "Z");
+                        });
+                    }
+                    Constraint::LimitDistance(c) => {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut c.enabled, "Limit Distance");
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.small_button("X").clicked() { remove_idx = Some(i); }
+                            });
+                        });
+                        ui.add(egui::DragValue::new(&mut c.distance).speed(0.01).prefix("Distance: ").range(0.0..=1000.0_f32));
+                        egui::ComboBox::from_label("Mode")
+                            .selected_text(match c.clamp_region {
+                                LimitDistanceMode::Inside => "Inside",
+                                LimitDistanceMode::Outside => "Outside",
+                                LimitDistanceMode::OnSurface => "On Surface",
+                            })
+                            .show_ui(ui, |ui| {
+                                ui.selectable_value(&mut c.clamp_region, LimitDistanceMode::Inside, "Inside");
+                                ui.selectable_value(&mut c.clamp_region, LimitDistanceMode::Outside, "Outside");
+                                ui.selectable_value(&mut c.clamp_region, LimitDistanceMode::OnSurface, "On Surface");
+                            });
+                    }
                 });
             }
         }
@@ -210,6 +263,15 @@ pub fn draw_constraints_panel(
                         }
                     }
                     constraints.add(Constraint::Ik(IkConstraint::new(chain, target_id)));
+                }
+                if ui.button("+ Copy Location").clicked() {
+                    constraints.add(Constraint::CopyLocation(CopyLocationConstraint::new(sel_id, target_id)));
+                }
+                if ui.button("+ Copy Rotation").clicked() {
+                    constraints.add(Constraint::CopyRotation(CopyRotationConstraint::new(sel_id, target_id)));
+                }
+                if ui.button("+ Limit Distance").clicked() {
+                    constraints.add(Constraint::LimitDistance(LimitDistanceConstraint::new(sel_id, target_id, 5.0)));
                 }
             }
             if ui.button("+ Path (Circle)").clicked() {

@@ -158,6 +158,36 @@ pub(super) fn draw_modifier_params_secondary(
                                                 ui.add(egui::DragValue::new(&mut particle_mod.floor_y).speed(0.1));
                                                 ui.label("Bounce:");
                                                 ui.add(egui::Slider::new(&mut particle_mod.bounce_restitution, 0.0..=1.0));
+                                                ui.label("Friction:");
+                                                ui.add(egui::Slider::new(&mut particle_mod.bounce_friction, 0.0..=1.0));
+                                            }
+                                        });
+                                        ui.collapsing("Physics", |ui| {
+                                            ui.horizontal(|ui| {
+                                                ui.label("Gravity:");
+                                                ui.add(egui::DragValue::new(&mut particle_mod.gravity.x).speed(0.01).prefix("X:"));
+                                                ui.add(egui::DragValue::new(&mut particle_mod.gravity.y).speed(0.01).prefix("Y:"));
+                                                ui.add(egui::DragValue::new(&mut particle_mod.gravity.z).speed(0.01).prefix("Z:"));
+                                            });
+                                            ui.add(egui::Slider::new(&mut particle_mod.drag, 0.0..=5.0).text("Air Drag"));
+                                        });
+                                        ui.collapsing("Color & Seed", |ui| {
+                                            ui.label("Start Color (RGBA):");
+                                            ui.horizontal(|ui| {
+                                                for (label, v) in [("R", 0usize), ("G", 1), ("B", 2), ("A", 3)] {
+                                                    ui.add(egui::DragValue::new(&mut particle_mod.start_color[v]).speed(0.01).range(0.0..=1.0_f32).prefix(label));
+                                                }
+                                            });
+                                            ui.label("End Color (RGBA):");
+                                            ui.horizontal(|ui| {
+                                                for (label, v) in [("R", 0usize), ("G", 1), ("B", 2), ("A", 3)] {
+                                                    ui.add(egui::DragValue::new(&mut particle_mod.end_color[v]).speed(0.01).range(0.0..=1.0_f32).prefix(label));
+                                                }
+                                            });
+                                            let mut seed_i64 = particle_mod.seed as i64;
+                                            if ui.add(egui::DragValue::new(&mut seed_i64).speed(1.0).prefix("Seed: ")).changed() {
+                                                particle_mod.seed = seed_i64.max(0) as u64;
+                                                particle_mod.reset();
                                             }
                                         });
                                         ui.horizontal(|ui| {

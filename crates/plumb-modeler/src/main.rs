@@ -13,7 +13,7 @@ struct ModelerAppDelegate;
 
 impl StudioAppDelegate for ModelerAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Modeler v1.143.0 — Essential Geo-Nodes · Edit Mode Vertex Ops · GN Inspector"
+        "Plumb Modeler v1.144.0 — Property Drivers · Extended Constraints · Particle Depth"
     }
 
     fn profile(&self) -> AppProfile {

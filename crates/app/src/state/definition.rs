@@ -739,6 +739,7 @@ pub struct AppState {
     pub show_line_art: bool,
     pub show_motion_paths: bool,
     pub driver_registry: graph_engine::drivers::DriverRegistry,
+    pub new_driver_draft: graph_engine::drivers::PropertyDriver,
     pub light_linking: graph_engine::light_linking::LightLinkingTable,
 
     // 2D Parametric CAD Constraint Sketcher
