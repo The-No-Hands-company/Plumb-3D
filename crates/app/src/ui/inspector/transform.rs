@@ -6,6 +6,7 @@ use render_viewport::GizmoMode;
 pub fn draw_transform_panel(ui: &mut egui::Ui, state: &mut AppState, sel_id: NodeId) {
     let unit_scale = state.unit_scale().max(1e-5);
     let unit_suf = state.unit_suffix();
+    let mut auto_key_transform: Option<core_math::Transform> = None;
     if let Some(node) = state.scene.nodes.get_mut(sel_id) {
         egui::CollapsingHeader::new("Transform")
             .default_open(true)
@@ -92,6 +93,7 @@ pub fn draw_transform_panel(ui: &mut egui::Ui, state: &mut AppState, sel_id: Nod
                     clamp_scale(scale.y),
                     clamp_scale(scale.z),
                 );
+                auto_key_transform = Some(node.local_transform);
             }
         });
 
@@ -208,5 +210,13 @@ pub fn draw_transform_panel(ui: &mut egui::Ui, state: &mut AppState, sel_id: Nod
                 });
             });
         ui.separator();
+    }
+    // Auto Key: insert keyframe whenever transform changed and auto_key is enabled
+    if state.animation.auto_key {
+        if let Some(xform) = auto_key_transform {
+            let frame = state.animation.current_frame.round();
+            let interp = state.animation.default_interp;
+            state.animation.insert_keyframe(sel_id, frame, xform, interp);
+        }
     }
 }

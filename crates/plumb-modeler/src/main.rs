@@ -13,7 +13,7 @@ struct ModelerAppDelegate;
 
 impl StudioAppDelegate for ModelerAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Modeler v1.145.0 — Animation Parity · Area Light · Interp Modes"
+        "Plumb Modeler v1.146.0 — Timeline Markers · NLA Mute/Solo · Asset Library+"
     }
 
     fn profile(&self) -> AppProfile {

@@ -172,6 +172,64 @@ pub fn draw_timeline_inner(state: &mut AppState, _actions: &mut UiActions, ui: &
                 }
             }
 
+            // Time markers bar: right-click to add, click to jump, right-click existing to remove
+            {
+                let (marker_resp, marker_painter) = ui.allocate_painter(
+                    egui::Vec2::new(ui.available_width(), 18.0),
+                    egui::Sense::click(),
+                );
+                let mrect = marker_resp.rect;
+                marker_painter.rect_filled(mrect, 0.0, egui::Color32::from_rgb(28, 30, 36));
+                marker_painter.rect_stroke(mrect, 0.0, egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(50, 55, 65)));
+
+                let ptr_pos = marker_resp.interact_pointer_pos();
+                let clicked = marker_resp.clicked();
+                let right_clicked = marker_resp.secondary_clicked();
+
+                let mut remove_idx: Option<usize> = None;
+                let mut jump_frame: Option<f32> = None;
+                let mut hit_any = false;
+
+                for (i, marker) in state.animation.markers.iter().enumerate() {
+                    let norm = ((marker.frame - state.animation.start_frame) / total_frames).clamp(0.0, 1.0);
+                    let mx = mrect.left() + norm * mrect.width();
+                    let tri = vec![
+                        egui::pos2(mx, mrect.top() + 2.0),
+                        egui::pos2(mx - 5.0, mrect.bottom() - 2.0),
+                        egui::pos2(mx + 5.0, mrect.bottom() - 2.0),
+                    ];
+                    marker_painter.add(egui::epaint::PathShape::convex_polygon(
+                        tri,
+                        egui::Color32::from_rgb(220, 160, 40),
+                        egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(255, 200, 80)),
+                    ));
+                    marker_painter.text(egui::pos2(mx + 6.0, mrect.top() + 2.0), egui::Align2::LEFT_TOP, &marker.name, egui::FontId::proportional(9.0), egui::Color32::from_rgb(220, 160, 40));
+
+                    if let Some(ptr) = ptr_pos {
+                        if (ptr.x - mx).abs() < 8.0 {
+                            hit_any = true;
+                            if right_clicked { remove_idx = Some(i); }
+                            if clicked { jump_frame = Some(marker.frame); }
+                        }
+                    }
+                }
+                if let Some(idx) = remove_idx {
+                    state.animation.markers.remove(idx);
+                }
+                if let Some(f) = jump_frame {
+                    state.animation.scrub_to_frame(f, &mut state.scene);
+                }
+                // Left-click on empty space → add marker at that frame
+                if clicked && !hit_any {
+                    if let Some(ptr) = ptr_pos {
+                        let norm = ((ptr.x - mrect.left()) / mrect.width()).clamp(0.0, 1.0);
+                        let frame = (state.animation.start_frame + norm * total_frames).round();
+                        let name = format!("M{}", state.animation.markers.len() + 1);
+                        state.animation.markers.push(graph_engine::TimeMarker { frame, name });
+                    }
+                }
+            }
+
             // Audio scrub waveform visualization
             if let Some(ref audio) = state.animation.audio_track {
                 let bins = audio.waveform_slice(
@@ -537,14 +595,29 @@ pub fn draw_timeline_inner(state: &mut AppState, _actions: &mut UiActions, ui: &
 
             let total_f = (state.animation.end_frame - state.animation.start_frame).max(1.0);
             let row_h = 24.0_f32;
-            for (t_idx, track) in state.animation.nla_mixer.tracks.iter().enumerate() {
+            for (t_idx, track) in state.animation.nla_mixer.tracks.iter_mut().enumerate() {
                 let row_y = rect.top() + 6.0 + (t_idx as f32) * (row_h + 4.0);
+                // Mute (M) button
+                let mute_rect = egui::Rect::from_min_size(egui::pos2(rect.left() + 2.0, row_y + 2.0), egui::Vec2::new(18.0, 18.0));
+                let mute_color = if track.is_muted { egui::Color32::from_rgb(200, 80, 80) } else { egui::Color32::from_rgb(60, 70, 85) };
+                if resp.clicked() {
+                    let lp = resp.interact_pointer_pos().unwrap_or_default();
+                    if mute_rect.contains(lp) { track.is_muted = !track.is_muted; }
+                    let solo_rect = egui::Rect::from_min_size(egui::pos2(rect.left() + 22.0, row_y + 2.0), egui::Vec2::new(18.0, 18.0));
+                    if solo_rect.contains(lp) { track.is_solo = !track.is_solo; }
+                }
+                painter.rect_filled(mute_rect, 3.0, mute_color);
+                painter.text(mute_rect.center(), egui::Align2::CENTER_CENTER, "M", egui::FontId::proportional(9.0), egui::Color32::WHITE);
+                let solo_rect = egui::Rect::from_min_size(egui::pos2(rect.left() + 22.0, row_y + 2.0), egui::Vec2::new(18.0, 18.0));
+                let solo_color = if track.is_solo { egui::Color32::from_rgb(220, 180, 40) } else { egui::Color32::from_rgb(60, 70, 85) };
+                painter.rect_filled(solo_rect, 3.0, solo_color);
+                painter.text(solo_rect.center(), egui::Align2::CENTER_CENTER, "S", egui::FontId::proportional(9.0), egui::Color32::WHITE);
                 painter.text(
-                    egui::pos2(rect.left() + 6.0, row_y + 4.0),
+                    egui::pos2(rect.left() + 44.0, row_y + 4.0),
                     egui::Align2::LEFT_TOP,
                     &track.name,
                     egui::FontId::proportional(11.0),
-                    egui::Color32::from_rgb(180, 200, 220),
+                    if track.is_muted { egui::Color32::from_rgb(90, 90, 90) } else { egui::Color32::from_rgb(180, 200, 220) },
                 );
 
                 for clip in &track.clips {
