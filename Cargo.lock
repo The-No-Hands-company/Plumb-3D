@@ -150,7 +150,7 @@ dependencies = [
 
 [[package]]
 name = "app"
-version = "2.37.0"
+version = "1.151.0"
 dependencies = [
  "core-math",
  "egui",
@@ -859,7 +859,7 @@ dependencies = [
 
 [[package]]
 name = "core-math"
-version = "2.35.0"
+version = "1.151.0"
 dependencies = [
  "bytemuck",
  "glam",
@@ -1409,7 +1409,7 @@ dependencies = [
 
 [[package]]
 name = "geo-kernel"
-version = "2.36.0"
+version = "1.151.0"
 dependencies = [
  "bytemuck",
  "core-math",
@@ -1427,7 +1427,7 @@ dependencies = [
 
 [[package]]
 name = "geo-nodes"
-version = "2.35.0"
+version = "1.151.0"
 dependencies = [
  "core-math",
  "geo-kernel",
@@ -1580,7 +1580,7 @@ dependencies = [
 
 [[package]]
 name = "graph-engine"
-version = "2.36.0"
+version = "1.151.0"
 dependencies = [
  "core-math",
  "geo-kernel",
@@ -2641,11 +2641,11 @@ dependencies = [
 
 [[package]]
 name = "plumb-animator"
-version = "0.1.0"
+version = "1.151.0"
 
 [[package]]
 name = "plumb-cad"
-version = "1.28.0"
+version = "1.151.0"
 dependencies = [
  "app",
  "core-math",
@@ -2660,7 +2660,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-cli"
-version = "0.1.0"
+version = "1.151.0"
 dependencies = [
  "core-math",
  "geo-kernel",
@@ -2671,7 +2671,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-compositor"
-version = "0.1.0"
+version = "1.151.0"
 dependencies = [
  "app",
  "env_logger",
@@ -2681,7 +2681,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-grease"
-version = "0.1.0"
+version = "1.151.0"
 dependencies = [
  "app",
  "env_logger",
@@ -2690,11 +2690,11 @@ dependencies = [
 
 [[package]]
 name = "plumb-groom"
-version = "0.1.0"
+version = "1.151.0"
 
 [[package]]
 name = "plumb-hub"
-version = "1.2.0"
+version = "1.151.0"
 dependencies = [
  "egui",
  "egui-wgpu",
@@ -2709,7 +2709,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-materials"
-version = "0.1.0"
+version = "1.151.0"
 
 [[package]]
 name = "plumb-modeler"
@@ -2732,27 +2732,27 @@ dependencies = [
 
 [[package]]
 name = "plumb-motion"
-version = "0.1.0"
+version = "1.151.0"
 
 [[package]]
 name = "plumb-nodes"
-version = "0.1.0"
+version = "1.151.0"
 
 [[package]]
 name = "plumb-painter"
-version = "0.1.0"
+version = "1.151.0"
 
 [[package]]
 name = "plumb-print"
-version = "0.1.0"
+version = "1.151.0"
 
 [[package]]
 name = "plumb-scan"
-version = "0.1.0"
+version = "1.151.0"
 
 [[package]]
 name = "plumb-sculptor"
-version = "2.77.1"
+version = "1.151.0"
 dependencies = [
  "app",
  "core-math",
@@ -2766,23 +2766,23 @@ dependencies = [
 
 [[package]]
 name = "plumb-simulator"
-version = "0.1.0"
+version = "1.151.0"
 
 [[package]]
 name = "plumb-stage"
-version = "0.1.0"
+version = "1.151.0"
 
 [[package]]
 name = "plumb-tailor"
-version = "0.1.0"
+version = "1.151.0"
 
 [[package]]
 name = "plumb-terrain"
-version = "0.1.0"
+version = "1.151.0"
 
 [[package]]
 name = "plumb-xr"
-version = "0.1.0"
+version = "1.151.0"
 
 [[package]]
 name = "png"
@@ -3098,7 +3098,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "render-pathtracer"
-version = "2.35.0"
+version = "1.151.0"
 dependencies = [
  "bytemuck",
  "core-math",
@@ -3112,7 +3112,7 @@ dependencies = [
 
 [[package]]
 name = "render-viewport"
-version = "2.36.0"
+version = "1.151.0"
 dependencies = [
  "bytemuck",
  "core-math",

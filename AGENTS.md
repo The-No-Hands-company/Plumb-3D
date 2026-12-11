@@ -38,14 +38,14 @@ cargo test --workspace -- --quiet
 
 ## 5. Versioning, Binary Install & GitHub Release Checklist
 - **Milestone-Sized Batches:** Deliver full, multi-layer feature milestones in one cohesive pass before running `--release`, tagging, and publishing — instead of shipping tiny incremental waves.
-- **Proper SemVer Classification:** Reserve `MINOR` bumps strictly for full new user-facing/API capabilities and use `PATCH` bumps for fixes, cleanups, and hardening.
-- **Every** milestone or release commit must include a SemVer bump before building `--release`, tagging, or installing. When releasing any studio app (`plumb-modeler`, `plumb-cad`, `plumb-sculptor`, `plumb-hub`, etc.):
-1. **SemVer Sync (Never Skip):** Update the app's version consistently across all 5 locations:
-   - `crates/<app>/Cargo.toml`
-   - `crates/<app>/src/main.rs`
-   - `crates/plumb-hub/src/main.rs`
-   - `crates/app/src/lib.rs`
-   - `crates/app/src/ui/welcome_hub.rs`
+- **Proper SemVer Classification:** Reserve `MINOR` bumps for full new user-facing capabilities; `PATCH` for fixes and hardening. Use `MAJOR` only for breaking API/format changes.
+- **Single Workspace Version:** All crates share one version via `version.workspace = true` in `Cargo.toml`. Every milestone bumps the **workspace root** `[workspace.package] version` — one number for the entire platform. Never bump individual crate `version` lines.
+- **Every** milestone or release commit must include a version bump before building `--release`, tagging, or installing:
+1. **Version Sync (4 locations — never skip):**
+   - `Cargo.toml` → `[workspace.package] version = "X.Y.Z"`
+   - `crates/plumb-modeler/src/main.rs` → window title string
+   - `crates/app/src/lib.rs` → fallback title string
+   - `crates/app/src/ui/welcome_hub.rs` → welcome hub subtitle string
 2. **Release Build & Safe Binary Install:** Always `rm -f` target binaries before copying to `~/.local/share/plumb3d/` to avoid `ETXTBSY` (`Text file busy`) on running processes:
    ```bash
    cargo build --release -p plumb-hub -p plumb-modeler -p plumb-cad -p plumb-sculptor
@@ -57,9 +57,9 @@ cargo test --workspace -- --quiet
    cp /home/zajferx/.cache/cargo-target/release/plumb-sculptor ~/.local/share/plumb3d/plumb-sculptor
    ```
 3. **Git Tag + GitHub Release (Always Both):**
-   Every pushed release tag (`<app>-vX.Y.Z`) **must** also have a GitHub Release created:
+   Tags are platform-wide (`vX.Y.Z`, not `<app>-vX.Y.Z`):
    ```bash
-   git tag -a <app>-vX.Y.Z -m "<App Name> vX.Y.Z"
-   git push origin main <app>-vX.Y.Z
-   gh release create <app>-vX.Y.Z --title "<App Name> vX.Y.Z" --notes "<Release summary>"
+   git tag -a vX.Y.Z -m "Plumb 3D Studio vX.Y.Z"
+   git push origin main vX.Y.Z
+   gh release create vX.Y.Z --title "Plumb 3D Studio vX.Y.Z" --notes "<Release summary>"
    ```

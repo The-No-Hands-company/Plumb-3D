@@ -1,7 +1,7 @@
 [package]
 name = "graph-engine"
-version = "2.36.0"
-edition = "2021"
+version.workspace = true
+edition.workspace = true
 
 [lints]
 workspace = true
