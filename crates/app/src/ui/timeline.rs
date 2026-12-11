@@ -67,6 +67,22 @@ pub fn draw_timeline_inner(state: &mut AppState, _actions: &mut UiActions, ui: &
                 .scrub_to_frame(state.animation.end_frame, &mut state.scene);
         }
         ui.checkbox(&mut state.animation.loop_playback, "Loop");
+        let auto_key_color = if state.animation.auto_key {
+            egui::Color32::from_rgb(220, 60, 60)
+        } else {
+            egui::Color32::GRAY
+        };
+        ui.colored_label(auto_key_color, "⏺");
+        ui.checkbox(&mut state.animation.auto_key, "Auto Key")
+            .on_hover_text("Automatically insert keyframes when transforms change");
+
+        egui::ComboBox::from_id_salt("timeline_interp")
+            .selected_text(interp_label(state.animation.default_interp))
+            .show_ui(ui, |ui| {
+                for mode in ALL_INTERP_MODES {
+                    ui.selectable_value(&mut state.animation.default_interp, mode, interp_label(mode));
+                }
+            });
 
         ui.separator();
         let key_btn = ui.button(
@@ -78,11 +94,12 @@ pub fn draw_timeline_inner(state: &mut AppState, _actions: &mut UiActions, ui: &
             if let Some(sel_id) = state.selected_node {
                 if let Some(node) = state.scene.nodes.get(sel_id) {
                     let frame = state.animation.current_frame.round();
+                    let interp = state.animation.default_interp;
                     state.animation.insert_keyframe(
                         sel_id,
                         frame,
                         node.local_transform,
-                        InterpolationMode::Linear,
+                        interp,
                     );
                 }
             }
@@ -563,3 +580,25 @@ pub fn draw_timeline_inner(state: &mut AppState, _actions: &mut UiActions, ui: &
         }
     }
 }
+
+fn interp_label(mode: InterpolationMode) -> &'static str {
+    match mode {
+        InterpolationMode::Linear => "Linear",
+        InterpolationMode::Cubic => "Cubic",
+        InterpolationMode::Step => "Step (Constant)",
+        InterpolationMode::EaseIn => "Ease In",
+        InterpolationMode::EaseOut => "Ease Out",
+        InterpolationMode::EaseInOut => "Ease In/Out",
+        InterpolationMode::Bounce => "Bounce",
+    }
+}
+
+const ALL_INTERP_MODES: [InterpolationMode; 7] = [
+    InterpolationMode::Linear,
+    InterpolationMode::Cubic,
+    InterpolationMode::Step,
+    InterpolationMode::EaseIn,
+    InterpolationMode::EaseOut,
+    InterpolationMode::EaseInOut,
+    InterpolationMode::Bounce,
+];

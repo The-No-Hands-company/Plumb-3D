@@ -276,6 +276,7 @@ fn draw_outliner_tree_node(
                 LightType::Directional => "[Sun]",
                 LightType::Point => "[Pt]",
                 LightType::Spot => "[Spot]",
+                LightType::Area { .. } => "[Area]",
             },
             NodeData::Camera { .. } => "[Cam]",
             NodeData::Joint { .. } => "[Bone]",

@@ -384,6 +384,7 @@ pub fn render_frame(state: &mut AppState) {
                     LightType::Directional => 0u32,
                     LightType::Point => 1u32,
                     LightType::Spot => 2u32,
+                    LightType::Area { .. } => 1u32,
                 };
                 scratch.scene_gpu_lights.push(GpuLight {
                     position: [world_pos.x, world_pos.y, world_pos.z, type_id as f32],

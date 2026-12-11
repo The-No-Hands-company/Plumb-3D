@@ -9,6 +9,17 @@ pub enum InterpolationMode {
     Linear,
     Cubic,
     Step,
+    EaseIn,
+    EaseOut,
+    EaseInOut,
+    Bounce,
+}
+
+/// A labelled frame position in the timeline (Blender-style time marker).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TimeMarker {
+    pub frame: f32,
+    pub name: String,
 }
 
 /// A discrete keyframe in time for a value T
@@ -120,6 +131,16 @@ impl AnimationTrack<Vec3> {
                 let s = t * t * (3.0 - 2.0 * t);
                 Some(k0.value.lerp(k1.value, s))
             }
+            InterpolationMode::EaseIn => Some(k0.value.lerp(k1.value, t * t)),
+            InterpolationMode::EaseOut => Some(k0.value.lerp(k1.value, t * (2.0 - t))),
+            InterpolationMode::EaseInOut => {
+                let s = if t < 0.5 { 2.0 * t * t } else { -1.0 + (4.0 - 2.0 * t) * t };
+                Some(k0.value.lerp(k1.value, s))
+            }
+            InterpolationMode::Bounce => {
+                let b = bounce_ease_out(t);
+                Some(k0.value.lerp(k1.value, b))
+            }
         }
     }
 }
@@ -156,6 +177,16 @@ impl AnimationTrack<Quat> {
             InterpolationMode::Cubic => {
                 let s = t * t * (3.0 - 2.0 * t);
                 Some(k0.value.slerp(k1.value, s))
+            }
+            InterpolationMode::EaseIn => Some(k0.value.slerp(k1.value, t * t)),
+            InterpolationMode::EaseOut => Some(k0.value.slerp(k1.value, t * (2.0 - t))),
+            InterpolationMode::EaseInOut => {
+                let s = if t < 0.5 { 2.0 * t * t } else { -1.0 + (4.0 - 2.0 * t) * t };
+                Some(k0.value.slerp(k1.value, s))
+            }
+            InterpolationMode::Bounce => {
+                let b = bounce_ease_out(t);
+                Some(k0.value.slerp(k1.value, b))
             }
         }
     }
@@ -194,7 +225,31 @@ impl AnimationTrack<f32> {
                 let s = t * t * (3.0 - 2.0 * t);
                 Some(k0.value + (k1.value - k0.value) * s)
             }
+            InterpolationMode::EaseIn => Some(k0.value + (k1.value - k0.value) * t * t),
+            InterpolationMode::EaseOut => Some(k0.value + (k1.value - k0.value) * t * (2.0 - t)),
+            InterpolationMode::EaseInOut => {
+                let s = if t < 0.5 { 2.0 * t * t } else { -1.0 + (4.0 - 2.0 * t) * t };
+                Some(k0.value + (k1.value - k0.value) * s)
+            }
+            InterpolationMode::Bounce => {
+                Some(k0.value + (k1.value - k0.value) * bounce_ease_out(t))
+            }
         }
+    }
+}
+
+fn bounce_ease_out(t: f32) -> f32 {
+    if t < 1.0 / 2.75 {
+        7.5625 * t * t
+    } else if t < 2.0 / 2.75 {
+        let t = t - 1.5 / 2.75;
+        7.5625 * t * t + 0.75
+    } else if t < 2.5 / 2.75 {
+        let t = t - 2.25 / 2.75;
+        7.5625 * t * t + 0.9375
+    } else {
+        let t = t - 2.625 / 2.75;
+        7.5625 * t * t + 0.984375
     }
 }
 
@@ -263,6 +318,9 @@ pub struct AnimationManager {
     pub fps: f32,
     pub is_playing: bool,
     pub loop_playback: bool,
+    pub auto_key: bool,
+    pub markers: Vec<TimeMarker>,
+    pub default_interp: InterpolationMode,
 }
 
 impl Default for AnimationManager {
@@ -278,6 +336,9 @@ impl Default for AnimationManager {
             fps: 24.0,
             is_playing: false,
             loop_playback: true,
+            auto_key: false,
+            markers: Vec::new(),
+            default_interp: InterpolationMode::Linear,
         }
     }
 }

@@ -80,7 +80,7 @@ pub fn build_render_scene_snapshot(state: &mut AppState) -> RenderSceneSnapshot 
             } => {
                 let kind = match light_type {
                     LightType::Directional => RenderLightKind::Directional,
-                    LightType::Point | LightType::Spot => RenderLightKind::Point,
+                    LightType::Point | LightType::Spot | LightType::Area { .. } => RenderLightKind::Point,
                 };
                 let position = node.world_matrix.transform_point3(Vec3::ZERO);
                 let direction = node

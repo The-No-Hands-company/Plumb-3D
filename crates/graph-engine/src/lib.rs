@@ -31,7 +31,7 @@ pub mod shader_nodes;
 pub mod usda;
 
 pub use animation::{
-    AnimationManager, AnimationTrack, InterpolationMode, Keyframe, TransformTrack,
+    AnimationManager, AnimationTrack, InterpolationMode, Keyframe, TimeMarker, TransformTrack,
 };
 pub use collab::{CollabChatEntry, CollabMessage, CollabSession, CollabUser};
 pub use constraint::{

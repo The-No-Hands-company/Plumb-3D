@@ -36,6 +36,7 @@ pub fn draw_scene_nodes_panel(
                                 LightType::Directional => "Directional (Sun)",
                                 LightType::Point => "Point (Omni)",
                                 LightType::Spot => "Spot (Cone)",
+                                LightType::Area { .. } => "Area (Rect)",
                             })
                             .show_ui(ui, |ui| {
                                 ui.selectable_value(
@@ -45,6 +46,7 @@ pub fn draw_scene_nodes_panel(
                                 );
                                 ui.selectable_value(light_type, LightType::Point, "Point");
                                 ui.selectable_value(light_type, LightType::Spot, "Spot");
+                                ui.selectable_value(light_type, LightType::Area { width: 2.0, height: 2.0 }, "Area (Rect)");
                             });
                     });
 
@@ -61,14 +63,23 @@ pub fn draw_scene_nodes_panel(
                         ui.add(egui::Slider::new(intensity, 0.0..=50.0).step_by(0.1));
                     });
 
-                    if *light_type != LightType::Directional {
+                    if !matches!(light_type, LightType::Directional) {
                         ui.horizontal(|ui| {
                             ui.label("Range:");
                             ui.add(egui::Slider::new(range, 0.5..=100.0).step_by(0.5));
                         });
                     }
 
-                    if *light_type == LightType::Spot {
+                    if let LightType::Area { width, height } = light_type {
+                        ui.horizontal(|ui| {
+                            ui.label("Width:");
+                            ui.add(egui::DragValue::new(width).speed(0.05).range(0.1..=50.0_f32));
+                            ui.label("Height:");
+                            ui.add(egui::DragValue::new(height).speed(0.05).range(0.1..=50.0_f32));
+                        });
+                    }
+
+                    if matches!(light_type, LightType::Spot) {
                         let mut inner_deg = spot_inner_angle_radians.to_degrees();
                         let mut outer_deg = spot_outer_angle_radians.to_degrees();
                         ui.horizontal(|ui| {

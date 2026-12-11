@@ -119,7 +119,7 @@ impl ApplicationHandler for App {
             } else {
                 match self.profile {
                     AppProfile::Modeler => {
-                        "Plumb Modeler v1.144.0 — Property Drivers · Extended Constraints · Particle Depth"
+                        "Plumb Modeler v1.145.0 — Animation Parity · Area Light · Interp Modes"
                     }
                     AppProfile::Cad => {
                         "Plumb CAD v1.28.0 — Parametric CAD, Assemblies, Drafting & Simulation"

@@ -509,6 +509,10 @@ fn draw_quick_add_menu(
             actions.spawn_light = Some(("SpotLight", LightType::Spot));
             *close_menu = true;
         }
+        if ui.button("Area").clicked() {
+            actions.spawn_light = Some(("AreaLight", LightType::Area { width: 2.0, height: 2.0 }));
+            *close_menu = true;
+        }
     });
     if ui.button("Add Camera").clicked() {
         actions.spawn_camera = true;

@@ -141,7 +141,7 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
 
             // Header Banner
             let (hub_title, hub_sub) = match state.app_profile {
-                AppProfile::Modeler => ("PLUMB MODELER", "Property Drivers · Extended Constraints · Particle Depth  |  v1.144.0"),
+                AppProfile::Modeler => ("PLUMB MODELER", "Animation Parity · Area Light · Interp Modes  |  v1.145.0"),
                 AppProfile::Cad => ("PLUMB CAD", "Parametric CAD, Assemblies & Engineering  |  v1.28.0"),
                 AppProfile::Sculptor => ("PLUMB SCULPTOR", "Digital Clay & Sculpting  |  v2.77.1"),
                 AppProfile::CompleteSuite => ("PLUMB 3D", "3D modeling & CAD"),

@@ -132,6 +132,9 @@ pub fn handle_spawning(state: &mut AppState, actions: &mut UiActions) {
                 25.0_f32.to_radians(),
                 45.0_f32.to_radians(),
             ),
+            LightType::Area { .. } => {
+                SceneNode::new_point_light(name, trans, Vec3::new(1.0, 0.95, 0.9), 40.0, 25.0)
+            }
         };
         let id = state.scene.add_node(node);
         state.selected_node = Some(id);

@@ -1,9 +1,11 @@
 /// Light emitter types supported in the DCC viewport and scene graph
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum LightType {
     Directional,
     Point,
     Spot,
+    /// Rectangular area light — `area_width` × `area_height` in world units.
+    Area { width: f32, height: f32 },
 }
 
 /// Standard DCC PBR Material with Albedo, Metallic, Roughness, Emissive, and Procedural Patterns

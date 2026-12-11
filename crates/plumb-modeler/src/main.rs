@@ -13,7 +13,7 @@ struct ModelerAppDelegate;
 
 impl StudioAppDelegate for ModelerAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Modeler v1.144.0 — Property Drivers · Extended Constraints · Particle Depth"
+        "Plumb Modeler v1.145.0 — Animation Parity · Area Light · Interp Modes"
     }
 
     fn profile(&self) -> AppProfile {
