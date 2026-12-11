@@ -13,7 +13,7 @@ struct ModelerAppDelegate;
 
 impl StudioAppDelegate for ModelerAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Modeler v1.150.0 — Compositor · Particle System · Simulation Zones"
+        "Plumb Modeler v1.151.0 — Color Management · Render Passes · Scene Properties"
     }
 
     fn profile(&self) -> AppProfile {

@@ -119,7 +119,7 @@ impl ApplicationHandler for App {
             } else {
                 match self.profile {
                     AppProfile::Modeler => {
-                        "Plumb Modeler v1.150.0 — Compositor · Particle System · Simulation Zones"
+                        "Plumb Modeler v1.151.0 — Color Management · Render Passes · Scene Properties"
                     }
                     AppProfile::Cad => {
                         "Plumb CAD v1.28.0 — Parametric CAD, Assemblies, Drafting & Simulation"

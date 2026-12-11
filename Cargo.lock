@@ -2713,7 +2713,7 @@ version = "0.1.0"
 
 [[package]]
 name = "plumb-modeler"
-version = "1.150.0"
+version = "1.151.0"
 dependencies = [
  "app",
  "core-math",
@@ -3107,6 +3107,7 @@ dependencies = [
  "image",
  "log",
  "rayon",
+ "serde",
 ]
 
 [[package]]

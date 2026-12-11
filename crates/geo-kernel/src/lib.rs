@@ -408,6 +408,10 @@ pub use subdivision::CatmullClarkModifier;
 pub use texture_paint::{PaintBlendMode, PaintChannel, PaintTexture, TexturePaintBrush};
 pub use triangulation::{GpuVertex, RenderMesh, ShadingMode, SubMeshRange};
 pub use trimmed_nurbs::{SurfaceIntersectionPoint, TrimmedNurbsPatch};
+pub use render_delegate::{
+    RenderAovKind, RenderCameraSnapshot, RenderEngineKind, RenderFrameOutput,
+    RenderLightKind, RenderLightSnapshot, RenderPrimitiveSnapshot, RenderSceneSnapshot,
+};
 pub use uv::ProjectionAxis;
 pub use xpbd_cloth::{
     SphereCollider, XpbdBendingConstraint, XpbdClothSimulator, XpbdDistanceConstraint, XpbdParticle,

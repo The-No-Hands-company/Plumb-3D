@@ -155,6 +155,8 @@ pub struct ProductionRenderState {
     pub post_process: render_pathtracer::PostProcessSettings,
     pub render_layers: RenderLayerStack,
     pub show_render_layers: bool,
+    /// Which AOV passes are enabled for this render.
+    pub enabled_aovs: Vec<geo_kernel::RenderAovKind>,
 }
 
 impl Default for ProductionRenderState {
@@ -190,6 +192,7 @@ impl Default for ProductionRenderState {
             post_process: render_pathtracer::PostProcessSettings::default(),
             render_layers: RenderLayerStack::default(),
             show_render_layers: false,
+            enabled_aovs: vec![geo_kernel::RenderAovKind::Beauty],
         }
     }
 }

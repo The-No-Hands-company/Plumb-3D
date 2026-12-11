@@ -15,6 +15,7 @@ pub mod animation;
 pub mod collab;
 pub mod compositor;
 pub mod particles;
+pub mod scene_properties;
 pub mod constraint;
 pub mod drivers;
 pub mod history;
@@ -67,6 +68,10 @@ pub use particles::{
 };
 pub use physics::{CollisionShape, PhysicsWorld, RigidBodyComponent, RigidBodyType};
 pub use scene::SceneGraph;
+pub use scene_properties::{
+    ColorDepth as SceneColorDepth, LengthUnit, MassUnit, OutputFormat, OutputProperties,
+    SceneProperties, TimeUnit, UnitSystem,
+};
 pub use usda::{
     export_scene_to_usda, export_scene_to_usda_file, import_scene_from_usda,
     import_scene_from_usda_file,

@@ -17,6 +17,7 @@
 pub mod baker;
 pub mod bevel_normal;
 pub mod bsdf;
+pub mod color_management;
 pub mod bvh;
 pub mod camera;
 pub mod cryptomatte;
@@ -39,6 +40,9 @@ pub use bevel_normal::compute_beveled_normal;
 pub use bvh::{BvhNode, RayHit, Triangle};
 pub use camera::PathtracerCamera;
 pub use cryptomatte::{cryptomatte_id_hash, CryptomatteBuffer};
+pub use color_management::{
+    apply_view_transform, ColorLook, ColorManagementSettings, ColorSpace, ViewTransform,
+};
 pub use delegate::PathTracerDelegate;
 pub use denoiser::{denoise_radiance, denoise_radiance_guided, DenoiseSettings};
 pub use env_map::EnvImportanceTable;

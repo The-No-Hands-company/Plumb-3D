@@ -45,6 +45,10 @@ pub fn draw_sidebar_controls(state: &mut AppState, ui: &mut egui::Ui) {
     draw_camera_dof_section(state, ui);
     draw_post_process_section(state, ui);
     draw_viewport_fx_section(state, ui);
+    super::color_management_panel::draw_color_management_section(state, ui);
+    super::scene_output_panel::draw_scene_properties_section(state, ui);
+    super::scene_output_panel::draw_output_properties_section(state, ui);
+    super::scene_output_panel::draw_render_passes_section(state, ui);
     draw_export_section(state, ui);
 
     ui.add_space(6.0);

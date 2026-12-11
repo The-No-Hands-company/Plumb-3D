@@ -14,3 +14,4 @@ rayon = { workspace = true }
 image = { workspace = true }
 log = { workspace = true }
 bytemuck = { workspace = true }
+serde = { workspace = true }

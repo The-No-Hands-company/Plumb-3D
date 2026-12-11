@@ -27,11 +27,35 @@ pub enum RenderEngineKind {
 /// Arbitrary Output Variable (AOV) channels supported by render delegates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RenderAovKind {
+    // ── Primary ─────────────────────────────────────────────────────────────
     Beauty,
     Albedo,
     Normal,
     Depth,
     Emission,
+    // ── Lighting passes ─────────────────────────────────────────────────────
+    DiffuseDirect,
+    DiffuseIndirect,
+    DiffuseColor,
+    SpecularDirect,
+    SpecularIndirect,
+    SpecularColor,
+    TransmissionDirect,
+    TransmissionIndirect,
+    VolumeDirect,
+    VolumeIndirect,
+    // ── Utility passes ──────────────────────────────────────────────────────
+    AmbientOcclusion,
+    Shadow,
+    Mist,
+    // ── Cryptomatte / ID ────────────────────────────────────────────────────
+    ObjectId,
+    MaterialId,
+    Cryptomatte,
+    // ── Vector / data ───────────────────────────────────────────────────────
+    Uv,
+    MotionVector,
+    Position,
 }
 
 /// Light types carried in a `RenderSceneSnapshot`.
