@@ -23,6 +23,10 @@ pub fn draw_uv_editor_inner(state: &mut AppState, actions: &mut UiActions, ui: &
     let mut normalize_texel = false;
     let mut export_pbr_set = false;
     let mut toggle_checkerboard = false;
+    let mut align_islands = false;
+    let mut distribute_islands = false;
+    let mut average_uv_scale = false;
+    let mut snap_pixels = false;
     if let Some(sel_id) = state.selected_node {
         if let Some(node) = state.scene.nodes.get_mut(sel_id) {
             if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
@@ -97,6 +101,21 @@ pub fn draw_uv_editor_inner(state: &mut AppState, actions: &mut UiActions, ui: &
                     }
                     if ui.button("Checkerboard").on_hover_text("Toggle UV Checkerboard pattern on active mesh material").clicked() {
                         toggle_checkerboard = true;
+                    }
+                });
+
+                ui.horizontal(|ui| {
+                    if ui.button("Align Islands").on_hover_text("Align all island centers to their collective horizontal median").clicked() {
+                        align_islands = true;
+                    }
+                    if ui.button("Distribute").on_hover_text("Space UV islands evenly across the U axis with equal gaps").clicked() {
+                        distribute_islands = true;
+                    }
+                    if ui.button("Avg. Scale").on_hover_text("Scale all islands to the same average UV-space area").clicked() {
+                        average_uv_scale = true;
+                    }
+                    if ui.button("Snap Pixels").on_hover_text("Snap all UV coordinates to the nearest texel boundary").clicked() {
+                        snap_pixels = true;
                     }
                 });
 
@@ -303,6 +322,63 @@ pub fn draw_uv_editor_inner(state: &mut AppState, actions: &mut UiActions, ui: &
         }
     } else {
         ui.label("Select a mesh object in the 3D scene to view and edit its UV coordinates.");
+    }
+
+    if align_islands {
+        if let Some(sel_id) = state.selected_node {
+            if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+                if let NodeData::Mesh { base_mesh, cached_render_mesh, .. } = &mut node.data {
+                    base_mesh.align_uv_islands();
+                    *cached_render_mesh = None;
+                }
+            }
+            state.scene.mark_dirty(sel_id);
+            state.sync_gpu_meshes();
+            state.set_status_message("Aligned UV island centers");
+        }
+    }
+
+    if distribute_islands {
+        if let Some(sel_id) = state.selected_node {
+            if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+                if let NodeData::Mesh { base_mesh, cached_render_mesh, .. } = &mut node.data {
+                    base_mesh.distribute_uv_islands_even();
+                    *cached_render_mesh = None;
+                }
+            }
+            state.scene.mark_dirty(sel_id);
+            state.sync_gpu_meshes();
+            state.set_status_message("Distributed UV islands evenly");
+        }
+    }
+
+    if average_uv_scale {
+        if let Some(sel_id) = state.selected_node {
+            if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+                if let NodeData::Mesh { base_mesh, cached_render_mesh, .. } = &mut node.data {
+                    base_mesh.average_uv_island_scale();
+                    *cached_render_mesh = None;
+                }
+            }
+            state.scene.mark_dirty(sel_id);
+            state.sync_gpu_meshes();
+            state.set_status_message("Averaged UV island scale");
+        }
+    }
+
+    if snap_pixels {
+        if let Some(sel_id) = state.selected_node {
+            if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+                if let NodeData::Mesh { base_mesh, cached_render_mesh, .. } = &mut node.data {
+                    let res = state.bake_state.resolution.max(64);
+                    base_mesh.snap_uv_to_pixels(res);
+                    *cached_render_mesh = None;
+                }
+            }
+            state.scene.mark_dirty(sel_id);
+            state.sync_gpu_meshes();
+            state.set_status_message(format!("Snapped UVs to {}px grid", state.bake_state.resolution.max(64)));
+        }
     }
 
     if toggle_checkerboard {

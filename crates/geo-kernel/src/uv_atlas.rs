@@ -156,6 +156,92 @@ impl Mesh {
         pack_islands(islands, settings)
     }
 
+    /// Align all UV island centers to their collective horizontal (U) median.
+    pub fn align_uv_islands(&mut self) {
+        let islands = self.extract_uv_islands();
+        if islands.len() < 2 { return; }
+        let centers_u: Vec<f32> = islands
+            .iter()
+            .map(|i| (i.bounds.min_u + i.bounds.max_u) * 0.5)
+            .collect();
+        let median_u: f32 = centers_u.iter().copied().sum::<f32>() / centers_u.len() as f32;
+        for (i, island) in islands.iter().enumerate() {
+            let shift = median_u - centers_u[i];
+            for &vk in island.uvs.keys() {
+                if let Some(v) = self.vertices.get_mut(vk) {
+                    v.uv.x += shift;
+                }
+            }
+        }
+    }
+
+    /// Distribute UV island centers evenly across the U axis with equal gaps.
+    pub fn distribute_uv_islands_even(&mut self) {
+        let islands = self.extract_uv_islands();
+        if islands.len() < 2 { return; }
+        let mut sorted: Vec<(usize, f32, f32)> = islands
+            .iter()
+            .enumerate()
+            .map(|(i, isl)| {
+                let cu = (isl.bounds.min_u + isl.bounds.max_u) * 0.5;
+                (i, cu, isl.bounds.width())
+            })
+            .collect();
+        sorted.sort_unstable_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+        let total_island_w: f32 = sorted.iter().map(|(_, _, w)| *w).sum();
+        let first_left = sorted.first().map(|(_, c, w)| c - w * 0.5).unwrap_or(0.0);
+        let last_right = sorted.last().map(|(_, c, w)| c + w * 0.5).unwrap_or(1.0);
+        let total_range = (last_right - first_left).max(0.0);
+        let gap = if sorted.len() > 1 {
+            (total_range - total_island_w).max(0.0) / (sorted.len() - 1) as f32
+        } else {
+            0.0
+        };
+        let mut cursor = first_left;
+        for &(idx, _, w) in &sorted {
+            let new_center_u = cursor + w * 0.5;
+            let old_center_u = (islands[idx].bounds.min_u + islands[idx].bounds.max_u) * 0.5;
+            let shift = new_center_u - old_center_u;
+            for &vk in islands[idx].uvs.keys() {
+                if let Some(v) = self.vertices.get_mut(vk) {
+                    v.uv.x += shift;
+                }
+            }
+            cursor += w + gap;
+        }
+    }
+
+    /// Scale all UV islands so they share the same average UV-space area.
+    pub fn average_uv_island_scale(&mut self) {
+        let islands = self.extract_uv_islands();
+        if islands.is_empty() { return; }
+        let avg_area: f32 =
+            islands.iter().map(|i| i.bounds.area()).sum::<f32>() / islands.len() as f32;
+        for island in &islands {
+            let area = island.bounds.area();
+            if area < 1e-9 { continue; }
+            let scale = (avg_area / area).sqrt().clamp(0.1, 10.0);
+            let cu = (island.bounds.min_u + island.bounds.max_u) * 0.5;
+            let cv = (island.bounds.min_v + island.bounds.max_v) * 0.5;
+            for &vk in island.uvs.keys() {
+                if let Some(v) = self.vertices.get_mut(vk) {
+                    v.uv.x = cu + (v.uv.x - cu) * scale;
+                    v.uv.y = cv + (v.uv.y - cv) * scale;
+                }
+            }
+        }
+    }
+
+    /// Snap all UV coordinates to the nearest 1/resolution pixel boundary.
+    pub fn snap_uv_to_pixels(&mut self, resolution: u32) {
+        if resolution == 0 { return; }
+        let res = resolution as f32;
+        for (_, v) in self.vertices.iter_mut() {
+            v.uv.x = (v.uv.x * res).round() / res;
+            v.uv.y = (v.uv.y * res).round() / res;
+        }
+    }
+
     /// Apply atlas placement: rewrite vertex UVs based on pack result.
     pub fn apply_atlas_placement(
         &mut self,

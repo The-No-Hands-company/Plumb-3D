@@ -233,4 +233,99 @@ pub enum ShaderNodeKind {
         scale: f32,
         midlevel: f32,
     },
+
+    // ── Additional BSDF nodes (v1.141.0) ─────────────────────────────────────
+    AddShader,
+    TranslucentBsdf {
+        color: [f32; 4],
+    },
+    RefractionBsdf {
+        color: [f32; 4],
+        roughness: f32,
+        ior: f32,
+    },
+    AnisotropicBsdf {
+        color: [f32; 4],
+        roughness: f32,
+        anisotropy: f32,
+        rotation: f32,
+    },
+    VelvetBsdf {
+        color: [f32; 4],
+        sigma: f32,
+    },
+    ToonBsdf {
+        color: [f32; 4],
+        size: f32,
+        smooth: f32,
+    },
+    HairBsdf {
+        color: [f32; 4],
+        roughness: f32,
+        offset: f32,
+    },
+    PrincipledVolume {
+        color: [f32; 4],
+        density: f32,
+        anisotropy: f32,
+        absorption_color: [f32; 4],
+    },
+
+    // ── Additional texture nodes (v1.141.0) ───────────────────────────────────
+    MusgraveTexture {
+        scale: f32,
+        detail: f32,
+        dimension: f32,
+        lacunarity: f32,
+    },
+    BrickTexture {
+        color1: [f32; 4],
+        color2: [f32; 4],
+        mortar: [f32; 4],
+        scale: f32,
+        mortar_size: f32,
+    },
+    MagicTexture {
+        depth: u32,
+        scale: f32,
+        distortion: f32,
+    },
+    WhiteNoiseTexture,
+    PointDensityTexture {
+        radius: f32,
+    },
+    IesTexture {
+        strength: f32,
+    },
+
+    // ── Input / info nodes (v1.141.0) ─────────────────────────────────────────
+    LayerWeight {
+        blend: f32,
+    },
+    LightPath,
+    ObjectInfo,
+    ParticleInfo,
+    CameraData,
+    Attribute {
+        name: String,
+    },
+    Tangent,
+
+    // ── Color / utility nodes (v1.141.0) ─────────────────────────────────────
+    BrightContrast {
+        bright: f32,
+        contrast: f32,
+    },
+    Gamma {
+        gamma: f32,
+    },
+    InvertColor {
+        factor: f32,
+    },
+    Blackbody,
+    Wavelength,
+    LightFalloff {
+        strength: f32,
+        smooth: f32,
+    },
 }

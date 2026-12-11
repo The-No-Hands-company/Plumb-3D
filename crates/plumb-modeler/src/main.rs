@@ -13,7 +13,7 @@ struct ModelerAppDelegate;
 
 impl StudioAppDelegate for ModelerAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Modeler v1.140.0 — Shape Keys · Render Layers · Extended AOVs"
+        "Plumb Modeler v1.141.0 — Shader Nodes Phase 2 · UV Island Ops"
     }
 
     fn profile(&self) -> AppProfile {
