@@ -155,6 +155,8 @@ pub enum InspectorTab {
     Differential,
     Bridge,
     Animation,
+    BoneDynamics,
+    LightGroups,
 }
 
 /// Recorded parameters of the most recent modeling operation for the interactive "Adjust Last Operation" panel (Blender F9).

@@ -150,7 +150,7 @@ dependencies = [
 
 [[package]]
 name = "app"
-version = "1.153.0"
+version = "1.154.0"
 dependencies = [
  "core-math",
  "egui",
@@ -439,6 +439,12 @@ dependencies = [
  "borsh",
  "serde",
 ]
+
+[[package]]
+name = "bit_field"
+version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1e4b40c7323adcfc0a41c4b88143ed58346ff65a288fc144329c5c45e05d70c6"
 
 [[package]]
 name = "bitflags"
@@ -859,7 +865,7 @@ dependencies = [
 
 [[package]]
 name = "core-math"
-version = "1.153.0"
+version = "1.154.0"
 dependencies = [
  "bytemuck",
  "glam",
@@ -1262,6 +1268,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "exr"
+version = "1.74.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4300e043a56aa2cb633c01af81ca8f699a321879a7854d3896a0ba89056363be"
+dependencies = [
+ "bit_field",
+ "half",
+ "lebe",
+ "miniz_oxide 0.8.9",
+ "smallvec",
+ "zune-inflate",
+]
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1409,7 +1429,7 @@ dependencies = [
 
 [[package]]
 name = "geo-kernel"
-version = "1.153.0"
+version = "1.154.0"
 dependencies = [
  "bytemuck",
  "core-math",
@@ -1427,7 +1447,7 @@ dependencies = [
 
 [[package]]
 name = "geo-nodes"
-version = "1.153.0"
+version = "1.154.0"
 dependencies = [
  "core-math",
  "geo-kernel",
@@ -1580,7 +1600,7 @@ dependencies = [
 
 [[package]]
 name = "graph-engine"
-version = "1.153.0"
+version = "1.154.0"
 dependencies = [
  "core-math",
  "geo-kernel",
@@ -1769,11 +1789,23 @@ checksum = "85ab80394333c02fe689eaf900ab500fbd0c2213da414687ebf995a65d5a6104"
 dependencies = [
  "bytemuck",
  "byteorder-lite",
+ "exr",
+ "image-webp",
  "moxcms",
  "num-traits",
  "png",
  "zune-core",
  "zune-jpeg",
+]
+
+[[package]]
+name = "image-webp"
+version = "0.2.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "525e9ff3e1a4be2fbea1fdf0e98686a6d98b4d8f937e1bf7402245af1909e8c3"
+dependencies = [
+ "byteorder-lite",
+ "quick-error 2.0.1",
 ]
 
 [[package]]
@@ -1948,6 +1980,12 @@ name = "khronos_api"
 version = "3.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
+
+[[package]]
+name = "lebe"
+version = "0.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a79a3332a6609480d7d0c9eab957bca6b455b91bb84e66d19f5ff66294b85b8"
 
 [[package]]
 name = "libc"
@@ -2641,11 +2679,11 @@ dependencies = [
 
 [[package]]
 name = "plumb-animator"
-version = "1.153.0"
+version = "1.154.0"
 
 [[package]]
 name = "plumb-cad"
-version = "1.153.0"
+version = "1.154.0"
 dependencies = [
  "app",
  "core-math",
@@ -2660,7 +2698,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-cli"
-version = "1.153.0"
+version = "1.154.0"
 dependencies = [
  "core-math",
  "geo-kernel",
@@ -2671,7 +2709,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-compositor"
-version = "1.153.0"
+version = "1.154.0"
 dependencies = [
  "app",
  "env_logger",
@@ -2681,7 +2719,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-grease"
-version = "1.153.0"
+version = "1.154.0"
 dependencies = [
  "app",
  "env_logger",
@@ -2690,11 +2728,11 @@ dependencies = [
 
 [[package]]
 name = "plumb-groom"
-version = "1.153.0"
+version = "1.154.0"
 
 [[package]]
 name = "plumb-hub"
-version = "1.153.0"
+version = "1.154.0"
 dependencies = [
  "egui",
  "egui-wgpu",
@@ -2709,11 +2747,11 @@ dependencies = [
 
 [[package]]
 name = "plumb-materials"
-version = "1.153.0"
+version = "1.154.0"
 
 [[package]]
 name = "plumb-modeler"
-version = "1.153.0"
+version = "1.154.0"
 dependencies = [
  "app",
  "core-math",
@@ -2732,27 +2770,27 @@ dependencies = [
 
 [[package]]
 name = "plumb-motion"
-version = "1.153.0"
+version = "1.154.0"
 
 [[package]]
 name = "plumb-nodes"
-version = "1.153.0"
+version = "1.154.0"
 
 [[package]]
 name = "plumb-painter"
-version = "1.153.0"
+version = "1.154.0"
 
 [[package]]
 name = "plumb-print"
-version = "1.153.0"
+version = "1.154.0"
 
 [[package]]
 name = "plumb-scan"
-version = "1.153.0"
+version = "1.154.0"
 
 [[package]]
 name = "plumb-sculptor"
-version = "1.153.0"
+version = "1.154.0"
 dependencies = [
  "app",
  "core-math",
@@ -2766,23 +2804,23 @@ dependencies = [
 
 [[package]]
 name = "plumb-simulator"
-version = "1.153.0"
+version = "1.154.0"
 
 [[package]]
 name = "plumb-stage"
-version = "1.153.0"
+version = "1.154.0"
 
 [[package]]
 name = "plumb-tailor"
-version = "1.153.0"
+version = "1.154.0"
 
 [[package]]
 name = "plumb-terrain"
-version = "1.153.0"
+version = "1.154.0"
 
 [[package]]
 name = "plumb-xr"
-version = "1.153.0"
+version = "1.154.0"
 
 [[package]]
 name = "png"
@@ -2923,6 +2961,12 @@ name = "quick-error"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a1d01941d82fa2ab50be1e79e6714289dd7cde78eba4c074bc5a4374f650dfe0"
+
+[[package]]
+name = "quick-error"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a993555f31e5a609f617c12db6250dedcac1b0a85076912c436e6fc9b2c8e6a3"
 
 [[package]]
 name = "quick-xml"
@@ -3098,7 +3142,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "render-pathtracer"
-version = "1.153.0"
+version = "1.154.0"
 dependencies = [
  "bytemuck",
  "core-math",
@@ -3112,7 +3156,7 @@ dependencies = [
 
 [[package]]
 name = "render-viewport"
-version = "1.153.0"
+version = "1.154.0"
 dependencies = [
  "bytemuck",
  "core-math",
@@ -3120,6 +3164,7 @@ dependencies = [
  "image",
  "log",
  "pollster",
+ "serde",
  "wgpu",
 ]
 
@@ -3242,7 +3287,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cc6bf79ff24e648f6da1f8d1f011e9cac26491b619e6b9280f2b47f1774e6ee2"
 dependencies = [
  "fnv",
- "quick-error",
+ "quick-error 1.2.3",
  "tempfile",
  "wait-timeout",
 ]
@@ -4700,6 +4745,15 @@ name = "zune-core"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d56377fd46368984a170bc5aac5567e52ca5da874caa60bea39fcbca78fb658b"
+
+[[package]]
+name = "zune-inflate"
+version = "0.2.54"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "73ab332fe2f6680068f3582b16a24f90ad7096d5d39b974d1c0aff0125116f02"
+dependencies = [
+ "simd-adler32",
+]
 
 [[package]]
 name = "zune-jpeg"

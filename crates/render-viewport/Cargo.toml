@@ -9,6 +9,7 @@ workspace = true
 [dependencies]
 core-math = { workspace = true }
 geo-kernel = { workspace = true }
+serde = { workspace = true }
 wgpu = { workspace = true }
 bytemuck = { workspace = true }
 log = { workspace = true }

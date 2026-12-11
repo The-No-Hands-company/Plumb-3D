@@ -296,13 +296,13 @@ pub fn draw_materials_panel(
                             }
                             if ui
                                 .button("Browse...")
-                                .on_hover_text("Browse for image texture (PNG, JPG, HDR, WebP)")
+                                .on_hover_text("Browse for image texture (PNG, JPG, EXR, HDR, WebP, TGA, BMP)")
                                 .clicked()
                             {
                                 if let Some(path) = rfd::FileDialog::new()
                                     .add_filter(
                                         "Image Files",
-                                        &["png", "jpg", "jpeg", "hdr", "webp", "tga", "bmp"],
+                                        &["png", "jpg", "jpeg", "exr", "hdr", "webp", "tga", "bmp"],
                                     )
                                     .pick_file()
                                 {
@@ -326,13 +326,13 @@ pub fn draw_materials_panel(
                             }
                             if ui
                                 .button("Browse...")
-                                .on_hover_text("Browse for tangent normal map (PNG, JPG)")
+                                .on_hover_text("Browse for tangent normal map (PNG, JPG, EXR, HDR, WebP, TGA, BMP)")
                                 .clicked()
                             {
                                 if let Some(path) = rfd::FileDialog::new()
                                     .add_filter(
                                         "Image Files",
-                                        &["png", "jpg", "jpeg", "webp", "tga", "bmp"],
+                                        &["png", "jpg", "jpeg", "exr", "hdr", "webp", "tga", "bmp"],
                                     )
                                     .pick_file()
                                 {
@@ -359,13 +359,13 @@ pub fn draw_materials_panel(
                             }
                             if ui
                                 .button("Browse...")
-                                .on_hover_text("Browse for roughness/metallic map (PNG, JPG)")
+                                .on_hover_text("Browse for roughness/metallic map (PNG, JPG, EXR, HDR, WebP, TGA, BMP)")
                                 .clicked()
                             {
                                 if let Some(path) = rfd::FileDialog::new()
                                     .add_filter(
                                         "Image Files",
-                                        &["png", "jpg", "jpeg", "webp", "tga", "bmp"],
+                                        &["png", "jpg", "jpeg", "exr", "hdr", "webp", "tga", "bmp"],
                                     )
                                     .pick_file()
                                 {

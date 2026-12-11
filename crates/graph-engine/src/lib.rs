@@ -42,6 +42,7 @@ pub use animation::{
     AnimationManager, AnimationTrack, InterpolationMode, Keyframe, TimeMarker, TransformTrack,
 };
 pub use collab::{CollabChatEntry, CollabMessage, CollabSession, CollabUser};
+pub use light_linking::{LightGroup, LightGroupRegistry, LightLinkRule, LightLinkingTable};
 pub use constraint::{
     AimConstraint, ClampToConstraint, Constraint, ConstraintStack, CopyLocationConstraint,
     CopyRotationConstraint, CopyScaleConstraint, CopyTransformsConstraint, LimitDistanceConstraint,

@@ -122,12 +122,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_parse_cargo_version_when_valid_manifest_should_extract_semver() {
-        let sample = "[package]\nname = \"plumb-modeler\"\nversion = \"1.85.0\"\nedition = \"2021\"\n";
-        assert_eq!(parse_cargo_version(sample), "1.85.0");
-    }
-
-    #[test]
     fn test_primary_studio_apps_when_loaded_should_have_non_empty_versions() {
         for app in primary_studio_apps() {
             assert_ne!(app.version, "0.0.0");

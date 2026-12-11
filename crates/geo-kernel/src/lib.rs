@@ -17,6 +17,7 @@ pub mod assembly;
 pub mod bmesh_skeleton;
 pub mod boolean;
 pub mod mass_properties_exact;
+pub mod bone_dynamics;
 pub mod rigging_parallel;
 pub mod mesh_invariants;
 pub mod tnp;
@@ -409,6 +410,10 @@ pub use subdivision::CatmullClarkModifier;
 pub use texture_paint::{PaintBlendMode, PaintChannel, PaintTexture, TexturePaintBrush};
 pub use triangulation::{GpuVertex, RenderMesh, ShadingMode, SubMeshRange};
 pub use trimmed_nurbs::{SurfaceIntersectionPoint, TrimmedNurbsPatch};
+pub use bone_dynamics::{
+    BoneDynamicsController, BoneDynamicsSettings, BoneSpringState, DampingMode,
+    simulate_bone_spring,
+};
 pub use metaball::{MetaElement, MetaElementKind, MetaballField};
 pub use render_delegate::{
     RenderAovKind, RenderCameraSnapshot, RenderEngineKind, RenderFrameOutput,

@@ -1,4 +1,5 @@
 pub mod assembly_mate_overlay;
+pub mod viewport_overlays_panel;
 pub mod bmesh_blockout;
 pub mod cam_toolpath_overlay;
 pub mod camera_gate;

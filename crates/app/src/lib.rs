@@ -119,7 +119,7 @@ impl ApplicationHandler for App {
             } else {
                 match self.profile {
                     AppProfile::Modeler => {
-                        "Plumb Modeler v1.153.0 — F-Curve Actions · Constraint Completeness · Curve Ops"
+                        "Plumb Modeler v1.154.0 — Bone Dynamics · Viewport Overlays · Light Groups"
                     }
                     AppProfile::Cad => {
                         "Plumb CAD v1.28.0 — Parametric CAD, Assemblies, Drafting & Simulation"

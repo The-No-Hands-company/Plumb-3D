@@ -97,6 +97,8 @@ pub const TABS: &[TabInfo] = &[
     t(InspectorTab::Meshlet, Advanced, "Meshlets", "GPU cluster and level-of-detail inspection for very large meshes.", false),
     t(InspectorTab::Bridge, Advanced, "Kernel Bridge", "Convert geometry between the different modeling kernels.", false),
     t(InspectorTab::Animation, Object, "Animation", "F-Curve actions, keyframes, and animation clip library.", false),
+    t(InspectorTab::BoneDynamics, Object, "Bone Dynamics", "Spring/damper secondary motion simulation for rig bones.", false),
+    t(InspectorTab::LightGroups, Object, "Light Groups", "Named light groups with AOV channel output for compositing.", false),
 ];
 
 /// Look up the catalogue entry for a tab. Tabs not in the catalogue (decoupled

@@ -20,6 +20,7 @@ pub mod id_pick;
 pub mod meshlet;
 pub mod npr;
 pub mod overlay_render;
+pub mod viewport_overlays;
 pub mod pipeline;
 pub mod reference_render;
 pub mod rendered_blit;
@@ -63,3 +64,4 @@ pub use types::{
     ViewportLightingMode, ViewportShadingMode, MAX_SCENE_LIGHTS,
 };
 pub use id_pick_pass::{compute_camera_relative_origins, IdPickPass};
+pub use viewport_overlays::{MeasurementUnit, NormalsDisplayMode, OverlaySettings};

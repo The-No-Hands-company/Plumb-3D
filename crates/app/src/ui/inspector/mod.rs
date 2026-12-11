@@ -1,6 +1,8 @@
 mod actions_panel;
 mod assembly;
+mod bone_dynamics_panel;
 mod bridge;
+mod light_groups_panel;
 mod shape_keys;
 mod cad_audit;
 mod cam;
@@ -44,6 +46,8 @@ mod volumetrics;
 pub use {
     actions_panel::draw_actions_panel,
     assembly::draw_assembly_panel,
+    bone_dynamics_panel::draw_bone_dynamics_panel,
+    light_groups_panel::draw_light_groups_panel,
     shape_keys::draw_shape_keys_panel,
     bridge::draw_bridge_panel,
     cad_audit::draw_cad_audit_panel,
@@ -362,7 +366,9 @@ fn draw_tab_panel(
             | InspectorTab::Materials
             | InspectorTab::Tools
             | InspectorTab::ShapeKeys
-            | InspectorTab::Animation,
+            | InspectorTab::Animation
+            | InspectorTab::BoneDynamics
+            | InspectorTab::LightGroups,
             None,
         ) => {
             let tokens = crate::ui::theme::ThemeTokens::from_preset(state.current_theme);
@@ -391,5 +397,7 @@ fn draw_tab_panel(
         (InspectorTab::Differential, s) => draw_differential_panel(ui, state, actions, s),
         (InspectorTab::Bridge, s) => draw_bridge_panel(ui, state, actions, s),
         (InspectorTab::Animation, _) => draw_actions_panel(ui, state, actions),
+        (InspectorTab::BoneDynamics, _) => draw_bone_dynamics_panel(ui, state, actions),
+        (InspectorTab::LightGroups, _) => draw_light_groups_panel(ui, state, actions),
     }
 }

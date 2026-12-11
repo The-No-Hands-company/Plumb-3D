@@ -13,7 +13,7 @@ struct ModelerAppDelegate;
 
 impl StudioAppDelegate for ModelerAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Modeler v1.153.0 — F-Curve Actions · Constraint Completeness · Curve Ops"
+        "Plumb Modeler v1.154.0 — Bone Dynamics · Viewport Overlays · Light Groups"
     }
 
     fn profile(&self) -> AppProfile {
