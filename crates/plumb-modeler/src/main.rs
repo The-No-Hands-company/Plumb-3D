@@ -13,7 +13,7 @@ struct ModelerAppDelegate;
 
 impl StudioAppDelegate for ModelerAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Modeler v1.149.0 — IBL SH9 Probe · Hair Kajiya-Kay · CSM Views"
+        "Plumb Modeler v1.150.0 — Compositor · Particle System · Simulation Zones"
     }
 
     fn profile(&self) -> AppProfile {

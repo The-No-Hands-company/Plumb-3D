@@ -24,6 +24,7 @@ mod modifiers;
 mod mold;
 mod motion_panel;
 pub mod paint;
+mod particles_tab;
 mod physics;
 mod radial;
 pub mod reference_images;

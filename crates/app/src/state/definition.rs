@@ -209,6 +209,8 @@ pub struct AppState {
     pub shader_node_graph: graph_engine::ShaderNodeGraph,
     pub shader_editor_state: crate::ui::shader_editor::ShaderEditorState,
     pub show_shader_editor: bool,
+    pub compositor_graph: graph_engine::CompositorGraph,
+    pub show_compositor: bool,
     pub docking_state: crate::ui::docking::AppDockState,
     // Embedded Rhai Scripting Engine & Console
     pub script_console_state: crate::scripting::ScriptConsoleState,
@@ -633,6 +635,7 @@ pub struct AppState {
     pub constraints: ConstraintStack,
     pub physics: graph_engine::PhysicsWorld,
     pub physics_sub_tab: crate::ui::inspector::PhysicsSubTab,
+    pub particle_system: graph_engine::ParticleSystem,
     pub fluid_viscosity: f32,
     pub fluid_rest_density: f32,
     pub fluid_grid_step: f32,

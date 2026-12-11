@@ -13,6 +13,8 @@
 
 pub mod animation;
 pub mod collab;
+pub mod compositor;
+pub mod particles;
 pub mod constraint;
 pub mod drivers;
 pub mod history;
@@ -55,6 +57,14 @@ pub use motion_matching::{
 };
 pub use nla::{AudioScrubTrack, NlaBlendMode, NlaClip, NlaMixer, NlaTrack};
 pub use node::{NodeData, NodeId, SceneNode};
+pub use compositor::{
+    BlurFilter, CompBlendMode, CompChannel, CompositorGraph, CompositorLink, CompositorNode,
+    CompositorNodeKind, FlipAxis, GlareType, SetAlphaMode,
+};
+pub use particles::{
+    EmitterShape, Particle, ParticleEffector, ParticleEffectorKind, ParticleEmitter,
+    ParticleSystem,
+};
 pub use physics::{CollisionShape, PhysicsWorld, RigidBodyComponent, RigidBodyType};
 pub use scene::SceneGraph;
 pub use usda::{

@@ -445,6 +445,7 @@ pub fn draw_window_menu(state: &mut AppState, ui: &mut egui::Ui) {
         if state.app_profile != AppProfile::Sculptor {
             ui.separator();
             ui.checkbox(&mut state.show_node_editor, "Geometry Nodes Canvas");
+            ui.checkbox(&mut state.show_compositor, "Compositor");
             ui.checkbox(&mut state.show_uv_editor, "2D UV Editor Window");
             ui.checkbox(
                 &mut state.show_script_console,

@@ -119,7 +119,7 @@ impl ApplicationHandler for App {
             } else {
                 match self.profile {
                     AppProfile::Modeler => {
-                        "Plumb Modeler v1.149.0 — IBL SH9 Probe · Hair Kajiya-Kay · CSM Views"
+                        "Plumb Modeler v1.150.0 — Compositor · Particle System · Simulation Zones"
                     }
                     AppProfile::Cad => {
                         "Plumb CAD v1.28.0 — Parametric CAD, Assemblies, Drafting & Simulation"

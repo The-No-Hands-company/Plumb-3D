@@ -1,5 +1,6 @@
 pub mod actions;
 pub mod asset_library;
+pub mod compositor_editor;
 pub mod bake_dialog;
 pub mod command_palette;
 pub mod context_menu;

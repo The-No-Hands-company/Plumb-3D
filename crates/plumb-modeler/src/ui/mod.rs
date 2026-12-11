@@ -45,6 +45,7 @@ pub fn draw_modeler_frame(state: &mut AppState) {
     app::ui::render_dialog::draw_render_dialog(state);
     app::ui::bake_dialog::draw_bake_dialog(state);
     app::ui::shader_editor::draw_shader_editor(state);
+    app::ui::compositor_editor::draw_compositor_editor(state);
     app::ui::asset_library::draw_asset_library(state);
     collab_dialog::draw_collab_dialog(state);
     manual::draw_modeler_manual(state);

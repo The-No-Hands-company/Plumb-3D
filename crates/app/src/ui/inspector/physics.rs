@@ -5,9 +5,9 @@ use geo_kernel::{
     modifiers::deform::cloth::ClothModifier, CableGenerator, SphFluidSimulator, SphSettings,
     XpbdClothSimulator,
 };
-use graph_engine::{
-    CollisionShape, NodeData, NodeId, RigidBodyComponent, RigidBodyType, SceneNode,
-};
+use graph_engine::{CollisionShape, NodeData, NodeId, RigidBodyComponent, RigidBodyType, SceneNode};
+
+use super::particles_tab::draw_particles_tab;
 
 /// Selected physics simulation subsystem tab in the Inspector
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -17,6 +17,7 @@ pub enum PhysicsSubTab {
     SphFluids,
     XpbdCloth,
     CatenaryCables,
+    Particles,
 }
 
 #[allow(dead_code)]
@@ -62,6 +63,15 @@ pub fn draw_physics_panel(ui: &mut Ui, state: &mut AppState, sel_id: NodeId) {
         {
             state.physics_sub_tab = PhysicsSubTab::CatenaryCables;
         }
+        if ui
+            .selectable_label(
+                state.physics_sub_tab == PhysicsSubTab::Particles,
+                "Particles",
+            )
+            .clicked()
+        {
+            state.physics_sub_tab = PhysicsSubTab::Particles;
+        }
     });
     ui.separator();
 
@@ -70,6 +80,7 @@ pub fn draw_physics_panel(ui: &mut Ui, state: &mut AppState, sel_id: NodeId) {
         PhysicsSubTab::SphFluids => draw_sph_fluids_tab(ui, state),
         PhysicsSubTab::XpbdCloth => draw_xpbd_cloth_tab(ui, state, sel_id),
         PhysicsSubTab::CatenaryCables => draw_catenary_cables_tab(ui, state, sel_id),
+        PhysicsSubTab::Particles => draw_particles_tab(ui, state),
     }
 }
 

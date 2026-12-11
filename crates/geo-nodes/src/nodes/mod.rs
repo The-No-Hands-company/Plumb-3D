@@ -1,5 +1,6 @@
 pub mod attributes;
 pub mod composition;
+pub mod simulation;
 pub mod curve_attributes;
 pub mod curves;
 pub mod field_utils;
@@ -22,6 +23,10 @@ pub mod volume;
 
 pub use attributes::*;
 pub use composition::*;
+pub use simulation::{
+    RepeatInputNode, RepeatOutputNode, SimulationInputNode, SimulationOutputNode,
+    SimulationStateCache,
+};
 pub use curve_attributes::*;
 pub use curves::*;
 pub use field_utils::*;
