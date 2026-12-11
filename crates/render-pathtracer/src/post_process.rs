@@ -18,6 +18,14 @@ pub struct PostProcessSettings {
     pub agx_tonemap: bool,
     pub denoise_enabled: bool,
     pub denoise_settings: crate::denoiser::DenoiseSettings,
+    // ── Color Balance (v1.142.0) ──────────────────────────────────────────────
+    pub color_lift: [f32; 3],
+    pub color_gamma: [f32; 3],
+    pub color_gain: [f32; 3],
+    // ── Lens FX (v1.142.0) ───────────────────────────────────────────────────
+    pub film_grain_intensity: f32,
+    pub lens_distortion: f32,
+    pub sharpen_amount: f32,
 }
 
 impl Default for PostProcessSettings {
@@ -38,6 +46,12 @@ impl Default for PostProcessSettings {
             agx_tonemap: true,
             denoise_enabled: true,
             denoise_settings: crate::denoiser::DenoiseSettings::default(),
+            color_lift: [0.0; 3],
+            color_gamma: [1.0; 3],
+            color_gain: [1.0; 3],
+            film_grain_intensity: 0.0,
+            lens_distortion: 0.0,
+            sharpen_amount: 0.0,
         }
     }
 }
@@ -208,7 +222,52 @@ fn apply_post_processing_impl(
         }
     }
 
-    // 2. Vignette, Chromatic Aberration, Color Grading, Tone Mapping, Gamma
+    // 2. Sharpen (unsharp mask)
+    if settings.enabled && settings.sharpen_amount > 0.001 {
+        let amount = settings.sharpen_amount.clamp(0.0, 3.0);
+        let mut blur = vec![Vec3::ZERO; size];
+        for y in 0..h {
+            for x in 0..w {
+                let mut acc = Vec3::ZERO;
+                for dy in -1_i32..=1 {
+                    for dx in -1_i32..=1 {
+                        let nx = (x as i32 + dx).clamp(0, w as i32 - 1) as usize;
+                        let ny = (y as i32 + dy).clamp(0, h as i32 - 1) as usize;
+                        acc += linear_colors[ny * w + nx];
+                    }
+                }
+                blur[y * w + x] = acc / 9.0;
+            }
+        }
+        for i in 0..size {
+            linear_colors[i] = (linear_colors[i] + (linear_colors[i] - blur[i]) * amount)
+                .max(Vec3::ZERO);
+        }
+    }
+
+    // 3. Lens Distortion (barrel positive / pincushion negative)
+    if settings.enabled && settings.lens_distortion.abs() > 0.001 {
+        let k1 = settings.lens_distortion.clamp(-1.0, 1.0) * 0.4;
+        let cx = w as f32 * 0.5;
+        let cy = h as f32 * 0.5;
+        let max_r = (cx * cx + cy * cy).sqrt().max(1.0);
+        let distorted: Vec<Vec3> = (0..size)
+            .map(|i| {
+                let px = (i % w) as f32;
+                let py = (i / w) as f32;
+                let dx = (px - cx) / max_r;
+                let dy = (py - cy) / max_r;
+                let r2 = dx * dx + dy * dy;
+                let scale = 1.0 + k1 * r2;
+                let sx = ((cx + dx * scale * max_r) as isize).clamp(0, w as isize - 1) as usize;
+                let sy = ((cy + dy * scale * max_r) as isize).clamp(0, h as isize - 1) as usize;
+                linear_colors[sy * w + sx]
+            })
+            .collect();
+        linear_colors = distorted;
+    }
+
+    // 4. Vignette, Chromatic Aberration, Color Grading, Tone Mapping, Gamma
     let mut out_bytes = Vec::with_capacity(size * 4);
     let cx = w as f32 * 0.5;
     let cy = h as f32 * 0.5;
@@ -277,6 +336,22 @@ fn apply_post_processing_impl(
 
                 // Color Grading: Contrast S-curve around midtone (0.18)
                 color = ((color - 0.18) * settings.contrast.max(0.1) + 0.18).max(Vec3::ZERO);
+
+                // 3-Way Color Balance (ASC CDL): Lift · Gain · Gamma
+                let lift = vec3(settings.color_lift[0], settings.color_lift[1], settings.color_lift[2]);
+                let gain = vec3(settings.color_gain[0], settings.color_gain[1], settings.color_gain[2]);
+                let gam = vec3(settings.color_gamma[0], settings.color_gamma[1], settings.color_gamma[2]);
+                let cdl_active = lift.x != 0.0 || lift.y != 0.0 || lift.z != 0.0
+                    || (gain.x - 1.0).abs() > 0.001 || (gain.y - 1.0).abs() > 0.001 || (gain.z - 1.0).abs() > 0.001
+                    || (gam.x - 1.0).abs() > 0.001 || (gam.y - 1.0).abs() > 0.001 || (gam.z - 1.0).abs() > 0.001;
+                if cdl_active {
+                    let adjusted = (color * gain + lift).max(Vec3::splat(1e-9));
+                    color = vec3(
+                        adjusted.x.powf(1.0 / gam.x.max(0.001)),
+                        adjusted.y.powf(1.0 / gam.y.max(0.001)),
+                        adjusted.z.powf(1.0 / gam.z.max(0.001)),
+                    );
+                }
             }
 
             // Tone Mapping
@@ -296,14 +371,28 @@ fn apply_post_processing_impl(
             };
 
             // sRGB Gamma 2.2
-            let gamma = 1.0 / 2.2;
-            let r = (mapped.x.powf(gamma).clamp(0.0, 1.0) * 255.0) as u8;
-            let g = (mapped.y.powf(gamma).clamp(0.0, 1.0) * 255.0) as u8;
-            let b = (mapped.z.powf(gamma).clamp(0.0, 1.0) * 255.0) as u8;
+            let gamma_exp = 1.0 / 2.2;
+            let mut r_f = mapped.x.powf(gamma_exp).clamp(0.0, 1.0);
+            let mut g_f = mapped.y.powf(gamma_exp).clamp(0.0, 1.0);
+            let mut b_f = mapped.z.powf(gamma_exp).clamp(0.0, 1.0);
 
-            out_bytes.push(r);
-            out_bytes.push(g);
-            out_bytes.push(b);
+            // Film Grain: luma-weighted hash noise applied in display space
+            if settings.enabled && settings.film_grain_intensity > 0.001 {
+                let hash = ((x.wrapping_mul(1619).wrapping_add(y.wrapping_mul(31337))
+                    .wrapping_add(x.wrapping_mul(y).wrapping_mul(7177)))
+                    & 0xFFFF) as f32
+                    / 65535.0;
+                let lum = r_f * 0.2126 + g_f * 0.7152 + b_f * 0.0722;
+                let noise = (hash * 2.0 - 1.0) * settings.film_grain_intensity.clamp(0.0, 1.0) * 0.08
+                    * (lum * 0.5 + 0.5);
+                r_f = (r_f + noise).clamp(0.0, 1.0);
+                g_f = (g_f + noise * 0.98).clamp(0.0, 1.0);
+                b_f = (b_f + noise * 1.02).clamp(0.0, 1.0);
+            }
+
+            out_bytes.push((r_f * 255.0) as u8);
+            out_bytes.push((g_f * 255.0) as u8);
+            out_bytes.push((b_f * 255.0) as u8);
             out_bytes.push(255);
         }
     }

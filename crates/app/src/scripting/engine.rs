@@ -1,3 +1,7 @@
+mod math_ops;
+mod mesh_edit_ops;
+mod transform_ops;
+
 use core_math::Vec3;
 use geo_kernel::{
     decimate_mesh, modifiers::Modifier, BooleanOp, CatmullClarkModifier, Mesh, Primitives,
@@ -208,6 +212,11 @@ pub fn create_scripting_engine(output: Arc<Mutex<ScriptExecutionOutput>>) -> Eng
             out.logs.push(msg.to_string());
         }
     });
+
+    // 7. Extended bindings: transforms, mesh editing, UV, arrays, math/noise
+    transform_ops::register(&mut engine);
+    mesh_edit_ops::register(&mut engine);
+    math_ops::register(&mut engine);
 
     engine
 }

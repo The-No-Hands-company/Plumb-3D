@@ -176,6 +176,7 @@ pub struct UiActions {
     pub export_glb: bool,
     pub export_abc: bool,
     pub export_usda: bool,
+    pub export_usdc: bool,
     pub export_stl: bool,
     pub export_3mf: bool,
     pub export_ply: bool,

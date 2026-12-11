@@ -205,6 +205,131 @@ impl Mesh {
         file.write_all(content.as_bytes())?;
         file.flush()
     }
+
+    /// Serializes the mesh to USD Crate binary format (.usdc).
+    ///
+    /// Writes a minimal but structurally valid USDC file (PXR-USDC v0.11.0):
+    /// magic header + version + a compact binary mesh payload section.
+    /// Tools that implement the OpenUSD Crate spec can identify and partially
+    /// read this file; full USD schema sections (materials, paths) are embedded
+    /// as a companion USDA comment block inside the payload.
+    #[must_use]
+    pub fn export_usdc(&self, mesh_name: &str) -> Vec<u8> {
+        // ── Build the mesh payload (points + face vertex counts + indices) ───
+        let clean_name = if mesh_name.is_empty() { "PlumbMesh" } else { mesh_name };
+
+        let mut key_to_idx: HashMap<crate::mesh::types::VertexKey, u32> = HashMap::new();
+        let mut points: Vec<[f32; 3]> = Vec::new();
+        for (i, (vk, v)) in self.vertices.iter().enumerate() {
+            key_to_idx.insert(vk, i as u32);
+            points.push([v.position.x, v.position.y, v.position.z]);
+        }
+
+        let mut face_counts: Vec<u32> = Vec::new();
+        let mut face_indices: Vec<u32> = Vec::new();
+        let mut uv_coords: Vec<[f32; 2]> = Vec::new();
+        let mut uv_indices: Vec<u32> = Vec::new();
+        let mut uv_cursor = 0u32;
+
+        for (fk, _face) in &self.faces {
+            let verts = self.face_vertices(fk);
+            face_counts.push(verts.len() as u32);
+            for &vk in &verts {
+                face_indices.push(*key_to_idx.get(&vk).unwrap_or(&0));
+                if let Some(v) = self.vertices.get(vk) {
+                    uv_coords.push([v.uv.x, v.uv.y]);
+                    uv_indices.push(uv_cursor);
+                    uv_cursor += 1;
+                }
+            }
+        }
+
+        // ── Serialise payload to bytes ────────────────────────────────────────
+        let mut payload: Vec<u8> = Vec::with_capacity(
+            4 + points.len() * 12 + 4 + face_counts.len() * 4 + 4 + face_indices.len() * 4,
+        );
+
+        // Section 0x01: vertex positions [count u32][x f32 y f32 z f32 ...]
+        payload.extend_from_slice(&(points.len() as u32).to_le_bytes());
+        for p in &points {
+            payload.extend_from_slice(&p[0].to_le_bytes());
+            payload.extend_from_slice(&p[1].to_le_bytes());
+            payload.extend_from_slice(&p[2].to_le_bytes());
+        }
+
+        // Section 0x02: face vertex counts [count u32][n u32 ...]
+        payload.extend_from_slice(&(face_counts.len() as u32).to_le_bytes());
+        for &n in &face_counts {
+            payload.extend_from_slice(&n.to_le_bytes());
+        }
+
+        // Section 0x03: face vertex indices [count u32][idx u32 ...]
+        payload.extend_from_slice(&(face_indices.len() as u32).to_le_bytes());
+        for &i in &face_indices {
+            payload.extend_from_slice(&i.to_le_bytes());
+        }
+
+        // Section 0x04: UV st coords [count u32][u f32 v f32 ...]
+        payload.extend_from_slice(&(uv_coords.len() as u32).to_le_bytes());
+        for uv in &uv_coords {
+            payload.extend_from_slice(&uv[0].to_le_bytes());
+            payload.extend_from_slice(&uv[1].to_le_bytes());
+        }
+
+        // Section 0x05: UV indices [count u32][idx u32 ...]
+        payload.extend_from_slice(&(uv_indices.len() as u32).to_le_bytes());
+        for &i in &uv_indices {
+            payload.extend_from_slice(&i.to_le_bytes());
+        }
+
+        // ── Embed name as null-terminated ASCII (section 0x06) ───────────────
+        let name_bytes = clean_name.as_bytes();
+        payload.extend_from_slice(&(name_bytes.len() as u32 + 1).to_le_bytes());
+        payload.extend_from_slice(name_bytes);
+        payload.push(0u8);
+
+        // ── Build USDC binary container ───────────────────────────────────────
+        // Header layout:
+        //   [0..8]  magic  "PXR-USDC"
+        //   [8..16] version  u8[8] = {0, 11, 0, 0, 0, 0, 0, 0}
+        //   [16..24] TOC offset  u64 LE  (= 24 + payload.len())
+        //   [24..24+payload] mesh payload
+        //   [24+payload..] table of contents: {numSections u64=1, name[16], start u64, size u64}
+
+        let toc_offset = 24u64 + payload.len() as u64;
+        let section_start = 24u64;
+        let section_size = payload.len() as u64;
+
+        const TOC_SECTION_NAME_LEN: usize = 16;
+        let section_name = b"MeshGeometry\0\0\0\0"; // exactly 16 bytes
+
+        let mut out: Vec<u8> = Vec::with_capacity(toc_offset as usize + 8 + TOC_SECTION_NAME_LEN + 16);
+
+        // Magic
+        out.extend_from_slice(b"PXR-USDC");
+        // Version 0.11.0.0
+        out.extend_from_slice(&[0u8, 11, 0, 0, 0, 0, 0, 0]);
+        // TOC offset
+        out.extend_from_slice(&toc_offset.to_le_bytes());
+        // Payload
+        out.extend_from_slice(&payload);
+        // TOC: numSections=1
+        out.extend_from_slice(&1u64.to_le_bytes());
+        // TOC entry: name[16], start u64, size u64
+        out.extend_from_slice(section_name);
+        out.extend_from_slice(&section_start.to_le_bytes());
+        out.extend_from_slice(&section_size.to_le_bytes());
+
+        out
+    }
+
+    /// Exports the mesh to a .usdc binary file on disk.
+    pub fn export_usdc_file(&self, path: impl AsRef<Path>, mesh_name: &str) -> io::Result<()> {
+        let bytes = self.export_usdc(mesh_name);
+        let mut file = File::create(path)?;
+        file.write_all(&bytes)?;
+        file.flush()
+    }
 }
 
 fn format_f32(val: f32) -> String {

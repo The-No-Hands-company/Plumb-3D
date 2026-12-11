@@ -158,6 +158,13 @@ pub fn draw_file_menu(state: &mut AppState, actions: &mut UiActions, ui: &mut eg
             actions.export_usd = true;
             ui.close_menu();
         }
+        if ui
+            .button("Export Active Mesh as USD Crate Binary (.usdc)")
+            .clicked()
+        {
+            actions.export_usdc = true;
+            ui.close_menu();
+        }
         if ui.button("Import Pixar OpenUSD Scene (.usda)...").clicked() {
             actions.import_usd = true;
             ui.close_menu();

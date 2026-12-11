@@ -150,7 +150,23 @@ pub(super) fn handle_export_3d(state: &mut AppState, actions: &mut UiActions) {
         }
     }
 
-    // 7. Handle STL Export (3D Printing) with native file dialog
+    // 7. Handle USDC Binary Export
+    if actions.export_usdc {
+        if let Some((name, mesh)) = get_active_mesh(state) {
+            if let Some(path) = rfd::FileDialog::new()
+                .add_filter("USD Crate Binary (*.usdc)", &["usdc"])
+                .set_file_name(format!("{}.usdc", name))
+                .save_file()
+            {
+                match mesh.export_usdc_file(&path, &name) {
+                    Ok(()) => state.set_status_message(format!("Exported USDC binary to: {}", path.display())),
+                    Err(e) => state.set_status_message(format!("USDC export failed: {e}")),
+                }
+            }
+        }
+    }
+
+    // 8. Handle STL Export (3D Printing) with native file dialog
     if actions.export_stl {
         if let Some((name, mesh)) = get_active_mesh(state) {
             if let Some(path) = rfd::FileDialog::new()

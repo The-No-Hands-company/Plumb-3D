@@ -305,6 +305,37 @@ fn draw_post_process_section(state: &mut AppState, ui: &mut egui::Ui) {
             ui.add(
                 egui::Slider::new(&mut post.chromatic_aberration, 0.0..=1.0).text("Chromatic"),
             );
+            ui.add(egui::Slider::new(&mut post.lens_distortion, -1.0..=1.0).text("Lens Distort"));
+            ui.add(egui::Slider::new(&mut post.sharpen_amount, 0.0..=2.0).text("Sharpen"));
+            ui.add(egui::Slider::new(&mut post.film_grain_intensity, 0.0..=1.0).text("Film Grain"));
+
+            egui::CollapsingHeader::new("3-Way Color Balance")
+                .default_open(false)
+                .show(ui, |ui| {
+                    ui.label(egui::RichText::new("Lift (Shadows)").small());
+                    ui.horizontal(|ui| {
+                        ui.add(egui::DragValue::new(&mut post.color_lift[0]).speed(0.005).range(-0.5..=0.5_f32).prefix("R:"));
+                        ui.add(egui::DragValue::new(&mut post.color_lift[1]).speed(0.005).range(-0.5..=0.5_f32).prefix("G:"));
+                        ui.add(egui::DragValue::new(&mut post.color_lift[2]).speed(0.005).range(-0.5..=0.5_f32).prefix("B:"));
+                    });
+                    ui.label(egui::RichText::new("Gamma (Midtones)").small());
+                    ui.horizontal(|ui| {
+                        ui.add(egui::DragValue::new(&mut post.color_gamma[0]).speed(0.01).range(0.1..=4.0_f32).prefix("R:"));
+                        ui.add(egui::DragValue::new(&mut post.color_gamma[1]).speed(0.01).range(0.1..=4.0_f32).prefix("G:"));
+                        ui.add(egui::DragValue::new(&mut post.color_gamma[2]).speed(0.01).range(0.1..=4.0_f32).prefix("B:"));
+                    });
+                    ui.label(egui::RichText::new("Gain (Highlights)").small());
+                    ui.horizontal(|ui| {
+                        ui.add(egui::DragValue::new(&mut post.color_gain[0]).speed(0.01).range(0.0..=4.0_f32).prefix("R:"));
+                        ui.add(egui::DragValue::new(&mut post.color_gain[1]).speed(0.01).range(0.0..=4.0_f32).prefix("G:"));
+                        ui.add(egui::DragValue::new(&mut post.color_gain[2]).speed(0.01).range(0.0..=4.0_f32).prefix("B:"));
+                    });
+                    if ui.button("Reset Balance").clicked() {
+                        post.color_lift = [0.0; 3];
+                        post.color_gamma = [1.0; 3];
+                        post.color_gain = [1.0; 3];
+                    }
+                });
         });
 }
 
