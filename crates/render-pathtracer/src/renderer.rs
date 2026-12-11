@@ -29,6 +29,12 @@ pub struct RenderSettings {
     pub target_samples: u32,
     /// Adaptive noise threshold (0.0 disables adaptive early-out; ~0.015 skips converged pixels).
     pub adaptive_threshold: f32,
+    /// Motion blur shutter duration in frames (0.0 = off, 1.0 = full-frame shutter).
+    pub motion_blur_shutter: f32,
+    /// Shadow cascade count for directional lights (1 = single map, up to 4).
+    pub shadow_cascade_count: u32,
+    /// Per-cascade split depths override (None = automatic logarithmic splits).
+    pub shadow_cascade_splits: Option<[f32; 4]>,
 }
 
 impl Default for RenderSettings {
@@ -39,8 +45,25 @@ impl Default for RenderSettings {
             max_bounces: 4,
             target_samples: 64,
             adaptive_threshold: 0.015,
+            motion_blur_shutter: 0.0,
+            shadow_cascade_count: 1,
+            shadow_cascade_splits: None,
         }
     }
+}
+
+/// Computes logarithmic + uniform blend cascade split depths for a given view frustum.
+#[must_use]
+pub fn compute_cascade_splits(near: f32, far: f32, count: u32, lambda: f32) -> Vec<f32> {
+    let count = count.clamp(1, 4) as usize;
+    let mut splits = Vec::with_capacity(count);
+    for i in 1..=count {
+        let t = i as f32 / count as f32;
+        let log = near * (far / near.max(1e-5)).powf(t);
+        let uniform = near + (far - near) * t;
+        splits.push(lambda * log + (1.0 - lambda) * uniform);
+    }
+    splits
 }
 
 /// Accumulating progressive floating-point radiance buffer with first-hit feature AOVs

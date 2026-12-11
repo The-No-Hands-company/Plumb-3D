@@ -24,10 +24,12 @@ pub mod pipeline;
 pub mod reference_render;
 pub mod rendered_blit;
 pub mod renderer;
+pub mod bloom_viewport;
 pub mod rtao;
 pub mod shaders;
 pub mod spatial_xr;
 pub mod ssr_dof;
+pub mod ssao_viewport;
 pub mod types;
 pub mod id_pick_pass;
 
@@ -44,9 +46,11 @@ pub use npr::{NprPipeline, NprSettings};
 pub use reference_render::ReferenceImageDrawItem;
 pub use rendered_blit::RenderedBlitPass;
 pub use renderer::ViewportRenderer;
+pub use bloom_viewport::{apply_bloom, ViewportBloomSettings};
 pub use rtao::{RtaoKernel, RtaoSettings};
 pub use spatial_xr::{SpatialController, SpatialModelingSession, SpatialToolMode, StereoRig};
 pub use ssr_dof::{DofKernel, DofSettings, SsrRaymarcher, SsrSettings};
+pub use ssao_viewport::{SsaoKernel, SsaoSettings};
 pub use types::{
     GpuLight, GpuMesh, LightsUniform, MeshDrawCall, SubMeshMaterial, TonemappingMode,
     ViewportLightingMode, ViewportShadingMode, MAX_SCENE_LIGHTS,

@@ -44,6 +44,7 @@ pub fn draw_sidebar_controls(state: &mut AppState, ui: &mut egui::Ui) {
     draw_environment_section(state, ui);
     draw_camera_dof_section(state, ui);
     draw_post_process_section(state, ui);
+    draw_viewport_fx_section(state, ui);
     draw_export_section(state, ui);
 
     ui.add_space(6.0);
@@ -160,6 +161,27 @@ fn draw_sampling_section(state: &mut AppState, ui: &mut egui::Ui) {
                 ui.add(egui::Slider::new(
                     &mut state.production_render.settings.max_bounces,
                     1..=12,
+                ));
+            });
+            ui.horizontal(|ui| {
+                ui.label("Adaptive Threshold:");
+                ui.add(egui::Slider::new(
+                    &mut state.production_render.settings.adaptive_threshold,
+                    0.0..=0.1,
+                ).text("(0 = off)"));
+            });
+            ui.horizontal(|ui| {
+                ui.label("Motion Blur Shutter:");
+                ui.add(egui::Slider::new(
+                    &mut state.production_render.settings.motion_blur_shutter,
+                    0.0..=1.0,
+                ).text("frames"));
+            });
+            ui.horizontal(|ui| {
+                ui.label("Shadow Cascades:");
+                ui.add(egui::Slider::new(
+                    &mut state.production_render.settings.shadow_cascade_count,
+                    1..=4,
                 ));
             });
         });
@@ -336,6 +358,33 @@ fn draw_post_process_section(state: &mut AppState, ui: &mut egui::Ui) {
                         post.color_gain = [1.0; 3];
                     }
                 });
+        });
+}
+
+fn draw_viewport_fx_section(state: &mut AppState, ui: &mut egui::Ui) {
+    egui::CollapsingHeader::new("Viewport FX (SSAO · Bloom)")
+        .default_open(false)
+        .show(ui, |ui| {
+            // SSAO
+            ui.separator();
+            ui.label(egui::RichText::new("Screen-Space AO").strong());
+            ui.checkbox(&mut state.ssao.enabled, "Enable SSAO");
+            if state.ssao.enabled {
+                ui.add(egui::Slider::new(&mut state.ssao.radius, 0.05..=2.0).text("Radius"));
+                ui.add(egui::Slider::new(&mut state.ssao.bias, 0.001..=0.1).text("Bias").logarithmic(true));
+                ui.add(egui::Slider::new(&mut state.ssao.samples, 4..=64).text("Samples"));
+                ui.add(egui::Slider::new(&mut state.ssao.power, 0.5..=4.0).text("Power"));
+            }
+            // Viewport Bloom
+            ui.separator();
+            ui.label(egui::RichText::new("Viewport Bloom").strong());
+            ui.checkbox(&mut state.viewport_bloom.enabled, "Enable Bloom");
+            if state.viewport_bloom.enabled {
+                ui.add(egui::Slider::new(&mut state.viewport_bloom.threshold, 0.3..=3.0).text("Threshold"));
+                ui.add(egui::Slider::new(&mut state.viewport_bloom.knee, 0.0..=1.0).text("Knee"));
+                ui.add(egui::Slider::new(&mut state.viewport_bloom.intensity, 0.0..=2.0).text("Intensity"));
+                ui.add(egui::Slider::new(&mut state.viewport_bloom.radius, 1.0..=12.0).text("Radius px"));
+            }
         });
 }
 
