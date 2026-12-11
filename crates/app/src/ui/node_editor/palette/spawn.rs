@@ -29,6 +29,20 @@ pub enum SpawnNodeAction {
     DisplaceGeometry,
     JoinGeometry,
     SetMaterial,
+    RealizeInstances,
+    DeleteGeometry,
+    SeparateGeometry,
+    BoundingBox,
+    ConvexHull,
+    GeometryToInstance,
+    IndexSwitch,
+    StoreNamedAttribute,
+    UVUnwrap,
+    UVPackIslands,
+    ScaleElements,
+    SplitEdges,
+    SampleIndex,
+    AlignEulerToVector,
     // Points & Instances
     MeshToPoints,
     DistributePoints,
@@ -109,6 +123,20 @@ impl SpawnNodeAction {
             Self::DisplaceGeometry => { graph.add_node(Box::new(DisplaceGeometryNode), pos); }
             Self::JoinGeometry => { graph.add_node(Box::new(JoinGeometryNode), pos); }
             Self::SetMaterial => { graph.add_node(Box::new(SetMaterialNode), pos); }
+            Self::RealizeInstances => { graph.add_node(Box::new(RealizeInstancesNode), pos); }
+            Self::DeleteGeometry => { graph.add_node(Box::new(DeleteGeometryNode), pos); }
+            Self::SeparateGeometry => { graph.add_node(Box::new(SeparateGeometryNode), pos); }
+            Self::BoundingBox => { graph.add_node(Box::new(BoundingBoxNode), pos); }
+            Self::ConvexHull => { graph.add_node(Box::new(ConvexHullNode), pos); }
+            Self::GeometryToInstance => { graph.add_node(Box::new(GeometryToInstanceNode), pos); }
+            Self::IndexSwitch => { graph.add_node(Box::new(IndexSwitchNode), pos); }
+            Self::StoreNamedAttribute => { graph.add_node(Box::new(StoreNamedAttributeNode), pos); }
+            Self::UVUnwrap => { graph.add_node(Box::new(UVUnwrapNode), pos); }
+            Self::UVPackIslands => { graph.add_node(Box::new(UVPackIslandsNode), pos); }
+            Self::ScaleElements => { graph.add_node(Box::new(ScaleElementsNode), pos); }
+            Self::SplitEdges => { graph.add_node(Box::new(SplitEdgesNode), pos); }
+            Self::SampleIndex => { graph.add_node(Box::new(SampleIndexNode), pos); }
+            Self::AlignEulerToVector => { graph.add_node(Box::new(AlignEulerToVectorNode), pos); }
             Self::MeshToPoints => { graph.add_node(Box::new(MeshToPointsNode), pos); }
             Self::DistributePoints => { graph.add_node(Box::new(DistributePointsOnFacesNode), pos); }
             Self::InstanceOnPoints => { graph.add_node(Box::new(InstanceOnPointsNode), pos); }

@@ -201,6 +201,25 @@ pub fn draw_mesh_tools_panel(
 
             ui.add_space(5.0);
             ui.horizontal(|ui| {
+                if ui.button("To Sphere (Shift+Alt+S)").on_hover_text("Cast selected vertices outward to a sphere shape (Blender: To Sphere)").clicked() {
+                    actions.trigger_to_sphere = true;
+                }
+                if ui.button("Flatten Verts").on_hover_text("Flatten selected vertices to their average plane").clicked() {
+                    actions.trigger_flatten_verts = true;
+                }
+                if ui.button("Align to X").on_hover_text("Snap all selected vertices to the median X value").clicked() {
+                    actions.trigger_align_verts_x = true;
+                }
+                if ui.button("Align to Y").on_hover_text("Snap all selected vertices to the median Y value").clicked() {
+                    actions.trigger_align_verts_y = true;
+                }
+                if ui.button("Align to Z").on_hover_text("Snap all selected vertices to the median Z value").clicked() {
+                    actions.trigger_align_verts_z = true;
+                }
+            });
+
+            ui.add_space(5.0);
+            ui.horizontal(|ui| {
                 if ui.button("Connect Vertices (J)").clicked() {
                     actions.trigger_connect_vertices = true;
                 }

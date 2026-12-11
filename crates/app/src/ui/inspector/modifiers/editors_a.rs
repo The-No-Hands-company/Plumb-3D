@@ -266,4 +266,18 @@ pub(super) fn draw_modifier_params_primary(
                                         });
                                     }
 
+                                    // ── Geometry Nodes modifier inspector ──
+                                    if let Some(gn_mod) = modifier.downcast_mut::<geo_nodes::GeometryNodesModifier>() {
+                                        let node_count = gn_mod.graph.nodes.len();
+                                        ui.horizontal(|ui| {
+                                            ui.label(format!("Graph: {} node{}", node_count, if node_count == 1 { "" } else { "s" }));
+                                            if ui.button("Open in Geo Node Editor").clicked() {
+                                                _actions.open_geo_node_editor = true;
+                                            }
+                                        });
+                                        ui.label(egui::RichText::new("Edit the graph in the Geometry Node Editor panel.")
+                                            .small()
+                                            .color(egui::Color32::from_gray(160)));
+                                    }
+
 }

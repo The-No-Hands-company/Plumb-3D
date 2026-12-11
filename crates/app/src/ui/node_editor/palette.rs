@@ -35,6 +35,20 @@ pub fn show_add_node_menu(ui: &mut egui::Ui) -> Option<SpawnNodeAction> {
             if ui.button("Displace Geometry").clicked() { selected = Some(SpawnNodeAction::DisplaceGeometry); ui.close_menu(); }
             if ui.button("Join Geometry").clicked() { selected = Some(SpawnNodeAction::JoinGeometry); ui.close_menu(); }
             if ui.button("Set Material").clicked() { selected = Some(SpawnNodeAction::SetMaterial); ui.close_menu(); }
+            if ui.button("Realize Instances").clicked() { selected = Some(SpawnNodeAction::RealizeInstances); ui.close_menu(); }
+            if ui.button("Delete Geometry").clicked() { selected = Some(SpawnNodeAction::DeleteGeometry); ui.close_menu(); }
+            if ui.button("Separate Geometry").clicked() { selected = Some(SpawnNodeAction::SeparateGeometry); ui.close_menu(); }
+            if ui.button("Bounding Box").clicked() { selected = Some(SpawnNodeAction::BoundingBox); ui.close_menu(); }
+            if ui.button("Convex Hull").clicked() { selected = Some(SpawnNodeAction::ConvexHull); ui.close_menu(); }
+            if ui.button("Geometry to Instance").clicked() { selected = Some(SpawnNodeAction::GeometryToInstance); ui.close_menu(); }
+            if ui.button("Index Switch").clicked() { selected = Some(SpawnNodeAction::IndexSwitch); ui.close_menu(); }
+            if ui.button("Store Named Attribute").clicked() { selected = Some(SpawnNodeAction::StoreNamedAttribute); ui.close_menu(); }
+            if ui.button("UV Unwrap").clicked() { selected = Some(SpawnNodeAction::UVUnwrap); ui.close_menu(); }
+            if ui.button("UV Pack Islands").clicked() { selected = Some(SpawnNodeAction::UVPackIslands); ui.close_menu(); }
+            if ui.button("Scale Elements").clicked() { selected = Some(SpawnNodeAction::ScaleElements); ui.close_menu(); }
+            if ui.button("Split Edges").clicked() { selected = Some(SpawnNodeAction::SplitEdges); ui.close_menu(); }
+            if ui.button("Sample Index").clicked() { selected = Some(SpawnNodeAction::SampleIndex); ui.close_menu(); }
+            if ui.button("Align Euler to Vector").clicked() { selected = Some(SpawnNodeAction::AlignEulerToVector); ui.close_menu(); }
         });
 
         ui.menu_button("Points & Instances", |ui| {

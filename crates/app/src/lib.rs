@@ -119,7 +119,7 @@ impl ApplicationHandler for App {
             } else {
                 match self.profile {
                     AppProfile::Modeler => {
-                        "Plumb Modeler v1.142.0 — USD Binary · Extended Scripting · Composite FX"
+                        "Plumb Modeler v1.143.0 — Essential Geo-Nodes · Edit Mode Vertex Ops · GN Inspector"
                     }
                     AppProfile::Cad => {
                         "Plumb CAD v1.28.0 — Parametric CAD, Assemblies, Drafting & Simulation"

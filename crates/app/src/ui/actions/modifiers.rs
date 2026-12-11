@@ -246,6 +246,10 @@ pub fn handle_modifiers(state: &mut AppState, actions: &mut UiActions) {
         }
     }
 
+    if actions.open_geo_node_editor {
+        state.show_node_editor = true;
+    }
+
     if actions.collapse_modifiers {
         if let Some(sel_id) = state.selected_node {
             if let Some(node) = state.scene.nodes.get(sel_id) {
