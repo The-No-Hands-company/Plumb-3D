@@ -12,50 +12,29 @@ pub struct StudioAppSpec {
     pub accent_rgb: (u8, u8, u8),
 }
 
-const MODELER_CARGO_TOML: &str = include_str!("../../plumb-modeler/Cargo.toml");
-const SCULPTOR_CARGO_TOML: &str = include_str!("../../plumb-sculptor/Cargo.toml");
-const CAD_CARGO_TOML: &str = include_str!("../../plumb-cad/Cargo.toml");
-
-/// Parses the `version = "X.Y.Z"` field from a `Cargo.toml` string at zero runtime cost.
-#[must_use]
-pub fn parse_cargo_version(cargo_toml: &str) -> &str {
-    for line in cargo_toml.lines() {
-        let trimmed = line.trim();
-        if let Some(rest) = trimmed.strip_prefix("version") {
-            let rest = rest.trim_start();
-            if let Some(val) = rest.strip_prefix('=') {
-                let cleaned = val.trim().trim_matches('"');
-                if !cleaned.is_empty() {
-                    return cleaned;
-                }
-            }
-        }
-    }
-    "0.0.0"
-}
-
-/// Returns the 3 primary studio applications with live compile-time versions from their manifests.
+/// Returns the 3 primary studio applications. All share the workspace platform version.
 #[must_use]
 pub fn primary_studio_apps() -> [StudioAppSpec; 3] {
+    let v = env!("CARGO_PKG_VERSION");
     [
         StudioAppSpec {
             bin_name: "plumb-modeler",
             title: "Plumb Modeler",
-            version: parse_cargo_version(MODELER_CARGO_TOML),
+            version: v,
             description: "Polygon, SubD, Meshlet DAG virtualization, SoA Micro-Displacement, Live GPU Mandelbulb/SDF & PBR Map Baking.",
             accent_rgb: (110, 185, 255),
         },
         StudioAppSpec {
             bin_name: "plumb-sculptor",
             title: "Plumb Sculptor",
-            version: parse_cargo_version(SCULPTOR_CARGO_TOML),
+            version: v,
             description: "Dedicated digital clay studio with DynTopo, MatCap shading, and organic brush tools.",
             accent_rgb: (226, 179, 87),
         },
         StudioAppSpec {
             bin_name: "plumb-cad",
             title: "Plumb CAD",
-            version: parse_cargo_version(CAD_CARGO_TOML),
+            version: v,
             description: "Parametric 2D/3D Sketcher, Assemblies, Drafting, Sheet Metal, FEA, CAM & Mold.",
             accent_rgb: (100, 220, 185),
         },
