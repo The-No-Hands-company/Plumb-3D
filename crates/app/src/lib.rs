@@ -119,7 +119,7 @@ impl ApplicationHandler for App {
             } else {
                 match self.profile {
                     AppProfile::Modeler => {
-                        "Plumb Modeler v1.154.0 — Bone Dynamics · Viewport Overlays · Light Groups"
+                        "Plumb Modeler v1.155.0 — Ocean Sim · Grease Pencil · Pose Library"
                     }
                     AppProfile::Cad => {
                         "Plumb CAD v1.28.0 — Parametric CAD, Assemblies, Drafting & Simulation"

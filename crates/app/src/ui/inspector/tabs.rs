@@ -99,6 +99,9 @@ pub const TABS: &[TabInfo] = &[
     t(InspectorTab::Animation, Object, "Animation", "F-Curve actions, keyframes, and animation clip library.", false),
     t(InspectorTab::BoneDynamics, Object, "Bone Dynamics", "Spring/damper secondary motion simulation for rig bones.", false),
     t(InspectorTab::LightGroups, Object, "Light Groups", "Named light groups with AOV channel output for compositing.", false),
+    t(InspectorTab::Ocean, Object, "Ocean", "Gerstner wave ocean surface simulation with foam and choppiness.", false),
+    t(InspectorTab::GreasePencil, Object, "Grease Pencil", "2D/3D stroke animation layers with onion skinning.", false),
+    t(InspectorTab::PoseLibrary, Object, "Pose Library", "Capture, browse, and blend armature pose snapshots.", false),
 ];
 
 /// Look up the catalogue entry for a tab. Tabs not in the catalogue (decoupled

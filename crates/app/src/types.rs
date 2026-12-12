@@ -157,6 +157,9 @@ pub enum InspectorTab {
     Animation,
     BoneDynamics,
     LightGroups,
+    Ocean,
+    GreasePencil,
+    PoseLibrary,
 }
 
 /// Recorded parameters of the most recent modeling operation for the interactive "Adjust Last Operation" panel (Blender F9).

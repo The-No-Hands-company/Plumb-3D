@@ -24,7 +24,9 @@ pub mod ik;
 pub mod light_linking;
 pub mod material;
 pub mod motion_matching;
+pub mod grease_pencil;
 pub mod nla;
+pub mod pose_library;
 pub mod node;
 pub mod physics;
 pub mod physics_constraints;
@@ -42,7 +44,13 @@ pub use animation::{
     AnimationManager, AnimationTrack, InterpolationMode, Keyframe, TimeMarker, TransformTrack,
 };
 pub use collab::{CollabChatEntry, CollabMessage, CollabSession, CollabUser};
+pub use grease_pencil::{
+    GpBlendMode, GpFrame, GpLayer, GpObject, GpPoint, GpRegistry, GpSpaceType, GpStroke,
+};
 pub use light_linking::{LightGroup, LightGroupRegistry, LightLinkRule, LightLinkingTable};
+pub use pose_library::{
+    blend_snapshots, PoseLibrary, PoseSnapshot, PoseTransform,
+};
 pub use constraint::{
     AimConstraint, ClampToConstraint, Constraint, ConstraintStack, CopyLocationConstraint,
     CopyRotationConstraint, CopyScaleConstraint, CopyTransformsConstraint, LimitDistanceConstraint,

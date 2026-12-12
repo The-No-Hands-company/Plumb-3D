@@ -52,6 +52,7 @@ pub mod line_art;
 pub mod lsystem;
 pub mod mechanical;
 pub mod metaball;
+pub mod ocean_sim;
 pub mod mesh;
 pub mod mesh_bvh;
 pub mod meshlet;
@@ -415,6 +416,10 @@ pub use bone_dynamics::{
     simulate_bone_spring,
 };
 pub use metaball::{MetaElement, MetaElementKind, MetaballField};
+pub use ocean_sim::{
+    generate_ocean_mesh, simulate_ocean_step, GerstnerWave, OceanSettings, OceanState,
+    OceanVertex,
+};
 pub use render_delegate::{
     RenderAovKind, RenderCameraSnapshot, RenderEngineKind, RenderFrameOutput,
     RenderLightKind, RenderLightSnapshot, RenderPrimitiveSnapshot, RenderSceneSnapshot,
