@@ -23,7 +23,7 @@ struct CadAppDelegate;
 
 impl StudioAppDelegate for CadAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb CAD v1.28.0 — Parametric CAD, Assemblies, Drafting & Simulation"
+        "Plumb CAD v1.155.0 — Parametric CAD · Assemblies · Engineering Design"
     }
 
     fn profile(&self) -> AppProfile {

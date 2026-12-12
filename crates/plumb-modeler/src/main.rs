@@ -13,7 +13,7 @@ struct ModelerAppDelegate;
 
 impl StudioAppDelegate for ModelerAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Modeler v1.155.0 — Ocean Sim · Grease Pencil · Pose Library"
+        "Plumb Modeler v1.155.0 — Polygon Mesh Modeling · SubD · UV & Geo-Nodes"
     }
 
     fn profile(&self) -> AppProfile {

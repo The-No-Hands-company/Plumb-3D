@@ -119,15 +119,15 @@ impl ApplicationHandler for App {
             } else {
                 match self.profile {
                     AppProfile::Modeler => {
-                        "Plumb Modeler v1.155.0 — Ocean Sim · Grease Pencil · Pose Library"
+                        "Plumb Modeler v1.155.0 — Polygon Mesh Modeling · SubD · UV & Geo-Nodes"
                     }
                     AppProfile::Cad => {
-                        "Plumb CAD v1.28.0 — Parametric CAD, Assemblies, Drafting & Simulation"
+                        "Plumb CAD v1.155.0 — Parametric CAD · Assemblies · Engineering Design"
                     }
                     AppProfile::Sculptor => {
-                        "Plumb Sculptor v2.77.1 — Digital Clay & Dynamic Topology"
+                        "Plumb Sculptor v1.155.0 — Digital Sculpting · Dynamic Topology · Polypaint"
                     }
-                    AppProfile::CompleteSuite => "Plumb 3D — Architectural & CAD DCC Suite",
+                    AppProfile::CompleteSuite => "Plumb 3D v1.155.0 — Complete 3D Creation Suite",
                 }
             };
             let window_attributes = Window::default_attributes()
