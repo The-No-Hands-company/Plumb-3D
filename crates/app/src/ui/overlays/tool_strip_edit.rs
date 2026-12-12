@@ -13,7 +13,7 @@ use crate::commands::{
 use crate::state::AppState;
 use crate::types::{InteractionMode, SubElementLevel};
 use crate::ui::actions::spawning::spawn_primitive_node;
-use crate::ui::icons::{icon_strip_button, IconType};
+use crate::ui::icons::{icon_only_button, IconType};
 
 /// Renders a "+ Add" popup button directly in the Left Tool Strip so beginners
 /// can spawn starter shapes without hunting through the top menu bar.
@@ -150,7 +150,7 @@ pub fn render_quick_add_menu(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
 }
 
 /// Renders core polygon modeling tools directly in the Left Tool Strip when in Edit Mode.
-pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32) {
+pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, _btn_w: f32) {
     ui.label(
         egui::RichText::new("PICK")
             .size(10.0)
@@ -199,69 +199,47 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
             .strong()
             .color(egui::Color32::from_rgb(226, 179, 87)),
     );
-
-    if icon_strip_button(ui, btn_w, IconType::Extrude, "Extrude", state.extrude_modal_active, "Extrude (E)\nPull selected face(s) outward or inward to add depth or arms (like a cross).").clicked() {
-        toggle_extrude(state);
-    }
-    if icon_strip_button(ui, btn_w, IconType::Inset, "Inset", state.inset_modal_active, "Inset (I)\nCreate a smaller inner frame inside a selected face.").clicked() {
-        toggle_inset(state);
-    }
-    if icon_strip_button(ui, btn_w, IconType::Bevel, "Bevel", state.bevel_modal_active, "Bevel (Ctrl+B)\nRound or chamfer sharp edges and corners (scroll wheel adds smoothness).").clicked() {
-        toggle_bevel(state);
-    }
-
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::LoopCut,
-        "Loop Cut",
-        state.loop_cut_active,
-        "Loop Cut (Ctrl+R)\nSlice a clean ring around a box so you can extrude new parts.",
-    )
-    .clicked()
-    {
-        state.loop_cut_active = !state.loop_cut_active;
-        state.loop_cut_sliding = false;
-        state.loop_cut_factor = 0.5;
-        state.loop_cut_num_cuts = 1;
-        state.loop_cut_hovered_edge = state.selected_edges.iter().copied().next();
-    }
-
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Knife,
-        "Knife",
-        state.knife_active,
-        "Knife Cut (K)\nClick points across edges/faces to draw a custom cut, then press Enter.",
-    )
-    .clicked()
-    {
-        state.knife_active = !state.knife_active;
-        if !state.knife_active {
-            state.knife_points.clear();
-            state.knife_hovered_hit = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
+        if icon_only_button(ui, IconType::Extrude, state.extrude_modal_active,
+            "Extrude (E)\nPull selected face(s) outward or inward to add depth or arms.").clicked() {
+            toggle_extrude(state);
         }
-    }
-
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Face,
-        "Quad Draw",
-        state.quad_draw_active,
-        "PolyBuild / Quad Draw\nClick 4 surface-snapped points on a reference mesh to build retopology quads.",
-    )
-    .clicked()
-    {
-        state.quad_draw_active = !state.quad_draw_active;
-        if !state.quad_draw_active {
-            state.quad_draw_points.clear();
-        } else {
-            state.knife_active = false;
-            state.set_status_message("Quad Draw active: click 4 surface points to build a quad");
+        if icon_only_button(ui, IconType::Inset, state.inset_modal_active,
+            "Inset (I)\nCreate a smaller inner frame inside a selected face.").clicked() {
+            toggle_inset(state);
         }
-    }
+        if icon_only_button(ui, IconType::Bevel, state.bevel_modal_active,
+            "Bevel (Ctrl+B)\nRound or chamfer sharp edges and corners.").clicked() {
+            toggle_bevel(state);
+        }
+        if icon_only_button(ui, IconType::LoopCut, state.loop_cut_active,
+            "Loop Cut (Ctrl+R)\nSlice a clean ring around a box to extrude new parts.").clicked() {
+            state.loop_cut_active = !state.loop_cut_active;
+            state.loop_cut_sliding = false;
+            state.loop_cut_factor = 0.5;
+            state.loop_cut_num_cuts = 1;
+            state.loop_cut_hovered_edge = state.selected_edges.iter().copied().next();
+        }
+        if icon_only_button(ui, IconType::Knife, state.knife_active,
+            "Knife Cut (K)\nClick points across edges/faces to draw a custom cut, then Enter.").clicked() {
+            state.knife_active = !state.knife_active;
+            if !state.knife_active {
+                state.knife_points.clear();
+                state.knife_hovered_hit = None;
+            }
+        }
+        if icon_only_button(ui, IconType::Face, state.quad_draw_active,
+            "Quad Draw\nClick 4 surface-snapped points on a reference mesh to build retopology quads.").clicked() {
+            state.quad_draw_active = !state.quad_draw_active;
+            if !state.quad_draw_active {
+                state.quad_draw_points.clear();
+            } else {
+                state.knife_active = false;
+                state.set_status_message("Quad Draw active: click 4 surface points to build a quad");
+            }
+        }
+    });
 
     ui.separator();
     ui.label(
@@ -270,62 +248,59 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
             .strong()
             .color(egui::Color32::from_rgb(150, 165, 185)),
     );
-
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Bridge,
-        "Bridge",
-        false,
-        "Bridge Edge Loops\nConnect two selected edge loops or edges with new quad faces.",
-    )
-    .clicked()
-    {
-        run_bridge_edges(state);
-    }
-    if icon_strip_button(ui, btn_w, IconType::Merge, "Merge (M)", false, "Merge Vertices at Center (M)\nWeld selected vertices into a single point.").clicked() {
-        run_merge_verts(state);
-    }
-    if icon_strip_button(ui, btn_w, IconType::Dissolve, "Dissolve", false, "Dissolve Selected Faces/Edges (X)\nCleanly remove faces or edges without leaving a hole.").clicked() {
-        run_dissolve(state);
-    }
-    if icon_strip_button(ui, btn_w, IconType::Flip, "Flip Norm", false, "Flip Normals (Alt+N)\nReverse face orientation if lighting looks inside-out.").clicked() {
-        run_flip_normals(state);
-    }
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Separate,
-        "Separate",
-        false,
-        "Separate Faces (P)\nSplit selected faces into their own object.",
-    )
-    .clicked()
-    {
-        run_separate_faces(state);
-    }
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Shell,
-        "Shell",
-        false,
-        "Shell / Thicken\nGive thin surfaces solid wall thickness (selected faces stay open).",
-    )
-    .clicked()
-    {
-        run_shell(state);
-    }
-    if icon_strip_button(ui, btn_w, IconType::Extrude, "Poke Face", false, "Poke Selected Face\nSplit selected face into a fan of triangles with a raised center vertex.").clicked() {
-        run_poke_face(state);
-    }
-    if icon_strip_button(ui, btn_w, IconType::Grid, "Grid Fill", false, "Grid Fill Hole\nFill an open boundary loop with a clean quad grid.").clicked() {
-        run_grid_fill(state);
-    }
-    if ui.add_sized([btn_w, 20.0], egui::Button::new("Triangulate")).on_hover_text("Convert selected (or all) faces into triangles (Ctrl+Z to Undo)").clicked() {
-        run_triangulate(state);
-    }
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
+        if icon_only_button(ui, IconType::Bridge, false,
+            "Bridge Edge Loops\nConnect two selected edge loops with new quad faces.").clicked() {
+            run_bridge_edges(state);
+        }
+        if icon_only_button(ui, IconType::Merge, false,
+            "Merge Vertices (M)\nWeld selected vertices into a single point.").clicked() {
+            run_merge_verts(state);
+        }
+        if icon_only_button(ui, IconType::Dissolve, false,
+            "Dissolve (X)\nCleanly remove selected faces or edges without a hole.").clicked() {
+            run_dissolve(state);
+        }
+        if icon_only_button(ui, IconType::Flip, false,
+            "Flip Normals (Alt+N)\nReverse face orientation if lighting looks inside-out.").clicked() {
+            run_flip_normals(state);
+        }
+        if icon_only_button(ui, IconType::Separate, false,
+            "Separate (P)\nSplit selected faces into their own object.").clicked() {
+            run_separate_faces(state);
+        }
+        if icon_only_button(ui, IconType::Shell, false,
+            "Shell / Thicken\nGive thin surfaces solid wall thickness.").clicked() {
+            run_shell(state);
+        }
+        if icon_only_button(ui, IconType::Extrude, false,
+            "Poke Face\nSplit selected face into a fan of triangles with a raised center vertex.").clicked() {
+            run_poke_face(state);
+        }
+        if icon_only_button(ui, IconType::Grid, false,
+            "Grid Fill\nFill an open boundary loop with a clean quad grid.").clicked() {
+            run_grid_fill(state);
+        }
+        if icon_only_button(ui, IconType::Inset, false,
+            "Rect Split\nSplit selected face with an inner rectangle ready for Push-Pull.").clicked() {
+            run_planar_split(state, PlanarSplitShape::Rectangle);
+        }
+        if icon_only_button(ui, IconType::SelectBox, false,
+            "Circle Split\nSplit selected face with an inner circle ready for Push-Pull.").clicked() {
+            run_planar_split(state, PlanarSplitShape::Circle);
+        }
+        if icon_only_button(ui, IconType::Knife, state.planar_draw_active,
+            "Draw Split\nClick 3+ points on a face in the viewport, then Close & Split.").clicked() {
+            state.planar_draw_active = !state.planar_draw_active;
+            state.planar_draw_face = None;
+            state.planar_draw_points.clear();
+        }
+    });
     ui.horizontal(|ui| {
+        if ui.small_button("Tri").on_hover_text("Triangulate — convert selected (or all) faces into triangles").clicked() {
+            run_triangulate(state);
+        }
         if ui.small_button("Slide").on_hover_text("Slide selected edges/vertices along adjacent edges (G, G)").clicked() {
             if let Some(sel_id) = state.selected_node {
                 let edges: Vec<_> = state.selected_edges.iter().copied().collect();
@@ -358,17 +333,6 @@ pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, btn_w: f3
             }
         }
     });
-    if icon_strip_button(ui, btn_w, IconType::Inset, "Rect Split", false, "SketchUp Planar Rect Split\nSplit selected face with an inner rectangle ready for Push-Pull.").clicked() {
-        run_planar_split(state, PlanarSplitShape::Rectangle);
-    }
-    if icon_strip_button(ui, btn_w, IconType::SelectBox, "Circ Split", false, "SketchUp Planar Circle Split\nSplit selected face with an inner circle ready for Push-Pull.").clicked() {
-        run_planar_split(state, PlanarSplitShape::Circle);
-    }
-    if icon_strip_button(ui, btn_w, IconType::Knife, "Draw Split", state.planar_draw_active, "Freehand Face Loop Split\nClick 3+ points directly on any face in the viewport, then click Close & Split.").clicked() {
-        state.planar_draw_active = !state.planar_draw_active;
-        state.planar_draw_face = None;
-        state.planar_draw_points.clear();
-    }
 
     ui.separator();
     ui.label(egui::RichText::new("UV").size(10.0).strong().color(egui::Color32::from_rgb(150, 165, 185)));

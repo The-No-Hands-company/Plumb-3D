@@ -7,7 +7,7 @@ use graph_engine::NodeData;
 use crate::commands::DuplicateNodeCommand;
 use crate::state::AppState;
 use crate::types::{InteractionMode, SketchTool};
-use crate::ui::icons::{icon_strip_button, IconType};
+use crate::ui::icons::{icon_only_button, IconType};
 
 /// Renders Object-Mode quick actions (Duplicate, Delete, Ground Y=0, Mirror, Boolean).
 pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32) {
@@ -22,36 +22,36 @@ pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
             .color(egui::Color32::from_rgb(150, 165, 185)),
     );
 
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Duplicate,
-        "Duplicate",
-        false,
-        "Duplicate Object (Shift+D)\nCreate an editable copy next to the selected object.",
-    )
-    .clicked()
-    {
-        let cmd = Box::new(DuplicateNodeCommand::new(sel_id, vec3(0.5, 0.0, 0.0)));
-        if state.history.execute(cmd, &mut state.scene).is_ok() {
-            state.sync_gpu_meshes();
-            state.set_status_message("Duplicated selected object!");
+    // Row 1: Duplicate + Drop to Ground + Mirror X
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
+        if icon_only_button(ui, IconType::Duplicate, false,
+            "Duplicate (Shift+D)\nCreate an editable copy next to the selected object.").clicked() {
+            let cmd = Box::new(DuplicateNodeCommand::new(sel_id, vec3(0.5, 0.0, 0.0)));
+            if state.history.execute(cmd, &mut state.scene).is_ok() {
+                state.sync_gpu_meshes();
+                state.set_status_message("Duplicated selected object!");
+            }
         }
-    }
+        if icon_only_button(ui, IconType::DropGround, false,
+            "Drop to Ground\nMove selected object so its bottom sits cleanly on Y = 0.").clicked() {
+            drop_selected_to_ground(state, sel_id);
+        }
+        if icon_only_button(ui, IconType::Symmetrize, false,
+            "Mirror X\nAdd a live symmetric Mirror modifier on the X axis.").clicked() {
+            let cmd = Box::new(crate::commands::AddModifierCommand::new(
+                sel_id,
+                "Add Mirror X",
+                Box::new(MirrorModifier::new(MirrorAxis::X)),
+            ));
+            if state.history.execute(cmd, &mut state.scene).is_ok() {
+                state.sync_gpu_meshes();
+                state.set_status_message("Added Mirror X modifier! (Ctrl+Z to Undo)");
+            }
+        }
+    });
 
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::DropGround,
-        "Ground Y=0",
-        false,
-        "Drop to Ground\nMove selected object so its bottom sits cleanly on Y = 0.",
-    )
-    .clicked()
-    {
-        drop_selected_to_ground(state, sel_id);
-    }
-
+    // Text-only controls: Set Origin / Radial / Boolean / Apply Mods
     ui.menu_button("Set Origin", |ui| {
         for (label, mode) in [
             ("BBox Center", geo_kernel::PivotMode::BBoxCenter),
@@ -71,27 +71,6 @@ pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
     })
     .response
     .on_hover_text("Relocate object pivot/origin while keeping geometry stationary in world space.");
-
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Symmetrize,
-        "Mirror X",
-        false,
-        "Mirror Across X\nAdd a live symmetric Mirror modifier on the X axis.",
-    )
-    .clicked()
-    {
-        let cmd = Box::new(crate::commands::AddModifierCommand::new(
-            sel_id,
-            "Add Mirror X",
-            Box::new(MirrorModifier::new(MirrorAxis::X)),
-        ));
-        if state.history.execute(cmd, &mut state.scene).is_ok() {
-            state.sync_gpu_meshes();
-            state.set_status_message("Added Mirror X modifier! (Ctrl+Z to Undo)");
-        }
-    }
 
     if ui
         .add_sized([btn_w, 20.0], egui::Button::new("Radial 6x"))
@@ -114,42 +93,29 @@ pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
     ui.menu_button("Boolean", |ui| {
         ui.set_min_width(145.0);
         ui.label(
-            egui::RichText::new(if can_bool {
-                "Combine with Previous"
-            } else {
-                "Select 2 objects first"
-            })
-            .small()
-            .color(egui::Color32::from_rgb(160, 175, 195)),
+            egui::RichText::new(if can_bool { "Combine with Previous" } else { "Select 2 objects first" })
+                .small()
+                .color(egui::Color32::from_rgb(160, 175, 195)),
         );
         ui.separator();
-        if ui
-            .add_enabled(can_bool, egui::Button::new("Union (Merge)"))
-            .on_hover_text("Merge previous selected object into active object.")
-            .clicked()
-        {
+        if ui.add_enabled(can_bool, egui::Button::new("Union (Merge)"))
+            .on_hover_text("Merge previous selected object into active object.").clicked() {
             apply_boolean_between_selected(state, BooleanOp::Union);
             ui.close_menu();
         }
-        if ui
-            .add_enabled(can_bool, egui::Button::new("Subtract (Cut)"))
-            .on_hover_text("Carve previous selected object out of active object.")
-            .clicked()
-        {
+        if ui.add_enabled(can_bool, egui::Button::new("Subtract (Cut)"))
+            .on_hover_text("Carve previous selected object out of active object.").clicked() {
             apply_boolean_between_selected(state, BooleanOp::Difference);
             ui.close_menu();
         }
-        if ui
-            .add_enabled(can_bool, egui::Button::new("Intersect"))
-            .on_hover_text("Keep only the overlapping volume.")
-            .clicked()
-        {
+        if ui.add_enabled(can_bool, egui::Button::new("Intersect"))
+            .on_hover_text("Keep only the overlapping volume.").clicked() {
             apply_boolean_between_selected(state, BooleanOp::Intersection);
             ui.close_menu();
         }
     })
     .response
-    .on_hover_text("Boolean Combine / Cut\nSelect object A, Shift+Click (or select) object B, then pick Union / Subtract / Intersect.");
+    .on_hover_text("Boolean Combine / Cut\nSelect object A, Shift+Click object B, then pick Union / Subtract / Intersect.");
 
     let has_mods = state
         .scene
@@ -175,76 +141,36 @@ pub fn render_object_actions(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32
         }
     }
 
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Shell,
-        "CSG Brushes",
-        state.show_csg_panel,
-        "Live CSG Brush Tree (Hammer / TrenchBroom)\nAdd, subtract, and intersect live primitive brushes.",
-    )
-    .clicked()
-    {
-        state.show_csg_panel = !state.show_csg_panel;
-    }
-
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Merge,
-        "SDF Blobs",
-        state.sdf_studio.is_open,
-        "Direct Interactive SDF Modeling (MagicaCSG / Womp)\nSmoothly blend implicit spheres, boxes, tori & cuts.",
-    )
-    .clicked()
-    {
-        state.sdf_studio.is_open = !state.sdf_studio.is_open;
-    }
-
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Grid,
-        "Voxels",
-        state.voxel_studio.is_open,
-        "Discrete Voxel Block Studio (MagicaVoxel / Greedy Mesh)\nPlace, erase, mirror & extrude voxel blocks.",
-    )
-    .clicked()
-    {
-        state.voxel_studio.is_open = !state.voxel_studio.is_open;
-    }
-
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Knife,
-        "Teddy/Photo",
-        state.sketch_photo.is_open,
-        "Sketch-Based 3D Inflation (Teddy) & Photo-Match Camera Solver (fSpy)",
-    )
-    .clicked()
-    {
-        state.sketch_photo.is_open = !state.sketch_photo.is_open;
-    }
-
-    if icon_strip_button(
-        ui,
-        btn_w,
-        IconType::Trash,
-        "Delete",
-        false,
-        "Delete Selected Object (X / Del)",
-    )
-    .clicked()
-    {
-        let cmd = Box::new(crate::commands::DeleteNodeCommand::new(sel_id));
-        if state.history.execute(cmd, &mut state.scene).is_ok() {
-            state.selected_node = None;
-            state.previous_selected_node = None;
-            state.sync_gpu_meshes();
-            state.set_status_message("Deleted object. (Ctrl+Z to Undo)");
+    // Row 2: Studio mode toggles + Delete (icon-only grid)
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
+        if icon_only_button(ui, IconType::Shell, state.show_csg_panel,
+            "CSG Brushes\nLive CSG Brush Tree — add, subtract, and intersect live primitive brushes.").clicked() {
+            state.show_csg_panel = !state.show_csg_panel;
         }
-    }
+        if icon_only_button(ui, IconType::Merge, state.sdf_studio.is_open,
+            "SDF Blobs\nDirect Interactive SDF Modeling — smoothly blend spheres, boxes, tori & cuts.").clicked() {
+            state.sdf_studio.is_open = !state.sdf_studio.is_open;
+        }
+        if icon_only_button(ui, IconType::Grid, state.voxel_studio.is_open,
+            "Voxels\nDiscrete Voxel Block Studio — place, erase, mirror & extrude voxel blocks.").clicked() {
+            state.voxel_studio.is_open = !state.voxel_studio.is_open;
+        }
+        if icon_only_button(ui, IconType::Knife, state.sketch_photo.is_open,
+            "Teddy / Photo\nSketch-Based 3D Inflation (Teddy) & Photo-Match Camera Solver (fSpy).").clicked() {
+            state.sketch_photo.is_open = !state.sketch_photo.is_open;
+        }
+        if icon_only_button(ui, IconType::Trash, false,
+            "Delete (X / Del)\nRemove the selected object from the scene.").clicked() {
+            let cmd = Box::new(crate::commands::DeleteNodeCommand::new(sel_id));
+            if state.history.execute(cmd, &mut state.scene).is_ok() {
+                state.selected_node = None;
+                state.previous_selected_node = None;
+                state.sync_gpu_meshes();
+                state.set_status_message("Deleted object. (Ctrl+Z to Undo)");
+            }
+        }
+    });
 }
 
 /// Renders dedicated tools when in 2D Sketcher or Curve Edit mode.

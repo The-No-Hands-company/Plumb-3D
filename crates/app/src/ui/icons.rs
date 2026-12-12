@@ -480,3 +480,30 @@ pub fn icon_strip_button(
     }
     response.on_hover_text(tooltip)
 }
+
+/// Compact 28×28 icon-only button with tooltip. Use instead of `icon_strip_button`
+/// when vertical space is at a premium — lay out 3 per row with `ui.horizontal_wrapped`.
+pub fn icon_only_button(
+    ui: &mut Ui,
+    icon: IconType,
+    selected: bool,
+    tooltip: &str,
+) -> Response {
+    let size = vec2(28.0, 28.0);
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+    if ui.is_rect_visible(rect) {
+        let visuals = ui.style().interact_selectable(&response, selected);
+        ui.painter().rect(rect, visuals.rounding, visuals.bg_fill, visuals.bg_stroke);
+        if selected {
+            let bar = Rect::from_min_max(
+                pos2(rect.min.x + 1.5, rect.min.y + 3.0),
+                pos2(rect.min.x + 4.0, rect.max.y - 3.0),
+            );
+            ui.painter()
+                .rect_filled(bar, Rounding::same(1.0), ui.visuals().selection.stroke.color);
+        }
+        let fg = button_fg_color(ui, &response, selected);
+        draw_icon(ui.painter(), rect.center(), icon, fg);
+    }
+    response.on_hover_text(tooltip)
+}
