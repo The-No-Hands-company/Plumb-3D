@@ -4,10 +4,12 @@ use app::state::AppState;
 use app::ui::theme::{ThemePreset, ThemeTokens};
 use geo_kernel::{PaintBlendMode, PaintChannel};
 
+use crate::brush_alphas::BrushAlphaStamp;
 use crate::layer_stack::ProceduralFillPreset;
 use crate::painter_state::{
     sync_active_channel_to_viewport, sync_full_pbr_to_viewport, with_session,
 };
+use crate::triplanar::apply_triplanar_fill;
 
 pub(super) fn draw_brush_panel(state: &mut AppState) {
     let tokens = ThemeTokens::from_preset(ThemePreset::default());
@@ -55,6 +57,27 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
                         }
                     });
                     ui.checkbox(&mut session.multi_channel_brush, "Multi-Channel Brush");
+
+                    ui.add_space(4.0);
+                    egui::ComboBox::from_label("Alpha Stamp")
+                        .selected_text(session.active_stamp.label())
+                        .show_ui(ui, |ui| {
+                            for stamp in BrushAlphaStamp::ALL {
+                                ui.selectable_value(&mut session.active_stamp, stamp, stamp.label());
+                            }
+                        });
+
+                    ui.horizontal(|ui| {
+                        ui.label("Fill Mode:");
+                        ui.selectable_value(&mut session.triplanar_fill, false, "UV");
+                        ui.selectable_value(&mut session.triplanar_fill, true, "Tri-Planar");
+                    });
+                    if session.triplanar_fill {
+                        ui.add(
+                            egui::Slider::new(&mut session.triplanar_scale, 0.5..=6.0)
+                                .text("Tri-Planar Scale"),
+                        );
+                    }
                 });
 
                 ui.add_space(6.0);
@@ -163,8 +186,19 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
     if let Some(preset) = preset_clicked {
         with_session(|session| {
             session.history.record(&session.stack);
+            let use_triplanar = session.triplanar_fill;
+            let tri_scale = session.triplanar_scale;
+            let baked_clone = if use_triplanar {
+                session.baked_maps.clone()
+            } else {
+                None
+            };
             if let Some(layer) = session.stack.active_layer_mut() {
-                layer.apply_procedural_fill(preset);
+                if use_triplanar {
+                    apply_triplanar_fill(layer, baked_clone.as_ref(), preset, tri_scale);
+                } else {
+                    layer.apply_procedural_fill(preset);
+                }
                 session.stack.mark_dirty();
             }
             sync_active_channel_to_viewport(state, session, new_channel);

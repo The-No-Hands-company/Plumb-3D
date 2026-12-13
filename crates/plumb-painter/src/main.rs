@@ -1,5 +1,6 @@
 //! Plumb Painter — standalone 3D PBR texture painting studio app.
 
+mod brush_alphas;
 mod export;
 mod history;
 mod layer_stack;
@@ -7,6 +8,8 @@ mod mesh_maps;
 mod painter_state;
 mod procedural_fills;
 mod smart_masks;
+mod smart_material;
+mod triplanar;
 mod ui;
 
 use std::path::PathBuf;
@@ -20,7 +23,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.160.0 — 3D PBR Painting · Baked Masks · Smart Materials"
+        "Plumb Painter v1.161.0 — 3D PBR Painting · 2D UV Canvas · Smart Materials"
     }
 
     fn profile(&self) -> AppProfile {

@@ -7,6 +7,7 @@ use app::state::AppState;
 use geo_kernel::{PaintChannel, PaintTexture};
 use graph_engine::NodeData;
 
+use crate::brush_alphas::BrushAlphaStamp;
 use crate::export::write_live_pbr_preview_maps;
 use crate::history::PainterHistory;
 use crate::layer_stack::LayerStack;
@@ -21,6 +22,11 @@ pub struct PainterSession {
     pub export_stem: String,
     pub editing_mask: bool,
     pub multi_channel_brush: bool,
+    pub active_stamp: BrushAlphaStamp,
+    pub triplanar_fill: bool,
+    pub triplanar_scale: f32,
+    pub show_uv_canvas: bool,
+    pub show_uv_wireframe: bool,
     pub mask_strength: f32,
     pub mask_contrast: f32,
     pub last_synced_revision: u64,
@@ -41,6 +47,11 @@ impl Default for PainterSession {
             export_stem: "prop".to_string(),
             editing_mask: false,
             multi_channel_brush: true,
+            active_stamp: BrushAlphaStamp::SoftRound,
+            triplanar_fill: false,
+            triplanar_scale: 1.5,
+            show_uv_canvas: false,
+            show_uv_wireframe: true,
             mask_strength: 1.25,
             mask_contrast: 1.4,
             last_synced_revision: 0,

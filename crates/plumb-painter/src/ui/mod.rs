@@ -4,6 +4,7 @@ mod brush_panel;
 mod export_panel;
 mod layer_panel;
 mod top_bar;
+mod uv_canvas;
 
 use app::state::AppState;
 use app::types::InteractionMode;
@@ -29,6 +30,7 @@ pub fn draw_painter_frame(state: &mut AppState) {
     top_bar::draw_top_bar(state);
     brush_panel::draw_brush_panel(state);
     layer_panel::draw_layer_and_export_panel(state);
+    uv_canvas::draw_uv_canvas_window(state);
 }
 
 /// Initializes a UV-unwrapped starter prop box and bakes mesh maps immediately on launch.

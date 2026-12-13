@@ -12,6 +12,9 @@ use crate::painter_state::{
     bake_active_mesh_maps, reset_canvas, sync_active_channel_to_viewport,
     sync_full_pbr_to_viewport, with_session,
 };
+use crate::smart_material::{
+    capture_smart_material, instantiate_smart_material, load_smart_material, save_smart_material,
+};
 use crate::ui::export_panel::{trigger_glb_export, trigger_pbr_map_export};
 
 pub(super) fn draw_top_bar(state: &mut AppState) {
@@ -25,12 +28,15 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
     let mut pending_bake = false;
     let mut pending_undo = false;
     let mut pending_redo = false;
+    let mut pending_save_smat = false;
+    let mut pending_load_smat = false;
 
-    let (can_undo, can_redo, has_baked) = with_session(|s| {
+    let (can_undo, can_redo, has_baked, mut uv_open) = with_session(|s| {
         (
             s.history.can_undo(),
             s.history.can_redo(),
             s.baked_maps.is_some(),
+            s.show_uv_canvas,
         )
     });
 
@@ -68,9 +74,23 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
                         pending_export_glb = true;
                         ui.close_menu();
                     }
+                    ui.separator();
+                    if ui.button("Save Smart Material (.pmat)...").clicked() {
+                        pending_save_smat = true;
+                        ui.close_menu();
+                    }
+                    if ui.button("Load Smart Material (.pmat)...").clicked() {
+                        pending_load_smat = true;
+                        ui.close_menu();
+                    }
                 });
 
                 ui.menu_button("Canvas", |ui| {
+                    if ui.button("Toggle 2D UV Paint Canvas").clicked() {
+                        uv_open = !uv_open;
+                        with_session(|s| s.show_uv_canvas = uv_open);
+                        ui.close_menu();
+                    }
                     if ui.button("Bake Mesh Maps (AO / Curvature / Normal)").clicked() {
                         pending_bake = true;
                         ui.close_menu();
@@ -121,6 +141,9 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
                     .clicked()
                 {
                     pending_redo = true;
+                }
+                if ui.toggle_value(&mut uv_open, "2D UV").changed() {
+                    with_session(|s| s.show_uv_canvas = uv_open);
                 }
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -212,5 +235,47 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
     }
     if pending_export_glb {
         trigger_glb_export(state);
+    }
+    if pending_save_smat {
+        if let Some(path) = rfd::FileDialog::new()
+            .set_file_name("prop_material.pmat")
+            .add_filter("Plumb Smart Material", &["pmat", "json"])
+            .save_file()
+        {
+            let res = with_session(|s| {
+                let manifest = capture_smart_material(&s.export_stem, &s.stack);
+                save_smart_material(&manifest, &path)
+            });
+            match res {
+                Ok(()) => state.set_status_message(format!("Saved smart material to {}", path.display())),
+                Err(err) => state.set_status_message(format!("Save failed: {err}")),
+            }
+        }
+    }
+    if pending_load_smat {
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter("Plumb Smart Material", &["pmat", "json"])
+            .pick_file()
+        {
+            match load_smart_material(&path) {
+                Ok(manifest) => {
+                    let ch = state.texture_paint_brush.channel;
+                    with_session(|s| {
+                        s.history.record(&s.stack);
+                        s.stack = instantiate_smart_material(
+                            &manifest,
+                            s.stack.width,
+                            s.stack.height,
+                            s.baked_maps.as_ref(),
+                        );
+                        s.preview_revision = 0;
+                        sync_active_channel_to_viewport(state, s, ch);
+                        sync_full_pbr_to_viewport(state, s);
+                    });
+                    state.set_status_message(format!("Loaded smart material: {}", manifest.name));
+                }
+                Err(err) => state.set_status_message(format!("Load failed: {err}")),
+            }
+        }
     }
 }

@@ -112,7 +112,7 @@ fn lerp_rgb(c0: [f32; 3], c1: [f32; 3], t: f32, a: u8) -> [u8; 4] {
     ]
 }
 
-fn sample_procedural_preset(
+pub(crate) fn sample_procedural_preset(
     preset: ProceduralFillPreset,
     u: f32,
     v: f32,
