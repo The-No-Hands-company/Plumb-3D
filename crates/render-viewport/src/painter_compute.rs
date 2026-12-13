@@ -183,6 +183,60 @@ impl PainterComputePass {
     }
 }
 
+/// Persistent GPU brush canvas pairing a [`PainterComputePass`] with its storage texture.
+pub struct GpuBrushCanvas {
+    pass: PainterComputePass,
+    _texture: wgpu::Texture,
+    view: wgpu::TextureView,
+    dims: [u32; 2],
+}
+
+impl GpuBrushCanvas {
+    /// Allocates a persistent `width x height` GPU storage canvas ready for live compute dabs.
+    #[must_use]
+    pub fn new(device: &wgpu::Device, width: u32, height: u32) -> Self {
+        let w = width.max(1);
+        let h = height.max(1);
+        let pass = PainterComputePass::new(device);
+        let (_texture, view) =
+            PainterComputePass::create_storage_canvas(device, w, h, "Plumb Painter GPU Canvas");
+        Self {
+            pass,
+            _texture,
+            view,
+            dims: [w, h],
+        }
+    }
+
+    /// Returns the `[width, height]` of this storage canvas.
+    #[must_use]
+    pub const fn dims(&self) -> [u32; 2] {
+        self.dims
+    }
+
+    /// Dispatches one soft brush dab directly onto the persistent GPU storage texture.
+    pub fn stamp_dab(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        center_uv: [f32; 2],
+        radius_uv: f32,
+        strength: f32,
+        color: [f32; 4],
+    ) {
+        let uniform = BrushComputeUniform {
+            center_uv,
+            radius_uv,
+            strength,
+            color,
+            dims: self.dims,
+            _pad: [0, 0],
+        };
+        self.pass
+            .dispatch_brush_dab(device, queue, &self.view, &uniform);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

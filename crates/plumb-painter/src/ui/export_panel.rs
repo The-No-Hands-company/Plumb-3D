@@ -4,7 +4,8 @@ use app::state::AppState;
 use graph_engine::NodeData;
 
 use crate::export::{
-    export_glb_with_painted_maps, export_pbr_maps, export_udim_maps, MapExportFormat,
+    export_glb_with_painted_maps, export_pbr_maps, export_udim_maps, save_paint_texture,
+    MapExportFormat,
 };
 use crate::painter_state::{
     sync_active_channel_to_viewport, sync_full_pbr_to_viewport, with_session,
@@ -64,14 +65,20 @@ pub(super) fn trigger_pbr_map_export(state: &mut AppState, format: MapExportForm
     };
     let result = with_session(|session| {
         let stem = sanitize_stem(&session.export_stem);
-        export_pbr_maps(
+        let mut paths = export_pbr_maps(
             &session.stack,
             session.baked_maps.as_ref(),
             &dir,
             &stem,
             format,
             session.normal_strength,
-        )
+        )?;
+        if let Some(ref emi) = session.emissive_map {
+            let emi_path = dir.join(format!("{stem}_emissive.{}", format.extension()));
+            save_paint_texture(emi, &emi_path, format)?;
+            paths.push(emi_path);
+        }
+        Ok::<Vec<std::path::PathBuf>, String>(paths)
     });
     match result {
         Ok(paths) => state.set_status_message(format!(

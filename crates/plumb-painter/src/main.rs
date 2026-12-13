@@ -37,7 +37,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.170.0 — GPU Compute · Emissive Shader Fills · BVH Re-Projection · Cage Preview"
+        "Plumb Painter v1.171.0 — Live GPU Compute Dispatch · Emissive Export · BVH Re-Projection"
     }
 
     fn profile(&self) -> AppProfile {

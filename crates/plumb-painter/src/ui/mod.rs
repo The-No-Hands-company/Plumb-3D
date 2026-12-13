@@ -69,6 +69,24 @@ pub fn draw_painter_frame(state: &mut AppState) {
                         material_brush: session.active_material_brush,
                     };
                     if apply_unified_3d_dab(&mesh, session, &params) {
+                        let canvas = session.gpu_canvas.get_or_insert_with(|| {
+                            render_viewport::GpuBrushCanvas::new(
+                                &state.renderer.device,
+                                session.stack.width as u32,
+                                session.stack.height as u32,
+                            )
+                        });
+                        if let Some(uv) = crate::stroke_3d::find_closest_uv_on_mesh(&mesh, local_hit)
+                        {
+                            canvas.stamp_dab(
+                                &state.renderer.device,
+                                &state.renderer.queue,
+                                [uv.x.rem_euclid(1.0), uv.y.rem_euclid(1.0)],
+                                radius_uv,
+                                strength,
+                                col,
+                            );
+                        }
                         sync_full_pbr_to_viewport(state, session);
                     }
                 });

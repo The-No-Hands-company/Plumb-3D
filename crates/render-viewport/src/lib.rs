@@ -47,7 +47,9 @@ pub use hybrid_sdf::{HybridSdfPass, SdfRaymarchKind, SdfViewportUniform};
 pub use id_pick::{decode_pick_pixel_r32uint, PickTargetId, ID_PICK_WGSL};
 pub use meshlet::{GpuMeshletMesh, MeshletPipeline, MeshletTelemetry};
 pub use npr::{NprPipeline, NprSettings};
-pub use painter_compute::{BrushComputeUniform, PainterComputePass, PAINTER_BRUSH_COMPUTE_WGSL};
+pub use painter_compute::{
+    BrushComputeUniform, GpuBrushCanvas, PainterComputePass, PAINTER_BRUSH_COMPUTE_WGSL,
+};
 pub use reference_render::ReferenceImageDrawItem;
 pub use rendered_blit::RenderedBlitPass;
 pub use renderer::ViewportRenderer;

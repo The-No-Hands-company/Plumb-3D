@@ -258,7 +258,7 @@ pub fn export_udim_maps(
     Ok(written)
 }
 
-fn save_paint_texture(tex: &PaintTexture, path: &Path, format: MapExportFormat) -> Result<(), String> {
+pub fn save_paint_texture(tex: &PaintTexture, path: &Path, format: MapExportFormat) -> Result<(), String> {
     let rgba = paint_texture_to_rgba_image(tex)?;
     match format {
         MapExportFormat::Png => rgba
