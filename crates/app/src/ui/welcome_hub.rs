@@ -141,10 +141,10 @@ pub fn draw_welcome_hub(state: &mut AppState, _actions: &mut UiActions) {
 
             // Header Banner
             let (hub_title, hub_sub) = match state.app_profile {
-                AppProfile::Modeler => ("PLUMB MODELER", "Polygon Mesh Modeling · SubD · UV & Geo-Nodes  |  v1.159.3"),
-                AppProfile::Cad => ("PLUMB CAD", "Parametric CAD · Assemblies · Engineering Design  |  v1.159.3"),
-                AppProfile::Sculptor => ("PLUMB SCULPTOR", "Digital Sculpting · Dynamic Topology · Polypaint  |  v1.159.3"),
-                AppProfile::CompleteSuite => ("PLUMB 3D", "Complete 3D Creation Suite  |  v1.159.3"),
+                AppProfile::Modeler => ("PLUMB MODELER", "Polygon Mesh Modeling · SubD · UV & Geo-Nodes  |  v1.159.4"),
+                AppProfile::Cad => ("PLUMB CAD", "Parametric CAD · Assemblies · Engineering Design  |  v1.159.4"),
+                AppProfile::Sculptor => ("PLUMB SCULPTOR", "Digital Sculpting · Dynamic Topology · Polypaint  |  v1.159.4"),
+                AppProfile::CompleteSuite => ("PLUMB 3D", "Complete 3D Creation Suite  |  v1.159.4"),
             };
             let sub_line = if state.app_profile == AppProfile::CompleteSuite {
                 format!("{}  |  v{}", hub_sub, env!("CARGO_PKG_VERSION"))

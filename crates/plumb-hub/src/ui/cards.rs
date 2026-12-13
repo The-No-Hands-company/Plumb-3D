@@ -43,7 +43,7 @@ pub(super) fn draw_primary_apps(
     let gap = 12.0_f32;
     let col_count = primary_column_count(avail_w);
     let card_w = ((avail_w - gap * (col_count - 1) as f32) / col_count as f32).floor();
-    let card_h = if col_count == 4 { 166.0 } else { 150.0 };
+    let card_h = if col_count == 4 { 182.0 } else { 164.0 };
 
     for (row_idx, chunk) in apps.chunks(col_count).enumerate() {
         if row_idx > 0 {
@@ -153,14 +153,15 @@ fn render_app_card(
         .wrap(),
     );
 
-    // Bottom-anchored button bar
+    // Bottom-anchored button bar with balanced bottom padding
     child.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+        ui.add_space(2.0);
         ui.horizontal(|ui| {
             let launch_btn = egui::Button::new(
                 egui::RichText::new("Launch App").strong().color(BG_CANVAS),
             )
             .fill(accent)
-            .min_size(egui::vec2(92.0, 26.0));
+            .min_size(egui::vec2(96.0, 28.0));
             if ui.add(launch_btn).clicked() {
                 action = Some(false);
             }
@@ -173,7 +174,7 @@ fn render_app_card(
                 let max_chars = if inner_w < 240.0 { 12 } else { 20 };
                 let short = truncate_label(raw_name, max_chars);
                 let open_btn =
-                    egui::Button::new(format!("Open {short}")).min_size(egui::vec2(0.0, 26.0));
+                    egui::Button::new(format!("Open {short}")).min_size(egui::vec2(0.0, 28.0));
                 if ui
                     .add(open_btn)
                     .on_hover_text(format!("Open {}", proj.display()))
@@ -193,7 +194,7 @@ pub(super) fn draw_coming_soon_grid(ui: &mut egui::Ui, ui_state: &mut HubUiState
     let gap = 10.0_f32;
     let col_count = roadmap_column_count(avail_w);
     let card_w = ((avail_w - gap * (col_count - 1) as f32) / col_count as f32).floor();
-    let card_h = 84.0_f32;
+    let card_h = 92.0_f32;
 
     for (row_idx, row) in COMING_SOON_APPS.chunks(col_count).enumerate() {
         if row_idx > 0 {
