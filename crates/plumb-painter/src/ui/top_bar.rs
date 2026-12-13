@@ -31,12 +31,13 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
     let mut pending_save_smat = false;
     let mut pending_load_smat = false;
 
-    let (can_undo, can_redo, has_baked, mut uv_open) = with_session(|s| {
+    let (can_undo, can_redo, has_baked, mut uv_open, tile_steps) = with_session(|s| {
         (
-            s.history.can_undo(),
-            s.history.can_redo(),
+            s.tile_history.can_undo() || s.history.can_undo(),
+            s.tile_history.can_redo() || s.history.can_redo(),
             s.baked_maps.is_some(),
             s.show_uv_canvas,
+            s.tile_history.undo_len(),
         )
     });
 
@@ -131,7 +132,7 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
 
                 ui.separator();
                 if ui
-                    .add_enabled(can_undo, egui::Button::new("Undo"))
+                    .add_enabled(can_undo, egui::Button::new(format!("Undo ({tile_steps})")))
                     .clicked()
                 {
                     pending_undo = true;
@@ -186,7 +187,13 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
         let ch = state.texture_paint_brush.channel;
         with_session(|session| {
             let changed = if pending_undo {
-                session.history.undo(&mut session.stack)
+                if session.tile_history.can_undo() {
+                    session.tile_history.undo(&mut session.stack)
+                } else {
+                    session.history.undo(&mut session.stack)
+                }
+            } else if session.tile_history.can_redo() {
+                session.tile_history.redo(&mut session.stack)
             } else {
                 session.history.redo(&mut session.stack)
             };

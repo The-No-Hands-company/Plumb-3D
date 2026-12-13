@@ -97,8 +97,12 @@ pub fn render_frame(state: &mut AppState) {
                     || m.normal_texture_path.is_some()
                     || m.roughness_metallic_texture_path.is_some()
                 {
+                    let is_in_memory = m
+                        .albedo_texture_path
+                        .as_deref()
+                        .is_some_and(|p| p.starts_with("mem://"));
                     let key = hash_material_textures(m);
-                    if !state.gpu_texture_bind_groups.contains_key(&key) {
+                    if !is_in_memory && !state.gpu_texture_bind_groups.contains_key(&key) {
                         scratch.custom_texture_requests.push((
                             key,
                             m.albedo_texture_path.clone(),

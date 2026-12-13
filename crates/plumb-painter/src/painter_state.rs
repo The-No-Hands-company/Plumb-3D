@@ -1,6 +1,7 @@
 //! Isolated domain state for Plumb Painter (never leaked into shared `AppState`).
 
-use std::path::PathBuf;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
 use std::sync::{Mutex, OnceLock};
 
 use app::state::AppState;
@@ -8,12 +9,14 @@ use geo_kernel::{PaintChannel, PaintTexture};
 use graph_engine::NodeData;
 
 use crate::brush_alphas::{BrushAlphaStamp, CustomAlphaImage};
-use crate::export::write_live_pbr_preview_maps;
+use crate::export::{generate_normal_map_from_height, pack_orm_texture};
 use crate::history::PainterHistory;
 use crate::layer_stack::LayerStack;
 use crate::material_brush::MaterialBrushPreset;
 use crate::mesh_maps::{bake_mesh_maps, BakedMeshMaps};
+use crate::stabilizer::StrokeStabilizer;
 use crate::stencil::StencilDecal;
+use crate::tile_history::SparseTileHistory;
 use crate::udim_set::UdimTileSet;
 
 /// Persistent domain state owned exclusively by `plumb-painter`.
@@ -21,6 +24,8 @@ pub struct PainterSession {
     pub stack: LayerStack,
     pub udim_tiles: UdimTileSet,
     pub history: PainterHistory,
+    pub tile_history: SparseTileHistory,
+    pub stabilizer: StrokeStabilizer,
     pub baked_maps: Option<BakedMeshMaps>,
     pub normal_strength: f32,
     pub export_stem: String,
@@ -39,7 +44,6 @@ pub struct PainterSession {
     pub last_synced_revision: u64,
     pub last_live_pbr_revision: u64,
     pub last_canvas_hash: u64,
-    pub live_cache_dir: PathBuf,
     pub preview_texture: Option<egui::TextureHandle>,
     pub preview_revision: u64,
 }
@@ -50,6 +54,8 @@ impl Default for PainterSession {
             stack: LayerStack::new(1024, 1024),
             udim_tiles: UdimTileSet::new(1024, 1024),
             history: PainterHistory::default(),
+            tile_history: SparseTileHistory::default(),
+            stabilizer: StrokeStabilizer::default(),
             baked_maps: None,
             normal_strength: 2.0,
             export_stem: "prop".to_string(),
@@ -68,7 +74,6 @@ impl Default for PainterSession {
             last_synced_revision: 0,
             last_live_pbr_revision: 0,
             last_canvas_hash: 0,
-            live_cache_dir: std::env::temp_dir().join("plumb_painter_live_pbr"),
             preview_texture: None,
             preview_revision: 0,
         }
@@ -92,6 +97,8 @@ pub fn reset_canvas(state: &mut AppState, width: usize, height: usize) {
     let active_channel = state.texture_paint_brush.channel;
     with_session(|session| {
         session.history.clear();
+        session.tile_history.clear();
+        session.stabilizer.reset();
         session.stack = LayerStack::new(width, height);
         session.baked_maps = None;
         session.preview_revision = 0;
@@ -166,8 +173,8 @@ pub fn sync_active_channel_to_viewport(
     state.scene.mark_dirty(sel_id);
 }
 
-/// Writes composited Albedo, Sobel Normal, and ORM maps to the live cache and binds
-/// them onto the selected mesh's material slot for full GPU PBR lighting.
+/// Uploads composited Albedo, Sobel Normal, and ORM maps straight to GPU memory
+/// (zero disk I/O / zero temp PNG encoding) and binds them onto `materials[0]`.
 pub fn sync_full_pbr_to_viewport(state: &mut AppState, session: &mut PainterSession) {
     let Some(sel_id) = state.selected_node else {
         return;
@@ -176,15 +183,48 @@ pub fn sync_full_pbr_to_viewport(state: &mut AppState, session: &mut PainterSess
         return;
     }
     let rev = session.stack.revision;
-    let Ok((albedo_p, normal_p, orm_p)) = write_live_pbr_preview_maps(
-        &session.stack,
-        session.baked_maps.as_ref(),
-        &session.live_cache_dir,
-        rev,
-        session.normal_strength,
-    ) else {
-        return;
-    };
+    let maps = session.stack.composite_all();
+    let normal = generate_normal_map_from_height(&maps.height, session.normal_strength);
+    let orm = pack_orm_texture(
+        session.baked_maps.as_ref().map(|b| &b.ao),
+        &maps.roughness,
+        &maps.metallic,
+    );
+
+    let (_a_tex, a_view) = state.renderer.create_texture_from_rgba(
+        maps.albedo.width as u32,
+        maps.albedo.height as u32,
+        maps.albedo.as_rgba8_slice(),
+        "Painter Live Albedo",
+    );
+    let (_n_tex, n_view) = state.renderer.create_texture_from_rgba(
+        normal.width as u32,
+        normal.height as u32,
+        normal.as_rgba8_slice(),
+        "Painter Live Normal",
+    );
+    let (_r_tex, r_view) = state.renderer.create_texture_from_rgba(
+        orm.width as u32,
+        orm.height as u32,
+        orm.as_rgba8_slice(),
+        "Painter Live ORM",
+    );
+    let bg = state
+        .renderer
+        .create_pbr_texture_bind_group(&a_view, &n_view, &r_view);
+
+    let albedo_key = format!("mem://plumb_painter/albedo/{rev}");
+    let normal_key = format!("mem://plumb_painter/normal/{rev}");
+    let orm_key = format!("mem://plumb_painter/orm/{rev}");
+
+    let mut hasher = DefaultHasher::new();
+    Some(albedo_key.as_str()).hash(&mut hasher);
+    Some(normal_key.as_str()).hash(&mut hasher);
+    Some(orm_key.as_str()).hash(&mut hasher);
+    let key_hash = hasher.finish();
+
+    state.gpu_texture_bind_groups.clear();
+    state.gpu_texture_bind_groups.insert(key_hash, bg);
     session.last_live_pbr_revision = rev;
 
     if let Some(node) = state.scene.nodes.get_mut(sel_id) {
@@ -193,9 +233,9 @@ pub fn sync_full_pbr_to_viewport(state: &mut AppState, session: &mut PainterSess
                 materials.push(graph_engine::Material::default());
             }
             if let Some(mat) = materials.first_mut() {
-                mat.albedo_texture_path = Some(albedo_p.to_string_lossy().into_owned());
-                mat.normal_texture_path = Some(normal_p.to_string_lossy().into_owned());
-                mat.roughness_metallic_texture_path = Some(orm_p.to_string_lossy().into_owned());
+                mat.albedo_texture_path = Some(albedo_key);
+                mat.normal_texture_path = Some(normal_key);
+                mat.roughness_metallic_texture_path = Some(orm_key);
                 mat.base_color = [1.0, 1.0, 1.0, 1.0];
                 mat.metallic = 1.0;
                 mat.roughness = 1.0;

@@ -12,7 +12,9 @@ mod painter_state;
 mod procedural_fills;
 mod smart_masks;
 mod smart_material;
+mod stabilizer;
 mod stencil;
+mod tile_history;
 mod triplanar;
 mod udim_set;
 mod ui;
@@ -28,7 +30,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.164.1 — Non-Destructive PBR Stack · Stencils · Material Brushes"
+        "Plumb Painter v1.165.0 — Zero-Disk GPU PBR · Sparse Tile Undo · Stabilizer"
     }
 
     fn profile(&self) -> AppProfile {

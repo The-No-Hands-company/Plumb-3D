@@ -8,6 +8,7 @@ use crate::material_brush::stamp_material_dab_2d;
 use crate::painter_state::{
     sync_active_channel_to_viewport, sync_full_pbr_to_viewport, with_session,
 };
+use crate::tile_history::TileTarget;
 
 /// Draws the toggleable 2D UV Paint Canvas floating window.
 pub(super) fn draw_uv_canvas_window(state: &mut AppState) {
@@ -149,40 +150,86 @@ pub(super) fn draw_uv_canvas_window(state: &mut AppState) {
                     egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(70, 78, 96)),
                 );
 
-                // Direct 2D stamping on drag/click
+                // Direct 2D stamping on drag/click with lazy-mouse stabilizer & sparse tile undo
                 if (resp.dragged() || resp.clicked()) && rect.width() > 1.0 && rect.height() > 1.0 {
                     if let Some(pos) = resp.interact_pointer_pos() {
-                        let u = ((pos.x - rect.left()) / rect.width()).clamp(0.0, 1.0);
-                        let v = ((pos.y - rect.top()) / rect.height()).clamp(0.0, 1.0);
+                        let raw_u = ((pos.x - rect.left()) / rect.width()).clamp(0.0, 1.0);
+                        let raw_v = ((pos.y - rect.top()) / rect.height()).clamp(0.0, 1.0);
                         if resp.drag_started() || resp.clicked() {
-                            session.history.record(&session.stack);
+                            session.stabilizer.reset();
                         }
-                        let editing_mask = session.editing_mask;
-                        let stamp = session.active_stamp;
-                        let custom_alpha = session.custom_alpha.clone();
-                        let mat_brush = session.active_material_brush;
-                        if let Some(layer) = session.stack.active_layer_mut() {
-                            if !editing_mask {
-                                if let Some(preset) = mat_brush {
-                                    let (albedo, rough, metal, height) = preset.channels();
-                                    stamp_material_dab_2d(
-                                        layer,
-                                        u,
-                                        v,
-                                        brush_radius_uv,
-                                        brush_strength,
-                                        albedo,
-                                        rough,
-                                        metal,
-                                        height,
-                                        brush_blend,
-                                        stamp,
-                                        custom_alpha.as_ref(),
-                                    );
-                                    session.stack.mark_dirty();
-                                    painted_changed = true;
+                        if let Some([u, v]) = session.stabilizer.update([raw_u, raw_v]) {
+                            // Draw stabilizer leash when active
+                            if session.stabilizer.enabled {
+                                let p_anchor = egui::pos2(
+                                    rect.left() + u * rect.width(),
+                                    rect.top() + v * rect.height(),
+                                );
+                                ui.painter().line_segment(
+                                    [p_anchor, pos],
+                                    egui::Stroke::new(1.5_f32, egui::Color32::from_rgb(255, 190, 90)),
+                                );
+                            }
+                            let editing_mask = session.editing_mask;
+                            let layer_idx = session.stack.active_index;
+                            let stamp = session.active_stamp;
+                            let custom_alpha = session.custom_alpha.clone();
+                            let mat_brush = session.active_material_brush;
+                            let target_kind = if editing_mask {
+                                TileTarget::Mask
+                            } else {
+                                match active_channel {
+                                    geo_kernel::PaintChannel::Albedo => TileTarget::Albedo,
+                                    geo_kernel::PaintChannel::Roughness => TileTarget::Roughness,
+                                    geo_kernel::PaintChannel::Metallic => TileTarget::Metallic,
+                                    geo_kernel::PaintChannel::Height => TileTarget::Height,
+                                }
+                            };
+                            let before_snap = session.stack.active_layer_mut().and_then(|l| {
+                                if editing_mask {
+                                    l.mask.clone()
                                 } else {
-                                    let canvas = layer.channel_mut(active_channel);
+                                    Some(l.channel(active_channel).clone())
+                                }
+                            });
+
+                            if let Some(layer) = session.stack.active_layer_mut() {
+                                if !editing_mask {
+                                    if let Some(preset) = mat_brush {
+                                        let (albedo, rough, metal, height) = preset.channels();
+                                        stamp_material_dab_2d(
+                                            layer,
+                                            u,
+                                            v,
+                                            brush_radius_uv,
+                                            brush_strength,
+                                            albedo,
+                                            rough,
+                                            metal,
+                                            height,
+                                            brush_blend,
+                                            stamp,
+                                            custom_alpha.as_ref(),
+                                        );
+                                        session.stack.mark_dirty();
+                                        painted_changed = true;
+                                    } else {
+                                        let canvas = layer.channel_mut(active_channel);
+                                        stamp_brush_2d_with_custom(
+                                            canvas,
+                                            u,
+                                            v,
+                                            brush_radius_uv,
+                                            brush_strength,
+                                            brush_color,
+                                            brush_blend,
+                                            stamp,
+                                            custom_alpha.as_ref(),
+                                        );
+                                        session.stack.mark_dirty();
+                                        painted_changed = true;
+                                    }
+                                } else if let Some(canvas) = layer.mask.as_mut() {
                                     stamp_brush_2d_with_custom(
                                         canvas,
                                         u,
@@ -197,23 +244,39 @@ pub(super) fn draw_uv_canvas_window(state: &mut AppState) {
                                     session.stack.mark_dirty();
                                     painted_changed = true;
                                 }
-                            } else if let Some(canvas) = layer.mask.as_mut() {
-                                stamp_brush_2d_with_custom(
-                                    canvas,
-                                    u,
-                                    v,
-                                    brush_radius_uv,
-                                    brush_strength,
-                                    brush_color,
-                                    brush_blend,
-                                    stamp,
-                                    custom_alpha.as_ref(),
-                                );
-                                session.stack.mark_dirty();
-                                painted_changed = true;
                             }
+
+                            if painted_changed {
+                                if let Some(ref before) = before_snap {
+                                    if let Some(after) = session.stack.layers.get(layer_idx).and_then(|l| {
+                                        if editing_mask {
+                                            l.mask.as_ref()
+                                        } else {
+                                            Some(l.channel(active_channel))
+                                        }
+                                    }) {
+                                        session.tile_history.record_diff(
+                                            layer_idx,
+                                            target_kind,
+                                            before,
+                                            after,
+                                        );
+                                    }
+                                }
+                            }
+                        } else if let Some([au, av]) = session.stabilizer.anchor() {
+                            let p_anchor = egui::pos2(
+                                rect.left() + au * rect.width(),
+                                rect.top() + av * rect.height(),
+                            );
+                            ui.painter().line_segment(
+                                [p_anchor, pos],
+                                egui::Stroke::new(1.5_f32, egui::Color32::from_rgb(255, 190, 90)),
+                            );
                         }
                     }
+                } else if resp.drag_stopped() {
+                    session.stabilizer.reset();
                 }
             });
         });

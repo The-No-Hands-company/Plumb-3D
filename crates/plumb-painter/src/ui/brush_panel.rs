@@ -62,6 +62,17 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
                         }
                     });
                     ui.checkbox(&mut session.multi_channel_brush, "Multi-Channel Brush");
+                    ui.checkbox(&mut session.stabilizer.enabled, "Lazy-Mouse Stabilizer");
+                    if session.stabilizer.enabled {
+                        ui.add(
+                            egui::Slider::new(&mut session.stabilizer.leash_radius, 0.01..=0.18)
+                                .text("Leash"),
+                        );
+                        ui.add(
+                            egui::Slider::new(&mut session.stabilizer.smoothing, 0.05..=0.92)
+                                .text("Smoothing"),
+                        );
+                    }
 
                     ui.add_space(4.0);
                     egui::ComboBox::from_label("Alpha Stamp")

@@ -182,31 +182,6 @@ pub fn pack_orm_texture(
     out
 }
 
-/// Writes the live composited PBR textures to `dir` for GPU viewport binding.
-pub fn write_live_pbr_preview_maps(
-    stack: &LayerStack,
-    baked: Option<&BakedMeshMaps>,
-    dir: &Path,
-    revision: u64,
-    normal_strength: f32,
-) -> Result<(PathBuf, PathBuf, PathBuf), String> {
-    std::fs::create_dir_all(dir)
-        .map_err(|err| format!("Failed to create live cache dir {}: {err}", dir.display()))?;
-    let maps = stack.composite_all();
-    let normal = generate_normal_map_from_height(&maps.height, normal_strength);
-    let orm = pack_orm_texture(baked.map(|b| &b.ao), &maps.roughness, &maps.metallic);
-
-    let albedo_path = dir.join(format!("live_albedo_{revision}.png"));
-    let normal_path = dir.join(format!("live_normal_{revision}.png"));
-    let orm_path = dir.join(format!("live_orm_{revision}.png"));
-
-    save_paint_texture(&maps.albedo, &albedo_path, MapExportFormat::Png)?;
-    save_paint_texture(&normal, &normal_path, MapExportFormat::Png)?;
-    save_paint_texture(&orm, &orm_path, MapExportFormat::Png)?;
-
-    Ok((albedo_path, normal_path, orm_path))
-}
-
 /// Exports the active mesh as a GLB with the layer stack's painted PBR textures embedded.
 pub fn export_glb_with_painted_maps(
     mesh: &Mesh,
