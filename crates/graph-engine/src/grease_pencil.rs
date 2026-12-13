@@ -199,21 +199,35 @@ impl GpObject {
             .collect()
     }
 
-    /// Collect onion-skin ghost frames around `frame` for a given layer.
+    /// Collect onion-skin ghost frames around `frame` for a given layer
+    /// (up to `onion_frames_before` preceding and `onion_frames_after` following keyframes).
     #[must_use]
     pub fn onion_frames(&self, layer_idx: usize, current_frame: i32) -> Vec<(i32, f32, bool)> {
         let Some(layer) = self.layers.get(layer_idx) else { return Vec::new() };
         if !layer.onion_enabled { return Vec::new(); }
         let mut result = Vec::new();
-        for f in &layer.frames {
-            let delta = f.frame_number - current_frame;
-            if delta > 0 && delta <= layer.onion_frames_after as i32 {
-                let alpha = 1.0 - delta as f32 / (layer.onion_frames_after as f32 + 1.0);
-                result.push((f.frame_number, alpha, true));
-            } else if delta < 0 && (-delta) <= layer.onion_frames_before as i32 {
-                let alpha = 1.0 - (-delta) as f32 / (layer.onion_frames_before as f32 + 1.0);
-                result.push((f.frame_number, alpha, false));
-            }
+        let before: Vec<i32> = layer
+            .frames
+            .iter()
+            .filter(|f| f.frame_number < current_frame)
+            .map(|f| f.frame_number)
+            .rev()
+            .take(layer.onion_frames_before as usize)
+            .collect();
+        for (i, fn_num) in before.into_iter().enumerate() {
+            let alpha = 1.0 - (i as f32 + 1.0) / (layer.onion_frames_before as f32 + 1.0);
+            result.push((fn_num, alpha, false));
+        }
+        let after: Vec<i32> = layer
+            .frames
+            .iter()
+            .filter(|f| f.frame_number > current_frame)
+            .map(|f| f.frame_number)
+            .take(layer.onion_frames_after as usize)
+            .collect();
+        for (i, fn_num) in after.into_iter().enumerate() {
+            let alpha = 1.0 - (i as f32 + 1.0) / (layer.onion_frames_after as f32 + 1.0);
+            result.push((fn_num, alpha, true));
         }
         result
     }
@@ -278,7 +292,7 @@ mod tests {
         layer.add_keyframe(10);
         assert_eq!(layer.get_frame_at(7).map(|f| f.frame_number), Some(0));
         assert_eq!(layer.get_frame_at(10).map(|f| f.frame_number), Some(10));
-        assert_eq!(layer.get_frame_at(-1), None);
+        assert!(layer.get_frame_at(-1).is_none());
     }
 
     #[test]
@@ -286,7 +300,7 @@ mod tests {
         let mut obj = GpObject::new("GP");
         let li = obj.active_layer;
         obj.layers[li].onion_enabled = true;
-        obj.layers[li].onion_frames_before = 2;
+        obj.layers[li].onion_frames_before = 1;
         obj.layers[li].onion_frames_after = 1;
         for f in [1, 5, 10, 15] { obj.layers[li].add_keyframe(f); }
         let ghosts = obj.onion_frames(li, 10);

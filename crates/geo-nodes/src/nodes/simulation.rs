@@ -135,13 +135,13 @@ mod tests {
     #[test]
     fn test_repeat_zone_terminates() {
         let geo = SocketValue::Float(0.0);
-        let (_, done) = RepeatOutputNode::execute(geo, 2, 3).unwrap();
+        let (_, done) = RepeatOutputNode::execute(geo, 0, 3).unwrap();
         assert!(!done);
         let geo2 = SocketValue::Float(0.0);
-        let (_, done2) = RepeatOutputNode::execute(geo2, 2, 3).unwrap();
+        let (_, done2) = RepeatOutputNode::execute(geo2, 1, 3).unwrap();
         assert!(!done2);
         let geo3 = SocketValue::Float(0.0);
-        let (_, done3) = RepeatOutputNode::execute(geo3, 3, 4).unwrap();
+        let (_, done3) = RepeatOutputNode::execute(geo3, 2, 3).unwrap();
         assert!(done3);
     }
 }

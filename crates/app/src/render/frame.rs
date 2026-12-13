@@ -91,6 +91,72 @@ pub fn render_frame(state: &mut AppState) {
             state.scene.mark_dirty(node_id);
         }
 
+        // Step live Ocean wave simulation during playback
+        if let Some(prev_ocean) = state.ocean_state.as_ref() {
+            let next_ocean = geo_kernel::simulate_ocean_step(
+                &state.ocean_settings,
+                prev_ocean.time,
+                delta.min(0.05),
+            );
+            let ocean_mesh = geo_kernel::generate_ocean_mesh(&next_ocean);
+            state.ocean_state = Some(next_ocean);
+            let ocean_id = state
+                .scene
+                .nodes
+                .iter()
+                .find_map(|(id, n)| n.name.starts_with("Ocean").then_some(id));
+            if let Some(id) = ocean_id {
+                if let Some(node) = state.scene.nodes.get_mut(id) {
+                    if let NodeData::Mesh {
+                        base_mesh,
+                        cached_render_mesh,
+                        ..
+                    } = &mut node.data
+                    {
+                        *base_mesh = ocean_mesh;
+                        *cached_render_mesh = None;
+                        state.scene.mark_dirty(id);
+                    }
+                }
+            }
+        }
+
+        // Step Bone Dynamics secondary spring simulation on matching joints
+        if !state.bone_dynamics.bones.is_empty() {
+            let targets_owned: Vec<(String, Vec3)> = state
+                .scene
+                .nodes
+                .iter()
+                .filter(|&(_, node)| matches!(node.data, NodeData::Joint { .. }))
+                .map(|(_, node)| (node.name.clone(), node.local_transform.translation))
+                .collect();
+            let targets: Vec<(&str, Vec3)> = targets_owned
+                .iter()
+                .map(|(name, pos)| (name.as_str(), *pos))
+                .collect();
+            let sim_positions = state.bone_dynamics.step(&targets, delta.min(0.05));
+            let sim_map: std::collections::HashMap<String, Vec3> =
+                sim_positions.into_iter().collect();
+            let joint_ids: Vec<graph_engine::NodeId> = state
+                .scene
+                .nodes
+                .iter()
+                .filter_map(|(id, node)| {
+                    (matches!(node.data, NodeData::Joint { .. })
+                        && sim_map.contains_key(&node.name))
+                    .then_some(id)
+                })
+                .collect();
+            for id in joint_ids {
+                if let Some(node) = state.scene.nodes.get_mut(id) {
+                    if let Some(&pos) = sim_map.get(&node.name) {
+                        node.local_transform.translation = pos;
+                        state.scene.mark_dirty(id);
+                    }
+                }
+            }
+        }
+
         // Advance Rigid Body Dynamics World
         if state.physics.is_simulating && !state.physics.bodies.is_empty() {
             state.physics.step(&mut state.scene, delta.min(0.05));
@@ -279,6 +345,7 @@ pub fn render_frame(state: &mut AppState) {
                             false
                         } else {
                             state.show_wireframe
+                                || state.overlay_settings.show_wireframe
                                 || (is_active && state.interaction_mode == InteractionMode::Edit)
                         }
                     });
@@ -386,10 +453,22 @@ pub fn render_frame(state: &mut AppState) {
                     LightType::Spot => 2u32,
                     LightType::Area { .. } => 1u32,
                 };
+                let light_active = if state.light_groups.groups.iter().any(|g| g.enabled && g.exclusive) {
+                    if let Some(receiver_id) = state.selected_node {
+                        state.light_groups.groups.iter().any(|g| {
+                            g.enabled && g.is_linked(node_id, receiver_id)
+                        })
+                    } else {
+                        true
+                    }
+                } else {
+                    true
+                };
+                let effective_intensity = if light_active { *intensity } else { 0.0 };
                 scratch.scene_gpu_lights.push(GpuLight {
                     position: [world_pos.x, world_pos.y, world_pos.z, type_id as f32],
                     direction: [forward_dir.x, forward_dir.y, forward_dir.z, *range],
-                    color: [color.x, color.y, color.z, *intensity],
+                    color: [color.x, color.y, color.z, effective_intensity],
                     spot_params: [
                         spot_inner_angle_radians.cos(),
                         spot_outer_angle_radians.cos(),
@@ -513,7 +592,7 @@ pub fn render_frame(state: &mut AppState) {
                 cam,
                 &meshes_to_render,
                 &scratch.scene_gpu_lights,
-                state.show_grid,
+                state.show_grid && state.overlay_settings.show_grid,
                 state.viewport_shading,
                 state.viewport_lighting,
                 state.exposure,
@@ -530,7 +609,7 @@ pub fn render_frame(state: &mut AppState) {
             &state.camera,
             &meshes_to_render,
             &scratch.scene_gpu_lights,
-            state.show_grid,
+            state.show_grid && state.overlay_settings.show_grid,
             state.viewport_shading,
             state.viewport_lighting,
             state.exposure,

@@ -96,7 +96,9 @@ pub fn draw_pose_library_panel(ui: &mut egui::Ui, state: &mut AppState) {
             .on_hover_text("Apply this pose to the active armature")
             .clicked()
         {
-            state.set_status_message(format!("Applied pose '{}'", pose_name));
+            let snapshot = state.pose_library.poses[active_idx].clone();
+            let applied = apply_pose_snapshot(state, &snapshot);
+            state.set_status_message(format!("Applied pose '{}' ({applied} joints)", pose_name));
         }
 
         // Blend controls
@@ -122,9 +124,14 @@ pub fn draw_pose_library_panel(ui: &mut egui::Ui, state: &mut AppState) {
         });
         ui.add(egui::Slider::new(&mut state.pose_blend_factor, 0.0..=1.0).text("Blend factor"));
         if ui.button("Apply Blend").on_hover_text("Apply a blended pose at the given factor").clicked() {
-            let result = state.pose_library.blend_poses(&pose_name, &state.pose_blend_target.clone(), state.pose_blend_factor);
-            if result.is_some() {
-                state.set_status_message(format!("Applied blend: {} ↔ {} @ {:.0}%", pose_name, state.pose_blend_target, state.pose_blend_factor * 100.0));
+            let target_name = state.pose_blend_target.clone();
+            let result = state.pose_library.blend_poses(&pose_name, &target_name, state.pose_blend_factor);
+            if let Some(blended) = result {
+                let applied = apply_pose_snapshot(state, &blended);
+                state.set_status_message(format!(
+                    "Applied blend: {} ↔ {} @ {:.0}% ({applied} joints)",
+                    pose_name, target_name, state.pose_blend_factor * 100.0
+                ));
             }
         }
     }
@@ -136,11 +143,53 @@ pub fn draw_pose_library_panel(ui: &mut egui::Ui, state: &mut AppState) {
 
 fn capture_current_pose(state: &mut AppState) {
     let mut snapshot = PoseSnapshot::new(format!("Pose {}", state.pose_library.poses.len() + 1));
-    // Seed with identity transforms for any bones found on the selected armature node.
-    // Poses are initially empty; bones are added when the user edits them in the bone dynamics panel.
+    for (_, node) in &state.scene.nodes {
+        if matches!(node.data, graph_engine::NodeData::Joint { .. }) {
+            let t = node.local_transform;
+            snapshot.set_bone(
+                node.name.clone(),
+                graph_engine::PoseTransform {
+                    location: t.translation.to_array(),
+                    rotation: t.rotation.to_array(),
+                    scale: t.scale.to_array(),
+                },
+            );
+        }
+    }
     snapshot.thumbnail_color = generate_thumbnail_color(state.pose_library.poses.len());
+    let bone_count = snapshot.bone_transforms.len();
     let idx = state.pose_library.add_pose(snapshot);
-    state.set_status_message(format!("Captured pose {} to library", idx + 1));
+    state.set_status_message(format!("Captured pose {} ({bone_count} joints)", idx + 1));
+}
+
+fn apply_pose_snapshot(state: &mut AppState, snapshot: &PoseSnapshot) -> usize {
+    let mut applied = 0usize;
+    let joint_ids: Vec<graph_engine::NodeId> = state
+        .scene
+        .nodes
+        .iter()
+        .filter_map(|(id, node)| {
+            (matches!(node.data, graph_engine::NodeData::Joint { .. })
+                && snapshot.bone_transforms.contains_key(&node.name))
+            .then_some(id)
+        })
+        .collect();
+    for id in joint_ids {
+        if let Some(node) = state.scene.nodes.get_mut(id) {
+            if let Some(tf) = snapshot.bone_transforms.get(&node.name) {
+                node.local_transform.translation = core_math::Vec3::from_array(tf.location);
+                node.local_transform.rotation = core_math::Quat::from_array(tf.rotation).normalize();
+                node.local_transform.scale = core_math::Vec3::from_array(tf.scale);
+                state.scene.mark_dirty(id);
+                applied += 1;
+            }
+        }
+    }
+    if applied > 0 {
+        state.sync_gpu_meshes();
+        state.window.request_redraw();
+    }
+    applied
 }
 
 fn generate_thumbnail_color(idx: usize) -> [f32; 4] {

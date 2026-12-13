@@ -91,6 +91,39 @@ fn apply_ocean_mesh(state: &mut AppState) {
 fn step_ocean(state: &mut AppState) {
     let prev_time = state.ocean_state.as_ref().map_or(0.0, |s| s.time);
     let new_state = geo_kernel::simulate_ocean_step(&state.ocean_settings, prev_time, 1.0 / 24.0);
+    let mesh = geo_kernel::generate_ocean_mesh(&new_state);
     state.ocean_state = Some(new_state);
+    let ocean_id = state
+        .selected_node
+        .filter(|&id| {
+            state
+                .scene
+                .nodes
+                .get(id)
+                .is_some_and(|n| n.name.starts_with("Ocean"))
+        })
+        .or_else(|| {
+            state
+                .scene
+                .nodes
+                .iter()
+                .find_map(|(id, n)| n.name.starts_with("Ocean").then_some(id))
+        });
+    if let Some(id) = ocean_id {
+        if let Some(node) = state.scene.nodes.get_mut(id) {
+            if let graph_engine::NodeData::Mesh {
+                base_mesh,
+                cached_render_mesh,
+                ..
+            } = &mut node.data
+            {
+                *base_mesh = mesh;
+                *cached_render_mesh = None;
+                state.scene.mark_dirty(id);
+            }
+        }
+        state.sync_gpu_meshes();
+        state.window.request_redraw();
+    }
     state.set_status_message("Ocean simulation stepped.");
 }

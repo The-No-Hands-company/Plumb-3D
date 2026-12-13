@@ -8,6 +8,7 @@ pub mod curvature_comb_overlay;
 pub mod cutter_overlay;
 pub mod drafting_sheet_overlay;
 pub mod fea_overlay;
+pub mod grease_pencil_overlay;
 pub mod hud;
 pub mod measure_overlay;
 pub mod mesh_features;
@@ -82,6 +83,7 @@ pub fn draw_overlays(state: &mut AppState) {
         curvature_comb_overlay::render(state);
         mesh_features::render(state);
         motion_path::render(state);
+        grease_pencil_overlay::render(state);
         hud::render(state);
         walkthrough::render(state);
     }
