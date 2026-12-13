@@ -132,55 +132,100 @@ fn draw_project_row(
     let selected = ui_state.selected_project.as_ref() == Some(&entry.path);
     let is_renaming = ui_state.renaming_path.as_ref() == Some(&entry.path);
     let row_w = ui.available_width();
+    let narrow = row_w < 700.0;
 
-    ui.allocate_ui(egui::vec2(row_w, 26.0), |ui| {
-        ui.horizontal(|ui| {
-            if is_renaming {
-                let resp = ui.add(
-                    egui::TextEdit::singleline(&mut ui_state.rename_draft).desired_width(150.0),
-                );
-                if ui.small_button("Save").clicked()
-                    || (resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
-                {
-                    *action = Some(HubUiAction::RenameProject(
-                        entry.path.clone(),
-                        ui_state.rename_draft.clone(),
-                    ));
-                    ui_state.renaming_path = None;
-                }
-                if ui.small_button("Cancel").clicked() {
-                    ui_state.renaming_path = None;
-                }
-            } else {
-                let short = truncate_label(&entry.name, 28);
-                if ui
-                    .selectable_label(selected, short)
-                    .on_hover_text(entry.path.to_string_lossy())
-                    .clicked()
-                {
-                    ui_state.selected_project = Some(entry.path.clone());
-                }
-                ui.label(
-                    egui::RichText::new(format!("{}  •  {}", entry.size_label, entry.age_label))
-                        .size(11.0)
-                        .color(TEXT_MUTED),
-                );
+    let draw_identity = |ui: &mut egui::Ui, ui_state: &mut HubUiState, action: &mut Option<HubUiAction>| {
+        if is_renaming {
+            let resp = ui.add(
+                egui::TextEdit::singleline(&mut ui_state.rename_draft).desired_width(150.0),
+            );
+            if ui.small_button("Save").clicked()
+                || (resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
+            {
+                *action = Some(HubUiAction::RenameProject(
+                    entry.path.clone(),
+                    ui_state.rename_draft.clone(),
+                ));
+                ui_state.renaming_path = None;
             }
+            if ui.small_button("Cancel").clicked() {
+                ui_state.renaming_path = None;
+            }
+        } else {
+            let short = truncate_label(&entry.name, 28);
+            if ui
+                .selectable_label(selected, short)
+                .on_hover_text(entry.path.to_string_lossy())
+                .clicked()
+            {
+                ui_state.selected_project = Some(entry.path.clone());
+            }
+            ui.label(
+                egui::RichText::new(format!("{}  •  {}", entry.size_label, entry.age_label))
+                    .size(11.0)
+                    .color(TEXT_MUTED),
+            );
+        }
+    };
 
+    let draw_buttons = |ui: &mut egui::Ui, ui_state: &mut HubUiState, action: &mut Option<HubUiAction>| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        if ui.small_button("Model").clicked() {
+            *action = Some(HubUiAction::Launch("plumb-modeler", Some(entry.path.clone())));
+        }
+        if ui.small_button("Sculpt").clicked() {
+            *action = Some(HubUiAction::Launch("plumb-sculptor", Some(entry.path.clone())));
+        }
+        if ui.small_button("CAD").clicked() {
+            *action = Some(HubUiAction::Launch("plumb-cad", Some(entry.path.clone())));
+        }
+        if ui.small_button("Paint").clicked() {
+            *action = Some(HubUiAction::Launch("plumb-painter", Some(entry.path.clone())));
+        }
+        if ui
+            .small_button("Folder")
+            .on_hover_text("Open containing folder")
+            .clicked()
+        {
+            *action = Some(HubUiAction::OpenFolder(entry.path.clone()));
+        }
+        if ui
+            .small_button("Ren")
+            .on_hover_text("Rename .plmb file")
+            .clicked()
+        {
+            ui_state.renaming_path = Some(entry.path.clone());
+            ui_state.rename_draft = entry
+                .path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("MyScene")
+                .to_string();
+        }
+        if ui
+            .small_button("Del")
+            .on_hover_text("Delete .plmb file")
+            .clicked()
+        {
+            *action = Some(HubUiAction::DeleteProject(entry.path.clone()));
+        }
+    };
+
+    if narrow {
+        ui.vertical(|ui| {
+            ui.horizontal_wrapped(|ui| draw_identity(ui, ui_state, action));
+            ui.horizontal_wrapped(|ui| draw_buttons(ui, ui_state, action));
+        });
+        ui.add_space(4.0);
+    } else {
+        ui.horizontal(|ui| {
+            draw_identity(ui, ui_state, action);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
-                if ui
-                    .small_button("Del")
-                    .on_hover_text("Delete .plmb file")
-                    .clicked()
-                {
+                if ui.small_button("Del").on_hover_text("Delete .plmb file").clicked() {
                     *action = Some(HubUiAction::DeleteProject(entry.path.clone()));
                 }
-                if ui
-                    .small_button("Ren")
-                    .on_hover_text("Rename .plmb file")
-                    .clicked()
-                {
+                if ui.small_button("Ren").on_hover_text("Rename .plmb file").clicked() {
                     ui_state.renaming_path = Some(entry.path.clone());
                     ui_state.rename_draft = entry
                         .path
@@ -189,11 +234,7 @@ fn draw_project_row(
                         .unwrap_or("MyScene")
                         .to_string();
                 }
-                if ui
-                    .small_button("Folder")
-                    .on_hover_text("Open containing folder")
-                    .clicked()
-                {
+                if ui.small_button("Folder").on_hover_text("Open containing folder").clicked() {
                     *action = Some(HubUiAction::OpenFolder(entry.path.clone()));
                 }
                 if ui.small_button("Paint").clicked() {
@@ -210,6 +251,6 @@ fn draw_project_row(
                 }
             });
         });
-    });
+    }
 }
 

@@ -120,7 +120,8 @@ fn draw_header(ui: &mut egui::Ui, action: &mut Option<HubUiAction>) {
         .rounding(egui::Rounding::same(10.0))
         .inner_margin(egui::Margin::symmetric(18.0, 14.0))
         .show(ui, |ui| {
-            ui.horizontal(|ui| {
+            let narrow = ui.available_width() < 640.0;
+            let draw_title = |ui: &mut egui::Ui| {
                 ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         ui.label(
@@ -143,23 +144,35 @@ fn draw_header(ui: &mut egui::Ui, action: &mut Option<HubUiAction>) {
                             .color(TEXT_SECONDARY),
                     );
                 });
+            };
+            let draw_actions = |ui: &mut egui::Ui, action: &mut Option<HubUiAction>| {
+                if ui
+                    .add(egui::Button::new("Docs Portal"))
+                    .on_hover_text("Open Plumb 3D Documentation in your browser")
+                    .clicked()
+                {
+                    *action = Some(HubUiAction::OpenDocs);
+                }
+                if ui.add(egui::Button::new("Refresh")).clicked() {
+                    *action = Some(HubUiAction::Refresh);
+                }
+                if ui.add(egui::Button::new("Browse .plmb…")).clicked() {
+                    *action = Some(HubUiAction::Browse);
+                }
+            };
 
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui
-                        .add(egui::Button::new("Docs Portal"))
-                        .on_hover_text("Open Plumb 3D Documentation in your browser")
-                        .clicked()
-                    {
-                        *action = Some(HubUiAction::OpenDocs);
-                    }
-                    if ui.add(egui::Button::new("Refresh")).clicked() {
-                        *action = Some(HubUiAction::Refresh);
-                    }
-                    if ui.add(egui::Button::new("Browse .plmb…")).clicked() {
-                        *action = Some(HubUiAction::Browse);
-                    }
+            if narrow {
+                draw_title(ui);
+                ui.add_space(8.0);
+                ui.horizontal_wrapped(|ui| draw_actions(ui, action));
+            } else {
+                ui.horizontal(|ui| {
+                    draw_title(ui);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        draw_actions(ui, action);
+                    });
                 });
-            });
+            }
         });
 }
 
