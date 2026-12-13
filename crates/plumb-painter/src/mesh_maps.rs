@@ -13,9 +13,10 @@ pub struct BakedMeshMaps {
     pub ao: PaintTexture,
     pub curvature: PaintTexture,
     pub world_normal: PaintTexture,
+    pub position: PaintTexture,
 }
 
-/// Bakes Ambient Occlusion, Curvature, and World Normal maps directly from `mesh`.
+/// Bakes Ambient Occlusion, Curvature, World Normal, and normalized Position maps from `mesh`.
 #[must_use]
 pub fn bake_mesh_maps(mesh: &Mesh, width: usize, height: usize) -> BakedMeshMaps {
     let w = width.max(32);
@@ -24,8 +25,10 @@ pub fn bake_mesh_maps(mesh: &Mesh, width: usize, height: usize) -> BakedMeshMaps
     let mut ao = PaintTexture::new(w, h, [255, 255, 255, 0]);
     let mut curvature = PaintTexture::new(w, h, [128, 128, 128, 0]);
     let mut world_normal = PaintTexture::new(w, h, [128, 128, 255, 0]);
+    let mut position = PaintTexture::new(w, h, [128, 128, 128, 0]);
 
     let (vert_ao, vert_curv) = compute_vertex_ao_and_curvature(mesh);
+    let (bbox_min, bbox_inv_span) = compute_mesh_bounds(mesh);
 
     for face_key in mesh.faces.keys() {
         let face_verts = mesh.face_vertices(face_key);
@@ -56,14 +59,20 @@ pub fn bake_mesh_maps(mesh: &Mesh, width: usize, height: usize) -> BakedMeshMaps
             let n1 = mesh.vertices.get(v1).map_or(face_normal, |v| v.normal);
             let n2 = mesh.vertices.get(v2).map_or(face_normal, |v| v.normal);
 
+            let p0 = mesh.vertices.get(v0).map_or(Vec3::ZERO, |v| (v.position - bbox_min) * bbox_inv_span);
+            let p1 = mesh.vertices.get(v1).map_or(Vec3::ZERO, |v| (v.position - bbox_min) * bbox_inv_span);
+            let p2 = mesh.vertices.get(v2).map_or(Vec3::ZERO, |v| (v.position - bbox_min) * bbox_inv_span);
+
             rasterize_uv_triangle(
                 [uv0, uv1, uv2],
                 [ao0, ao1, ao2],
                 [c0, c1, c2],
                 [n0, n1, n2],
+                [p0, p1, p2],
                 &mut ao,
                 &mut curvature,
                 &mut world_normal,
+                &mut position,
             );
         }
     }
@@ -71,11 +80,13 @@ pub fn bake_mesh_maps(mesh: &Mesh, width: usize, height: usize) -> BakedMeshMaps
     dilate_uv_gutters(&mut ao, 4);
     dilate_uv_gutters(&mut curvature, 4);
     dilate_uv_gutters(&mut world_normal, 4);
+    dilate_uv_gutters(&mut position, 4);
 
     // Fill any untouched background texels with neutral opaque values
     fill_neutral_alpha(&mut ao, 255);
     fill_neutral_alpha(&mut curvature, 128);
     fill_neutral_normal_alpha(&mut world_normal);
+    fill_neutral_alpha(&mut position, 128);
 
     BakedMeshMaps {
         width: w,
@@ -83,7 +94,22 @@ pub fn bake_mesh_maps(mesh: &Mesh, width: usize, height: usize) -> BakedMeshMaps
         ao,
         curvature,
         world_normal,
+        position,
     }
+}
+
+fn compute_mesh_bounds(mesh: &Mesh) -> (Vec3, Vec3) {
+    let mut min_p = Vec3::splat(f32::MAX);
+    let mut max_p = Vec3::splat(f32::MIN);
+    for v in mesh.vertices.values() {
+        min_p = min_p.min(v.position);
+        max_p = max_p.max(v.position);
+    }
+    if min_p.x > max_p.x {
+        return (Vec3::ZERO, Vec3::ONE);
+    }
+    let span = (max_p - min_p).max(Vec3::splat(1e-4));
+    (min_p, Vec3::new(1.0 / span.x, 1.0 / span.y, 1.0 / span.z))
 }
 
 fn collect_face_uvs(
@@ -188,14 +214,17 @@ fn compute_vertex_ao_and_curvature(
     (ao_map, curv_map)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn rasterize_uv_triangle(
     uvs: [Vec2; 3],
     aos: [f32; 3],
     curvs: [f32; 3],
     normals: [Vec3; 3],
+    positions: [Vec3; 3],
     ao_tex: &mut PaintTexture,
     curv_tex: &mut PaintTexture,
     norm_tex: &mut PaintTexture,
+    pos_tex: &mut PaintTexture,
 ) {
     let w = ao_tex.width as f32;
     let h = ao_tex.height as f32;
@@ -229,11 +258,22 @@ fn rasterize_uv_triangle(
             let ao_v = (b0 * aos[0] + b1 * aos[1] + b2 * aos[2]).clamp(0.0, 1.0);
             let curv_v = (b0 * curvs[0] + b1 * curvs[1] + b2 * curvs[2]).clamp(0.0, 1.0);
             let n = (normals[0] * b0 + normals[1] * b1 + normals[2] * b2).normalize_or_zero();
+            let pos_n = positions[0] * b0 + positions[1] * b1 + positions[2] * b2;
 
             let ao_u8 = (ao_v * 255.0).round() as u8;
             let c_u8 = (curv_v * 255.0).round() as u8;
             ao_tex.set_pixel(x, y, [ao_u8, ao_u8, ao_u8, 255]);
             curv_tex.set_pixel(x, y, [c_u8, c_u8, c_u8, 255]);
+            pos_tex.set_pixel(
+                x,
+                y,
+                [
+                    (pos_n.x.clamp(0.0, 1.0) * 255.0).round() as u8,
+                    (pos_n.y.clamp(0.0, 1.0) * 255.0).round() as u8,
+                    (pos_n.z.clamp(0.0, 1.0) * 255.0).round() as u8,
+                    255,
+                ],
+            );
             norm_tex.set_pixel(
                 x,
                 y,

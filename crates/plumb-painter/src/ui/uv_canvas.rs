@@ -75,6 +75,38 @@ pub(super) fn draw_uv_canvas_window(state: &mut AppState) {
             with_session(|session| {
                 ui.horizontal(|ui| {
                     ui.checkbox(&mut session.show_uv_wireframe, "UV Wireframe");
+                    if ui.small_button("Fill").clicked() {
+                        session.history.record(&session.stack);
+                        let editing_mask = session.editing_mask;
+                        if let Some(layer) = session.stack.active_layer_mut() {
+                            let target = if editing_mask {
+                                layer.mask.as_mut()
+                            } else {
+                                Some(layer.channel_mut(active_channel))
+                            };
+                            if let Some(canvas) = target {
+                                canvas.clear(brush_color);
+                                session.stack.mark_dirty();
+                                painted_changed = true;
+                            }
+                        }
+                    }
+                    if ui.small_button("Clear").clicked() {
+                        session.history.record(&session.stack);
+                        let editing_mask = session.editing_mask;
+                        if let Some(layer) = session.stack.active_layer_mut() {
+                            let target = if editing_mask {
+                                layer.mask.as_mut()
+                            } else {
+                                Some(layer.channel_mut(active_channel))
+                            };
+                            if let Some(canvas) = target {
+                                canvas.clear([0, 0, 0, 0]);
+                                session.stack.mark_dirty();
+                                painted_changed = true;
+                            }
+                        }
+                    }
                     ui.label(
                         egui::RichText::new(format!("Stamp: {}", session.active_stamp.label()))
                             .small(),

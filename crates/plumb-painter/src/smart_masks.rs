@@ -11,14 +11,16 @@ pub enum SmartMaskGenerator {
     CreviceDirtAo,
     TopDustNormalY,
     BottomGrimeNormalY,
+    GroundMudPosition,
 }
 
 impl SmartMaskGenerator {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::EdgeWearCurvature,
         Self::CreviceDirtAo,
         Self::TopDustNormalY,
         Self::BottomGrimeNormalY,
+        Self::GroundMudPosition,
     ];
 
     #[must_use]
@@ -28,6 +30,7 @@ impl SmartMaskGenerator {
             Self::CreviceDirtAo => "Crevice Dirt (AO)",
             Self::TopDustNormalY => "Top Dust / Moss (Normal Y+)",
             Self::BottomGrimeNormalY => "Bottom Grime (Normal Y-)",
+            Self::GroundMudPosition => "Ground Mud (Position Y)",
         }
     }
 }
@@ -67,6 +70,10 @@ pub fn generate_smart_mask(
                     let ny = maps.world_normal.get_pixel(mx, my)[1] as f32 / 255.0 * 2.0 - 1.0;
                     (-ny).max(0.0)
                 }
+                SmartMaskGenerator::GroundMudPosition => {
+                    let pos_y = maps.position.get_pixel(mx, my)[1] as f32 / 255.0;
+                    (1.0 - pos_y).clamp(0.0, 1.0)
+                }
             };
 
             let shaped = (raw * s).clamp(0.0, 1.0).powf(c);
@@ -93,6 +100,7 @@ mod tests {
             ao,
             curvature,
             world_normal,
+            position: PaintTexture::new(4, 4, [128, 128, 128, 255]),
         };
         let top = generate_smart_mask(&maps, SmartMaskGenerator::TopDustNormalY, 4, 4, 1.0, 1.0);
         let bot =

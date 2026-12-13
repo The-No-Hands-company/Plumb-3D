@@ -10,10 +10,11 @@ use image::{ImageFormat, RgbaImage};
 use crate::layer_stack::{CompositePbrMaps, LayerStack};
 use crate::mesh_maps::BakedMeshMaps;
 
-/// Output image format for PBR map export.
+/// Output image format and bit depth for PBR map export.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MapExportFormat {
     Png,
+    Png16,
     Exr,
 }
 
@@ -21,7 +22,7 @@ impl MapExportFormat {
     #[must_use]
     pub const fn extension(self) -> &'static str {
         match self {
-            Self::Png => "png",
+            Self::Png | Self::Png16 => "png",
             Self::Exr => "exr",
         }
     }
@@ -251,12 +252,36 @@ fn paint_texture_to_rgba_image(tex: &PaintTexture) -> Result<RgbaImage, String> 
         .ok_or_else(|| format!("Invalid texture dimensions {}x{}", tex.width, tex.height))
 }
 
+/// Exports all UDIM tiles in `tile_set` with Mari-standard `_1001`, `_1002`, ... suffixes.
+pub fn export_udim_maps(
+    tile_set: &crate::udim_set::UdimTileSet,
+    baked: Option<&BakedMeshMaps>,
+    dir: &Path,
+    stem: &str,
+    format: MapExportFormat,
+    normal_strength: f32,
+) -> Result<Vec<PathBuf>, String> {
+    let mut written = Vec::new();
+    for (tile_id, stack) in &tile_set.tiles {
+        let tile_stem = format!("{stem}_{}", tile_id.raw());
+        let paths = export_pbr_maps(stack, baked, dir, &tile_stem, format, normal_strength)?;
+        written.extend(paths);
+    }
+    Ok(written)
+}
+
 fn save_paint_texture(tex: &PaintTexture, path: &Path, format: MapExportFormat) -> Result<(), String> {
     let rgba = paint_texture_to_rgba_image(tex)?;
     match format {
         MapExportFormat::Png => rgba
             .save_with_format(path, ImageFormat::Png)
             .map_err(|err| format!("Failed to save PNG {}: {err}", path.display())),
+        MapExportFormat::Png16 => {
+            let dyn_img = image::DynamicImage::ImageRgba8(rgba).into_rgba16();
+            dyn_img
+                .save_with_format(path, ImageFormat::Png)
+                .map_err(|err| format!("Failed to save 16-bit PNG {}: {err}", path.display()))
+        }
         MapExportFormat::Exr => {
             let dyn_img = image::DynamicImage::ImageRgba8(rgba).into_rgba32f();
             dyn_img

@@ -79,6 +79,7 @@ mod tests {
             ao: PaintTexture::new(32, 32, [255, 255, 255, 255]),
             curvature: PaintTexture::new(32, 32, [128, 128, 128, 255]),
             world_normal: PaintTexture::new(32, 32, [255, 128, 128, 255]),
+            position: PaintTexture::new(32, 32, [128, 128, 128, 255]),
         };
         apply_triplanar_fill(&mut layer, Some(&baked), ProceduralFillPreset::AgedIron, 2.0);
         assert_eq!(layer.albedo.get_pixel(10, 10)[3], 255);

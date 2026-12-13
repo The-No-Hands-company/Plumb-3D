@@ -3,7 +3,9 @@
 use app::state::AppState;
 use graph_engine::NodeData;
 
-use crate::export::{export_glb_with_painted_maps, export_pbr_maps, MapExportFormat};
+use crate::export::{
+    export_glb_with_painted_maps, export_pbr_maps, export_udim_maps, MapExportFormat,
+};
 use crate::painter_state::{
     sync_active_channel_to_viewport, sync_full_pbr_to_viewport, with_session,
 };
@@ -29,10 +31,22 @@ pub(super) fn draw_export_controls(ui: &mut egui::Ui, state: &mut AppState) {
         trigger_pbr_map_export(state, MapExportFormat::Png);
     }
     if ui
+        .add_sized([w, 24.0], egui::Button::new("Export PBR + ORM + Unity (16-bit PNG)"))
+        .clicked()
+    {
+        trigger_pbr_map_export(state, MapExportFormat::Png16);
+    }
+    if ui
         .add_sized([w, 24.0], egui::Button::new("Export PBR + ORM + Unity (EXR)"))
         .clicked()
     {
         trigger_pbr_map_export(state, MapExportFormat::Exr);
+    }
+    if ui
+        .add_sized([w, 24.0], egui::Button::new("Export All UDIM Tiles (PNG)"))
+        .clicked()
+    {
+        trigger_udim_export(state, MapExportFormat::Png);
     }
     if ui
         .add_sized([w, 26.0], egui::Button::new("Export Game-Ready GLB"))
@@ -65,6 +79,36 @@ pub(super) fn trigger_pbr_map_export(state: &mut AppState, format: MapExportForm
             dir.display()
         )),
         Err(err) => state.set_status_message(format!("Export failed: {err}")),
+    }
+}
+
+pub(super) fn trigger_udim_export(state: &mut AppState, format: MapExportFormat) {
+    let Some(dir) = rfd::FileDialog::new().pick_folder() else {
+        return;
+    };
+    let result = with_session(|session| {
+        let active_id = session.udim_tiles.active_tile;
+        session
+            .udim_tiles
+            .tiles
+            .insert(active_id, session.stack.clone());
+        let stem = sanitize_stem(&session.export_stem);
+        export_udim_maps(
+            &session.udim_tiles,
+            session.baked_maps.as_ref(),
+            &dir,
+            &stem,
+            format,
+            session.normal_strength,
+        )
+    });
+    match result {
+        Ok(paths) => state.set_status_message(format!(
+            "Exported {} UDIM maps to {}",
+            paths.len(),
+            dir.display()
+        )),
+        Err(err) => state.set_status_message(format!("UDIM export failed: {err}")),
     }
 }
 
