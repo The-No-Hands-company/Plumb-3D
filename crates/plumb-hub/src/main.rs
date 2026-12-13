@@ -305,7 +305,8 @@ impl ApplicationHandler for HubApp {
         }
         let window_attributes = Window::default_attributes()
             .with_title(concat!("Plumb Studio Hub v", env!("CARGO_PKG_VERSION")))
-            .with_inner_size(winit::dpi::LogicalSize::new(960, 760));
+            .with_inner_size(winit::dpi::LogicalSize::new(1180, 820))
+            .with_min_inner_size(winit::dpi::LogicalSize::new(860, 620));
         let window = match event_loop.create_window(window_attributes) {
             Ok(w) => Arc::new(w),
             Err(err) => {
