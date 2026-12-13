@@ -16,7 +16,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.159.0 — 3D PBR Brush Painting · Layers · Smart Prop Fills"
+        "Plumb Painter v1.159.1 — 3D PBR Brush Painting · Layers · Smart Prop Fills"
     }
 
     fn profile(&self) -> AppProfile {

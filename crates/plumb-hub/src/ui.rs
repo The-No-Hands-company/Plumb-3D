@@ -26,13 +26,13 @@ pub struct HubUiState {
     pub search_query: String,
     pub renaming_path: Option<PathBuf>,
     pub rename_draft: String,
-    pub installed_flags: [bool; 3],
+    pub installed_flags: [bool; 4],
     pub status_message: String,
 }
 
 impl HubUiState {
     #[must_use]
-    pub fn new(projects: Vec<ProjectEntry>, installed_flags: [bool; 3]) -> Self {
+    pub fn new(projects: Vec<ProjectEntry>, installed_flags: [bool; 4]) -> Self {
         let selected_project = projects.first().map(|p| p.path.clone());
         Self {
             projects,
@@ -131,9 +131,9 @@ fn draw_primary_apps(
     action: &mut Option<HubUiAction>,
 ) {
     let apps = primary_studio_apps();
-    ui.columns(3, |cols| {
+    ui.columns(apps.len(), |cols| {
         for (idx, spec) in apps.iter().enumerate() {
-            let installed = ui_state.installed_flags[idx];
+            let installed = ui_state.installed_flags.get(idx).copied().unwrap_or(false);
             if let Some(open_sel) = render_app_card(
                 &mut cols[idx],
                 spec,
@@ -167,6 +167,7 @@ fn draw_new_project_bar(
         let target_label = match ui_state.new_project_target {
             "plumb-sculptor" => "Sculptor",
             "plumb-cad" => "CAD",
+            "plumb-painter" => "Painter",
             _ => "Modeler",
         };
         egui::ComboBox::from_id_salt("hub_new_project_target")
@@ -176,6 +177,7 @@ fn draw_new_project_bar(
                 ui.selectable_value(&mut ui_state.new_project_target, "plumb-modeler", "Modeler");
                 ui.selectable_value(&mut ui_state.new_project_target, "plumb-sculptor", "Sculptor");
                 ui.selectable_value(&mut ui_state.new_project_target, "plumb-cad", "CAD");
+                ui.selectable_value(&mut ui_state.new_project_target, "plumb-painter", "Painter");
             });
 
         if ui.button(format!("+ Create .plmb & Open in {}", target_label)).clicked() {

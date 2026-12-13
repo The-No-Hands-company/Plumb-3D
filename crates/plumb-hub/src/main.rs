@@ -118,11 +118,9 @@ impl HubState {
         let egui_renderer = egui_wgpu::Renderer::new(&device, format, None, 1, false);
         let projects = scan_projects();
         let apps = primary_studio_apps();
-        let installed_flags = [
-            resolve_app_executable(apps[0].bin_name).is_some(),
-            resolve_app_executable(apps[1].bin_name).is_some(),
-            resolve_app_executable(apps[2].bin_name).is_some(),
-        ];
+        let installed_flags = std::array::from_fn(|i| {
+            resolve_app_executable(apps[i].bin_name).is_some()
+        });
 
         Ok(Self {
             window,
