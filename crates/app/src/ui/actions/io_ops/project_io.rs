@@ -3,7 +3,7 @@ use geo_kernel::Mesh;
 use graph_engine::{NodeData, SceneNode};
 use std::path::Path;
 use super::super::UiActions;
-use super::export_3d::{get_active_mesh, get_active_model_name};
+use super::export_eval::{get_active_mesh, get_active_model_name};
 use super::import_3d::import_model_from_file;
 use crate::state::AppState;
 

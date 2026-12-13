@@ -1,0 +1,100 @@
+//! Export action buttons and file-dialog helpers for PBR maps and GLB props.
+
+use app::state::AppState;
+use graph_engine::NodeData;
+
+use crate::export::{export_glb_with_painted_maps, export_pbr_maps, MapExportFormat};
+use crate::painter_state::{sync_active_channel_to_viewport, with_session};
+
+pub(super) fn draw_export_controls(ui: &mut egui::Ui, state: &mut AppState) {
+    let w = ui.available_width();
+    if ui
+        .add_sized([w, 24.0], egui::Button::new("Sync Layers to Viewport"))
+        .clicked()
+    {
+        let ch = state.texture_paint_brush.channel;
+        with_session(|session| sync_active_channel_to_viewport(state, session, ch));
+        state.set_status_message("Synced composited layer stack to viewport");
+    }
+    if ui
+        .add_sized([w, 24.0], egui::Button::new("Export PBR Maps (PNG)"))
+        .clicked()
+    {
+        trigger_pbr_map_export(state, MapExportFormat::Png);
+    }
+    if ui
+        .add_sized([w, 24.0], egui::Button::new("Export PBR Maps (EXR)"))
+        .clicked()
+    {
+        trigger_pbr_map_export(state, MapExportFormat::Exr);
+    }
+    if ui
+        .add_sized([w, 26.0], egui::Button::new("Export Game-Ready GLB"))
+        .clicked()
+    {
+        trigger_glb_export(state);
+    }
+}
+
+pub(super) fn trigger_pbr_map_export(state: &mut AppState, format: MapExportFormat) {
+    let Some(dir) = rfd::FileDialog::new().pick_folder() else {
+        return;
+    };
+    let result = with_session(|session| {
+        let stem = sanitize_stem(&session.export_stem);
+        export_pbr_maps(&session.stack, &dir, &stem, format, session.normal_strength)
+    });
+    match result {
+        Ok(paths) => state.set_status_message(format!(
+            "Exported {} {} maps to {}",
+            paths.len(),
+            format.extension().to_uppercase(),
+            dir.display()
+        )),
+        Err(err) => state.set_status_message(format!("Export failed: {err}")),
+    }
+}
+
+pub(super) fn trigger_glb_export(state: &mut AppState) {
+    let Some(sel_id) = state.selected_node else {
+        state.set_status_message("Select a mesh before exporting GLB");
+        return;
+    };
+    let Some(mesh) = state.scene.nodes.get(sel_id).and_then(|node| {
+        if let NodeData::Mesh { base_mesh, .. } = &node.data {
+            Some(base_mesh.clone())
+        } else {
+            None
+        }
+    }) else {
+        state.set_status_message("Selected node is not a mesh");
+        return;
+    };
+    let stem = with_session(|session| sanitize_stem(&session.export_stem));
+    let Some(path) = rfd::FileDialog::new()
+        .set_file_name(format!("{stem}.glb"))
+        .add_filter("glTF Binary", &["glb"])
+        .save_file()
+    else {
+        return;
+    };
+    let result = with_session(|session| {
+        export_glb_with_painted_maps(&mesh, &session.stack, &stem, &path, session.normal_strength)
+    });
+    match result {
+        Ok(()) => state.set_status_message(format!("Exported painted GLB to {}", path.display())),
+        Err(err) => state.set_status_message(format!("GLB export failed: {err}")),
+    }
+}
+
+fn sanitize_stem(raw: &str) -> String {
+    let cleaned: String = raw
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+        .collect();
+    if cleaned.is_empty() {
+        "prop".to_string()
+    } else {
+        cleaned
+    }
+}

@@ -1,6 +1,7 @@
 //! Project and 3D format import/export action handlers.
 
 mod export_3d;
+mod export_eval;
 mod import_3d;
 mod project_io;
 

@@ -1,28 +1,59 @@
-//! Plumb Painter — Coming Soon stub for Plumb Studio.
+//! Plumb Painter — standalone 3D PBR texture painting studio app.
 
-pub const APP_ID: &str = "plumb-painter";
-pub const APP_NAME: &str = "Plumb Painter";
-pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const APP_SUMMARY: &str = "3D PBR Brush Painting, Layer Stacks, Smart Masks & Map Baking";
+mod export;
+mod layer_stack;
+mod painter_state;
+mod ui;
 
-fn main() {
-    let args: Vec<String> = std::env::args().collect();
-    if args.iter().any(|a| a == "--version" || a == "-V") {
-        println!("{} v{} (Coming Soon)", APP_NAME, APP_VERSION);
-        return;
+use std::path::PathBuf;
+
+use app::state::AppState;
+use app::types::{AppProfile, InspectorTab, InteractionMode};
+use app::{parse_open_arg, App, StudioAppDelegate};
+use winit::event_loop::{ControlFlow, EventLoop};
+
+struct PainterAppDelegate;
+
+impl StudioAppDelegate for PainterAppDelegate {
+    fn window_title(&self) -> &str {
+        "Plumb Painter v1.159.0 — 3D PBR Brush Painting · Layers · Smart Prop Fills"
     }
-    println!("{} v{} — Coming Soon in Plumb Studio", APP_NAME, APP_VERSION);
-    println!("Scope: {}", APP_SUMMARY);
+
+    fn profile(&self) -> AppProfile {
+        AppProfile::Modeler
+    }
+
+    fn draw_ui(&self) -> fn(&mut AppState) {
+        ui::draw_painter_frame
+    }
+
+    fn init_state(&self, state: &mut AppState, open_path: Option<&PathBuf>) {
+        state.interaction_mode = InteractionMode::TexturePaint;
+        state.inspector_tab = InspectorTab::Materials;
+        state.viewport_shading = render_viewport::ViewportShadingMode::Pbr;
+        state.show_wireframe = false;
+        state.show_outliner = false;
+        state.show_left_toolbar = false;
+        state.welcome_hub.show_dialog = false;
+
+        if open_path.is_none() {
+            ui::reset_painter_canvas(state);
+        }
+    }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_stub_metadata() {
-        assert_eq!(APP_ID, "plumb-painter");
-        assert!(!APP_NAME.is_empty());
-        assert!(!APP_SUMMARY.is_empty());
+fn main() {
+    env_logger::init();
+    let event_loop = match EventLoop::new() {
+        Ok(el) => el,
+        Err(err) => {
+            eprintln!("Failed to create event loop: {err}");
+            return;
+        }
+    };
+    event_loop.set_control_flow(ControlFlow::Poll);
+    let mut application = App::with_delegate(Box::new(PainterAppDelegate), parse_open_arg());
+    if let Err(err) = event_loop.run_app(&mut application) {
+        eprintln!("Event loop error: {err}");
     }
 }

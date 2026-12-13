@@ -1,0 +1,372 @@
+//! Beginner-Friendly Quick Add & Edit Mode Tool Helpers for the Left Tool Strip.
+
+use geo_kernel::Primitives;
+
+use crate::commands::{
+    CleanDegenerateCommand, MarkSeamCommand, PlanarSplitShape, RecalculateNormalsCommand, SlideEdgesCommand, SmartUvProjectCommand, UnwrapSeamsCommand,
+};
+use crate::state::AppState;
+use crate::types::{InteractionMode, SubElementLevel};
+use crate::ui::actions::spawning::spawn_primitive_node;
+use crate::ui::icons::{icon_only_button, IconType};
+
+/// Renders a "+ Add" popup button directly in the Left Tool Strip so beginners
+/// can spawn starter shapes without hunting through the top menu bar.
+use super::edit_actions::*;
+
+pub fn render_quick_add_menu(state: &mut AppState, ui: &mut egui::Ui, btn_w: f32) {
+    let mut spawn: Option<(&'static str, geo_kernel::Mesh)> = None;
+    ui.menu_button("+ Add", |ui| {
+        ui.set_min_width(155.0);
+        ui.label(
+            egui::RichText::new("Starter Shapes")
+                .small()
+                .strong()
+                .color(egui::Color32::from_rgb(226, 179, 87)),
+        );
+        ui.separator();
+        if ui
+            .button("Cube / Box")
+            .on_hover_text("Great starting block for walls, pillars, tombstones, and crosses.")
+            .clicked()
+        {
+            spawn = Some(("Cube", Primitives::create_cube(2.0)));
+            ui.close_menu();
+        }
+        if ui
+            .button("Plane / Ground")
+            .on_hover_text("Flat surface for floors, yards, and terrain.")
+            .clicked()
+        {
+            spawn = Some(("Plane", Primitives::create_plane(4.0, 4.0, 4, 4)));
+            ui.close_menu();
+        }
+        if ui
+            .button("Cylinder")
+            .on_hover_text("Round pillar, tower, pipe, or tree trunk.")
+            .clicked()
+        {
+            spawn = Some(("Cylinder", Primitives::create_cylinder(1.0, 2.5, 16)));
+            ui.close_menu();
+        }
+        if ui
+            .button("Sphere")
+            .on_hover_text("Round ball for domes, planets, or sculpting clay.")
+            .clicked()
+        {
+            spawn = Some(("Sphere", Primitives::create_uv_sphere(1.2, 16, 16)));
+            ui.close_menu();
+        }
+        if ui
+            .button("Cone")
+            .on_hover_text("Pointed roof, spire, or spike.")
+            .clicked()
+        {
+            spawn = Some(("Cone", Primitives::create_cone(1.2, 2.5, 16)));
+            ui.close_menu();
+        }
+        if ui
+            .button("Pyramid")
+            .on_hover_text("Four-sided pyramid or obelisk cap.")
+            .clicked()
+        {
+            spawn = Some(("Pyramid", Primitives::create_pyramid(2.0, 2.5)));
+            ui.close_menu();
+        }
+        if ui
+            .button("Torus / Ring")
+            .on_hover_text("Donut or ring shape.")
+            .clicked()
+        {
+            spawn = Some(("Torus", Primitives::create_torus(1.5, 0.4, 24, 16)));
+            ui.close_menu();
+        }
+        ui.separator();
+        if ui.button("3D Curve (Pen)").on_hover_text("Enter Curve Edit mode with the Bezier Pen active.").clicked() {
+            state.interaction_mode = InteractionMode::CurveEdit;
+            state.curve_pen_active = true;
+            state.curve_pen_points.clear();
+            ui.close_menu();
+        }
+        if ui.button("2D Sketch").on_hover_text("Enter 2D Sketch mode to draw and extrude profiles.").clicked() {
+            state.interaction_mode = InteractionMode::Sketch;
+            ui.close_menu();
+        }
+        if ui.button("3D Block Text").on_hover_text("Spawn extruded 3D geometric block text.").clicked() {
+            spawn = Some((
+                "Text3D",
+                geo_kernel::primitives::create_block_text("PLUMB 3D", 1.0, 0.2),
+            ));
+            ui.close_menu();
+        }
+        if ui.button("B-Mesh Character Blockout...").on_hover_text("Open Dust3D-style Skeleton-to-Base-Mesh generator with auto-rigging & UVs.").clicked() {
+            state.bmesh_blockout.show_window = true;
+            ui.close_menu();
+        }
+        if ui.button("Heightmap Mesh (PNG/JPG)...").on_hover_text("Generate a displaced 3D mesh from a grayscale heightmap image.").clicked() {
+            if let Some(path) = rfd::FileDialog::new()
+                .add_filter("Heightmap Images", &["png", "jpg", "jpeg", "webp"])
+                .pick_file()
+            {
+                if let Ok(img) = image::open(&path) {
+                    let rgba = img.to_rgba8();
+                    let (w, h) = rgba.dimensions();
+                    if let Ok(mesh) = geo_kernel::io::mesh_from_heightmap_rgba(w, h, rgba.as_raw(), 6.0, 1.5, 96) {
+                        spawn = Some(("Heightmap", mesh));
+                    }
+                }
+            }
+            ui.close_menu();
+        }
+        ui.separator();
+        ui.menu_button("Reference Image", |ui| {
+            for (lbl, preset) in [
+                ("Front (+Z)", crate::types::ReferenceImagePreset::Front),
+                ("Side / Right (+X)", crate::types::ReferenceImagePreset::Right),
+                ("Top (+Y)", crate::types::ReferenceImagePreset::Top),
+            ] {
+                if ui.button(lbl).clicked() {
+                    crate::ui::inspector::reference_images::open_reference_dialog(state, preset);
+                    ui.close_menu();
+                }
+            }
+        });
+    })
+    .response
+    .on_hover_text("Add a new 3D shape (Cube, Plane, Cylinder, Sphere...)");
+
+    if let Some((name, mesh)) = spawn {
+        state.interaction_mode = InteractionMode::Object;
+        spawn_primitive_node(state, name, mesh);
+        state.set_status_message(format!(
+            "Added {}! Use Move (W) / Scale (R), or click 'Edit Shape' to model it.",
+            name
+        ));
+    }
+    let _ = btn_w;
+}
+
+/// Renders core polygon modeling tools directly in the Left Tool Strip when in Edit Mode.
+pub fn render_edit_mode_tools(state: &mut AppState, ui: &mut egui::Ui, _btn_w: f32) {
+    ui.label(
+        egui::RichText::new("PICK")
+            .size(10.0)
+            .strong()
+            .color(egui::Color32::from_rgb(150, 165, 185)),
+    );
+    ui.horizontal(|ui| {
+        if ui
+            .selectable_label(state.sub_element_level == SubElementLevel::Vertex, "1:V")
+            .on_hover_text("Vertex Mode (1): Pick corner points.")
+            .clicked()
+        {
+            state.sub_element_level = SubElementLevel::Vertex;
+        }
+        if ui
+            .selectable_label(state.sub_element_level == SubElementLevel::Edge, "2:E")
+            .on_hover_text("Edge Mode (2): Pick lines/edges (great for Bevel).")
+            .clicked()
+        {
+            state.sub_element_level = SubElementLevel::Edge;
+        }
+        if ui
+            .selectable_label(state.sub_element_level == SubElementLevel::Face, "3:F")
+            .on_hover_text("Face Mode (3): Pick flat surfaces (great for Extrude/Inset).")
+            .clicked()
+        {
+            state.sub_element_level = SubElementLevel::Face;
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.toggle_value(&mut state.proportional_editing, "Soft (O)")
+            .on_hover_text("Proportional Editing (O)\nMove nearby vertices with smooth falloff.");
+        ui.toggle_value(&mut state.x_mirror_editing, "Sym X")
+            .on_hover_text("Live X-Mirror Symmetry Editing\nDragging vertices, edges, or faces mirrors across X = 0.");
+    });
+    ui.toggle_value(&mut state.on_cage_subd, "On Cage (SubD)")
+        .on_hover_text("Project Edit Mode vertices, edges, faces, and picking directly onto the smoothed Catmull-Clark surface.");
+    if state.proportional_editing {
+        ui.add(egui::DragValue::new(&mut state.proportional_radius).speed(0.05).range(0.1..=10.0).prefix("Soft R "));
+    }
+
+    ui.separator();
+    ui.label(
+        egui::RichText::new("SHAPE")
+            .size(10.0)
+            .strong()
+            .color(egui::Color32::from_rgb(226, 179, 87)),
+    );
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
+        if icon_only_button(ui, IconType::Extrude, state.extrude_modal_active,
+            "Extrude (E)\nPull selected face(s) outward or inward to add depth or arms.").clicked() {
+            toggle_extrude(state);
+        }
+        if icon_only_button(ui, IconType::Inset, state.inset_modal_active,
+            "Inset (I)\nCreate a smaller inner frame inside a selected face.").clicked() {
+            toggle_inset(state);
+        }
+        if icon_only_button(ui, IconType::Bevel, state.bevel_modal_active,
+            "Bevel (Ctrl+B)\nRound or chamfer sharp edges and corners.").clicked() {
+            toggle_bevel(state);
+        }
+        if icon_only_button(ui, IconType::LoopCut, state.loop_cut_active,
+            "Loop Cut (Ctrl+R)\nSlice a clean ring around a box to extrude new parts.").clicked() {
+            state.loop_cut_active = !state.loop_cut_active;
+            state.loop_cut_sliding = false;
+            state.loop_cut_factor = 0.5;
+            state.loop_cut_num_cuts = 1;
+            state.loop_cut_hovered_edge = state.selected_edges.iter().copied().next();
+        }
+        if icon_only_button(ui, IconType::Knife, state.knife_active,
+            "Knife Cut (K)\nClick points across edges/faces to draw a custom cut, then Enter.").clicked() {
+            state.knife_active = !state.knife_active;
+            if !state.knife_active {
+                state.knife_points.clear();
+                state.knife_hovered_hit = None;
+            }
+        }
+        if icon_only_button(ui, IconType::Face, state.quad_draw_active,
+            "Quad Draw\nClick 4 surface-snapped points on a reference mesh to build retopology quads.").clicked() {
+            state.quad_draw_active = !state.quad_draw_active;
+            if !state.quad_draw_active {
+                state.quad_draw_points.clear();
+            } else {
+                state.knife_active = false;
+                state.set_status_message("Quad Draw active: click 4 surface points to build a quad");
+            }
+        }
+    });
+
+    ui.separator();
+    ui.label(
+        egui::RichText::new("CLEANUP")
+            .size(10.0)
+            .strong()
+            .color(egui::Color32::from_rgb(150, 165, 185)),
+    );
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
+        if icon_only_button(ui, IconType::Bridge, false,
+            "Bridge Edge Loops\nConnect two selected edge loops with new quad faces.").clicked() {
+            run_bridge_edges(state);
+        }
+        if icon_only_button(ui, IconType::Merge, false,
+            "Merge Vertices (M)\nWeld selected vertices into a single point.").clicked() {
+            run_merge_verts(state);
+        }
+        if icon_only_button(ui, IconType::Dissolve, false,
+            "Dissolve (X)\nCleanly remove selected faces or edges without a hole.").clicked() {
+            run_dissolve(state);
+        }
+        if icon_only_button(ui, IconType::Flip, false,
+            "Flip Normals (Alt+N)\nReverse face orientation if lighting looks inside-out.").clicked() {
+            run_flip_normals(state);
+        }
+        if icon_only_button(ui, IconType::Separate, false,
+            "Separate (P)\nSplit selected faces into their own object.").clicked() {
+            run_separate_faces(state);
+        }
+        if icon_only_button(ui, IconType::Shell, false,
+            "Shell / Thicken\nGive thin surfaces solid wall thickness.").clicked() {
+            run_shell(state);
+        }
+        if icon_only_button(ui, IconType::Extrude, false,
+            "Poke Face\nSplit selected face into a fan of triangles with a raised center vertex.").clicked() {
+            run_poke_face(state);
+        }
+        if icon_only_button(ui, IconType::Grid, false,
+            "Grid Fill\nFill an open boundary loop with a clean quad grid.").clicked() {
+            run_grid_fill(state);
+        }
+        if icon_only_button(ui, IconType::Inset, false,
+            "Rect Split\nSplit selected face with an inner rectangle ready for Push-Pull.").clicked() {
+            run_planar_split(state, PlanarSplitShape::Rectangle);
+        }
+        if icon_only_button(ui, IconType::SelectBox, false,
+            "Circle Split\nSplit selected face with an inner circle ready for Push-Pull.").clicked() {
+            run_planar_split(state, PlanarSplitShape::Circle);
+        }
+        if icon_only_button(ui, IconType::Knife, state.planar_draw_active,
+            "Draw Split\nClick 3+ points on a face in the viewport, then Close & Split.").clicked() {
+            state.planar_draw_active = !state.planar_draw_active;
+            state.planar_draw_face = None;
+            state.planar_draw_points.clear();
+        }
+    });
+    ui.horizontal(|ui| {
+        if ui.small_button("Tri").on_hover_text("Triangulate — convert selected (or all) faces into triangles").clicked() {
+            run_triangulate(state);
+        }
+        if ui.small_button("Slide").on_hover_text("Slide selected edges/vertices along adjacent edges (G, G)").clicked() {
+            if let Some(sel_id) = state.selected_node {
+                let edges: Vec<_> = state.selected_edges.iter().copied().collect();
+                let vertices: Vec<_> = state.selected_vertices.iter().copied().collect();
+                if !edges.is_empty() || !vertices.is_empty() {
+                    let cmd = Box::new(SlideEdgesCommand { node_id: sel_id, edges, vertices, factor: 0.25, old_mesh: None });
+                    if state.history.execute(cmd, &mut state.scene).is_ok() {
+                        state.sync_gpu_meshes();
+                        state.set_status_message("Slid selected elements! (Ctrl+Z to Undo)");
+                    }
+                }
+            }
+        }
+        if ui.small_button("Clean").on_hover_text("Remove degenerate zero-area faces and tiny edges").clicked() {
+            if let Some(sel_id) = state.selected_node {
+                let cmd = Box::new(CleanDegenerateCommand { node_id: sel_id, min_area: 1e-5, min_edge_len: 1e-4, old_mesh: None });
+                if state.history.execute(cmd, &mut state.scene).is_ok() {
+                    state.sync_gpu_meshes();
+                    state.set_status_message("Cleaned degenerate geometry! (Ctrl+Z to Undo)");
+                }
+            }
+        }
+        if ui.small_button("Recalc").on_hover_text("Recalculate normals consistently outside (Shift+N)").clicked() {
+            if let Some(sel_id) = state.selected_node {
+                let cmd = Box::new(RecalculateNormalsCommand { node_id: sel_id, inside: false, old_mesh: None });
+                if state.history.execute(cmd, &mut state.scene).is_ok() {
+                    state.sync_gpu_meshes();
+                    state.set_status_message("Recalculated normals outside! (Ctrl+Z to Undo)");
+                }
+            }
+        }
+    });
+
+    ui.separator();
+    ui.label(egui::RichText::new("UV").size(10.0).strong().color(egui::Color32::from_rgb(150, 165, 185)));
+    ui.horizontal(|ui| {
+        if ui.small_button("Seam").on_hover_text("Mark selected edges as UV Seams (Ctrl+Z)").clicked() {
+            if let Some(sel_id) = state.selected_node {
+                let edges: Vec<_> = state.selected_edges.iter().copied().collect();
+                if !edges.is_empty() {
+                    let cmd = Box::new(MarkSeamCommand { node_id: sel_id, edges, is_seam: true, old_seam_states: Vec::new() });
+                    if state.history.execute(cmd, &mut state.scene).is_ok() {
+                        state.sync_gpu_meshes();
+                        state.set_status_message("Marked UV seam(s)! (Ctrl+Z to Undo)");
+                    }
+                }
+            }
+        }
+        if ui.small_button("Unwrap").on_hover_text("Unwrap UVs along marked seams (Ctrl+Z)").clicked() {
+            if let Some(sel_id) = state.selected_node {
+                let cmd = Box::new(UnwrapSeamsCommand { node_id: sel_id, margin: 0.02, old_mesh: None });
+                if state.history.execute(cmd, &mut state.scene).is_ok() {
+                    state.sync_gpu_meshes();
+                    state.set_status_message("Unwrapped UVs! (Ctrl+Z to Undo)");
+                }
+            }
+        }
+    });
+    ui.horizontal(|ui| {
+        if ui.small_button("Smart").on_hover_text("Smart UV Project by angle (Ctrl+Z)").clicked() {
+            if let Some(sel_id) = state.selected_node {
+                let cmd = Box::new(SmartUvProjectCommand { node_id: sel_id, angle_threshold_deg: 66.0, margin: 0.02, old_mesh: None });
+                if state.history.execute(cmd, &mut state.scene).is_ok() {
+                    state.sync_gpu_meshes();
+                    state.set_status_message("Smart UV Projected! (Ctrl+Z to Undo)");
+                }
+            }
+        }
+        ui.toggle_value(&mut state.show_uv_editor, "UVs").on_hover_text("Open / Close 2D UV Editor window");
+    });
+}
+

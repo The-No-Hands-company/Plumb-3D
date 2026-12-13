@@ -12,9 +12,9 @@ pub struct StudioAppSpec {
     pub accent_rgb: (u8, u8, u8),
 }
 
-/// Returns the 3 primary studio applications. All share the workspace platform version.
+/// Returns the 4 primary studio applications. All share the workspace platform version.
 #[must_use]
-pub fn primary_studio_apps() -> [StudioAppSpec; 3] {
+pub fn primary_studio_apps() -> [StudioAppSpec; 4] {
     let v = env!("CARGO_PKG_VERSION");
     [
         StudioAppSpec {
@@ -38,13 +38,19 @@ pub fn primary_studio_apps() -> [StudioAppSpec; 3] {
             description: "Parametric 2D/3D Sketcher, Assemblies, Drafting, Sheet Metal, FEA, CAM & Mold.",
             accent_rgb: (100, 220, 185),
         },
+        StudioAppSpec {
+            bin_name: "plumb-painter",
+            title: "Plumb Painter",
+            version: v,
+            description: "3D PBR Brush Painting, Multi-Channel Layer Stacks, Procedural Prop Fills & PNG/EXR/GLB Export.",
+            accent_rgb: (255, 165, 100),
+        },
     ]
 }
 
 /// Secondary specialized suite apps shown in the Coming Soon grid.
 pub const COMING_SOON_APPS: &[(&str, &str, (u8, u8, u8))] = &[
     ("Plumb Print", "Additive Manufacturing, Supports, Hollowing, Wall-Thickness & Slicer", (120, 220, 170)),
-    ("Plumb Painter", "3D PBR Brush Painting, Layer Stacks, Smart Masks & Map Baking", (255, 165, 100)),
     ("Plumb Materials", "2D Procedural Texture & MaterialX / WGSL Shader Graph", (245, 130, 165)),
     ("Plumb Animator", "Rigging, Weights, Keyframes, F-Curves, Blendshapes & Lip-Sync", (165, 145, 255)),
     ("Plumb Motion", "Mocap Cleanup, Skeleton Retargeting, Motion Matching & Crowds", (135, 175, 255)),
