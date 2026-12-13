@@ -95,7 +95,13 @@ impl AppState {
                             geo_kernel::PaintTexture::new(1024, 1024, [220, 220, 220, 255])
                         });
 
-                        base_mesh.paint_texture_3d(local_hit_point, &self.texture_paint_brush, tex);
+                        let mut brush = self.texture_paint_brush.clone();
+                        if self.stylus_pressure_active {
+                            let p = self.stylus_pressure.clamp(0.05, 1.0);
+                            brush.strength = (brush.strength * p).clamp(0.01, 1.0);
+                            brush.radius = (brush.radius * (0.35 + 0.65 * p)).max(0.01);
+                        }
+                        base_mesh.paint_texture_3d(local_hit_point, &brush, tex);
                         self.scene.mark_dirty(sel_id);
                     }
                 }

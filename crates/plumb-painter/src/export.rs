@@ -8,6 +8,7 @@ use geo_kernel::{Mesh, PaintTexture};
 use image::{ImageFormat, RgbaImage};
 
 use crate::layer_stack::{CompositePbrMaps, LayerStack};
+use crate::mesh_maps::BakedMeshMaps;
 
 /// Output image format for PBR map export.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,9 +89,11 @@ pub fn encode_texture_to_png_bytes(tex: &PaintTexture) -> Result<Vec<u8>, String
     Ok(cursor.into_inner())
 }
 
-/// Saves all composited PBR maps (`albedo`, `roughness`, `metallic`, `height`, `normal`) to `dir`.
+/// Saves all composited PBR maps (`albedo`, `roughness`, `metallic`, `height`, `normal`)
+/// plus `orm` (`R=AO, G=Roughness, B=Metallic`) when `baked` maps are available.
 pub fn export_pbr_maps(
     stack: &LayerStack,
+    baked: Option<&BakedMeshMaps>,
     dir: &Path,
     stem: &str,
     format: MapExportFormat,
@@ -110,13 +113,67 @@ pub fn export_pbr_maps(
         ("normal", &normal),
     ];
 
-    let mut written = Vec::with_capacity(entries.len());
+    let mut written = Vec::with_capacity(entries.len() + 1);
     for (suffix, tex) in entries {
         let path = dir.join(format!("{stem}_{suffix}.{ext}"));
         save_paint_texture(tex, &path, format)?;
         written.push(path);
     }
+
+    let orm = pack_orm_texture(baked.map(|b| &b.ao), &maps.roughness, &maps.metallic);
+    let orm_path = dir.join(format!("{stem}_orm.{ext}"));
+    save_paint_texture(&orm, &orm_path, format)?;
+    written.push(orm_path);
     Ok(written)
+}
+
+/// Packs `R = AO`, `G = Roughness`, `B = Metallic` into an engine-ready ORM texture.
+#[must_use]
+pub fn pack_orm_texture(
+    ao: Option<&PaintTexture>,
+    roughness: &PaintTexture,
+    metallic: &PaintTexture,
+) -> PaintTexture {
+    let w = roughness.width.min(metallic.width);
+    let h = roughness.height.min(metallic.height);
+    let mut out = PaintTexture::new(w, h, [255, 178, 0, 255]);
+    for y in 0..h {
+        for x in 0..w {
+            let ao_b = ao.map_or(255, |a| {
+                let ax = (x * a.width / w.max(1)).min(a.width.saturating_sub(1));
+                let ay = (y * a.height / h.max(1)).min(a.height.saturating_sub(1));
+                a.get_pixel(ax, ay)[0]
+            });
+            let idx = y * w + x;
+            out.data[idx] = [ao_b, roughness.data[idx][0], metallic.data[idx][0], 255];
+        }
+    }
+    out
+}
+
+/// Writes the live composited PBR textures to `dir` for GPU viewport binding.
+pub fn write_live_pbr_preview_maps(
+    stack: &LayerStack,
+    baked: Option<&BakedMeshMaps>,
+    dir: &Path,
+    revision: u64,
+    normal_strength: f32,
+) -> Result<(PathBuf, PathBuf, PathBuf), String> {
+    std::fs::create_dir_all(dir)
+        .map_err(|err| format!("Failed to create live cache dir {}: {err}", dir.display()))?;
+    let maps = stack.composite_all();
+    let normal = generate_normal_map_from_height(&maps.height, normal_strength);
+    let orm = pack_orm_texture(baked.map(|b| &b.ao), &maps.roughness, &maps.metallic);
+
+    let albedo_path = dir.join(format!("live_albedo_{revision}.png"));
+    let normal_path = dir.join(format!("live_normal_{revision}.png"));
+    let orm_path = dir.join(format!("live_orm_{revision}.png"));
+
+    save_paint_texture(&maps.albedo, &albedo_path, MapExportFormat::Png)?;
+    save_paint_texture(&normal, &normal_path, MapExportFormat::Png)?;
+    save_paint_texture(&orm, &orm_path, MapExportFormat::Png)?;
+
+    Ok((albedo_path, normal_path, orm_path))
 }
 
 /// Exports the active mesh as a GLB with the layer stack's painted PBR textures embedded.
@@ -194,13 +251,13 @@ mod tests {
     }
 
     #[test]
-    fn test_export_pbr_maps_when_png_requested_should_write_five_files() {
+    fn test_export_pbr_maps_when_png_requested_should_write_six_files_including_orm() {
         let stack = LayerStack::new(64, 64);
         let dir = std::env::temp_dir().join("plumb_painter_export_test");
         let _ = std::fs::remove_dir_all(&dir);
-        let paths = export_pbr_maps(&stack, &dir, "crate", MapExportFormat::Png, 2.0)
+        let paths = export_pbr_maps(&stack, None, &dir, "crate", MapExportFormat::Png, 2.0)
             .expect("export should succeed");
-        assert_eq!(paths.len(), 5);
+        assert_eq!(paths.len(), 6);
         for p in &paths {
             assert!(p.is_file(), "missing {}", p.display());
         }

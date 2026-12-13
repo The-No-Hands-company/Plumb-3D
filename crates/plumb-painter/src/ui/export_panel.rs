@@ -4,26 +4,32 @@ use app::state::AppState;
 use graph_engine::NodeData;
 
 use crate::export::{export_glb_with_painted_maps, export_pbr_maps, MapExportFormat};
-use crate::painter_state::{sync_active_channel_to_viewport, with_session};
+use crate::painter_state::{
+    sync_active_channel_to_viewport, sync_full_pbr_to_viewport, with_session,
+};
 
 pub(super) fn draw_export_controls(ui: &mut egui::Ui, state: &mut AppState) {
     let w = ui.available_width();
     if ui
-        .add_sized([w, 24.0], egui::Button::new("Sync Layers to Viewport"))
+        .add_sized([w, 24.0], egui::Button::new("Sync Full PBR to Viewport"))
         .clicked()
     {
         let ch = state.texture_paint_brush.channel;
-        with_session(|session| sync_active_channel_to_viewport(state, session, ch));
-        state.set_status_message("Synced composited layer stack to viewport");
+        with_session(|session| {
+            session.last_live_pbr_revision = 0;
+            sync_active_channel_to_viewport(state, session, ch);
+            sync_full_pbr_to_viewport(state, session);
+        });
+        state.set_status_message("Synced full composited PBR stack to viewport");
     }
     if ui
-        .add_sized([w, 24.0], egui::Button::new("Export PBR Maps (PNG)"))
+        .add_sized([w, 24.0], egui::Button::new("Export PBR + ORM (PNG)"))
         .clicked()
     {
         trigger_pbr_map_export(state, MapExportFormat::Png);
     }
     if ui
-        .add_sized([w, 24.0], egui::Button::new("Export PBR Maps (EXR)"))
+        .add_sized([w, 24.0], egui::Button::new("Export PBR + ORM (EXR)"))
         .clicked()
     {
         trigger_pbr_map_export(state, MapExportFormat::Exr);
@@ -42,7 +48,14 @@ pub(super) fn trigger_pbr_map_export(state: &mut AppState, format: MapExportForm
     };
     let result = with_session(|session| {
         let stem = sanitize_stem(&session.export_stem);
-        export_pbr_maps(&session.stack, &dir, &stem, format, session.normal_strength)
+        export_pbr_maps(
+            &session.stack,
+            session.baked_maps.as_ref(),
+            &dir,
+            &stem,
+            format,
+            session.normal_strength,
+        )
     });
     match result {
         Ok(paths) => state.set_status_message(format!(
