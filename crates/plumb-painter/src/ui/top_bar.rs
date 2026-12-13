@@ -12,6 +12,8 @@ use crate::painter_state::{
     bake_active_mesh_maps, reset_canvas, sync_active_channel_to_viewport,
     sync_full_pbr_to_viewport, with_session,
 };
+use crate::plmb_persistence::{load_session_from_plmb, save_session_to_plmb};
+use crate::reproject::reproject_layer_stack;
 use crate::smart_material::{
     capture_smart_material, instantiate_smart_material, load_smart_material, save_smart_material,
 };
@@ -25,6 +27,8 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
     let mut pending_export_maps: Option<MapExportFormat> = None;
     let mut pending_export_glb = false;
     let mut pending_open = false;
+    let mut pending_save_plmb = false;
+    let mut pending_reproject = false;
     let mut pending_bake = false;
     let mut pending_undo = false;
     let mut pending_redo = false;
@@ -60,6 +64,14 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
                 ui.menu_button("File", |ui| {
                     if ui.button("Open Model / Scene...").clicked() {
                         pending_open = true;
+                        ui.close_menu();
+                    }
+                    if ui.button("Save Session (.plmb)...").clicked() {
+                        pending_save_plmb = true;
+                        ui.close_menu();
+                    }
+                    if ui.button("Reproject from Old Mesh...").clicked() {
+                        pending_reproject = true;
                         ui.close_menu();
                     }
                     ui.separator();
@@ -226,12 +238,107 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
             .pick_file()
         {
             if path.extension().and_then(|e| e.to_str()) == Some("plmb") {
-                open_plmb_file(state, &path);
+                match load_session_from_plmb(&path) {
+                    Ok((mesh, model_name, painter_data)) => {
+                        let node_id = state.scene.add_node(graph_engine::SceneNode::new_mesh(
+                            &model_name,
+                            core_math::Transform::IDENTITY,
+                            mesh,
+                        ));
+                        state.selected_node = Some(node_id);
+                        state.selected_nodes.clear();
+                        state.selected_nodes.insert(node_id);
+                        let ch = state.texture_paint_brush.channel;
+                        if let Some((udims, baked)) = painter_data {
+                            with_session(|s| {
+                                s.export_stem = model_name.clone();
+                                s.udim_tiles = udims;
+                                if let Some(st) = s.udim_tiles.tiles.get(&s.udim_tiles.active_tile) {
+                                    s.stack = st.clone();
+                                }
+                                s.baked_maps = baked;
+                                s.preview_revision = 0;
+                                s.last_live_pbr_revision = 0;
+                                sync_active_channel_to_viewport(state, s, ch);
+                                sync_full_pbr_to_viewport(state, s);
+                            });
+                            state.set_status_message(format!(
+                                "Loaded .plmb with embedded Painter session: {model_name}"
+                            ));
+                        } else {
+                            open_plmb_file(state, &path);
+                            bake_active_mesh_maps(state);
+                        }
+                    }
+                    Err(err) => state.set_status_message(format!("Open .plmb failed: {err}")),
+                }
             } else {
                 import_model_from_file(state, &path);
+                bake_active_mesh_maps(state);
             }
             state.interaction_mode = InteractionMode::TexturePaint;
-            bake_active_mesh_maps(state);
+        }
+    }
+    if pending_save_plmb {
+        if let Some(path) = rfd::FileDialog::new()
+            .set_file_name("painted_prop.plmb")
+            .add_filter("Plumb Project", &["plmb"])
+            .save_file()
+        {
+            let mesh_opt = state.selected_node.and_then(|id| {
+                state.scene.nodes.get(id).and_then(|n| {
+                    if let graph_engine::NodeData::Mesh { base_mesh, .. } = &n.data {
+                        Some((n.name.clone(), base_mesh.clone()))
+                    } else {
+                        None
+                    }
+                })
+            });
+            if let Some((name, mesh)) = mesh_opt {
+                let res = with_session(|s| save_session_to_plmb(&mesh, &name, s, &path));
+                match res {
+                    Ok(()) => state.set_status_message(format!(
+                        "Saved native .plmb session to {}",
+                        path.display()
+                    )),
+                    Err(err) => state.set_status_message(format!("Save .plmb failed: {err}")),
+                }
+            }
+        }
+    }
+    if pending_reproject {
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter("Source Mesh", &["obj", "glb", "stl", "plmb"])
+            .pick_file()
+        {
+            let new_mesh_opt = state.selected_node.and_then(|id| {
+                state.scene.nodes.get(id).and_then(|n| {
+                    if let graph_engine::NodeData::Mesh { base_mesh, .. } = &n.data {
+                        Some(base_mesh.clone())
+                    } else {
+                        None
+                    }
+                })
+            });
+            if let (Some(new_mesh), Ok(old_mesh)) =
+                (new_mesh_opt, crate::high_to_low::load_high_poly_mesh(&path))
+            {
+                let ch = state.texture_paint_brush.channel;
+                with_session(|s| {
+                    s.history.record(&s.stack);
+                    s.stack = reproject_layer_stack(&old_mesh, &new_mesh, &s.stack);
+                    s.preview_revision = 0;
+                    s.last_live_pbr_revision = 0;
+                    sync_active_channel_to_viewport(state, s, ch);
+                    sync_full_pbr_to_viewport(state, s);
+                });
+                state.set_status_message(format!(
+                    "Re-projected layers from {} onto active mesh",
+                    path.display()
+                ));
+            } else {
+                state.set_status_message("Re-projection failed: unable to load source mesh");
+            }
         }
     }
     if let Some(res) = pending_resize {

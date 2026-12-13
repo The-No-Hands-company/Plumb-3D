@@ -1,3 +1,4 @@
+mod paint_cmd;
 mod render_cmd;
 
 use geo_kernel::io::{write_bytes_atomic, write_str_atomic};
@@ -13,6 +14,7 @@ fn print_usage() {
     eprintln!("  plumb-cli convert <input> <output.(glb|obj|stl|step)>");
     eprintln!("  plumb-cli render <mesh> [--views 8] [--samples 16] [--size 320] --out <sheet.png>");
     eprintln!("  plumb-cli lod <input> <out_prefix> [--levels 3]");
+    eprintln!("  plumb-cli paint --in <prop> [--material oak|iron|stone|moss|gold|plaster] [--size 1024] [--bake] --out <dir>");
 }
 
 fn load_mesh(path: &Path) -> Result<Mesh, String> {
@@ -192,6 +194,54 @@ fn run(args: &[String]) -> Result<(), String> {
                 );
             }
             Ok(())
+        }
+        "paint" => {
+            let mut input: Option<String> = None;
+            let mut material = "oak".to_string();
+            let mut size = 1024_usize;
+            let mut bake = false;
+            let mut out_dir: Option<String> = None;
+            let mut i = 2;
+            while i < args.len() {
+                match args[i].as_str() {
+                    "--in" => {
+                        i += 1;
+                        input = Some(args.get(i).ok_or("Missing value for --in")?.clone());
+                    }
+                    "--material" => {
+                        i += 1;
+                        material = args.get(i).ok_or("Missing value for --material")?.clone();
+                    }
+                    "--size" => {
+                        i += 1;
+                        size = args
+                            .get(i)
+                            .ok_or("Missing value for --size")?
+                            .parse()
+                            .map_err(|_| "Invalid --size integer")?;
+                    }
+                    "--bake" => bake = true,
+                    "--out" | "-o" => {
+                        i += 1;
+                        out_dir = Some(args.get(i).ok_or("Missing value for --out")?.clone());
+                    }
+                    other => return Err(format!("Unknown paint flag: {other}")),
+                }
+                i += 1;
+            }
+            let in_path = input.ok_or("Missing --in <prop>")?;
+            let out = out_dir.ok_or("Missing --out <dir>")?;
+            let mesh = load_mesh(Path::new(&in_path))?;
+            paint_cmd::run_paint_batch(
+                &mesh,
+                &paint_cmd::PaintBatchOptions {
+                    input: in_path,
+                    material,
+                    size,
+                    bake,
+                    out_dir: out,
+                },
+            )
         }
         "--help" | "-h" => {
             print_usage();

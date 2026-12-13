@@ -4,13 +4,17 @@ mod adjustments;
 mod brush_alphas;
 mod export;
 mod filter_stack;
+mod gpu_compositor;
 mod high_to_low;
 mod history;
 mod layer_stack;
 mod material_brush;
+mod material_preview;
 mod mesh_maps;
 mod painter_state;
+mod plmb_persistence;
 mod procedural_fills;
+mod reproject;
 mod smart_masks;
 mod smart_material;
 mod stabilizer;
@@ -32,7 +36,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.168.0 — Unified 3D/2D Brush Engine · Stencil Overlay · Full PBR Suite"
+        "Plumb Painter v1.169.0 — Native .plmb · Re-Projection · WGSL Compute · PBR Thumbnails"
     }
 
     fn profile(&self) -> AppProfile {

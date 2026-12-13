@@ -138,6 +138,10 @@ pub fn export_pbr_maps(
         let id_path = dir.join(format!("{stem}_material_id.{ext}"));
         save_paint_texture(&b.material_id, &id_path, format)?;
         written.push(id_path);
+        let bent = crate::material_preview::derive_bent_normal_map(&b.world_normal, &b.ao);
+        let bn_path = dir.join(format!("{stem}_bent_normal.{ext}"));
+        save_paint_texture(&bent, &bn_path, format)?;
+        written.push(bn_path);
     }
     Ok(written)
 }

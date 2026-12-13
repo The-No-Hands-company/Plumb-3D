@@ -5,8 +5,10 @@ use app::ui::theme::{ThemePreset, ThemeTokens};
 use geo_kernel::{PaintBlendMode, PaintChannel};
 
 use crate::brush_alphas::{load_custom_alpha, BrushAlphaStamp};
+use crate::gpu_compositor::{compute_kernel_sources, compute_workgroup_size};
 use crate::layer_stack::ProceduralFillPreset;
 use crate::material_brush::MaterialBrushPreset;
+use crate::material_preview::render_material_sphere_thumbnail;
 use crate::painter_state::{
     sync_active_channel_to_viewport, sync_full_pbr_to_viewport, with_session,
 };
@@ -136,6 +138,34 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
                             }
                         }
                     });
+                    if let Some(active_mat) = session.active_material_brush {
+                        let (albedo, rough, metal, _) = active_mat.channels();
+                        let thumb_id = format!("mat_thumb_{}", active_mat.label());
+                        let pixels = render_material_sphere_thumbnail(albedo, rough, metal, 40);
+                        let img = egui::ColorImage::from_rgba_unmultiplied([40, 40], &pixels);
+                        let tex = ctx.load_texture(thumb_id, img, egui::TextureOptions::LINEAR);
+                        ui.horizontal(|ui| {
+                            ui.image((tex.id(), egui::vec2(36.0, 36.0)));
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "{} (R:{:.2} M:{:.2})",
+                                    active_mat.label(),
+                                    rough as f32 / 255.0,
+                                    metal as f32 / 255.0
+                                ))
+                                .small(),
+                            );
+                        });
+                    }
+                    let [wx, wy, _] = compute_workgroup_size();
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "Compute Kernels: {} ({wx}x{wy})",
+                            compute_kernel_sources().len()
+                        ))
+                        .small()
+                        .color(tokens.text_muted),
+                    );
 
                     ui.add_space(4.0);
                     ui.label(egui::RichText::new("Stencil / Decal").small().strong());
