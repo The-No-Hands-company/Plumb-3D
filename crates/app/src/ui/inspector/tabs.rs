@@ -10,14 +10,16 @@ use crate::types::InspectorTab;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TabCategory {
     Object,
+    Studio,
     Design,
     Manufacture,
     Advanced,
 }
 
 impl TabCategory {
-    pub const ALL: [TabCategory; 4] = [
+    pub const ALL: [TabCategory; 5] = [
         TabCategory::Object,
+        TabCategory::Studio,
         TabCategory::Design,
         TabCategory::Manufacture,
         TabCategory::Advanced,
@@ -26,6 +28,7 @@ impl TabCategory {
     pub fn label(self) -> &'static str {
         match self {
             TabCategory::Object => "Object",
+            TabCategory::Studio => "Studio",
             TabCategory::Design => "CAD Design",
             TabCategory::Manufacture => "Analyze & Make",
             TabCategory::Advanced => "Advanced",
@@ -35,6 +38,7 @@ impl TabCategory {
     pub fn description(self) -> &'static str {
         match self {
             TabCategory::Object => "Position, modifiers, materials and editing tools for the selected object.",
+            TabCategory::Studio => "Animation, Pose Library, Bone Dynamics, Ocean Sim, Grease Pencil and Light Groups.",
             TabCategory::Design => "Engineering parts: assemblies, drawings, sheet metal, standard parts and variables.",
             TabCategory::Manufacture => "Check and prepare parts for production: stress, CNC, molds and audits.",
             TabCategory::Advanced => "Specialist geometry kernels and research tools. Not needed for everyday modeling.",
@@ -69,7 +73,7 @@ const fn t(
     }
 }
 
-use TabCategory::{Advanced, Design, Manufacture, Object};
+use TabCategory::{Advanced, Design, Manufacture, Object, Studio};
 
 pub const TABS: &[TabInfo] = &[
     t(InspectorTab::Transform, Object, "Properties", "Name, position, rotation, scale and mesh statistics.", true),
@@ -96,12 +100,12 @@ pub const TABS: &[TabInfo] = &[
     t(InspectorTab::GaussianSplat, Advanced, "Splats", "Import and display 3D Gaussian splat captures.", false),
     t(InspectorTab::Meshlet, Advanced, "Meshlets", "GPU cluster and level-of-detail inspection for very large meshes.", false),
     t(InspectorTab::Bridge, Advanced, "Kernel Bridge", "Convert geometry between the different modeling kernels.", false),
-    t(InspectorTab::Animation, Advanced, "Animation", "F-Curve actions, keyframes, and animation clip library.", false),
-    t(InspectorTab::BoneDynamics, Advanced, "Bone Dynamics", "Spring/damper secondary motion simulation for rig bones.", false),
-    t(InspectorTab::LightGroups, Advanced, "Light Groups", "Named light groups with AOV channel output for compositing.", false),
-    t(InspectorTab::Ocean, Advanced, "Ocean", "Gerstner wave ocean surface simulation with foam and choppiness.", false),
-    t(InspectorTab::GreasePencil, Advanced, "Grease Pencil", "2D/3D stroke animation layers with onion skinning.", false),
-    t(InspectorTab::PoseLibrary, Advanced, "Pose Library", "Capture, browse, and blend armature pose snapshots.", false),
+    t(InspectorTab::Animation, Studio, "Animation", "F-Curve actions, keyframes, and animation clip library.", false),
+    t(InspectorTab::BoneDynamics, Studio, "Bone Dynamics", "Spring/damper secondary motion simulation for rig bones.", false),
+    t(InspectorTab::LightGroups, Studio, "Light Groups", "Named light groups with AOV channel output for compositing.", false),
+    t(InspectorTab::Ocean, Studio, "Ocean", "Gerstner wave ocean surface simulation with foam and choppiness.", false),
+    t(InspectorTab::GreasePencil, Studio, "Grease Pencil", "2D/3D stroke animation layers with onion skinning.", false),
+    t(InspectorTab::PoseLibrary, Studio, "Pose Library", "Capture, browse, and blend armature pose snapshots.", false),
 ];
 
 /// Look up the catalogue entry for a tab. Tabs not in the catalogue (decoupled
@@ -141,17 +145,24 @@ pub fn draw_tab_bar_filtered(
     show_pro: &mut bool,
     allow_pro: bool,
 ) {
-    if !allow_pro {
-        *show_pro = false;
-    }
     let active_cat = info(*current).category;
     if allow_pro && active_cat != TabCategory::Object {
+        *show_pro = true;
+    }
+    if !allow_pro && active_cat == TabCategory::Studio {
         *show_pro = true;
     }
 
     ui.horizontal_wrapped(|ui| {
         for cat in TabCategory::ALL {
-            if !*show_pro && cat != TabCategory::Object {
+            let visible = match cat {
+                TabCategory::Object => true,
+                TabCategory::Studio => *show_pro,
+                TabCategory::Design | TabCategory::Manufacture | TabCategory::Advanced => {
+                    allow_pro && *show_pro
+                }
+            };
+            if !visible {
                 continue;
             }
             let resp = ui
@@ -163,23 +174,23 @@ pub fn draw_tab_bar_filtered(
                 }
             }
         }
-        if allow_pro {
-            if !*show_pro {
-                if ui
-                    .small_button("+ Pro")
-                    .on_hover_text("Show CAD Design, Analyze & Make, and Advanced engineering tabs")
-                    .clicked()
-                {
-                    *show_pro = true;
-                }
-            } else if active_cat == TabCategory::Object
-                && ui
-                    .small_button("Simple")
-                    .on_hover_text("Hide CAD/Engineering/Advanced tabs for clean modeling")
-                    .clicked()
-            {
-                *show_pro = false;
+        let toggle_label = if allow_pro { "+ Pro" } else { "+ Studio" };
+        let toggle_tip = if allow_pro {
+            "Show Studio, CAD Design, Analyze & Make, and Advanced engineering tabs"
+        } else {
+            "Show Animation, Ocean, Grease Pencil, Pose Library, Light Groups & Bone Dynamics"
+        };
+        if !*show_pro {
+            if ui.small_button(toggle_label).on_hover_text(toggle_tip).clicked() {
+                *show_pro = true;
             }
+        } else if active_cat == TabCategory::Object
+            && ui
+                .small_button("Simple")
+                .on_hover_text("Hide extra tabs for clean modeling")
+                .clicked()
+        {
+            *show_pro = false;
         }
     });
 
