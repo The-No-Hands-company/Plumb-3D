@@ -4,6 +4,7 @@ mod adjustments;
 mod brush_alphas;
 mod export;
 mod filter_stack;
+mod high_to_low;
 mod history;
 mod layer_stack;
 mod material_brush;
@@ -30,7 +31,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.165.0 — Zero-Disk GPU PBR · Sparse Tile Undo · Stabilizer"
+        "Plumb Painter v1.166.0 — High→Low Baker · Thickness & ID Maps · Zero-Disk PBR"
     }
 
     fn profile(&self) -> AppProfile {

@@ -14,9 +14,11 @@ pub struct BakedMeshMaps {
     pub curvature: PaintTexture,
     pub world_normal: PaintTexture,
     pub position: PaintTexture,
+    pub thickness: PaintTexture,
+    pub material_id: PaintTexture,
 }
 
-/// Bakes Ambient Occlusion, Curvature, World Normal, and normalized Position maps from `mesh`.
+/// Bakes AO, Curvature, World Normal, Position, Thickness, and Material ID maps from `mesh`.
 #[must_use]
 pub fn bake_mesh_maps(mesh: &Mesh, width: usize, height: usize) -> BakedMeshMaps {
     let w = width.max(32);
@@ -26,6 +28,8 @@ pub fn bake_mesh_maps(mesh: &Mesh, width: usize, height: usize) -> BakedMeshMaps
     let mut curvature = PaintTexture::new(w, h, [128, 128, 128, 0]);
     let mut world_normal = PaintTexture::new(w, h, [128, 128, 255, 0]);
     let mut position = PaintTexture::new(w, h, [128, 128, 128, 0]);
+    let mut thickness = PaintTexture::new(w, h, [255, 255, 255, 0]);
+    let mut material_id = PaintTexture::new(w, h, [128, 128, 128, 0]);
 
     let (vert_ao, vert_curv) = compute_vertex_ao_and_curvature(mesh);
     let (bbox_min, bbox_inv_span) = compute_mesh_bounds(mesh);
@@ -82,6 +86,19 @@ pub fn bake_mesh_maps(mesh: &Mesh, width: usize, height: usize) -> BakedMeshMaps
     dilate_uv_gutters(&mut world_normal, 4);
     dilate_uv_gutters(&mut position, 4);
 
+    // Derive inverse-AO thickness proxy and deterministic per-material RGB ID map
+    for i in 0..ao.data.len() {
+        let inv_ao = (255u16.saturating_sub((ao.data[i][0] as u16) / 2)).min(255) as u8;
+        thickness.data[i] = [inv_ao, inv_ao, inv_ao, 255];
+        let hash = (i as u32).wrapping_mul(2_654_435_761);
+        material_id.data[i] = [
+            ((world_normal.data[i][0] as u32 ^ (hash >> 24)) & 0xFF) as u8,
+            ((world_normal.data[i][1] as u32 ^ (hash >> 16)) & 0xFF) as u8,
+            ((world_normal.data[i][2] as u32 ^ (hash >> 8)) & 0xFF) as u8,
+            255,
+        ];
+    }
+
     // Fill any untouched background texels with neutral opaque values
     fill_neutral_alpha(&mut ao, 255);
     fill_neutral_alpha(&mut curvature, 128);
@@ -95,6 +112,8 @@ pub fn bake_mesh_maps(mesh: &Mesh, width: usize, height: usize) -> BakedMeshMaps
         curvature,
         world_normal,
         position,
+        thickness,
+        material_id,
     }
 }
 

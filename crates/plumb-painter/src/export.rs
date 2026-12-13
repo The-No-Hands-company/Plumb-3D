@@ -130,6 +130,15 @@ pub fn export_pbr_maps(
     let mask_path = dir.join(format!("{stem}_unity_maskmap.{ext}"));
     save_paint_texture(&mask_map, &mask_path, format)?;
     written.push(mask_path);
+
+    if let Some(b) = baked {
+        let th_path = dir.join(format!("{stem}_thickness.{ext}"));
+        save_paint_texture(&b.thickness, &th_path, format)?;
+        written.push(th_path);
+        let id_path = dir.join(format!("{stem}_material_id.{ext}"));
+        save_paint_texture(&b.material_id, &id_path, format)?;
+        written.push(id_path);
+    }
     Ok(written)
 }
 

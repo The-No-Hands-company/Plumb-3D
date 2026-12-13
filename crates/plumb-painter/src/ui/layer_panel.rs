@@ -7,8 +7,8 @@ use crate::adjustments::{apply_adjustment_filter, AdjustmentParams, LayerAdjustm
 use crate::filter_stack::{LayerFilterKind, LayerFilterNode};
 use crate::layer_stack::PainterBlendMode;
 use crate::painter_state::{
-    bake_active_mesh_maps, sync_active_channel_to_viewport, sync_full_pbr_to_viewport,
-    with_session,
+    bake_active_mesh_maps, bake_high_to_low_from_file, sync_active_channel_to_viewport,
+    sync_full_pbr_to_viewport, with_session,
 };
 use crate::smart_masks::{generate_smart_mask, SmartMaskGenerator};
 use crate::ui::export_panel::draw_export_controls;
@@ -19,6 +19,7 @@ pub(super) fn draw_layer_and_export_panel(state: &mut AppState) {
     let active_channel = state.texture_paint_brush.channel;
     let mut needs_sync = false;
     let mut pending_bake = false;
+    let mut pending_bake_h2l = false;
     let mut pending_smart_mask: Option<SmartMaskGenerator> = None;
     let mut pending_filter: Option<LayerAdjustmentFilter> = None;
 
@@ -216,8 +217,15 @@ pub(super) fn draw_layer_and_export_panel(state: &mut AppState) {
 
                     ui.separator();
                     ui.label(egui::RichText::new("Smart Masks (Baked Geometry)").strong());
-                    if ui.button("Bake Mesh Maps (AO/Curv/Nrm)").clicked() {
+                    if ui.button("Bake Mesh Maps (AO/Curv/Nrm/Pos/Thk)").clicked() {
                         pending_bake = true;
+                    }
+                    ui.add(
+                        egui::Slider::new(&mut session.cage_distance, 0.02..=2.0)
+                            .text("Cage Dist"),
+                    );
+                    if ui.button("Bake High → Low Normal…").clicked() {
+                        pending_bake_h2l = true;
                     }
                     ui.add(
                         egui::Slider::new(&mut session.mask_strength, 0.1..=2.0)
@@ -360,6 +368,14 @@ pub(super) fn draw_layer_and_export_panel(state: &mut AppState) {
                 }
                 if pending_bake {
                     bake_active_mesh_maps(state);
+                }
+                if pending_bake_h2l {
+                    if let Some(path) = rfd::FileDialog::new()
+                        .add_filter("High-Poly Mesh", &["obj", "glb", "stl"])
+                        .pick_file()
+                    {
+                        bake_high_to_low_from_file(state, &path);
+                    }
                 }
                 if let Some(gen) = pending_smart_mask {
                     let applied = with_session(|session| {

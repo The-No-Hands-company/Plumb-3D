@@ -10,6 +10,7 @@ use graph_engine::NodeData;
 
 use crate::brush_alphas::{BrushAlphaStamp, CustomAlphaImage};
 use crate::export::{generate_normal_map_from_height, pack_orm_texture};
+use crate::high_to_low::{bake_high_to_low_normal_texture, load_high_poly_mesh};
 use crate::history::PainterHistory;
 use crate::layer_stack::LayerStack;
 use crate::material_brush::MaterialBrushPreset;
@@ -27,6 +28,8 @@ pub struct PainterSession {
     pub tile_history: SparseTileHistory,
     pub stabilizer: StrokeStabilizer,
     pub baked_maps: Option<BakedMeshMaps>,
+    pub baked_high_to_low_normal: Option<PaintTexture>,
+    pub cage_distance: f32,
     pub normal_strength: f32,
     pub export_stem: String,
     pub editing_mask: bool,
@@ -57,6 +60,8 @@ impl Default for PainterSession {
             tile_history: SparseTileHistory::default(),
             stabilizer: StrokeStabilizer::default(),
             baked_maps: None,
+            baked_high_to_low_normal: None,
+            cage_distance: 0.25,
             normal_strength: 2.0,
             export_stem: "prop".to_string(),
             editing_mask: false,
@@ -134,7 +139,45 @@ pub fn bake_active_mesh_maps(state: &mut AppState) {
         bake_dim
     });
     state.set_status_message(format!(
-        "Baked AO, Curvature & World Normal maps ({size}x{size})"
+        "Baked AO, Curvature, World Normal, Position, Thickness & ID maps ({size}x{size})"
+    ));
+}
+
+/// Loads a high-poly mesh from `path` and bakes its normal map onto the active low-poly mesh.
+pub fn bake_high_to_low_from_file(state: &mut AppState, path: &std::path::Path) {
+    let Some(sel_id) = state.selected_node else {
+        state.set_status_message("Select a low-poly mesh before baking high→low normal");
+        return;
+    };
+    let Some(low_mesh) = state.scene.nodes.get(sel_id).and_then(|node| {
+        if let NodeData::Mesh { base_mesh, .. } = &node.data {
+            Some(base_mesh.clone())
+        } else {
+            None
+        }
+    }) else {
+        state.set_status_message("Selected node is not a mesh");
+        return;
+    };
+    let high_mesh = match load_high_poly_mesh(path) {
+        Ok(m) => m,
+        Err(err) => {
+            state.set_status_message(err);
+            return;
+        }
+    };
+    let size = with_session(|session| {
+        let dim = session.stack.width.clamp(128, 1024) as u32;
+        let normal =
+            bake_high_to_low_normal_texture(&low_mesh, &high_mesh, dim, session.cage_distance, 4);
+        session.baked_high_to_low_normal = Some(normal);
+        session.last_live_pbr_revision = 0;
+        sync_full_pbr_to_viewport(state, session);
+        dim
+    });
+    state.set_status_message(format!(
+        "Baked high→low normal map ({size}x{size}) from {}",
+        path.display()
     ));
 }
 
@@ -184,7 +227,10 @@ pub fn sync_full_pbr_to_viewport(state: &mut AppState, session: &mut PainterSess
     }
     let rev = session.stack.revision;
     let maps = session.stack.composite_all();
-    let normal = generate_normal_map_from_height(&maps.height, session.normal_strength);
+    let normal = session
+        .baked_high_to_low_normal
+        .clone()
+        .unwrap_or_else(|| generate_normal_map_from_height(&maps.height, session.normal_strength));
     let orm = pack_orm_texture(
         session.baked_maps.as_ref().map(|b| &b.ao),
         &maps.roughness,
