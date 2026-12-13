@@ -656,6 +656,8 @@ impl AppState {
             ocean_settings: geo_kernel::OceanSettings::default(),
             ocean_state: None,
             gp_registry: graph_engine::GpRegistry::new(),
+            gp_draw_mode: false,
+            gp_active_stroke: None,
             pose_library: graph_engine::PoseLibrary::new("Scene Poses"),
             pose_blend_factor: 0.5,
             pose_blend_target: String::new(),

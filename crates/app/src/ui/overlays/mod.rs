@@ -83,6 +83,7 @@ pub fn draw_overlays(state: &mut AppState) {
         curvature_comb_overlay::render(state);
         mesh_features::render(state);
         motion_path::render(state);
+        grease_pencil_overlay::handle_freehand_draw(state);
         grease_pencil_overlay::render(state);
         hud::render(state);
         walkthrough::render(state);

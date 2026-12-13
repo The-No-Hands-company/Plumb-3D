@@ -7,9 +7,77 @@ use render_viewport::NormalsDisplayMode;
 
 use crate::state::AppState;
 
+/// Captures interactive freehand Grease Pencil strokes from viewport pointer drag
+/// when `state.gp_draw_mode` is enabled, committing to the active layer keyframe on release.
+pub fn handle_freehand_draw(state: &mut AppState) {
+    if !state.gp_draw_mode {
+        state.gp_active_stroke = None;
+        return;
+    }
+    let ctx = state.egui_ctx.clone();
+    if ctx.wants_pointer_input() {
+        return;
+    }
+    let (pressed, down, released, pos) = ctx.input(|i| {
+        (
+            i.pointer.primary_pressed(),
+            i.pointer.primary_down(),
+            i.pointer.primary_released(),
+            i.pointer.interact_pos(),
+        )
+    });
+    let pressure = if state.stylus_pressure_active {
+        state.stylus_pressure
+    } else {
+        1.0
+    };
+
+    if pressed {
+        let mut stroke = GpStroke::new([0.96, 0.78, 0.25, 1.0]);
+        stroke.line_width = 3.0;
+        stroke.space_type = GpSpaceType::Screen;
+        if let Some(p) = pos {
+            stroke.add_point([p.x, p.y, 0.0], pressure, 1.0);
+        }
+        state.gp_active_stroke = Some(stroke);
+    } else if down {
+        if let (Some(stroke), Some(p)) = (state.gp_active_stroke.as_mut(), pos) {
+            let append = stroke.points.last().is_none_or(|last| {
+                let dx = p.x - last.position[0];
+                let dy = p.y - last.position[1];
+                dx * dx + dy * dy >= 9.0
+            });
+            if append {
+                stroke.add_point([p.x, p.y, 0.0], pressure, 1.0);
+            }
+        }
+    } else if released {
+        if let Some(stroke) = state.gp_active_stroke.take() {
+            if stroke.is_valid() {
+                if state.gp_registry.objects.is_empty() {
+                    state.gp_registry.add(graph_engine::GpObject::new("GP Sketch"));
+                }
+                let active_idx = state.gp_registry.active.unwrap_or(0);
+                if let Some(obj) = state.gp_registry.objects.get_mut(active_idx) {
+                    let li = obj.active_layer;
+                    if let Some(layer) = obj.layers.get_mut(li) {
+                        if !layer.locked {
+                            let frame_no = state.animation.current_frame.round() as i32;
+                            let frame_idx = layer.add_keyframe(frame_no);
+                            if let Some(frame) = layer.frames.get_mut(frame_idx) {
+                                frame.add_stroke(stroke);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Renders Grease Pencil strokes/onion-skin frames and active `OverlaySettings` guides.
 pub fn render(state: &AppState) {
-    let has_gp = !state.gp_registry.objects.is_empty();
+    let has_gp = !state.gp_registry.objects.is_empty() || state.gp_active_stroke.is_some();
     let has_normals = state.overlay_settings.show_normals;
     let has_bone_names = state.overlay_settings.show_bone_names;
     if !has_gp && !has_normals && !has_bone_names {
@@ -51,6 +119,9 @@ pub fn render(state: &AppState) {
                     draw_stroke(state, &painter, stroke, width, height, None, layer.opacity);
                 }
             }
+        }
+        if let Some(active_stroke) = &state.gp_active_stroke {
+            draw_stroke(state, &painter, active_stroke, width, height, None, 1.0);
         }
     }
 

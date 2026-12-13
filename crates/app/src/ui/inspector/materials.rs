@@ -146,6 +146,32 @@ pub fn draw_materials_panel(
 
                 // Parameters for Active Slot
                 if let Some(active_mat) = materials.get_mut(active_material_slot) {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(egui::RichText::new("Presets:").small().weak());
+                        let presets: &[(&str, [f32; 4], f32, f32)] = &[
+                            ("Oak Wood", [0.42, 0.26, 0.14, 1.0], 0.0, 0.78),
+                            ("Dark Bark", [0.22, 0.14, 0.09, 1.0], 0.0, 0.90),
+                            ("Stone", [0.46, 0.45, 0.42, 1.0], 0.0, 0.85),
+                            ("Aged Iron", [0.24, 0.25, 0.27, 1.0], 0.88, 0.38),
+                            ("Brass", [0.78, 0.58, 0.24, 1.0], 0.95, 0.24),
+                            ("Plaster", [0.84, 0.80, 0.73, 1.0], 0.0, 0.92),
+                        ];
+                        for &(label, col, metal, rough) in presets {
+                            if ui
+                                .small_button(label)
+                                .on_hover_text(format!(
+                                    "Apply {label} PBR preset (Metallic {metal:.2}, Roughness {rough:.2})"
+                                ))
+                                .clicked()
+                            {
+                                active_mat.name = label.to_string();
+                                active_mat.base_color = col;
+                                active_mat.metallic = metal;
+                                active_mat.roughness = rough;
+                                node.is_dirty = true;
+                            }
+                        }
+                    });
                     ui.horizontal(|ui| {
                         ui.label("Name:");
                         ui.text_edit_singleline(&mut active_mat.name);

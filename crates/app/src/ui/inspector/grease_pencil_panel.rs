@@ -8,10 +8,26 @@ pub fn draw_grease_pencil_panel(ui: &mut egui::Ui, state: &mut AppState) {
     ui.heading("Grease Pencil");
     ui.separator();
 
-    if ui.button("+ New GP Object").clicked() {
-        let obj = GpObject::new(format!("GP Object {}", state.gp_registry.objects.len() + 1));
-        state.gp_registry.add(obj);
-    }
+    ui.horizontal(|ui| {
+        if ui.button("+ New GP Object").clicked() {
+            let obj = GpObject::new(format!("GP Object {}", state.gp_registry.objects.len() + 1));
+            state.gp_registry.add(obj);
+        }
+        let draw_resp = ui
+            .selectable_label(state.gp_draw_mode, "✏ Draw Mode")
+            .on_hover_text("Click & drag in the viewport to sketch freehand Grease Pencil strokes");
+        if draw_resp.clicked() {
+            state.gp_draw_mode = !state.gp_draw_mode;
+            if state.gp_draw_mode && state.gp_registry.objects.is_empty() {
+                state.gp_registry.add(GpObject::new("GP Sketch"));
+            }
+            state.set_status_message(if state.gp_draw_mode {
+                "Grease Pencil Draw Mode: ON (drag in viewport to sketch)"
+            } else {
+                "Grease Pencil Draw Mode: OFF"
+            });
+        }
+    });
 
     if state.gp_registry.objects.is_empty() {
         ui.label(egui::RichText::new("No Grease Pencil objects.").italics());

@@ -1,3 +1,4 @@
+mod game_export;
 mod ui;
 
 use std::path::PathBuf;
@@ -13,7 +14,7 @@ struct ModelerAppDelegate;
 
 impl StudioAppDelegate for ModelerAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Modeler v1.156.0 — Polygon Mesh Modeling · SubD · UV & Geo-Nodes"
+        "Plumb Modeler v1.157.0 — Polygon Mesh Modeling · SubD · UV & Geo-Nodes"
     }
 
     fn profile(&self) -> AppProfile {

@@ -110,6 +110,14 @@ pub fn draw_file_menu(state: &mut AppState, actions: &mut UiActions, ui: &mut eg
             actions.export_glb = true;
             ui.close_menu();
         }
+        if ui
+            .button("Game-Ready Prop Export (.glb) — Apply · UV · Ground Y=0")
+            .on_hover_text("Bakes scale & modifiers, auto Smart-UVs if needed, grounds Y=0, and exports .glb for PlumbWorld")
+            .clicked()
+        {
+            crate::game_export::export_selected_game_ready_glb(state);
+            ui.close_menu();
+        }
         if ui.button("Export Active Mesh as PLY (.ply)").clicked() {
             actions.export_ply = true;
             ui.close_menu();

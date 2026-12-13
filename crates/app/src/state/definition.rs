@@ -642,6 +642,8 @@ pub struct AppState {
     pub ocean_settings: geo_kernel::OceanSettings,
     pub ocean_state: Option<geo_kernel::OceanState>,
     pub gp_registry: graph_engine::GpRegistry,
+    pub gp_draw_mode: bool,
+    pub gp_active_stroke: Option<graph_engine::GpStroke>,
     pub pose_library: graph_engine::PoseLibrary,
     pub pose_blend_factor: f32,
     pub pose_blend_target: String,
