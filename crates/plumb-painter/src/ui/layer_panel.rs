@@ -4,6 +4,7 @@ use app::state::AppState;
 use app::ui::theme::{ThemePreset, ThemeTokens};
 
 use crate::adjustments::{apply_adjustment_filter, AdjustmentParams, LayerAdjustmentFilter};
+use crate::filter_stack::{LayerFilterKind, LayerFilterNode};
 use crate::layer_stack::PainterBlendMode;
 use crate::painter_state::{
     bake_active_mesh_maps, sync_active_channel_to_viewport, sync_full_pbr_to_viewport,
@@ -236,7 +237,79 @@ pub(super) fn draw_layer_and_export_panel(state: &mut AppState) {
                     }
 
                     ui.separator();
-                    ui.label(egui::RichText::new("Adjustment Filters").strong());
+                    ui.label(egui::RichText::new("Non-Destructive Filter Stack").strong());
+                    if let Some(active) = session.stack.active_layer_mut() {
+                        ui.horizontal_wrapped(|ui| {
+                            if ui.small_button("+ Invert").clicked() {
+                                active.filters.push(LayerFilterNode {
+                                    enabled: true,
+                                    kind: LayerFilterKind::Invert,
+                                });
+                                needs_sync = true;
+                            }
+                            if ui.small_button("+ Levels").clicked() {
+                                active.filters.push(LayerFilterNode {
+                                    enabled: true,
+                                    kind: LayerFilterKind::default_levels(),
+                                });
+                                needs_sync = true;
+                            }
+                            if ui.small_button("+ HSL").clicked() {
+                                active.filters.push(LayerFilterNode {
+                                    enabled: true,
+                                    kind: LayerFilterKind::default_hsl(),
+                                });
+                                needs_sync = true;
+                            }
+                            if ui.small_button("+ Blur").clicked() {
+                                active.filters.push(LayerFilterNode {
+                                    enabled: true,
+                                    kind: LayerFilterKind::SoftBlur,
+                                });
+                                needs_sync = true;
+                            }
+                            if ui.small_button("+ Sharpen").clicked() {
+                                active.filters.push(LayerFilterNode {
+                                    enabled: true,
+                                    kind: LayerFilterKind::default_sharpen(),
+                                });
+                                needs_sync = true;
+                            }
+                        });
+                        let mut remove_idx: Option<usize> = None;
+                        for (idx, node) in active.filters.iter_mut().enumerate() {
+                            ui.horizontal(|ui| {
+                                if ui.checkbox(&mut node.enabled, node.kind.label()).changed() {
+                                    needs_sync = true;
+                                }
+                                if ui.small_button("X").clicked() {
+                                    remove_idx = Some(idx);
+                                }
+                            });
+                            match &mut node.kind {
+                                LayerFilterKind::Levels { black, white, gamma } => {
+                                    needs_sync |= ui.add(egui::Slider::new(black, 0.0..=0.8).text("Blk")).changed();
+                                    needs_sync |= ui.add(egui::Slider::new(white, 0.2..=1.0).text("Wht")).changed();
+                                    needs_sync |= ui.add(egui::Slider::new(gamma, 0.3..=3.0).text("Gam")).changed();
+                                }
+                                LayerFilterKind::Hsl { sat_scale, light_offset } => {
+                                    needs_sync |= ui.add(egui::Slider::new(sat_scale, 0.0..=2.0).text("Sat")).changed();
+                                    needs_sync |= ui.add(egui::Slider::new(light_offset, -0.4..=0.4).text("Lgt")).changed();
+                                }
+                                LayerFilterKind::Sharpen { amount } => {
+                                    needs_sync |= ui.add(egui::Slider::new(amount, 0.0..=2.0).text("Amt")).changed();
+                                }
+                                _ => {}
+                            }
+                        }
+                        if let Some(idx) = remove_idx {
+                            active.filters.remove(idx);
+                            needs_sync = true;
+                        }
+                    }
+
+                    ui.separator();
+                    ui.label(egui::RichText::new("Apply Destructive Filter").small().strong());
                     ui.horizontal_wrapped(|ui| {
                         for filter in LayerAdjustmentFilter::ALL {
                             if ui.small_button(filter.label()).clicked() {

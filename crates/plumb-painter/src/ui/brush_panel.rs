@@ -4,11 +4,13 @@ use app::state::AppState;
 use app::ui::theme::{ThemePreset, ThemeTokens};
 use geo_kernel::{PaintBlendMode, PaintChannel};
 
-use crate::brush_alphas::BrushAlphaStamp;
+use crate::brush_alphas::{load_custom_alpha, BrushAlphaStamp};
 use crate::layer_stack::ProceduralFillPreset;
+use crate::material_brush::MaterialBrushPreset;
 use crate::painter_state::{
     sync_active_channel_to_viewport, sync_full_pbr_to_viewport, with_session,
 };
+use crate::stencil::{load_stencil_image, project_stencil_onto_texture};
 use crate::triplanar::apply_triplanar_fill;
 
 pub(super) fn draw_brush_panel(state: &mut AppState) {
@@ -17,6 +19,9 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
     let prev_channel = state.texture_paint_brush.channel;
     let mut preset_clicked: Option<ProceduralFillPreset> = None;
     let mut target_changed = false;
+    let mut import_alpha_clicked = false;
+    let mut import_stencil_clicked = false;
+    let mut stamp_stencil_clicked = false;
 
     egui::SidePanel::left("plumb_painter_brush_panel")
         .default_width(256.0)
@@ -60,12 +65,83 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
 
                     ui.add_space(4.0);
                     egui::ComboBox::from_label("Alpha Stamp")
-                        .selected_text(session.active_stamp.label())
+                        .selected_text(
+                            session
+                                .custom_alpha
+                                .as_ref()
+                                .map_or_else(|| session.active_stamp.label(), |c| c.label.as_str()),
+                        )
                         .show_ui(ui, |ui| {
                             for stamp in BrushAlphaStamp::ALL {
-                                ui.selectable_value(&mut session.active_stamp, stamp, stamp.label());
+                                if ui
+                                    .selectable_label(
+                                        session.custom_alpha.is_none()
+                                            && session.active_stamp == stamp,
+                                        stamp.label(),
+                                    )
+                                    .clicked()
+                                {
+                                    session.active_stamp = stamp;
+                                    session.custom_alpha = None;
+                                }
                             }
                         });
+                    ui.horizontal(|ui| {
+                        if ui.small_button("Import Alpha…").clicked() {
+                            import_alpha_clicked = true;
+                        }
+                        if session.custom_alpha.is_some()
+                            && ui.small_button("Clear Alpha").clicked()
+                        {
+                            session.custom_alpha = None;
+                        }
+                    });
+
+                    ui.add_space(4.0);
+                    ui.label(egui::RichText::new("4-Ch Material Brush").small().strong());
+                    ui.horizontal_wrapped(|ui| {
+                        if ui
+                            .selectable_label(session.active_material_brush.is_none(), "Off")
+                            .clicked()
+                        {
+                            session.active_material_brush = None;
+                        }
+                        for mat in MaterialBrushPreset::ALL {
+                            if ui
+                                .selectable_label(
+                                    session.active_material_brush == Some(mat),
+                                    mat.label(),
+                                )
+                                .clicked()
+                            {
+                                session.active_material_brush = Some(mat);
+                                let (albedo, _, _, _) = mat.channels();
+                                state.texture_paint_brush.color = [
+                                    albedo[0] as f32 / 255.0,
+                                    albedo[1] as f32 / 255.0,
+                                    albedo[2] as f32 / 255.0,
+                                    1.0,
+                                ];
+                            }
+                        }
+                    });
+
+                    ui.add_space(4.0);
+                    ui.label(egui::RichText::new("Stencil / Decal").small().strong());
+                    ui.horizontal(|ui| {
+                        if ui.small_button("Load Decal…").clicked() {
+                            import_stencil_clicked = true;
+                        }
+                        if session.stencil.is_some() && ui.small_button("Stamp Decal").clicked() {
+                            stamp_stencil_clicked = true;
+                        }
+                    });
+                    if let Some(ref mut st) = session.stencil {
+                        ui.add(egui::Slider::new(&mut st.offset_u, 0.0..=1.0).text("Decal U"));
+                        ui.add(egui::Slider::new(&mut st.offset_v, 0.0..=1.0).text("Decal V"));
+                        ui.add(egui::Slider::new(&mut st.scale, 0.05..=1.5).text("Decal Scale"));
+                        ui.add(egui::Slider::new(&mut st.opacity, 0.05..=1.0).text("Decal Opacity"));
+                    }
 
                     ui.horizontal(|ui| {
                         ui.label("Fill Mode:");
@@ -183,6 +259,61 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
         });
 
     let new_channel = state.texture_paint_brush.channel;
+    if import_alpha_clicked {
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter("Alpha Images", &["png", "jpg", "jpeg", "webp", "tga", "bmp", "exr", "hdr"])
+            .pick_file()
+        {
+            match load_custom_alpha(&path) {
+                Ok(alpha) => {
+                    let lbl = alpha.label.clone();
+                    with_session(|s| s.custom_alpha = Some(alpha));
+                    state.set_status_message(format!("Loaded custom alpha stamp: {lbl}"));
+                }
+                Err(err) => state.set_status_message(format!("Alpha load failed: {err}")),
+            }
+        }
+    }
+    if import_stencil_clicked {
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter("Decal Images", &["png", "jpg", "jpeg", "webp", "tga", "bmp", "exr", "hdr"])
+            .pick_file()
+        {
+            match load_stencil_image(&path) {
+                Ok(decal) => {
+                    let lbl = decal.label.clone();
+                    with_session(|s| s.stencil = Some(decal));
+                    state.set_status_message(format!("Loaded stencil decal: {lbl}"));
+                }
+                Err(err) => state.set_status_message(format!("Stencil load failed: {err}")),
+            }
+        }
+    }
+    if stamp_stencil_clicked {
+        let blend = state.texture_paint_brush.blend_mode;
+        with_session(|session| {
+            let Some(decal) = session.stencil.clone() else {
+                return;
+            };
+            session.history.record(&session.stack);
+            let editing_mask = session.editing_mask;
+            if let Some(layer) = session.stack.active_layer_mut() {
+                let target = if editing_mask {
+                    layer.mask.as_mut()
+                } else {
+                    Some(layer.channel_mut(new_channel))
+                };
+                if let Some(canvas) = target {
+                    project_stencil_onto_texture(canvas, &decal, blend);
+                }
+            }
+            session.stack.mark_dirty();
+            session.preview_revision = 0;
+            sync_active_channel_to_viewport(state, session, new_channel);
+            sync_full_pbr_to_viewport(state, session);
+        });
+        state.set_status_message("Stamped stencil decal onto active layer");
+    }
     if let Some(preset) = preset_clicked {
         with_session(|session| {
             session.history.record(&session.stack);

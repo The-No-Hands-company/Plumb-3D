@@ -3,7 +3,8 @@
 use app::state::AppState;
 use graph_engine::NodeData;
 
-use crate::brush_alphas::stamp_brush_2d;
+use crate::brush_alphas::stamp_brush_2d_with_custom;
+use crate::material_brush::stamp_material_dab_2d;
 use crate::painter_state::{
     sync_active_channel_to_viewport, sync_full_pbr_to_viewport, with_session,
 };
@@ -158,14 +159,46 @@ pub(super) fn draw_uv_canvas_window(state: &mut AppState) {
                         }
                         let editing_mask = session.editing_mask;
                         let stamp = session.active_stamp;
+                        let custom_alpha = session.custom_alpha.clone();
+                        let mat_brush = session.active_material_brush;
                         if let Some(layer) = session.stack.active_layer_mut() {
-                            let target = if editing_mask {
-                                layer.mask.as_mut()
-                            } else {
-                                Some(layer.channel_mut(active_channel))
-                            };
-                            if let Some(canvas) = target {
-                                stamp_brush_2d(
+                            if !editing_mask {
+                                if let Some(preset) = mat_brush {
+                                    let (albedo, rough, metal, height) = preset.channels();
+                                    stamp_material_dab_2d(
+                                        layer,
+                                        u,
+                                        v,
+                                        brush_radius_uv,
+                                        brush_strength,
+                                        albedo,
+                                        rough,
+                                        metal,
+                                        height,
+                                        brush_blend,
+                                        stamp,
+                                        custom_alpha.as_ref(),
+                                    );
+                                    session.stack.mark_dirty();
+                                    painted_changed = true;
+                                } else {
+                                    let canvas = layer.channel_mut(active_channel);
+                                    stamp_brush_2d_with_custom(
+                                        canvas,
+                                        u,
+                                        v,
+                                        brush_radius_uv,
+                                        brush_strength,
+                                        brush_color,
+                                        brush_blend,
+                                        stamp,
+                                        custom_alpha.as_ref(),
+                                    );
+                                    session.stack.mark_dirty();
+                                    painted_changed = true;
+                                }
+                            } else if let Some(canvas) = layer.mask.as_mut() {
+                                stamp_brush_2d_with_custom(
                                     canvas,
                                     u,
                                     v,
@@ -174,6 +207,7 @@ pub(super) fn draw_uv_canvas_window(state: &mut AppState) {
                                     brush_color,
                                     brush_blend,
                                     stamp,
+                                    custom_alpha.as_ref(),
                                 );
                                 session.stack.mark_dirty();
                                 painted_changed = true;

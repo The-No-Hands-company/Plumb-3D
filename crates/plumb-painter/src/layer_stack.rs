@@ -35,6 +35,7 @@ impl PainterBlendMode {
     }
 }
 
+use crate::filter_stack::{evaluate_filter_stack, LayerFilterNode};
 pub use crate::procedural_fills::ProceduralFillPreset;
 
 /// One non-destructive PBR painting layer holding four aligned channel canvases
@@ -47,6 +48,7 @@ pub struct PainterLayer {
     pub blend_mode: PainterBlendMode,
     pub mask_enabled: bool,
     pub mask: Option<PaintTexture>,
+    pub filters: Vec<LayerFilterNode>,
     pub albedo: PaintTexture,
     pub roughness: PaintTexture,
     pub metallic: PaintTexture,
@@ -64,6 +66,7 @@ impl PainterLayer {
             blend_mode: PainterBlendMode::Normal,
             mask_enabled: true,
             mask: None,
+            filters: Vec::new(),
             albedo: PaintTexture::new(width, height, base_rgba),
             roughness: PaintTexture::new(width, height, [178, 178, 178, 255]),
             metallic: PaintTexture::new(width, height, [0, 0, 0, 255]),
@@ -82,6 +85,7 @@ impl PainterLayer {
             blend_mode: PainterBlendMode::Normal,
             mask_enabled: true,
             mask: None,
+            filters: Vec::new(),
             albedo: PaintTexture::new(width, height, zero),
             roughness: PaintTexture::new(width, height, zero),
             metallic: PaintTexture::new(width, height, zero),
@@ -250,7 +254,14 @@ impl LayerStack {
             if !layer.visible || layer.opacity <= 0.001 {
                 continue;
             }
-            let src = layer.channel(channel);
+            let raw_src = layer.channel(channel);
+            let filtered_storage;
+            let src = if layer.filters.iter().any(|f| f.enabled) {
+                filtered_storage = evaluate_filter_stack(raw_src, &layer.filters);
+                &filtered_storage
+            } else {
+                raw_src
+            };
             let mask_ref = if layer.mask_enabled {
                 layer.mask.as_ref()
             } else {

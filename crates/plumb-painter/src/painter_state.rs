@@ -7,11 +7,13 @@ use app::state::AppState;
 use geo_kernel::{PaintChannel, PaintTexture};
 use graph_engine::NodeData;
 
-use crate::brush_alphas::BrushAlphaStamp;
+use crate::brush_alphas::{BrushAlphaStamp, CustomAlphaImage};
 use crate::export::write_live_pbr_preview_maps;
 use crate::history::PainterHistory;
 use crate::layer_stack::LayerStack;
+use crate::material_brush::MaterialBrushPreset;
 use crate::mesh_maps::{bake_mesh_maps, BakedMeshMaps};
+use crate::stencil::StencilDecal;
 use crate::udim_set::UdimTileSet;
 
 /// Persistent domain state owned exclusively by `plumb-painter`.
@@ -25,6 +27,9 @@ pub struct PainterSession {
     pub editing_mask: bool,
     pub multi_channel_brush: bool,
     pub active_stamp: BrushAlphaStamp,
+    pub custom_alpha: Option<CustomAlphaImage>,
+    pub active_material_brush: Option<MaterialBrushPreset>,
+    pub stencil: Option<StencilDecal>,
     pub triplanar_fill: bool,
     pub triplanar_scale: f32,
     pub show_uv_canvas: bool,
@@ -51,6 +56,9 @@ impl Default for PainterSession {
             editing_mask: false,
             multi_channel_brush: true,
             active_stamp: BrushAlphaStamp::SoftRound,
+            custom_alpha: None,
+            active_material_brush: None,
+            stencil: None,
             triplanar_fill: false,
             triplanar_scale: 1.5,
             show_uv_canvas: false,

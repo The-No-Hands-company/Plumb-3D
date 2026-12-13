@@ -3,13 +3,16 @@
 mod adjustments;
 mod brush_alphas;
 mod export;
+mod filter_stack;
 mod history;
 mod layer_stack;
+mod material_brush;
 mod mesh_maps;
 mod painter_state;
 mod procedural_fills;
 mod smart_masks;
 mod smart_material;
+mod stencil;
 mod triplanar;
 mod udim_set;
 mod ui;
@@ -25,7 +28,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.163.0 — 3D PBR Painting · UDIM · Smart Masks · Filters"
+        "Plumb Painter v1.164.0 — Non-Destructive PBR Stack · Stencils · Material Brushes"
     }
 
     fn profile(&self) -> AppProfile {

@@ -1,6 +1,53 @@
-//! Procedural brush alpha stamps for 2D UV and detail painting.
+//! Procedural and imported custom image brush alpha stamps for 2D UV and detail painting.
+
+use std::path::Path;
 
 use geo_kernel::{PaintBlendMode, PaintTexture};
+
+/// Imported grayscale alpha image sampled during brush stamping.
+#[derive(Debug, Clone)]
+pub struct CustomAlphaImage {
+    pub label: String,
+    pub width: usize,
+    pub height: usize,
+    pub data: Vec<f32>,
+}
+
+impl CustomAlphaImage {
+    /// Samples normalized alpha `[0.0, 1.0]` at stamp offset `(nx, ny)` in `[-1.0, 1.0]`.
+    #[must_use]
+    pub fn sample(&self, nx: f32, ny: f32) -> f32 {
+        if self.width == 0 || self.height == 0 || self.data.is_empty() {
+            return 0.0;
+        }
+        let u = (nx * 0.5 + 0.5).clamp(0.0, 1.0);
+        let v = (ny * 0.5 + 0.5).clamp(0.0, 1.0);
+        let x = ((u * (self.width - 1) as f32).round() as usize).min(self.width - 1);
+        let y = ((v * (self.height - 1) as f32).round() as usize).min(self.height - 1);
+        self.data[y * self.width + x]
+    }
+}
+
+/// Loads any supported image as a reusable grayscale brush alpha stamp.
+pub fn load_custom_alpha(path: &Path) -> Result<CustomAlphaImage, String> {
+    let img = image::open(path)
+        .map_err(|err| format!("Failed to load alpha {}: {err}", path.display()))?;
+    let gray = img.to_luma8();
+    let w = gray.width() as usize;
+    let h = gray.height() as usize;
+    let data = gray.pixels().map(|p| p.0[0] as f32 / 255.0).collect();
+    let label = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("custom_alpha")
+        .to_string();
+    Ok(CustomAlphaImage {
+        label,
+        width: w,
+        height: h,
+        data,
+    })
+}
 
 /// Brush tip alpha shape applied when stamping paint onto a 2D canvas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -90,8 +137,9 @@ pub fn evaluate_alpha(stamp: BrushAlphaStamp, nx: f32, ny: f32) -> f32 {
     }
 }
 
-/// Stamps a single brush dab onto `tex` centered at normalized UV `(u, v)`.
-pub fn stamp_brush_2d(
+/// Stamps a single brush dab onto `tex`, using `custom_alpha` if provided.
+#[allow(clippy::too_many_arguments)]
+pub fn stamp_brush_2d_with_custom(
     tex: &mut PaintTexture,
     u: f32,
     v: f32,
@@ -100,6 +148,7 @@ pub fn stamp_brush_2d(
     color_rgba: [u8; 4],
     blend_mode: PaintBlendMode,
     stamp: BrushAlphaStamp,
+    custom_alpha: Option<&CustomAlphaImage>,
 ) {
     let w = tex.width;
     let h = tex.height;
@@ -120,13 +169,43 @@ pub fn stamp_brush_2d(
         let ny = (y as f32 - cy) / ry;
         for x in min_x..=max_x {
             let nx = (x as f32 - cx) / rx;
-            let a = evaluate_alpha(stamp, nx, ny) * strength.clamp(0.0, 1.0);
+            let raw_alpha = custom_alpha.map_or_else(
+                || evaluate_alpha(stamp, nx, ny),
+                |img| img.sample(nx, ny),
+            );
+            let a = raw_alpha * strength.clamp(0.0, 1.0);
             if a <= 0.002 {
                 continue;
             }
             tex.blend_pixel(x, y, color_rgba, a, blend_mode);
         }
     }
+}
+
+/// Stamps a single procedural brush dab onto `tex` centered at normalized UV `(u, v)`.
+#[allow(clippy::too_many_arguments)]
+#[cfg(test)]
+pub fn stamp_brush_2d(
+    tex: &mut PaintTexture,
+    u: f32,
+    v: f32,
+    radius_uv: f32,
+    strength: f32,
+    color_rgba: [u8; 4],
+    blend_mode: PaintBlendMode,
+    stamp: BrushAlphaStamp,
+) {
+    stamp_brush_2d_with_custom(
+        tex,
+        u,
+        v,
+        radius_uv,
+        strength,
+        color_rgba,
+        blend_mode,
+        stamp,
+        None,
+    );
 }
 
 fn stamp_hash(x: i32, y: i32) -> f32 {
