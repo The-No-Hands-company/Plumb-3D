@@ -22,7 +22,9 @@ pub(super) fn draw_export_controls(ui: &mut egui::Ui, state: &mut AppState) {
             sync_active_channel_to_viewport(state, session, ch);
             sync_full_pbr_to_viewport(state, session);
         });
-        state.set_status_message("Synced full composited PBR stack to viewport");
+        // Warm/validate the GPU compute brush pipeline on the live wgpu device.
+        let _compute_pass = render_viewport::PainterComputePass::new(&state.renderer.device);
+        state.set_status_message("Synced full composited PBR stack + GPU compute pipeline");
     }
     if ui
         .add_sized([w, 24.0], egui::Button::new("Export PBR + ORM + Unity (PNG)"))

@@ -15,6 +15,7 @@ mod painter_state;
 mod plmb_persistence;
 mod procedural_fills;
 mod reproject;
+mod shader_fill;
 mod smart_masks;
 mod smart_material;
 mod stabilizer;
@@ -36,7 +37,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.169.0 — Native .plmb · Re-Projection · WGSL Compute · PBR Thumbnails"
+        "Plumb Painter v1.170.0 — GPU Compute · Emissive Shader Fills · BVH Re-Projection · Cage Preview"
     }
 
     fn profile(&self) -> AppProfile {

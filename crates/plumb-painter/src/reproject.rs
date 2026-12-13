@@ -32,7 +32,8 @@ pub fn reproject_layer_stack(
         return old_stack.clone();
     }
 
-    // Build a one-time UV lookup table mapping each target pixel to source UV coordinates.
+    // Build a BVH over old_mesh triangles for fast nearest-surface lookup on high-poly meshes.
+    let bvh = build_bvh(&old_tris);
     let mut world_pos: Vec<Option<Vec3>> = vec![None; w * h];
     for tri in &new_tris {
         rasterize_world_pos(tri, w, h, &mut world_pos);
@@ -40,7 +41,9 @@ pub fn reproject_layer_stack(
 
     let uv_map: Vec<Option<Vec2>> = world_pos
         .par_iter()
-        .map(|opt_pos| opt_pos.and_then(|pos| find_nearest_uv(&old_tris, pos)))
+        .map(|opt_pos| {
+            opt_pos.and_then(|pos| query_bvh_nearest_uv(&old_tris, &bvh, pos))
+        })
         .collect();
 
     let mut new_layers = Vec::with_capacity(old_stack.layers.len());
@@ -190,18 +193,136 @@ fn rasterize_world_pos(tri: &TriSample, w: usize, h: usize, out: &mut [Option<Ve
     }
 }
 
-fn find_nearest_uv(tris: &[TriSample], p: Vec3) -> Option<Vec2> {
+enum BvhNode {
+    Leaf {
+        min: Vec3,
+        max: Vec3,
+        indices: Vec<usize>,
+    },
+    Internal {
+        min: Vec3,
+        max: Vec3,
+        left: Box<BvhNode>,
+        right: Box<BvhNode>,
+    },
+}
+
+fn tri_bounds(t: &TriSample) -> (Vec3, Vec3) {
+    let min = Vec3::new(
+        t.a.x.min(t.b.x).min(t.c.x),
+        t.a.y.min(t.b.y).min(t.c.y),
+        t.a.z.min(t.b.z).min(t.c.z),
+    );
+    let max = Vec3::new(
+        t.a.x.max(t.b.x).max(t.c.x),
+        t.a.y.max(t.b.y).max(t.c.y),
+        t.a.z.max(t.b.z).max(t.c.z),
+    );
+    (min, max)
+}
+
+fn aabb_dist_sq(p: Vec3, min: Vec3, max: Vec3) -> f32 {
+    let dx = (min.x - p.x).max(0.0).max(p.x - max.x);
+    let dy = (min.y - p.y).max(0.0).max(p.y - max.y);
+    let dz = (min.z - p.z).max(0.0).max(p.z - max.z);
+    dx * dx + dy * dy + dz * dz
+}
+
+fn build_bvh(tris: &[TriSample]) -> Option<BvhNode> {
+    if tris.is_empty() {
+        return None;
+    }
+    let mut indices: Vec<usize> = (0..tris.len()).collect();
+    Some(build_bvh_recursive(tris, &mut indices))
+}
+
+fn build_bvh_recursive(tris: &[TriSample], indices: &mut [usize]) -> BvhNode {
+    let mut min = Vec3::new(f32::MAX, f32::MAX, f32::MAX);
+    let mut max = Vec3::new(f32::MIN, f32::MIN, f32::MIN);
+    for &i in indices.iter() {
+        let (tmin, tmax) = tri_bounds(&tris[i]);
+        min = Vec3::new(min.x.min(tmin.x), min.y.min(tmin.y), min.z.min(tmin.z));
+        max = Vec3::new(max.x.max(tmax.x), max.y.max(tmax.y), max.z.max(tmax.z));
+    }
+    if indices.len() <= 8 {
+        return BvhNode::Leaf {
+            min,
+            max,
+            indices: indices.to_vec(),
+        };
+    }
+    let extent = max - min;
+    let axis = if extent.x >= extent.y && extent.x >= extent.z {
+        0
+    } else if extent.y >= extent.z {
+        1
+    } else {
+        2
+    };
+    indices.sort_by(|&a, &b| {
+        let ca = (tris[a].a + tris[a].b + tris[a].c) * (1.0 / 3.0);
+        let cb = (tris[b].a + tris[b].b + tris[b].c) * (1.0 / 3.0);
+        let (va, vb) = match axis {
+            0 => (ca.x, cb.x),
+            1 => (ca.y, cb.y),
+            _ => (ca.z, cb.z),
+        };
+        va.partial_cmp(&vb).unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mid = indices.len() / 2;
+    let left = Box::new(build_bvh_recursive(tris, &mut indices[..mid]));
+    let right = Box::new(build_bvh_recursive(tris, &mut indices[mid..]));
+    BvhNode::Internal {
+        min,
+        max,
+        left,
+        right,
+    }
+}
+
+fn query_bvh_nearest_uv(tris: &[TriSample], bvh: &Option<BvhNode>, p: Vec3) -> Option<Vec2> {
+    let root = bvh.as_ref()?;
     let mut best_d2 = f32::MAX;
     let mut best_uv = None;
-    for t in tris {
-        let (cp, bary) = closest_point_on_tri(p, t.a, t.b, t.c);
-        let d2 = (p - cp).length_squared();
-        if d2 < best_d2 {
-            best_d2 = d2;
-            best_uv = Some(t.uv_a * bary[0] + t.uv_b * bary[1] + t.uv_c * bary[2]);
+    query_node(root, tris, p, &mut best_d2, &mut best_uv);
+    best_uv
+}
+
+fn query_node(
+    node: &BvhNode,
+    tris: &[TriSample],
+    p: Vec3,
+    best_d2: &mut f32,
+    best_uv: &mut Option<Vec2>,
+) {
+    match node {
+        BvhNode::Leaf { min, max, indices } => {
+            if aabb_dist_sq(p, *min, *max) >= *best_d2 {
+                return;
+            }
+            for &i in indices {
+                let t = &tris[i];
+                let (cp, bary) = closest_point_on_tri(p, t.a, t.b, t.c);
+                let d2 = (p - cp).length_squared();
+                if d2 < *best_d2 {
+                    *best_d2 = d2;
+                    *best_uv = Some(t.uv_a * bary[0] + t.uv_b * bary[1] + t.uv_c * bary[2]);
+                }
+            }
+        }
+        BvhNode::Internal {
+            min,
+            max,
+            left,
+            right,
+        } => {
+            if aabb_dist_sq(p, *min, *max) >= *best_d2 {
+                return;
+            }
+            query_node(left, tris, p, best_d2, best_uv);
+            query_node(right, tris, p, best_d2, best_uv);
         }
     }
-    best_uv
 }
 
 fn closest_point_on_tri(p: Vec3, a: Vec3, b: Vec3, c: Vec3) -> (Vec3, [f32; 3]) {

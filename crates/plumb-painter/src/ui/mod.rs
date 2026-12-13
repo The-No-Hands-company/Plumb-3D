@@ -1,6 +1,7 @@
 //! Dedicated UI panels for Plumb Painter using shared `ThemeTokens`.
 
 mod brush_panel;
+mod cage_preview;
 mod export_panel;
 mod layer_panel;
 mod stencil_overlay;
@@ -86,6 +87,7 @@ pub fn draw_painter_frame(state: &mut AppState) {
     brush_panel::draw_brush_panel(state);
     layer_panel::draw_layer_and_export_panel(state);
     uv_canvas::draw_uv_canvas_window(state);
+    cage_preview::draw_cage_preview_overlay(state);
     stencil_overlay::draw_stencil_overlay(state);
 }
 

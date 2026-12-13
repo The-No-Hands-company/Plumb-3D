@@ -12,6 +12,7 @@ use crate::material_preview::render_material_sphere_thumbnail;
 use crate::painter_state::{
     sync_active_channel_to_viewport, sync_full_pbr_to_viewport, with_session,
 };
+use crate::shader_fill::{evaluate_shader_fill, ShaderPatternKind};
 use crate::stencil::{load_stencil_image, project_stencil_onto_texture};
 use crate::triplanar::apply_triplanar_fill;
 
@@ -20,6 +21,7 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
     let ctx = state.egui_ctx.clone();
     let prev_channel = state.texture_paint_brush.channel;
     let mut preset_clicked: Option<ProceduralFillPreset> = None;
+    let mut shader_fill_clicked: Option<ShaderPatternKind> = None;
     let mut target_changed = false;
     let mut import_alpha_clicked = false;
     let mut import_stencil_clicked = false;
@@ -64,6 +66,7 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
                         }
                     });
                     ui.checkbox(&mut session.multi_channel_brush, "Multi-Channel Brush");
+                    ui.checkbox(&mut session.show_cage_preview, "Show Bake Cage Preview");
                     ui.checkbox(&mut session.stabilizer.enabled, "Lazy-Mouse Stabilizer");
                     if session.stabilizer.enabled {
                         ui.add(
@@ -297,6 +300,15 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
                         preset_clicked = Some(preset);
                     }
                 }
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new("Shader-Graph Fills (Emissive)").strong());
+                ui.horizontal_wrapped(|ui| {
+                    for kind in ShaderPatternKind::ALL {
+                        if ui.small_button(kind.label()).clicked() {
+                            shader_fill_clicked = Some(kind);
+                        }
+                    }
+                });
             });
         });
 
@@ -356,7 +368,23 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
         });
         state.set_status_message("Stamped stencil decal onto active layer");
     }
-    if let Some(preset) = preset_clicked {
+    if let Some(kind) = shader_fill_clicked {
+        with_session(|session| {
+            session.history.record(&session.stack);
+            let (albedo, emissive) =
+                evaluate_shader_fill(kind, session.stack.width, session.stack.height);
+            if let Some(layer) = session.stack.active_layer_mut() {
+                layer.albedo = albedo;
+                session.stack.mark_dirty();
+            }
+            session.emissive_map = Some(emissive);
+            session.preview_revision = 0;
+            session.last_live_pbr_revision = 0;
+            sync_active_channel_to_viewport(state, session, new_channel);
+            sync_full_pbr_to_viewport(state, session);
+        });
+        state.set_status_message(format!("Applied Shader-Graph fill: {}", kind.label()));
+    } else if let Some(preset) = preset_clicked {
         with_session(|session| {
             session.history.record(&session.stack);
             let use_triplanar = session.triplanar_fill;
