@@ -1,8 +1,9 @@
-//! Right docked layer stack, smart masks, preview thumbnail, and PBR export panel.
+//! Right docked UDIM switcher, layer stack, masks, filters, and PBR export panel.
 
 use app::state::AppState;
 use app::ui::theme::{ThemePreset, ThemeTokens};
 
+use crate::adjustments::{apply_adjustment_filter, AdjustmentParams, LayerAdjustmentFilter};
 use crate::layer_stack::PainterBlendMode;
 use crate::painter_state::{
     bake_active_mesh_maps, sync_active_channel_to_viewport, sync_full_pbr_to_viewport,
@@ -18,9 +19,10 @@ pub(super) fn draw_layer_and_export_panel(state: &mut AppState) {
     let mut needs_sync = false;
     let mut pending_bake = false;
     let mut pending_smart_mask: Option<SmartMaskGenerator> = None;
+    let mut pending_filter: Option<LayerAdjustmentFilter> = None;
 
     egui::SidePanel::right("plumb_painter_layer_panel")
-        .default_width(284.0)
+        .default_width(288.0)
         .resizable(true)
         .frame(
             egui::Frame::none()
@@ -47,10 +49,60 @@ pub(super) fn draw_layer_and_export_panel(state: &mut AppState) {
                             .small()
                             .color(tokens.text_muted),
                         );
-                        let size = ui.available_width().min(184.0);
+                        let size = ui.available_width().min(180.0);
                         ui.image((tex.id(), egui::vec2(size, size)));
                         ui.separator();
                     }
+
+                    // Mari-style UDIM multi-tile switcher (1001, 1002, ...)
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(egui::RichText::new("UDIM:").small().strong());
+                        let tile_ids = session.udim_tiles.tile_ids();
+                        for tid in tile_ids {
+                            let selected = tid == session.udim_tiles.active_tile;
+                            if ui.selectable_label(selected, tid.raw().to_string()).clicked()
+                                && !selected
+                            {
+                                let prev = session.udim_tiles.active_tile;
+                                session.udim_tiles.tiles.insert(prev, session.stack.clone());
+                                if let Some(next_stack) =
+                                    session.udim_tiles.tiles.get(&tid).cloned()
+                                {
+                                    session.stack = next_stack;
+                                    session.udim_tiles.active_tile = tid;
+                                    session.preview_revision = 0;
+                                    needs_sync = true;
+                                }
+                            }
+                        }
+                        if ui.small_button("+ Tile").clicked() {
+                            let prev = session.udim_tiles.active_tile;
+                            session.udim_tiles.tiles.insert(prev, session.stack.clone());
+                            if let Some(new_id) = session.udim_tiles.add_next_tile() {
+                                if let Some(new_stack) =
+                                    session.udim_tiles.tiles.get(&new_id).cloned()
+                                {
+                                    session.stack = new_stack;
+                                    session.preview_revision = 0;
+                                    needs_sync = true;
+                                }
+                            }
+                        }
+                        if session.udim_tiles.tiles.len() > 1
+                            && ui.small_button("Del Tile").clicked()
+                            && session.udim_tiles.remove_active_tile()
+                        {
+                            let next_id = session.udim_tiles.active_tile;
+                            if let Some(next_stack) =
+                                session.udim_tiles.tiles.get(&next_id).cloned()
+                            {
+                                session.stack = next_stack;
+                                session.preview_revision = 0;
+                                needs_sync = true;
+                            }
+                        }
+                    });
+                    ui.separator();
 
                     ui.horizontal(|ui| {
                         if ui.button("+ Layer").clicked() {
@@ -183,6 +235,16 @@ pub(super) fn draw_layer_and_export_panel(state: &mut AppState) {
                         }
                     }
 
+                    ui.separator();
+                    ui.label(egui::RichText::new("Adjustment Filters").strong());
+                    ui.horizontal_wrapped(|ui| {
+                        for filter in LayerAdjustmentFilter::ALL {
+                            if ui.small_button(filter.label()).clicked() {
+                                pending_filter = Some(filter);
+                            }
+                        }
+                    });
+
                     if needs_sync {
                         session.stack.mark_dirty();
                     }
@@ -198,6 +260,31 @@ pub(super) fn draw_layer_and_export_panel(state: &mut AppState) {
                     });
                 });
 
+                if let Some(filter) = pending_filter {
+                    with_session(|session| {
+                        session.history.record(&session.stack);
+                        let editing_mask = session.editing_mask;
+                        if let Some(layer) = session.stack.active_layer_mut() {
+                            let target = if editing_mask {
+                                layer.mask.as_mut()
+                            } else {
+                                Some(layer.channel_mut(active_channel))
+                            };
+                            if let Some(canvas) = target {
+                                apply_adjustment_filter(
+                                    canvas,
+                                    filter,
+                                    AdjustmentParams::default(),
+                                );
+                            }
+                        }
+                        session.stack.mark_dirty();
+                        session.preview_revision = 0;
+                        sync_active_channel_to_viewport(state, session, active_channel);
+                        sync_full_pbr_to_viewport(state, session);
+                    });
+                    state.set_status_message(format!("Applied filter: {}", filter.label()));
+                }
                 if pending_bake {
                     bake_active_mesh_maps(state);
                 }

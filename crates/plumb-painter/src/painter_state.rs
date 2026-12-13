@@ -12,10 +12,12 @@ use crate::export::write_live_pbr_preview_maps;
 use crate::history::PainterHistory;
 use crate::layer_stack::LayerStack;
 use crate::mesh_maps::{bake_mesh_maps, BakedMeshMaps};
+use crate::udim_set::UdimTileSet;
 
 /// Persistent domain state owned exclusively by `plumb-painter`.
 pub struct PainterSession {
     pub stack: LayerStack,
+    pub udim_tiles: UdimTileSet,
     pub history: PainterHistory,
     pub baked_maps: Option<BakedMeshMaps>,
     pub normal_strength: f32,
@@ -41,6 +43,7 @@ impl Default for PainterSession {
     fn default() -> Self {
         Self {
             stack: LayerStack::new(1024, 1024),
+            udim_tiles: UdimTileSet::new(1024, 1024),
             history: PainterHistory::default(),
             baked_maps: None,
             normal_strength: 2.0,

@@ -1,6 +1,7 @@
 //! Multi-channel PBR layer stack and procedural PlumbWorld material generators.
 
 use geo_kernel::{PaintChannel, PaintTexture};
+use rayon::prelude::*;
 
 /// Blend mode used when compositing a painter layer over the stack below it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -256,17 +257,17 @@ impl LayerStack {
                 None
             };
             let len = out.data.len().min(src.data.len());
-            for i in 0..len {
-                let mask_factor = mask_ref
-                    .and_then(|m| m.data.get(i))
-                    .map_or(1.0, |p| p[0] as f32 / 255.0);
-                out.data[i] = blend_rgba(
-                    out.data[i],
-                    src.data[i],
-                    layer.opacity * mask_factor,
-                    layer.blend_mode,
-                );
-            }
+            let opacity = layer.opacity;
+            let mode = layer.blend_mode;
+            out.data[..len]
+                .par_iter_mut()
+                .enumerate()
+                .for_each(|(i, dst)| {
+                    let mask_factor = mask_ref
+                        .and_then(|m| m.data.get(i))
+                        .map_or(1.0, |p| p[0] as f32 / 255.0);
+                    *dst = blend_rgba(*dst, src.data[i], opacity * mask_factor, mode);
+                });
         }
         out
     }

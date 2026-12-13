@@ -124,7 +124,37 @@ pub fn export_pbr_maps(
     let orm_path = dir.join(format!("{stem}_orm.{ext}"));
     save_paint_texture(&orm, &orm_path, format)?;
     written.push(orm_path);
+
+    let mask_map = pack_unity_mask_map(baked.map(|b| &b.ao), &maps.roughness, &maps.metallic);
+    let mask_path = dir.join(format!("{stem}_unity_maskmap.{ext}"));
+    save_paint_texture(&mask_map, &mask_path, format)?;
+    written.push(mask_path);
     Ok(written)
+}
+
+/// Packs Unity HDRP/URP MaskMap (`R=Metallic, G=AO, B=0, A=Smoothness`).
+#[must_use]
+pub fn pack_unity_mask_map(
+    ao: Option<&PaintTexture>,
+    roughness: &PaintTexture,
+    metallic: &PaintTexture,
+) -> PaintTexture {
+    let w = roughness.width.min(metallic.width);
+    let h = roughness.height.min(metallic.height);
+    let mut out = PaintTexture::new(w, h, [0, 255, 0, 128]);
+    for y in 0..h {
+        for x in 0..w {
+            let ao_b = ao.map_or(255, |a| {
+                let ax = (x * a.width / w.max(1)).min(a.width.saturating_sub(1));
+                let ay = (y * a.height / h.max(1)).min(a.height.saturating_sub(1));
+                a.get_pixel(ax, ay)[0]
+            });
+            let idx = y * w + x;
+            let smoothness = 255 - roughness.data[idx][0];
+            out.data[idx] = [metallic.data[idx][0], ao_b, 0, smoothness];
+        }
+    }
+    out
 }
 
 /// Packs `R = AO`, `G = Roughness`, `B = Metallic` into an engine-ready ORM texture.
@@ -251,13 +281,13 @@ mod tests {
     }
 
     #[test]
-    fn test_export_pbr_maps_when_png_requested_should_write_six_files_including_orm() {
+    fn test_export_pbr_maps_when_png_requested_should_write_seven_files_including_orm_and_unity() {
         let stack = LayerStack::new(64, 64);
         let dir = std::env::temp_dir().join("plumb_painter_export_test");
         let _ = std::fs::remove_dir_all(&dir);
         let paths = export_pbr_maps(&stack, None, &dir, "crate", MapExportFormat::Png, 2.0)
             .expect("export should succeed");
-        assert_eq!(paths.len(), 6);
+        assert_eq!(paths.len(), 7);
         for p in &paths {
             assert!(p.is_file(), "missing {}", p.display());
         }

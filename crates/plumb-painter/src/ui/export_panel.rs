@@ -23,13 +23,13 @@ pub(super) fn draw_export_controls(ui: &mut egui::Ui, state: &mut AppState) {
         state.set_status_message("Synced full composited PBR stack to viewport");
     }
     if ui
-        .add_sized([w, 24.0], egui::Button::new("Export PBR + ORM (PNG)"))
+        .add_sized([w, 24.0], egui::Button::new("Export PBR + ORM + Unity (PNG)"))
         .clicked()
     {
         trigger_pbr_map_export(state, MapExportFormat::Png);
     }
     if ui
-        .add_sized([w, 24.0], egui::Button::new("Export PBR + ORM (EXR)"))
+        .add_sized([w, 24.0], egui::Button::new("Export PBR + ORM + Unity (EXR)"))
         .clicked()
     {
         trigger_pbr_map_export(state, MapExportFormat::Exr);
