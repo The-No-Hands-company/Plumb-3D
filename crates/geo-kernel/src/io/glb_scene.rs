@@ -445,13 +445,16 @@ impl Mesh {
             }
         }
 
+        let mut scene_nodes_list = vec!["0".to_string()];
         let mut joint_nodes_json = String::new();
         let mut skins_json = String::new();
         if let Some(ibm) = ibm_acc {
             let mut joints_list = Vec::with_capacity(bones.len());
             for (b_idx, bone) in bones.iter().enumerate() {
                 let node_idx = 1 + b_idx;
-                joints_list.push(node_idx.to_string());
+                let node_idx_str = node_idx.to_string();
+                scene_nodes_list.push(node_idx_str.clone());
+                joints_list.push(node_idx_str);
                 let (scl, rot, tr) = bone.current_world_matrix.to_scale_rotation_translation();
                 let _ = write!(
                     joint_nodes_json,
@@ -485,9 +488,10 @@ impl Mesh {
         };
         let skin_prop = if ibm_acc.is_some() { ",\n      \"skin\": 0" } else { "" };
 
+        let scene_nodes_str = scene_nodes_list.join(", ");
         let total_bin = bin.len();
         let json_str = format!(
-            "{{\n  \"asset\": {{ \"version\": \"2.0\", \"generator\": \"Plumb 3D Studio\" }},\n  \"scene\": 0,\n  \"scenes\": [ {{ \"nodes\": [0] }} ],\n  \"nodes\": [\n    {{ \"name\": \"{object_name}\", \"mesh\": 0{skin_prop} }}{joint_nodes_json}\n  ]{skins_json},\n  \"materials\": [\n{}\n  ],\n  \"meshes\": [\n    {{ \"name\": \"{object_name}\", \"primitives\": [\n{}\n    ] }}\n  ]{textures_section}{anim_section},\n  \"accessors\": [\n{}\n  ],\n  \"bufferViews\": [\n{}\n  ],\n  \"buffers\": [ {{ \"byteLength\": {total_bin} }} ]\n}}",
+            "{{\n  \"asset\": {{ \"version\": \"2.0\", \"generator\": \"Plumb 3D Studio\" }},\n  \"scene\": 0,\n  \"scenes\": [ {{ \"nodes\": [{scene_nodes_str}] }} ],\n  \"nodes\": [\n    {{ \"name\": \"{object_name}\", \"mesh\": 0{skin_prop} }}{joint_nodes_json}\n  ]{skins_json},\n  \"materials\": [\n{}\n  ],\n  \"meshes\": [\n    {{ \"name\": \"{object_name}\", \"primitives\": [\n{}\n    ] }}\n  ]{textures_section}{anim_section},\n  \"accessors\": [\n{}\n  ],\n  \"bufferViews\": [\n{}\n  ],\n  \"buffers\": [ {{ \"byteLength\": {total_bin} }} ]\n}}",
             materials_json.join(",\n"),
             primitives_json.join(",\n"),
             accessors.join(",\n"),
@@ -548,5 +552,31 @@ mod tests {
         assert!(text.contains("\"baseColorTexture\""));
         assert!(text.contains("\"normalTexture\""));
         assert!(text.contains("\"animations\""));
+    }
+
+    #[test]
+    fn test_to_glb_full_when_skinned_should_attach_joint_nodes_to_scene_roots() {
+        let mut cube = Primitives::create_cube(2.0);
+        cube.add_vertex_group("Root");
+        cube.add_vertex_group("Head");
+        for vk in cube.vertices.keys().collect::<Vec<_>>() {
+            cube.set_vertex_weight("Root", vk, 1.0);
+        }
+        let bones = vec![
+            SkinBone::new("Root", core_math::Mat4::IDENTITY, core_math::Mat4::IDENTITY),
+            SkinBone::new(
+                "Head",
+                core_math::Mat4::IDENTITY,
+                core_math::Mat4::from_translation(core_math::Vec3::new(0.0, 1.5, 0.0)),
+            ),
+        ];
+        let bytes = cube.to_glb_full("Character", &[], &bones, &[]);
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(
+            text.contains("\"scenes\": [ { \"nodes\": [0, 1, 2] } ]"),
+            "expected all joint nodes in scenes[0].nodes"
+        );
+        assert!(text.contains("\"skins\""));
+        assert!(text.contains("\"joints\": [1, 2]"));
     }
 }

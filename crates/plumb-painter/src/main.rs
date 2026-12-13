@@ -28,7 +28,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.164.0 — Non-Destructive PBR Stack · Stencils · Material Brushes"
+        "Plumb Painter v1.164.1 — Non-Destructive PBR Stack · Stencils · Material Brushes"
     }
 
     fn profile(&self) -> AppProfile {
