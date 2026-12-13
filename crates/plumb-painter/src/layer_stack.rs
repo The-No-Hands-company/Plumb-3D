@@ -48,6 +48,7 @@ pub struct PainterLayer {
     pub blend_mode: PainterBlendMode,
     pub mask_enabled: bool,
     pub mask: Option<PaintTexture>,
+    pub anchor_name: String,
     pub filters: Vec<LayerFilterNode>,
     pub albedo: PaintTexture,
     pub roughness: PaintTexture,
@@ -66,6 +67,7 @@ impl PainterLayer {
             blend_mode: PainterBlendMode::Normal,
             mask_enabled: true,
             mask: None,
+            anchor_name: String::new(),
             filters: Vec::new(),
             albedo: PaintTexture::new(width, height, base_rgba),
             roughness: PaintTexture::new(width, height, [178, 178, 178, 255]),
@@ -85,6 +87,7 @@ impl PainterLayer {
             blend_mode: PainterBlendMode::Normal,
             mask_enabled: true,
             mask: None,
+            anchor_name: String::new(),
             filters: Vec::new(),
             albedo: PaintTexture::new(width, height, zero),
             roughness: PaintTexture::new(width, height, zero),
@@ -189,6 +192,45 @@ impl LayerStack {
 
     pub fn mark_dirty(&mut self) {
         self.revision = self.revision.wrapping_add(1);
+    }
+
+    /// Returns all non-empty anchor point names currently published in the layer stack.
+    #[must_use]
+    pub fn anchor_names(&self) -> Vec<String> {
+        self.layers
+            .iter()
+            .filter_map(|l| {
+                let name = l.anchor_name.trim();
+                if name.is_empty() {
+                    None
+                } else {
+                    Some(name.to_string())
+                }
+            })
+            .collect()
+    }
+
+    /// Copies the mask (or height channel if unmasked) from the named anchor layer into the active layer's mask.
+    pub fn copy_anchor_to_active_mask(&mut self, anchor_name: &str) -> bool {
+        let trimmed = anchor_name.trim();
+        if trimmed.is_empty() {
+            return false;
+        }
+        let Some(src_tex) = self
+            .layers
+            .iter()
+            .find(|l| l.anchor_name.trim() == trimmed)
+            .map(|l| l.mask.clone().unwrap_or_else(|| l.height.clone()))
+        else {
+            return false;
+        };
+        let Some(active) = self.active_layer_mut() else {
+            return false;
+        };
+        active.mask = Some(src_tex);
+        active.mask_enabled = true;
+        self.mark_dirty();
+        true
     }
 
     pub fn add_layer(&mut self, name: impl Into<String>) {
@@ -355,5 +397,16 @@ mod tests {
         let p1 = layer.albedo.get_pixel(17, 31);
         assert_eq!(p0[3], 255);
         assert_ne!(p0, p1);
+    }
+
+    #[test]
+    fn test_anchor_point_when_copied_should_populate_active_layer_mask() {
+        let mut stack = LayerStack::new(32, 32);
+        stack.layers[0].anchor_name = "scratches".to_string();
+        stack.layers[0].enable_mask(180);
+        stack.add_layer("Rust");
+        assert!(stack.copy_anchor_to_active_mask("scratches"));
+        let mask = stack.layers[1].mask.as_ref().expect("mask should exist");
+        assert_eq!(mask.get_pixel(4, 4)[0], 180);
     }
 }

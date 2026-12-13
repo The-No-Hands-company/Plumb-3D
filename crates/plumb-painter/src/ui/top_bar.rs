@@ -146,6 +146,19 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
                 if ui.toggle_value(&mut uv_open, "2D UV").changed() {
                     with_session(|s| s.show_uv_canvas = uv_open);
                 }
+                let mut ray_on = state.viewport_shading == ViewportShadingMode::Rendered;
+                if ui.toggle_value(&mut ray_on, "Plumb Ray").changed() {
+                    state.viewport_shading = if ray_on {
+                        ViewportShadingMode::Rendered
+                    } else {
+                        ViewportShadingMode::Pbr
+                    };
+                    state.set_status_message(if ray_on {
+                        "Plumb Ray path-traced LookDev enabled"
+                    } else {
+                        "Switched back to real-time Plumb Prism PBR"
+                    });
+                }
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let mode_label = if state.interaction_mode == InteractionMode::TexturePaint {

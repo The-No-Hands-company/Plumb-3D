@@ -185,6 +185,14 @@ pub(super) fn draw_layer_and_export_panel(state: &mut AppState) {
                         {
                             needs_sync = true;
                         }
+                        ui.horizontal(|ui| {
+                            ui.label("Anchor:");
+                            ui.add(
+                                egui::TextEdit::singleline(&mut active.anchor_name)
+                                    .hint_text("e.g. scratches")
+                                    .desired_width(120.0),
+                            );
+                        });
 
                         ui.add_space(4.0);
                         ui.label(egui::RichText::new("Layer Mask").strong());
@@ -213,6 +221,25 @@ pub(super) fn draw_layer_and_export_panel(state: &mut AppState) {
                                 }
                             }
                         });
+                    }
+
+                    let anchors = session.stack.anchor_names();
+                    if !anchors.is_empty() {
+                        let mut selected_anchor: Option<String> = None;
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(egui::RichText::new("Link Mask:").small());
+                            for name in &anchors {
+                                if ui.small_button(format!("@{name}")).clicked() {
+                                    selected_anchor = Some(name.clone());
+                                }
+                            }
+                        });
+                        if let Some(name) = selected_anchor {
+                            session.history.record(&session.stack);
+                            if session.stack.copy_anchor_to_active_mask(&name) {
+                                needs_sync = true;
+                            }
+                        }
                     }
 
                     ui.separator();

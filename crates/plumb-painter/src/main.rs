@@ -31,7 +31,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.166.0 — High→Low Baker · Thickness & ID Maps · Zero-Disk PBR"
+        "Plumb Painter v1.167.0 — Anchor Points · Plumb Ray LookDev · Full PBR Suite"
     }
 
     fn profile(&self) -> AppProfile {
