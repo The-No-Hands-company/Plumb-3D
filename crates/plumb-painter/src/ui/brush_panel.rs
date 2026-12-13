@@ -148,6 +148,7 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
                         }
                     });
                     if let Some(ref mut st) = session.stencil {
+                        ui.checkbox(&mut session.show_stencil_overlay, "Show Stencil Overlay");
                         ui.add(egui::Slider::new(&mut st.offset_u, 0.0..=1.0).text("Decal U"));
                         ui.add(egui::Slider::new(&mut st.offset_v, 0.0..=1.0).text("Decal V"));
                         ui.add(egui::Slider::new(&mut st.scale, 0.05..=1.5).text("Decal Scale"));

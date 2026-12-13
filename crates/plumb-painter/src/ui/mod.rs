@@ -3,6 +3,7 @@
 mod brush_panel;
 mod export_panel;
 mod layer_panel;
+mod stencil_overlay;
 mod top_bar;
 mod uv_canvas;
 
@@ -10,17 +11,71 @@ use app::state::AppState;
 use app::types::InteractionMode;
 use core_math::Transform;
 use geo_kernel::primitives::create_cube;
-use graph_engine::SceneNode;
+use graph_engine::{NodeData, SceneNode};
 
 use crate::painter_state::{
     bake_active_mesh_maps, pull_viewport_paint_into_active_layer, refresh_preview_texture,
     sync_active_channel_to_viewport, sync_full_pbr_to_viewport, with_session,
 };
+use crate::stroke_3d::{apply_unified_3d_dab, Dab3dParams};
 
 /// Draws the full Plumb Painter studio frame inside the shared `app` shell.
 pub fn draw_painter_frame(state: &mut AppState) {
     let active_channel = state.texture_paint_brush.channel;
     let ctx = state.egui_ctx.clone();
+    let pointer_down = ctx.input(|i| i.pointer.primary_down());
+    let pointer_released = ctx.input(|i| i.pointer.primary_released());
+    let over_ui = ctx.is_pointer_over_area();
+
+    if state.interaction_mode == InteractionMode::TexturePaint && pointer_down && !over_ui {
+        if let (Some(sel_id), Some((world_hit, _))) = (state.selected_node, state.last_sculpt_hit) {
+            let mesh_and_hit = state.scene.nodes.get(sel_id).and_then(|node| {
+                let NodeData::Mesh { base_mesh, .. } = &node.data else {
+                    return None;
+                };
+                let local_hit = node.world_matrix.inverse().transform_point3(world_hit);
+                Some((base_mesh.clone(), local_hit))
+            });
+            if let Some((mesh, local_hit)) = mesh_and_hit {
+                let pressure = if state.stylus_pressure_active {
+                    state.stylus_pressure.clamp(0.05, 1.0)
+                } else {
+                    1.0
+                };
+                let col = state.texture_paint_brush.color;
+                let color_rgba = [
+                    (col[0].clamp(0.0, 1.0) * 255.0) as u8,
+                    (col[1].clamp(0.0, 1.0) * 255.0) as u8,
+                    (col[2].clamp(0.0, 1.0) * 255.0) as u8,
+                    (col[3].clamp(0.0, 1.0) * 255.0) as u8,
+                ];
+                let radius_uv =
+                    (state.texture_paint_brush.radius * 0.12 * (0.35 + 0.65 * pressure))
+                        .clamp(0.005, 0.25);
+                let strength = (state.texture_paint_brush.strength * pressure).clamp(0.01, 1.0);
+                let blend_mode = state.texture_paint_brush.blend_mode;
+                with_session(|session| {
+                    let params = Dab3dParams {
+                        local_hit,
+                        radius_uv,
+                        strength,
+                        color_rgba,
+                        blend_mode,
+                        channel: active_channel,
+                        editing_mask: session.editing_mask,
+                        stamp: session.active_stamp,
+                        custom_alpha: session.custom_alpha.clone(),
+                        material_brush: session.active_material_brush,
+                    };
+                    if apply_unified_3d_dab(&mesh, session, &params) {
+                        sync_full_pbr_to_viewport(state, session);
+                    }
+                });
+            }
+        }
+    } else if pointer_released {
+        with_session(|session| session.stabilizer.reset());
+    }
 
     with_session(|session| {
         pull_viewport_paint_into_active_layer(state, session);
@@ -31,6 +86,7 @@ pub fn draw_painter_frame(state: &mut AppState) {
     brush_panel::draw_brush_panel(state);
     layer_panel::draw_layer_and_export_panel(state);
     uv_canvas::draw_uv_canvas_window(state);
+    stencil_overlay::draw_stencil_overlay(state);
 }
 
 /// Initializes a UV-unwrapped starter prop box and bakes mesh maps immediately on launch.

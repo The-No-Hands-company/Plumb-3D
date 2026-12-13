@@ -15,6 +15,7 @@ mod smart_masks;
 mod smart_material;
 mod stabilizer;
 mod stencil;
+mod stroke_3d;
 mod tile_history;
 mod triplanar;
 mod udim_set;
@@ -31,7 +32,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.167.0 — Anchor Points · Plumb Ray LookDev · Full PBR Suite"
+        "Plumb Painter v1.168.0 — Unified 3D/2D Brush Engine · Stencil Overlay · Full PBR Suite"
     }
 
     fn profile(&self) -> AppProfile {
