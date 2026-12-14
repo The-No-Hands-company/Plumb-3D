@@ -156,6 +156,10 @@ pub fn apply_unified_3d_dab(mesh: &Mesh, session: &mut PainterSession, params: &
         if cache_needs_rebuild {
             session.world_cache = Some(WorldPositionCache::build(mesh, w, h));
         }
+        let catalog_channels = session
+            .active_catalog_id
+            .and_then(|id| session.catalog.get(id))
+            .map(|m| (m.base_rgba, m.roughness, m.metallic, m.height));
         if let (Some(cache), Some(layer_mut)) =
             (session.world_cache.as_ref(), session.stack.active_layer_mut())
         {
@@ -173,6 +177,19 @@ pub fn apply_unified_3d_dab(mesh: &Mesh, session: &mut PainterSession, params: &
                     );
                 } else if let Some(preset) = params.material_brush {
                     let (albedo, rough, metal, height) = preset.channels();
+                    stamp_world_space_material_dab(
+                        cache,
+                        layer_mut,
+                        hit,
+                        radius_3d,
+                        params.strength,
+                        albedo,
+                        rough,
+                        metal,
+                        height,
+                        params.blend_mode,
+                    );
+                } else if let Some((albedo, rough, metal, height)) = catalog_channels {
                     stamp_world_space_material_dab(
                         cache,
                         layer_mut,

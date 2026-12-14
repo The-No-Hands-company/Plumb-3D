@@ -15,6 +15,7 @@ use crate::history::PainterHistory;
 use crate::layer_stack::LayerStack;
 use crate::mask_stack::MaskStack;
 use crate::material_brush::MaterialBrushPreset;
+use crate::material_catalog::{build_material_catalog, CatalogMaterial, MaterialCategory};
 use crate::mesh_maps::{bake_mesh_maps, BakedMeshMaps};
 use crate::shader_fill::{ShaderFillParams, ShaderPatternKind};
 use crate::stabilizer::StrokeStabilizer;
@@ -53,6 +54,11 @@ pub struct PainterSession {
     pub curve_points: Vec<core_math::Vec3>,
     pub editable_mask_stack: MaskStack,
     pub active_node_preset: graph_engine::material_presets::BuiltInPreset,
+    pub catalog: Vec<CatalogMaterial>,
+    pub catalog_category: Option<MaterialCategory>,
+    pub catalog_query: String,
+    pub active_catalog_id: Option<usize>,
+    pub catalog_thumbs: std::collections::HashMap<usize, egui::TextureHandle>,
     pub cage_distance: f32,
     pub normal_strength: f32,
     pub export_stem: String,
@@ -108,6 +114,11 @@ impl Default for PainterSession {
             curve_points: Vec::new(),
             editable_mask_stack: MaskStack::default(),
             active_node_preset: graph_engine::material_presets::BuiltInPreset::Gold,
+            catalog: build_material_catalog(),
+            catalog_category: None,
+            catalog_query: String::new(),
+            active_catalog_id: None,
+            catalog_thumbs: std::collections::HashMap::new(),
             cage_distance: 0.25,
             normal_strength: 2.0,
             export_stem: "prop".to_string(),
@@ -450,45 +461,6 @@ pub fn pull_viewport_paint_into_active_layer(state: &mut AppState, session: &mut
         session.stack.mark_dirty();
     }
     sync_full_pbr_to_viewport(state, session);
-}
-
-/// Updates the 2D UV preview thumbnail texture when the layer stack revision changes.
-pub fn refresh_preview_texture(
-    ctx: &egui::Context,
-    session: &mut PainterSession,
-    channel: PaintChannel,
-) {
-    if session.preview_revision == session.stack.revision && session.preview_texture.is_some() {
-        return;
-    }
-    let tex = if session.editing_mask {
-        session
-            .stack
-            .active_layer_mut()
-            .and_then(|l| l.mask.clone())
-            .unwrap_or_else(|| {
-                PaintTexture::new(session.stack.width, session.stack.height, [255, 255, 255, 255])
-            })
-    } else {
-        session.stack.composite_channel(channel)
-    };
-    let preview_size = 192usize;
-    let mut pixels = Vec::with_capacity(preview_size * preview_size * 4);
-    for py in 0..preview_size {
-        let sy = (py * tex.height / preview_size).min(tex.height.saturating_sub(1));
-        for px in 0..preview_size {
-            let sx = (px * tex.width / preview_size).min(tex.width.saturating_sub(1));
-            pixels.extend_from_slice(&tex.get_pixel(sx, sy));
-        }
-    }
-    let color_img = egui::ColorImage::from_rgba_unmultiplied([preview_size, preview_size], &pixels);
-    let handle = ctx.load_texture(
-        "plumb_painter_channel_preview",
-        color_img,
-        egui::TextureOptions::LINEAR,
-    );
-    session.preview_texture = Some(handle);
-    session.preview_revision = session.stack.revision;
 }
 
 fn quick_texture_hash(tex: &PaintTexture) -> u64 {

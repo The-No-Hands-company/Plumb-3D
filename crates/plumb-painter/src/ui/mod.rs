@@ -19,9 +19,9 @@ use geo_kernel::primitives::create_cube;
 use graph_engine::{NodeData, SceneNode};
 
 use crate::painter_state::{
-    bake_active_mesh_maps, pull_viewport_paint_into_active_layer, refresh_preview_texture,
+    bake_active_mesh_maps, pull_viewport_paint_into_active_layer,
     sync_active_channel_to_viewport, sync_full_pbr_to_viewport, sync_gpu_resident_pbr_to_viewport,
-    with_session,
+    with_session, PainterSession,
 };
 use crate::stroke_3d::{apply_unified_3d_dab, Dab3dParams};
 
@@ -195,4 +195,46 @@ pub fn reset_painter_canvas(state: &mut AppState) {
     state.set_status_message(
         "Plumb Painter ready — drag on the crate to paint live PBR textures",
     );
+}
+
+fn refresh_preview_texture(
+    ctx: &egui::Context,
+    session: &mut PainterSession,
+    channel: geo_kernel::PaintChannel,
+) {
+    if session.preview_revision == session.stack.revision && session.preview_texture.is_some() {
+        return;
+    }
+    let tex = if session.editing_mask {
+        session
+            .stack
+            .active_layer_mut()
+            .and_then(|l| l.mask.clone())
+            .unwrap_or_else(|| {
+                geo_kernel::PaintTexture::new(
+                    session.stack.width,
+                    session.stack.height,
+                    [255, 255, 255, 255],
+                )
+            })
+    } else {
+        session.stack.composite_channel(channel)
+    };
+    let preview_size = 192usize;
+    let mut pixels = Vec::with_capacity(preview_size * preview_size * 4);
+    for py in 0..preview_size {
+        let sy = (py * tex.height / preview_size).min(tex.height.saturating_sub(1));
+        for px in 0..preview_size {
+            let sx = (px * tex.width / preview_size).min(tex.width.saturating_sub(1));
+            pixels.extend_from_slice(&tex.get_pixel(sx, sy));
+        }
+    }
+    let color_img = egui::ColorImage::from_rgba_unmultiplied([preview_size, preview_size], &pixels);
+    let handle = ctx.load_texture(
+        "plumb_painter_channel_preview",
+        color_img,
+        egui::TextureOptions::LINEAR,
+    );
+    session.preview_texture = Some(handle);
+    session.preview_revision = session.stack.revision;
 }

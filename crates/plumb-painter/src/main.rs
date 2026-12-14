@@ -11,6 +11,7 @@ mod history;
 mod layer_stack;
 mod mask_stack;
 mod material_brush;
+mod material_catalog;
 mod material_preview;
 mod mesh_maps;
 mod node_material;
@@ -43,7 +44,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.177.0 — GPU Layer Array · Multi-UDIM · Node Graph · Curve Brush · Bloom"
+        "Plumb Painter v1.178.0 — 3,150-Material PBR Library · GPU Layer Array · Multi-UDIM · Node Graph"
     }
 
     fn profile(&self) -> AppProfile {
