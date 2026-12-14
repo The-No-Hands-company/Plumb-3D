@@ -8,6 +8,7 @@ use crate::brush_alphas::{stamp_brush_2d_with_custom, BrushAlphaStamp, CustomAlp
 use crate::material_brush::{stamp_material_dab_2d, MaterialBrushPreset};
 use crate::painter_state::PainterSession;
 use crate::tile_history::TileTarget;
+use crate::world_brush::{stamp_world_space_dab, WorldPositionCache};
 
 /// Parameters for one unified 3D dab projected onto the mesh's UV layout.
 pub struct Dab3dParams {
@@ -120,6 +121,32 @@ pub fn apply_unified_3d_dab(mesh: &Mesh, session: &mut PainterSession, params: &
             params.stamp,
             params.custom_alpha.as_ref(),
         );
+    } else if session.use_world_projection
+        && params.material_brush.is_none()
+        && params.custom_alpha.is_none()
+    {
+        let w = layer.albedo.width;
+        let h = layer.albedo.height;
+        let cache_needs_rebuild = session
+            .world_cache
+            .as_ref()
+            .is_none_or(|c| c.width != w || c.height != h);
+        if cache_needs_rebuild {
+            session.world_cache = Some(WorldPositionCache::build(mesh, w, h));
+        }
+        if let (Some(cache), Some(layer_mut)) =
+            (session.world_cache.as_ref(), session.stack.active_layer_mut())
+        {
+            stamp_world_space_dab(
+                cache,
+                layer_mut.channel_mut(params.channel),
+                params.local_hit,
+                (params.radius_uv * 4.0).clamp(0.04, 1.5),
+                params.strength,
+                params.color_rgba,
+                params.blend_mode,
+            );
+        }
     } else if let Some(preset) = params.material_brush {
         let (albedo, rough, metal, height) = preset.channels();
         stamp_material_dab_2d(

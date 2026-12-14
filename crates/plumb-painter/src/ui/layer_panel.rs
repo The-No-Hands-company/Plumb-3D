@@ -270,6 +270,55 @@ pub(super) fn draw_layer_and_export_panel(state: &mut AppState) {
                             pending_smart_mask = Some(gen);
                         }
                     }
+                    if ui
+                        .add_sized(
+                            [ui.available_width(), 22.0],
+                            egui::Button::new("Compose Mask Stack (Edge + Paint)"),
+                        )
+                        .clicked()
+                    {
+                        let anchors = session.stack.anchor_names();
+                        let mut anchor_map = std::collections::HashMap::new();
+                        for name in anchors {
+                            if let Some(src) = session.stack.layers.iter().find(|l| l.anchor_name == name) {
+                                anchor_map.insert(name, src.albedo.clone());
+                            }
+                        }
+                        let w = session.stack.width;
+                        let h = session.stack.height;
+                        let strength = session.mask_strength;
+                        let contrast = session.mask_contrast;
+                        let baked = session.baked_maps.clone();
+                        let existing_paint = session
+                            .stack
+                            .active_layer_mut()
+                            .and_then(|l| l.mask.clone());
+                        let mut nodes = vec![
+                            crate::mask_stack::MaskStackNode::Fill(255),
+                            crate::mask_stack::MaskStackNode::Generator {
+                                preset: SmartMaskGenerator::ALL[0],
+                                strength,
+                                contrast,
+                            },
+                        ];
+                        if let Some(paint) = existing_paint {
+                            nodes.push(crate::mask_stack::MaskStackNode::Paint(paint));
+                        }
+                        if let Some(first_anchor) = anchor_map.keys().next().cloned() {
+                            nodes.push(crate::mask_stack::MaskStackNode::Anchor(first_anchor));
+                        }
+                        nodes.push(crate::mask_stack::MaskStackNode::Filter(LayerFilterNode {
+                            enabled: true,
+                            kind: LayerFilterKind::default_levels(),
+                        }));
+                        let stack = crate::mask_stack::MaskStack { nodes };
+                        let evaluated = stack.evaluate(w, h, baked.as_ref(), &anchor_map);
+                        if let Some(active) = session.stack.active_layer_mut() {
+                            active.mask = Some(evaluated);
+                            active.mask_enabled = true;
+                            needs_sync = true;
+                        }
+                    }
 
                     ui.separator();
                     ui.label(egui::RichText::new("Non-Destructive Filter Stack").strong());

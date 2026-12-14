@@ -8,6 +8,7 @@ mod gpu_compositor;
 mod high_to_low;
 mod history;
 mod layer_stack;
+mod mask_stack;
 mod material_brush;
 mod material_preview;
 mod mesh_maps;
@@ -25,6 +26,7 @@ mod tile_history;
 mod triplanar;
 mod udim_set;
 mod ui;
+mod world_brush;
 
 use std::path::PathBuf;
 
@@ -37,7 +39,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.171.0 — Live GPU Compute Dispatch · Emissive Export · BVH Re-Projection"
+        "Plumb Painter v1.172.0 — Zero-Readback GPU PBR · World-Space 3D Brush · Mask Stacks · 3D Cage"
     }
 
     fn profile(&self) -> AppProfile {

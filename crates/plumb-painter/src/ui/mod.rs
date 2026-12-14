@@ -78,13 +78,31 @@ pub fn draw_painter_frame(state: &mut AppState) {
                         });
                         if let Some(uv) = crate::stroke_3d::find_closest_uv_on_mesh(&mesh, local_hit)
                         {
+                            let uv_arr = [uv.x.rem_euclid(1.0), uv.y.rem_euclid(1.0)];
                             canvas.stamp_dab(
                                 &state.renderer.device,
                                 &state.renderer.queue,
-                                [uv.x.rem_euclid(1.0), uv.y.rem_euclid(1.0)],
+                                uv_arr,
                                 radius_uv,
                                 strength,
                                 col,
+                            );
+                            let pbr_gpu = session.pbr_gpu.get_or_insert_with(|| {
+                                render_viewport::GpuPbrComputePipeline::new(
+                                    &state.renderer.device,
+                                    session.stack.width as u32,
+                                    session.stack.height as u32,
+                                )
+                            });
+                            pbr_gpu.stamp_pbr_dab(
+                                &state.renderer.device,
+                                &state.renderer.queue,
+                                uv_arr,
+                                radius_uv,
+                                strength,
+                                col,
+                                0.65,
+                                session.normal_strength,
                             );
                         }
                         sync_full_pbr_to_viewport(state, session);

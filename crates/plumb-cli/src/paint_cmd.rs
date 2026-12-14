@@ -89,6 +89,29 @@ pub fn run_paint_batch(mesh: &Mesh, opts: &PaintBatchOptions) -> Result<(), Stri
 }
 
 fn resolve_material_params(spec: &str) -> ([u8; 3], u8, u8, f32) {
+    let p = Path::new(spec);
+    if p.exists() {
+        if let Ok(text) = std::fs::read_to_string(p) {
+            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&text) {
+                if let Some(first) = val.get("layers").and_then(|l| l.as_array()).and_then(|a| a.first()) {
+                    let col = first
+                        .get("base_rgba")
+                        .and_then(|c| c.as_array())
+                        .filter(|c| c.len() >= 3)
+                        .map_or([140, 110, 80], |c| {
+                            [
+                                c[0].as_u64().unwrap_or(140) as u8,
+                                c[1].as_u64().unwrap_or(110) as u8,
+                                c[2].as_u64().unwrap_or(80) as u8,
+                            ]
+                        });
+                    let rough = first.get("roughness").and_then(|v| v.as_u64()).unwrap_or(178) as u8;
+                    let metal = first.get("metallic").and_then(|v| v.as_u64()).unwrap_or(0) as u8;
+                    return (col, rough, metal, 0.30);
+                }
+            }
+        }
+    }
     let lower = spec.to_ascii_lowercase();
     if lower.contains("iron") || lower.contains("steel") || lower.contains("metal") {
         ([115, 118, 126], 92, 235, 0.28)

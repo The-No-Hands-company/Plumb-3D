@@ -21,6 +21,7 @@ pub mod meshlet;
 pub mod npr;
 pub mod overlay_render;
 pub mod painter_compute;
+pub mod pbr_compute;
 pub mod viewport_overlays;
 pub mod pipeline;
 pub mod reference_render;
@@ -50,6 +51,7 @@ pub use npr::{NprPipeline, NprSettings};
 pub use painter_compute::{
     BrushComputeUniform, GpuBrushCanvas, PainterComputePass, PAINTER_BRUSH_COMPUTE_WGSL,
 };
+pub use pbr_compute::GpuPbrComputePipeline;
 pub use reference_render::ReferenceImageDrawItem;
 pub use rendered_blit::RenderedBlitPass;
 pub use renderer::ViewportRenderer;

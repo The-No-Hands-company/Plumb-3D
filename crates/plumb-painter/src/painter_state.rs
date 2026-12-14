@@ -19,6 +19,7 @@ use crate::stabilizer::StrokeStabilizer;
 use crate::stencil::StencilDecal;
 use crate::tile_history::SparseTileHistory;
 use crate::udim_set::UdimTileSet;
+use crate::world_brush::WorldPositionCache;
 
 /// Persistent domain state owned exclusively by `plumb-painter`.
 pub struct PainterSession {
@@ -31,6 +32,9 @@ pub struct PainterSession {
     pub baked_high_to_low_normal: Option<PaintTexture>,
     pub emissive_map: Option<PaintTexture>,
     pub gpu_canvas: Option<render_viewport::GpuBrushCanvas>,
+    pub pbr_gpu: Option<render_viewport::GpuPbrComputePipeline>,
+    pub world_cache: Option<WorldPositionCache>,
+    pub use_world_projection: bool,
     pub show_cage_preview: bool,
     pub cage_distance: f32,
     pub normal_strength: f32,
@@ -67,6 +71,9 @@ impl Default for PainterSession {
             baked_high_to_low_normal: None,
             emissive_map: None,
             gpu_canvas: None,
+            pbr_gpu: None,
+            world_cache: None,
+            use_world_projection: true,
             show_cage_preview: false,
             cage_distance: 0.25,
             normal_strength: 2.0,
@@ -234,7 +241,15 @@ pub fn sync_full_pbr_to_viewport(state: &mut AppState, session: &mut PainterSess
         return;
     }
     let rev = session.stack.revision;
-    let maps = session.stack.composite_all();
+    let mut maps = session.stack.composite_all();
+    if let Some(ref emi) = session.emissive_map {
+        let len = maps.albedo.data.len().min(emi.data.len());
+        for i in 0..len {
+            maps.albedo.data[i][0] = maps.albedo.data[i][0].saturating_add(emi.data[i][0]);
+            maps.albedo.data[i][1] = maps.albedo.data[i][1].saturating_add(emi.data[i][1]);
+            maps.albedo.data[i][2] = maps.albedo.data[i][2].saturating_add(emi.data[i][2]);
+        }
+    }
     let normal = session
         .baked_high_to_low_normal
         .clone()

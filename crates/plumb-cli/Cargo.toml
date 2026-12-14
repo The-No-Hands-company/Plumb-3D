@@ -12,3 +12,4 @@ geo-kernel = { workspace = true }
 graph-engine = { workspace = true }
 image = { workspace = true }
 render-pathtracer = { workspace = true }
+serde_json = { workspace = true }

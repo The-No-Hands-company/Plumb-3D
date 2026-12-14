@@ -23,8 +23,10 @@ pub(super) fn draw_export_controls(ui: &mut egui::Ui, state: &mut AppState) {
             sync_active_channel_to_viewport(state, session, ch);
             sync_full_pbr_to_viewport(state, session);
         });
-        // Warm/validate the GPU compute brush pipeline on the live wgpu device.
+        // Warm/validate both GPU compute brush and zero-copy PBR viewport bind-group pipelines.
         let _compute_pass = render_viewport::PainterComputePass::new(&state.renderer.device);
+        let pbr_gpu = render_viewport::GpuPbrComputePipeline::new(&state.renderer.device, 64, 64);
+        let _bg = pbr_gpu.create_viewport_bind_group(&state.renderer);
         state.set_status_message("Synced full composited PBR stack + GPU compute pipeline");
     }
     if ui

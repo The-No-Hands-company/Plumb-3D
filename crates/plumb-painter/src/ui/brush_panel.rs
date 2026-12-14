@@ -66,7 +66,8 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
                         }
                     });
                     ui.checkbox(&mut session.multi_channel_brush, "Multi-Channel Brush");
-                    ui.checkbox(&mut session.show_cage_preview, "Show Bake Cage Preview");
+                    ui.checkbox(&mut session.use_world_projection, "World-Space 3D Brush (No Seams)");
+                    ui.checkbox(&mut session.show_cage_preview, "Show 3D Bake Cage");
                     ui.checkbox(&mut session.stabilizer.enabled, "Lazy-Mouse Stabilizer");
                     if session.stabilizer.enabled {
                         ui.add(
