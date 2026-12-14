@@ -89,11 +89,26 @@ pub fn draw_painter_frame(state: &mut AppState) {
                                 col,
                             );
                             let pbr_gpu = session.pbr_gpu.get_or_insert_with(|| {
-                                render_viewport::GpuPbrComputePipeline::new(
+                                let pipe = render_viewport::GpuPbrComputePipeline::new(
                                     &state.renderer.device,
                                     session.stack.width as u32,
                                     session.stack.height as u32,
-                                )
+                                );
+                                let maps = session.stack.composite_all();
+                                let orm = crate::export::pack_orm_texture(
+                                    session.baked_maps.as_ref().map(|b| &b.ao),
+                                    &maps.roughness,
+                                    &maps.metallic,
+                                );
+                                pipe.seed_from_rgba(
+                                    &state.renderer.device,
+                                    &state.renderer.queue,
+                                    maps.albedo.as_rgba8_slice(),
+                                    maps.height.as_rgba8_slice(),
+                                    orm.as_rgba8_slice(),
+                                    session.normal_strength,
+                                );
+                                pipe
                             });
                             pbr_gpu.stamp_pbr_dab(
                                 &state.renderer.device,

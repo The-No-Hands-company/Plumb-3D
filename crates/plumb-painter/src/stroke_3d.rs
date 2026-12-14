@@ -8,7 +8,9 @@ use crate::brush_alphas::{stamp_brush_2d_with_custom, BrushAlphaStamp, CustomAlp
 use crate::material_brush::{stamp_material_dab_2d, MaterialBrushPreset};
 use crate::painter_state::PainterSession;
 use crate::tile_history::TileTarget;
-use crate::world_brush::{stamp_world_space_dab, WorldPositionCache};
+use crate::world_brush::{
+    stamp_world_space_dab, stamp_world_space_material_dab, WorldPositionCache,
+};
 
 /// Parameters for one unified 3D dab projected onto the mesh's UV layout.
 pub struct Dab3dParams {
@@ -102,6 +104,26 @@ pub fn apply_unified_3d_dab(mesh: &Mesh, session: &mut PainterSession, params: &
         }
     });
 
+    if session.editing_skew {
+        let w = session.stack.width;
+        let h = session.stack.height;
+        let skew = session
+            .skew_map
+            .get_or_insert_with(|| geo_kernel::PaintTexture::new(w, h, [128, 128, 255, 255]));
+        stamp_brush_2d_with_custom(
+            skew,
+            u,
+            v,
+            params.radius_uv,
+            params.strength,
+            params.color_rgba,
+            params.blend_mode,
+            params.stamp,
+            params.custom_alpha.as_ref(),
+        );
+        return true;
+    }
+
     let Some(layer) = session.stack.active_layer_mut() else {
         return false;
     };
@@ -121,10 +143,7 @@ pub fn apply_unified_3d_dab(mesh: &Mesh, session: &mut PainterSession, params: &
             params.stamp,
             params.custom_alpha.as_ref(),
         );
-    } else if session.use_world_projection
-        && params.material_brush.is_none()
-        && params.custom_alpha.is_none()
-    {
+    } else if session.use_world_projection && params.custom_alpha.is_none() {
         let w = layer.albedo.width;
         let h = layer.albedo.height;
         let cache_needs_rebuild = session
@@ -137,15 +156,32 @@ pub fn apply_unified_3d_dab(mesh: &Mesh, session: &mut PainterSession, params: &
         if let (Some(cache), Some(layer_mut)) =
             (session.world_cache.as_ref(), session.stack.active_layer_mut())
         {
-            stamp_world_space_dab(
-                cache,
-                layer_mut.channel_mut(params.channel),
-                params.local_hit,
-                (params.radius_uv * 4.0).clamp(0.04, 1.5),
-                params.strength,
-                params.color_rgba,
-                params.blend_mode,
-            );
+            let radius_3d = (params.radius_uv * 4.0).clamp(0.04, 1.5);
+            if let Some(preset) = params.material_brush {
+                let (albedo, rough, metal, height) = preset.channels();
+                stamp_world_space_material_dab(
+                    cache,
+                    layer_mut,
+                    params.local_hit,
+                    radius_3d,
+                    params.strength,
+                    albedo,
+                    rough,
+                    metal,
+                    height,
+                    params.blend_mode,
+                );
+            } else {
+                stamp_world_space_dab(
+                    cache,
+                    layer_mut.channel_mut(params.channel),
+                    params.local_hit,
+                    radius_3d,
+                    params.strength,
+                    params.color_rgba,
+                    params.blend_mode,
+                );
+            }
         }
     } else if let Some(preset) = params.material_brush {
         let (albedo, rough, metal, height) = preset.channels();

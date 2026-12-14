@@ -54,6 +54,59 @@ impl WorldPositionCache {
     }
 }
 
+/// Stamps a 4-channel Material Brush dab (`albedo`, `roughness`, `metallic`, `height`)
+/// in 3D world space across all UV islands simultaneously.
+#[allow(clippy::too_many_arguments)]
+pub fn stamp_world_space_material_dab(
+    cache: &WorldPositionCache,
+    layer: &mut crate::layer_stack::PainterLayer,
+    local_hit: Vec3,
+    radius_3d: f32,
+    strength: f32,
+    albedo_rgba: [u8; 4],
+    roughness_byte: u8,
+    metallic_byte: u8,
+    height_byte: u8,
+    blend_mode: PaintBlendMode,
+) {
+    stamp_world_space_dab(
+        cache,
+        &mut layer.albedo,
+        local_hit,
+        radius_3d,
+        strength,
+        albedo_rgba,
+        blend_mode,
+    );
+    stamp_world_space_dab(
+        cache,
+        &mut layer.roughness,
+        local_hit,
+        radius_3d,
+        strength,
+        [roughness_byte, roughness_byte, roughness_byte, 255],
+        blend_mode,
+    );
+    stamp_world_space_dab(
+        cache,
+        &mut layer.metallic,
+        local_hit,
+        radius_3d,
+        strength,
+        [metallic_byte, metallic_byte, metallic_byte, 255],
+        blend_mode,
+    );
+    stamp_world_space_dab(
+        cache,
+        &mut layer.height,
+        local_hit,
+        radius_3d,
+        strength,
+        [height_byte, height_byte, height_byte, 255],
+        blend_mode,
+    );
+}
+
 /// Stamps a 3D spherical brush dab directly across all UV islands within `radius_3d` of `local_hit`.
 pub fn stamp_world_space_dab(
     cache: &WorldPositionCache,

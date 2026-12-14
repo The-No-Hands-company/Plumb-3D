@@ -45,17 +45,18 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
                     ui.label(egui::RichText::new("Paint Target").strong());
                     ui.horizontal(|ui| {
                         if ui
-                            .selectable_label(!session.editing_mask, "Channel")
+                            .selectable_label(!session.editing_mask && !session.editing_skew, "Channel")
                             .clicked()
-                            && session.editing_mask
+                            && (session.editing_mask || session.editing_skew)
                         {
                             session.editing_mask = false;
+                            session.editing_skew = false;
                             target_changed = true;
                         }
                         if ui
-                            .selectable_label(session.editing_mask, "Layer Mask")
+                            .selectable_label(session.editing_mask && !session.editing_skew, "Layer Mask")
                             .clicked()
-                            && !session.editing_mask
+                            && (!session.editing_mask || session.editing_skew)
                         {
                             if let Some(layer) = session.stack.active_layer_mut() {
                                 if layer.mask.is_none() {
@@ -63,6 +64,23 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
                                 }
                             }
                             session.editing_mask = true;
+                            session.editing_skew = false;
+                            target_changed = true;
+                        }
+                        if ui
+                            .selectable_label(session.editing_skew, "Bake Skew")
+                            .clicked()
+                            && !session.editing_skew
+                        {
+                            if session.skew_map.is_none() {
+                                session.skew_map = Some(geo_kernel::PaintTexture::new(
+                                    session.stack.width,
+                                    session.stack.height,
+                                    [128, 128, 255, 255],
+                                ));
+                            }
+                            session.editing_mask = false;
+                            session.editing_skew = true;
                             target_changed = true;
                         }
                     });

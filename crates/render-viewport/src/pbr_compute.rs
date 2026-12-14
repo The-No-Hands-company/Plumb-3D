@@ -129,13 +129,13 @@ impl GpuPbrComputePipeline {
             mapped_at_creation: false,
         });
 
-        let (_albedo_tex, albedo_view) =
+        let (albedo_tex, albedo_view) =
             PainterComputePass::create_storage_canvas(device, w, h, "GPU PBR Albedo");
-        let (_height_tex, height_view) =
+        let (height_tex, height_view) =
             PainterComputePass::create_storage_canvas(device, w, h, "GPU PBR Height");
         let (_normal_tex, normal_view) =
             PainterComputePass::create_storage_canvas(device, w, h, "GPU PBR Normal");
-        let (_orm_tex, orm_view) =
+        let (orm_tex, orm_view) =
             PainterComputePass::create_storage_canvas(device, w, h, "GPU PBR ORM");
 
         Self {
@@ -143,16 +143,58 @@ impl GpuPbrComputePipeline {
             sobel_pipeline,
             sobel_layout,
             sobel_uniform,
-            _albedo_tex,
+            _albedo_tex: albedo_tex,
             albedo_view,
-            _height_tex,
+            _height_tex: height_tex,
             height_view,
             _normal_tex,
             normal_view,
-            _orm_tex,
+            _orm_tex: orm_tex,
             orm_view,
             dims: [w, h],
         }
+    }
+
+    /// Uploads initial CPU-composited RGBA8 pixels into the GPU storage textures so GPU-resident
+    /// painting starts from the existing layer stack rather than a blank canvas.
+    pub fn seed_from_rgba(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        albedo_rgba: &[u8],
+        height_rgba: &[u8],
+        orm_rgba: &[u8],
+        normal_strength: f32,
+    ) {
+        let [w, h] = self.dims;
+        let expected = (w as usize) * (h as usize) * 4;
+        let upload = |tex: &wgpu::Texture, data: &[u8]| {
+            if data.len() == expected {
+                queue.write_texture(
+                    wgpu::ImageCopyTexture {
+                        texture: tex,
+                        mip_level: 0,
+                        origin: wgpu::Origin3d::ZERO,
+                        aspect: wgpu::TextureAspect::All,
+                    },
+                    data,
+                    wgpu::ImageDataLayout {
+                        offset: 0,
+                        bytes_per_row: Some(w * 4),
+                        rows_per_image: Some(h),
+                    },
+                    wgpu::Extent3d {
+                        width: w,
+                        height: h,
+                        depth_or_array_layers: 1,
+                    },
+                );
+            }
+        };
+        upload(&self._albedo_tex, albedo_rgba);
+        upload(&self._height_tex, height_rgba);
+        upload(&self._orm_tex, orm_rgba);
+        self.dispatch_sobel_normal(device, queue, normal_strength);
     }
 
     /// Stamps a multi-channel dab on GPU (`Albedo` + `Height`) and recomputes `Normal` via Sobel WGSL.
