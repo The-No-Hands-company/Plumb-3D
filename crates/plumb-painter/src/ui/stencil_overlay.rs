@@ -32,10 +32,15 @@ pub(super) fn draw_stencil_overlay(state: &mut AppState) {
                     ui.allocate_painter(rect.size(), egui::Sense::click_and_drag());
                 if resp.dragged() {
                     let delta = resp.drag_delta();
-                    stencil.offset_u =
-                        (stencil.offset_u + delta.x / screen.width().max(1.0)).clamp(0.0, 1.0);
-                    stencil.offset_v =
-                        (stencil.offset_v + delta.y / screen.height().max(1.0)).clamp(0.0, 1.0);
+                    let shift = ui.input(|i| i.modifiers.shift);
+                    if shift {
+                        stencil.rotation_rad += delta.x * 0.01;
+                    } else {
+                        stencil.offset_u =
+                            (stencil.offset_u + delta.x / screen.width().max(1.0)).clamp(0.0, 1.0);
+                        stencil.offset_v =
+                            (stencil.offset_v + delta.y / screen.height().max(1.0)).clamp(0.0, 1.0);
+                    }
                 }
                 if resp.hovered() {
                     let scroll = ui.input(|i| i.raw_scroll_delta.y);
@@ -57,11 +62,22 @@ pub(super) fn draw_stencil_overlay(state: &mut AppState) {
                         egui::Color32::from_rgba_unmultiplied(255, 185, 90, alpha),
                     ),
                 );
+                let c = resp.rect.center();
+                let (sin_r, cos_r) = stencil.rotation_rad.sin_cos();
+                let arm = side * 0.38;
+                painter.line_segment(
+                    [c, egui::pos2(c.x + cos_r * arm, c.y + sin_r * arm)],
+                    egui::Stroke::new(2.0_f32, egui::Color32::from_rgba_unmultiplied(255, 220, 130, alpha)),
+                );
                 painter.text(
-                    resp.rect.center(),
+                    c,
                     egui::Align2::CENTER_CENTER,
-                    format!("STENCIL: {}\n(Drag Move · Scroll Scale)", stencil.label),
-                    egui::FontId::proportional(12.0),
+                    format!(
+                        "STENCIL: {} ({:.0}°)\n(Drag Move · Shift+Drag Rotate · Scroll Scale)",
+                        stencil.label,
+                        stencil.rotation_rad.to_degrees()
+                    ),
+                    egui::FontId::proportional(11.5),
                     egui::Color32::from_rgba_unmultiplied(255, 235, 195, alpha),
                 );
             });

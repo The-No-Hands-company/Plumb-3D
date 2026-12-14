@@ -12,6 +12,7 @@ pub struct StencilDecal {
     pub offset_u: f32,
     pub offset_v: f32,
     pub scale: f32,
+    pub rotation_rad: f32,
     pub opacity: f32,
 }
 
@@ -41,6 +42,7 @@ pub fn load_stencil_image(path: &Path) -> Result<StencilDecal, String> {
         offset_u: 0.5,
         offset_v: 0.5,
         scale: 0.5,
+        rotation_rad: 0.0,
         opacity: 1.0,
     })
 }
@@ -64,15 +66,21 @@ pub fn project_stencil_onto_texture(
     let min_y = ((stencil.offset_v - half).clamp(0.0, 1.0) * (th - 1) as f32).floor() as usize;
     let max_y = ((stencil.offset_v + half).clamp(0.0, 1.0) * (th - 1) as f32).ceil() as usize;
     let span = (half * 2.0).max(1e-4);
+    let (sin_r, cos_r) = stencil.rotation_rad.sin_cos();
 
     for y in min_y..=max_y {
         let v = y as f32 / (th - 1).max(1) as f32;
-        let sv = ((v - (stencil.offset_v - half)) / span).clamp(0.0, 1.0);
-        let sy = ((sv * (sh - 1) as f32).round() as usize).min(sh - 1);
+        let dv = (v - stencil.offset_v) / span;
         for x in min_x..=max_x {
             let u = x as f32 / (tw - 1).max(1) as f32;
-            let su = ((u - (stencil.offset_u - half)) / span).clamp(0.0, 1.0);
-            let sx = ((su * (sw - 1) as f32).round() as usize).min(sw - 1);
+            let du = (u - stencil.offset_u) / span;
+            let ru = du * cos_r - dv * sin_r + 0.5;
+            let rv = du * sin_r + dv * cos_r + 0.5;
+            if !(0.0..=1.0).contains(&ru) || !(0.0..=1.0).contains(&rv) {
+                continue;
+            }
+            let sx = ((ru * (sw - 1) as f32).round() as usize).min(sw - 1);
+            let sy = ((rv * (sh - 1) as f32).round() as usize).min(sh - 1);
             let src = stencil.image.get_pixel(sx, sy);
             if src[3] == 0 {
                 continue;
@@ -95,6 +103,7 @@ mod tests {
             offset_u: 0.5,
             offset_v: 0.5,
             scale: 0.25,
+            rotation_rad: 0.0,
             opacity: 1.0,
         };
         project_stencil_onto_texture(&mut target, &stencil, PaintBlendMode::Mix);

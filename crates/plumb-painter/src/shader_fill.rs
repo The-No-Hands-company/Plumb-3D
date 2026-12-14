@@ -31,15 +31,37 @@ impl ShaderPatternKind {
     }
 }
 
-/// Evaluates a procedural shader pattern into `(albedo, emissive)` textures at `width x height`.
+/// Live non-destructive parameters for procedural Shader-Graph fills.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShaderFillParams {
+    pub scale: f32,
+    pub contrast: f32,
+    pub emissive_boost: f32,
+}
+
+impl Default for ShaderFillParams {
+    fn default() -> Self {
+        Self {
+            scale: 1.0,
+            contrast: 1.0,
+            emissive_boost: 1.0,
+        }
+    }
+}
+
+/// Evaluates a procedural shader pattern into `(albedo, emissive)` textures with live parameters.
 #[must_use]
-pub fn evaluate_shader_fill(
+pub fn evaluate_shader_fill_with_params(
     kind: ShaderPatternKind,
     width: usize,
     height: usize,
+    params: ShaderFillParams,
 ) -> (PaintTexture, PaintTexture) {
     let mut albedo = PaintTexture::new(width, height, [40, 40, 44, 255]);
     let mut emissive = PaintTexture::new(width, height, [0, 0, 0, 255]);
+    let sc = params.scale.clamp(0.25, 4.0);
+    let ct = params.contrast.clamp(0.4, 2.5);
+    let eb = params.emissive_boost.clamp(0.0, 2.5);
 
     albedo
         .data
@@ -49,16 +71,24 @@ pub fn evaluate_shader_fill(
         .for_each(|(idx, (a_px, e_px))| {
             let x = idx % width;
             let y = idx / width;
-            let u = x as f32 / width as f32;
-            let v = y as f32 / height as f32;
+            let u = (x as f32 / width as f32) * sc;
+            let v = (y as f32 / height as f32) * sc;
             let (col, emi) = match kind {
                 ShaderPatternKind::MagmaEmissive => {
                     let wave = ((u * 26.0).sin() * (v * 22.0).cos()).abs();
-                    let crack = (1.0 - wave * 2.2).clamp(0.0, 1.0);
+                    let crack = ((1.0 - wave * 2.2) * ct).clamp(0.0, 1.0);
                     let r = (34.0 + crack * 221.0) as u8;
                     let g = (28.0 + crack * crack * 140.0) as u8;
                     let b = (30.0 + crack * crack * crack * 40.0) as u8;
-                    ([r, g, b, 255], [(crack * 255.0) as u8, (crack * crack * 110.0) as u8, 0, 255])
+                    (
+                        [r, g, b, 255],
+                        [
+                            (crack * 255.0 * eb).clamp(0.0, 255.0) as u8,
+                            (crack * crack * 110.0 * eb).clamp(0.0, 255.0) as u8,
+                            0,
+                            255,
+                        ],
+                    )
                 }
                 ShaderPatternKind::ArcaneRunes => {
                     let cx = (u * 4.0).fract() - 0.5;
@@ -67,7 +97,7 @@ pub fn evaluate_shader_fill(
                     let ring = (1.0 - ((d - 0.30).abs() * 24.0)).clamp(0.0, 1.0);
                     let cross = (1.0 - (cx.abs().min(cy.abs()) * 32.0)).clamp(0.0, 1.0)
                         * if d < 0.24 { 1.0 } else { 0.0 };
-                    let glow = ring.max(cross);
+                    let glow = (ring.max(cross) * ct).clamp(0.0, 1.0);
                     (
                         [
                             (38.0 + glow * 85.0) as u8,
@@ -76,9 +106,9 @@ pub fn evaluate_shader_fill(
                             255,
                         ],
                         [
-                            (glow * 45.0) as u8,
-                            (glow * 185.0) as u8,
-                            (glow * 255.0) as u8,
+                            (glow * 45.0 * eb).clamp(0.0, 255.0) as u8,
+                            (glow * 185.0 * eb).clamp(0.0, 255.0) as u8,
+                            (glow * 255.0 * eb).clamp(0.0, 255.0) as u8,
                             255,
                         ],
                     )
@@ -93,14 +123,14 @@ pub fn evaluate_shader_fill(
                     } else {
                         0.0
                     };
-                    let shade = 0.85 + 0.15 * ((u * 40.0).sin() * (v * 35.0).cos());
+                    let shade = (0.85 + 0.15 * ((u * 40.0).sin() * (v * 35.0).cos()) * ct).clamp(0.4, 1.2);
                     let c = if mortar > 0.5 {
                         [72, 68, 64, 255]
                     } else {
                         [
-                            (128.0 * shade) as u8,
-                            (116.0 * shade) as u8,
-                            (104.0 * shade) as u8,
+                            (128.0 * shade).clamp(0.0, 255.0) as u8,
+                            (116.0 * shade).clamp(0.0, 255.0) as u8,
+                            (104.0 * shade).clamp(0.0, 255.0) as u8,
                             255,
                         ]
                     };
@@ -108,7 +138,7 @@ pub fn evaluate_shader_fill(
                 }
                 ShaderPatternKind::MarbleVeins => {
                     let warp = (u * 12.0).sin() * 0.18 + (v * 9.0).cos() * 0.14;
-                    let vein = ((u + v + warp) * 14.0).sin().abs().powf(0.35);
+                    let vein = (((u + v + warp) * 14.0).sin().abs().powf(0.35) * ct).clamp(0.0, 1.0);
                     let base = (165.0 + vein * 72.0).clamp(0.0, 255.0) as u8;
                     ([base, base.saturating_sub(4), base.saturating_sub(8), 255], [0, 0, 0, 255])
                 }
@@ -126,7 +156,12 @@ mod tests {
 
     #[test]
     fn test_evaluate_shader_fill_should_emit_glow_for_magma() {
-        let (albedo, emissive) = evaluate_shader_fill(ShaderPatternKind::MagmaEmissive, 32, 32);
+        let (albedo, emissive) = evaluate_shader_fill_with_params(
+            ShaderPatternKind::MagmaEmissive,
+            32,
+            32,
+            ShaderFillParams::default(),
+        );
         assert_eq!(albedo.data.len(), 32 * 32);
         assert!(emissive.data.iter().any(|px| px[0] > 180));
     }

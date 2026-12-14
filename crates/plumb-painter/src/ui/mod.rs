@@ -16,7 +16,8 @@ use graph_engine::{NodeData, SceneNode};
 
 use crate::painter_state::{
     bake_active_mesh_maps, pull_viewport_paint_into_active_layer, refresh_preview_texture,
-    sync_active_channel_to_viewport, sync_full_pbr_to_viewport, with_session,
+    sync_active_channel_to_viewport, sync_full_pbr_to_viewport, sync_gpu_resident_pbr_to_viewport,
+    with_session,
 };
 use crate::stroke_3d::{apply_unified_3d_dab, Dab3dParams};
 
@@ -105,7 +106,11 @@ pub fn draw_painter_frame(state: &mut AppState) {
                                 session.normal_strength,
                             );
                         }
-                        sync_full_pbr_to_viewport(state, session);
+                        if session.gpu_resident_mode {
+                            sync_gpu_resident_pbr_to_viewport(state, session);
+                        } else {
+                            sync_full_pbr_to_viewport(state, session);
+                        }
                     }
                 });
             }

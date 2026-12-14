@@ -12,7 +12,7 @@ use crate::material_preview::render_material_sphere_thumbnail;
 use crate::painter_state::{
     sync_active_channel_to_viewport, sync_full_pbr_to_viewport, with_session,
 };
-use crate::shader_fill::{evaluate_shader_fill, ShaderPatternKind};
+use crate::shader_fill::{evaluate_shader_fill_with_params, ShaderPatternKind};
 use crate::stencil::{load_stencil_image, project_stencil_onto_texture};
 use crate::triplanar::apply_triplanar_fill;
 
@@ -22,6 +22,7 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
     let prev_channel = state.texture_paint_brush.channel;
     let mut preset_clicked: Option<ProceduralFillPreset> = None;
     let mut shader_fill_clicked: Option<ShaderPatternKind> = None;
+    let mut shader_params_changed = false;
     let mut target_changed = false;
     let mut import_alpha_clicked = false;
     let mut import_stencil_clicked = false;
@@ -67,7 +68,17 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
                     });
                     ui.checkbox(&mut session.multi_channel_brush, "Multi-Channel Brush");
                     ui.checkbox(&mut session.use_world_projection, "World-Space 3D Brush (No Seams)");
-                    ui.checkbox(&mut session.show_cage_preview, "Show 3D Bake Cage");
+                    ui.checkbox(&mut session.gpu_resident_mode, "GPU-Resident Mode (Zero Upload)");
+                    ui.horizontal(|ui| {
+                        ui.checkbox(&mut session.show_cage_preview, "Show 3D Bake Cage");
+                        if ui.small_button("Reset Skew").clicked() {
+                            session.skew_map = Some(geo_kernel::PaintTexture::new(
+                                session.stack.width,
+                                session.stack.height,
+                                [128, 128, 255, 255],
+                            ));
+                        }
+                    });
                     ui.checkbox(&mut session.stabilizer.enabled, "Lazy-Mouse Stabilizer");
                     if session.stabilizer.enabled {
                         ui.add(
@@ -310,6 +321,19 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
                         }
                     }
                 });
+                with_session(|session| {
+                    if session.active_shader_fill.is_some() {
+                        shader_params_changed |= ui
+                            .add(egui::Slider::new(&mut session.shader_params.scale, 0.25..=4.0).text("Scale"))
+                            .changed();
+                        shader_params_changed |= ui
+                            .add(egui::Slider::new(&mut session.shader_params.contrast, 0.4..=2.5).text("Contrast"))
+                            .changed();
+                        shader_params_changed |= ui
+                            .add(egui::Slider::new(&mut session.shader_params.emissive_boost, 0.0..=2.5).text("Glow"))
+                            .changed();
+                    }
+                });
             });
         });
 
@@ -372,8 +396,13 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
     if let Some(kind) = shader_fill_clicked {
         with_session(|session| {
             session.history.record(&session.stack);
-            let (albedo, emissive) =
-                evaluate_shader_fill(kind, session.stack.width, session.stack.height);
+            session.active_shader_fill = Some(kind);
+            let (albedo, emissive) = evaluate_shader_fill_with_params(
+                kind,
+                session.stack.width,
+                session.stack.height,
+                session.shader_params,
+            );
             if let Some(layer) = session.stack.active_layer_mut() {
                 layer.albedo = albedo;
                 session.stack.mark_dirty();
@@ -385,6 +414,27 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
             sync_full_pbr_to_viewport(state, session);
         });
         state.set_status_message(format!("Applied Shader-Graph fill: {}", kind.label()));
+    } else if shader_params_changed {
+        with_session(|session| {
+            let Some(kind) = session.active_shader_fill else {
+                return;
+            };
+            let (albedo, emissive) = evaluate_shader_fill_with_params(
+                kind,
+                session.stack.width,
+                session.stack.height,
+                session.shader_params,
+            );
+            if let Some(layer) = session.stack.active_layer_mut() {
+                layer.albedo = albedo;
+                session.stack.mark_dirty();
+            }
+            session.emissive_map = Some(emissive);
+            session.preview_revision = 0;
+            session.last_live_pbr_revision = 0;
+            sync_active_channel_to_viewport(state, session, new_channel);
+            sync_full_pbr_to_viewport(state, session);
+        });
     } else if let Some(preset) = preset_clicked {
         with_session(|session| {
             session.history.record(&session.stack);

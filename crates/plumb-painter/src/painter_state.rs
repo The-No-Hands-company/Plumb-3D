@@ -15,6 +15,7 @@ use crate::history::PainterHistory;
 use crate::layer_stack::LayerStack;
 use crate::material_brush::MaterialBrushPreset;
 use crate::mesh_maps::{bake_mesh_maps, BakedMeshMaps};
+use crate::shader_fill::{ShaderFillParams, ShaderPatternKind};
 use crate::stabilizer::StrokeStabilizer;
 use crate::stencil::StencilDecal;
 use crate::tile_history::SparseTileHistory;
@@ -31,8 +32,12 @@ pub struct PainterSession {
     pub baked_maps: Option<BakedMeshMaps>,
     pub baked_high_to_low_normal: Option<PaintTexture>,
     pub emissive_map: Option<PaintTexture>,
+    pub skew_map: Option<PaintTexture>,
+    pub active_shader_fill: Option<ShaderPatternKind>,
+    pub shader_params: ShaderFillParams,
     pub gpu_canvas: Option<render_viewport::GpuBrushCanvas>,
     pub pbr_gpu: Option<render_viewport::GpuPbrComputePipeline>,
+    pub gpu_resident_mode: bool,
     pub world_cache: Option<WorldPositionCache>,
     pub use_world_projection: bool,
     pub show_cage_preview: bool,
@@ -70,8 +75,12 @@ impl Default for PainterSession {
             baked_maps: None,
             baked_high_to_low_normal: None,
             emissive_map: None,
+            skew_map: None,
+            active_shader_fill: None,
+            shader_params: ShaderFillParams::default(),
             gpu_canvas: None,
             pbr_gpu: None,
+            gpu_resident_mode: false,
             world_cache: None,
             use_world_projection: true,
             show_cage_preview: false,
@@ -226,6 +235,46 @@ pub fn sync_active_channel_to_viewport(
         } = &mut node.data
         {
             *cached_render_mesh = None;
+        }
+    }
+    state.scene.mark_dirty(sel_id);
+}
+
+/// Binds the persistent GPU compute PBR storage textures directly into the viewport
+/// with zero CPU compositing or texture re-upload.
+pub fn sync_gpu_resident_pbr_to_viewport(state: &mut AppState, session: &mut PainterSession) {
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+    let Some(ref pbr_gpu) = session.pbr_gpu else {
+        return;
+    };
+    let bg = pbr_gpu.create_viewport_bind_group(&state.renderer);
+    let albedo_key = "mem://plumb_painter/gpu_resident/albedo".to_string();
+    let normal_key = "mem://plumb_painter/gpu_resident/normal".to_string();
+    let orm_key = "mem://plumb_painter/gpu_resident/orm".to_string();
+
+    let mut hasher = DefaultHasher::new();
+    Some(albedo_key.as_str()).hash(&mut hasher);
+    Some(normal_key.as_str()).hash(&mut hasher);
+    Some(orm_key.as_str()).hash(&mut hasher);
+    let key_hash = hasher.finish();
+
+    state.gpu_texture_bind_groups.clear();
+    state.gpu_texture_bind_groups.insert(key_hash, bg);
+    if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+        if let NodeData::Mesh { materials, .. } = &mut node.data {
+            if materials.is_empty() {
+                materials.push(graph_engine::Material::default());
+            }
+            if let Some(mat) = materials.first_mut() {
+                mat.albedo_texture_path = Some(albedo_key);
+                mat.normal_texture_path = Some(normal_key);
+                mat.roughness_metallic_texture_path = Some(orm_key);
+                mat.base_color = [1.0, 1.0, 1.0, 1.0];
+                mat.metallic = 1.0;
+                mat.roughness = 1.0;
+            }
         }
     }
     state.scene.mark_dirty(sel_id);
