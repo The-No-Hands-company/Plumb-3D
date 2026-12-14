@@ -1,5 +1,8 @@
+mod mod_cmd;
+mod nodes_cmd;
 mod paint_cmd;
 mod render_cmd;
+mod script_cmd;
 
 use geo_kernel::io::{write_bytes_atomic, write_str_atomic};
 use geo_kernel::Mesh;
@@ -14,7 +17,10 @@ fn print_usage() {
     eprintln!("  plumb-cli convert <input> <output.(glb|obj|stl|step)>");
     eprintln!("  plumb-cli render <mesh> [--views 8] [--samples 16] [--size 320] --out <sheet.png>");
     eprintln!("  plumb-cli lod <input> <out_prefix> [--levels 3]");
-    eprintln!("  plumb-cli paint --in <prop> [--material oak|iron|stone|moss|gold|plaster] [--size 1024] [--bake] --out <dir>");
+    eprintln!("  plumb-cli paint --in <prop> [--material oak|iron|stone|moss|gold|plaster|file.pmat] [--size 1024] [--bake] --out <dir>");
+    eprintln!("  plumb-cli script <art.rhai> [--render <sheet.png>] --out <prop.(glb|obj|stl)>");
+    eprintln!("  plumb-cli mod <in> [--bevel w] [--subd n] [--uv smart|box] [--remesh voxel] [--decimate ratio] [--ground] --out <out>");
+    eprintln!("  plumb-cli nodes <graph.json> --out <prop.(glb|obj|stl)>");
 }
 
 fn load_mesh(path: &Path) -> Result<Mesh, String> {
@@ -242,6 +248,140 @@ fn run(args: &[String]) -> Result<(), String> {
                     out_dir: out,
                 },
             )
+        }
+        "script" => {
+            let script_path = args.get(2).ok_or("Missing <art.rhai> path")?;
+            let mut out_path: Option<String> = None;
+            let mut render_path: Option<String> = None;
+            let mut i = 3;
+            while i < args.len() {
+                match args[i].as_str() {
+                    "--out" | "-o" => {
+                        i += 1;
+                        out_path = Some(args.get(i).ok_or("Missing value for --out")?.clone());
+                    }
+                    "--render" => {
+                        i += 1;
+                        render_path = Some(args.get(i).ok_or("Missing value for --render")?.clone());
+                    }
+                    other => return Err(format!("Unknown script flag: {other}")),
+                }
+                i += 1;
+            }
+            let out = out_path.ok_or("Missing --out <prop>")?;
+            let src = std::fs::read_to_string(script_path)
+                .map_err(|e| format!("Read script failed: {e}"))?;
+            let mesh = script_cmd::evaluate_art_script(&src)?;
+            save_mesh(&mesh, Path::new(&out))?;
+            if let Some(sheet) = render_path {
+                render_cmd::render_contact_sheet(&mesh, Path::new(&sheet), 6, 320, 12)?;
+            }
+            println!(
+                "PASS: script {script_path} -> {out} ({} verts, {} faces)",
+                mesh.vertex_count(),
+                mesh.face_count()
+            );
+            Ok(())
+        }
+        "mod" => {
+            let in_path = args.get(2).ok_or("Missing <input> path")?;
+            let mut opts = mod_cmd::ModOptions {
+                bevel_segments: 1,
+                ..Default::default()
+            };
+            let mut out_path: Option<String> = None;
+            let mut i = 3;
+            while i < args.len() {
+                match args[i].as_str() {
+                    "--bevel" => {
+                        i += 1;
+                        let w: f32 = args
+                            .get(i)
+                            .ok_or("Missing value for --bevel")?
+                            .parse()
+                            .map_err(|_| "Invalid --bevel float")?;
+                        opts.bevel_width = Some(w);
+                    }
+                    "--subd" => {
+                        i += 1;
+                        opts.subd_levels = args
+                            .get(i)
+                            .ok_or("Missing value for --subd")?
+                            .parse()
+                            .map_err(|_| "Invalid --subd integer")?;
+                    }
+                    "--remesh" => {
+                        i += 1;
+                        let v: f32 = args
+                            .get(i)
+                            .ok_or("Missing value for --remesh")?
+                            .parse()
+                            .map_err(|_| "Invalid --remesh float")?;
+                        opts.voxel_remesh = Some(v);
+                    }
+                    "--decimate" => {
+                        i += 1;
+                        let r: f32 = args
+                            .get(i)
+                            .ok_or("Missing value for --decimate")?
+                            .parse()
+                            .map_err(|_| "Invalid --decimate float")?;
+                        opts.decimate_ratio = Some(r);
+                    }
+                    "--uv" => {
+                        i += 1;
+                        let mode = args.get(i).ok_or("Missing value for --uv")?;
+                        opts.uv_mode = match mode.to_ascii_lowercase().as_str() {
+                            "smart" => Some(mod_cmd::UvMode::Smart),
+                            "box" => Some(mod_cmd::UvMode::Box),
+                            _ => return Err(format!("Unknown --uv mode: {mode}")),
+                        };
+                    }
+                    "--ground" => opts.ground_y0 = true,
+                    "--out" | "-o" => {
+                        i += 1;
+                        out_path = Some(args.get(i).ok_or("Missing value for --out")?.clone());
+                    }
+                    other => return Err(format!("Unknown mod flag: {other}")),
+                }
+                i += 1;
+            }
+            let out = out_path.ok_or("Missing --out <mesh>")?;
+            let mesh = load_mesh(Path::new(in_path))?;
+            let modified = mod_cmd::apply_mod_pipeline(&mesh, &opts)?;
+            save_mesh(&modified, Path::new(&out))?;
+            println!(
+                "PASS: mod {in_path} -> {out} ({} verts, {} faces)",
+                modified.vertex_count(),
+                modified.face_count()
+            );
+            Ok(())
+        }
+        "nodes" => {
+            let graph_path = args.get(2).ok_or("Missing <graph.json> path")?;
+            let mut out_path: Option<String> = None;
+            let mut i = 3;
+            while i < args.len() {
+                match args[i].as_str() {
+                    "--out" | "-o" => {
+                        i += 1;
+                        out_path = Some(args.get(i).ok_or("Missing value for --out")?.clone());
+                    }
+                    other => return Err(format!("Unknown nodes flag: {other}")),
+                }
+                i += 1;
+            }
+            let out = out_path.ok_or("Missing --out <mesh>")?;
+            let json_str = std::fs::read_to_string(graph_path)
+                .map_err(|e| format!("Read graph failed: {e}"))?;
+            let mesh = nodes_cmd::evaluate_nodes_json(&json_str)?;
+            save_mesh(&mesh, Path::new(&out))?;
+            println!(
+                "PASS: nodes {graph_path} -> {out} ({} verts, {} faces)",
+                mesh.vertex_count(),
+                mesh.face_count()
+            );
+            Ok(())
         }
         "--help" | "-h" => {
             print_usage();

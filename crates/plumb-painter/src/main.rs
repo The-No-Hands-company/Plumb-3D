@@ -39,7 +39,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.173.0 — GPU-Resident PBR · Rotatable Stencil · Live Shader Params · Skew Map"
+        "Plumb Painter v1.174.0 — GPU-Resident PBR · Rotatable Stencil · Live Shader Params · Skew Map"
     }
 
     fn profile(&self) -> AppProfile {

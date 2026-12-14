@@ -9,7 +9,10 @@ workspace = true
 [dependencies]
 core-math = { workspace = true }
 geo-kernel = { workspace = true }
+geo-nodes = { path = "../geo-nodes" }
 graph-engine = { workspace = true }
 image = { workspace = true }
 render-pathtracer = { workspace = true }
+rhai = { workspace = true }
+serde = { workspace = true }
 serde_json = { workspace = true }
