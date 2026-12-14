@@ -163,8 +163,18 @@ pub fn apply_unified_3d_dab(mesh: &Mesh, session: &mut PainterSession, params: &
         if let (Some(cache), Some(layer_mut)) =
             (session.world_cache.as_ref(), session.stack.active_layer_mut())
         {
+            let smooth_hit = if session.stabilizer.enabled {
+                let alpha = (1.0 - session.stabilizer.smoothing).clamp(0.08, 1.0);
+                let next = session
+                    .stabilizer_3d
+                    .map_or(params.local_hit, |prev| prev.lerp(params.local_hit, alpha));
+                session.stabilizer_3d = Some(next);
+                next
+            } else {
+                params.local_hit
+            };
             let radius_3d = (params.radius_uv * 4.0).clamp(0.04, 1.5);
-            let hits = collect_symmetrical_hits(params.local_hit, params.symmetry);
+            let hits = collect_symmetrical_hits(smooth_hit, params.symmetry);
             for hit in hits {
                 if let Some(w_kind) = params.weathering {
                     stamp_weathering_dab(

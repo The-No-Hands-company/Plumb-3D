@@ -294,4 +294,72 @@ mod tests {
         assert_eq!(cat.len(), 3150);
         assert!(cat.iter().any(|m| m.category == MaterialCategory::Arcane && m.emissive.is_some()));
     }
+
+    #[test]
+    fn test_plumbworld_hero_prop_end_to_end_pipeline() {
+        use geo_kernel::primitives::create_cube;
+        use geo_kernel::PaintBlendMode;
+        use crate::curve_stroke::stamp_curve_stroke_3d;
+        use crate::export::{export_glb_with_painted_maps, export_pbr_maps, MapExportFormat};
+        use crate::layer_stack::{LayerStack, PainterLayer};
+        use crate::mask_stack::{MaskStack, MaskStackNode};
+        use crate::mesh_maps::bake_mesh_maps;
+        use crate::painter_state::PainterSession;
+        use crate::plmb_persistence::{load_session_from_plmb, save_session_to_plmb};
+        use crate::smart_masks::SmartMaskGenerator;
+        use crate::weathering_brush::{stamp_weathering_dab, WeatheringBrushKind};
+        use crate::world_brush::WorldPositionCache;
+
+        let mut chest = create_cube(1.4);
+        let edges: Vec<_> = chest.edges.keys().collect();
+        let _ = chest.bevel_edges_miter(&edges, 0.05, 1);
+        chest.smart_uv_project(66.0, 0.02);
+
+        let baked = bake_mesh_maps(&chest, 64, 64);
+        let cache = WorldPositionCache::build(&chest, 64, 64);
+        let cat = build_material_catalog();
+        let oak = &cat[0];
+        let iron = cat.iter().find(|m| m.name.contains("Forged Iron")).unwrap_or(&cat[0]);
+
+        let mut stack = LayerStack::new(64, 64);
+        if let Some(base) = stack.active_layer_mut() {
+            let _ = fill_layer_with_catalog_material(base, oak);
+        }
+        let mut trim = PainterLayer::new("Iron Trim", 64, 64, iron.base_rgba);
+        let _ = fill_layer_with_catalog_material(&mut trim, iron);
+        let m_stack = MaskStack {
+            nodes: vec![
+                MaskStackNode::Fill(255),
+                MaskStackNode::Generator {
+                    preset: SmartMaskGenerator::ALL[0],
+                    strength: 1.2,
+                    contrast: 1.4,
+                },
+            ],
+        };
+        trim.mask = Some(m_stack.evaluate(64, 64, Some(&baked), &std::collections::HashMap::new()));
+        let pts: Vec<_> = cache.positions.iter().flatten().take(2).copied().collect();
+        if pts.len() == 2 {
+            stamp_curve_stroke_3d(&cache, &mut trim, &pts, 0.25, 0.35, 1.0, [220, 190, 90, 255], PaintBlendMode::Mix);
+            stamp_weathering_dab(WeatheringBrushKind::UpwardSnowDust, &cache, &mut trim, pts[0], 0.5, 0.6);
+        }
+        stack.layers.push(trim);
+
+        let out_dir = std::env::temp_dir().join("plumbworld_hero_prop_e2e");
+        let _ = std::fs::remove_dir_all(&out_dir);
+        let maps_res = export_pbr_maps(&stack, Some(&baked), &out_dir, "tavern_chest", MapExportFormat::Png, 2.0);
+        assert!(maps_res.is_ok());
+        let glb_path = out_dir.join("tavern_chest.glb");
+        assert!(export_glb_with_painted_maps(&chest, &stack, "TavernChest", &glb_path, 2.0).is_ok());
+        assert!(glb_path.exists());
+
+        let mut session = PainterSession::default();
+        session.stack = stack;
+        session.baked_maps = Some(baked);
+        let plmb_path = out_dir.join("tavern_chest.plmb");
+        assert!(save_session_to_plmb(&chest, "TavernChest", &session, &plmb_path).is_ok());
+        let loaded = load_session_from_plmb(&plmb_path);
+        assert!(loaded.is_ok());
+        let _ = std::fs::remove_dir_all(&out_dir);
+    }
 }

@@ -3,6 +3,7 @@
 mod asset_shelf;
 mod brush_panel;
 mod cage_preview;
+mod curve_overlay;
 mod export_panel;
 mod layer_panel;
 mod mask_editor;
@@ -153,7 +154,10 @@ pub fn draw_painter_frame(state: &mut AppState) {
             }
         }
     } else if pointer_released {
-        with_session(|session| session.stabilizer.reset());
+        with_session(|session| {
+            session.stabilizer.reset();
+            session.stabilizer_3d = None;
+        });
     }
 
     with_session(|session| {
@@ -169,6 +173,7 @@ pub fn draw_painter_frame(state: &mut AppState) {
     mask_editor::draw_mask_stack_window(state);
     node_graph_window::draw_node_graph_window(state);
     cage_preview::draw_cage_preview_overlay(state);
+    curve_overlay::draw_curve_preview_overlay(state);
     stencil_overlay::draw_stencil_overlay(state);
 }
 

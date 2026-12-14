@@ -20,7 +20,7 @@ struct SculptorAppDelegate;
 
 impl StudioAppDelegate for SculptorAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Sculptor v1.178.0 — Digital Sculpting · Dynamic Topology · Polypaint"
+        "Plumb Sculptor v1.179.0 — Digital Sculpting · Dynamic Topology · Polypaint"
     }
 
     fn profile(&self) -> AppProfile {

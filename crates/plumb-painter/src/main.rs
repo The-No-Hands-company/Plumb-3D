@@ -44,7 +44,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.178.0 — 3,150-Material PBR Library · GPU Layer Array · Multi-UDIM · Node Graph"
+        "Plumb Painter v1.179.0 — GPU Filter/Mask · Visual Node Graph · UDIM Array · 3D Curve"
     }
 
     fn profile(&self) -> AppProfile {

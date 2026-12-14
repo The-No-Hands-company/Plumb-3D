@@ -38,6 +38,27 @@ pub(super) fn draw_export_controls(ui: &mut egui::Ui, state: &mut AppState) {
                 arr.upload_layer_slice(&state.renderer.queue, idx as u32, layer.albedo.as_rgba8_slice());
             }
             arr.dispatch_composite(&state.renderer.device, &state.renderer.queue, n, 0, 1.0, 1.0);
+            let f_pass = session.filter_gpu.get_or_insert_with(|| {
+                render_viewport::GpuFilterAndMaskPass::new(&state.renderer.device, w, h)
+            });
+            f_pass.dispatch(
+                &state.renderer.device,
+                &state.renderer.queue,
+                &arr.out_view,
+                &arr.out_view,
+                0,
+                0.0,
+                1.0,
+                1.0,
+            );
+            let udim_arr = session.udim_array_gpu.get_or_insert_with(|| {
+                render_viewport::GpuUdimTextureArray::new(&state.renderer.device, w, h, 4)
+            });
+            udim_arr.upload_tile(
+                &state.renderer.queue,
+                0,
+                session.stack.composite_all().albedo.as_rgba8_slice(),
+            );
         });
         state.set_status_message("Synced full composited PBR stack + GPU layer-array pipeline");
     }

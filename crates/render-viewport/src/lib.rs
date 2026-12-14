@@ -15,6 +15,7 @@ pub mod gaussian_render;
 pub mod gizmo;
 pub mod gizmo_render;
 pub mod glyph_render;
+pub mod gpu_filter_pass;
 pub mod hybrid_sdf;
 pub mod id_pick;
 pub mod layer_compute;
@@ -23,6 +24,7 @@ pub mod npr;
 pub mod overlay_render;
 pub mod painter_compute;
 pub mod pbr_compute;
+pub mod udim_array;
 pub mod viewport_overlays;
 pub mod pipeline;
 pub mod reference_render;
@@ -45,6 +47,7 @@ pub use gaussian_pipeline::{
     GaussianParamsUniform, GaussianPipeline, GpuGaussianCloud, GpuGaussianInstance,
 };
 pub use gizmo::{GizmoAxis, GizmoMode, TransformGizmo, TransformOrientation};
+pub use gpu_filter_pass::GpuFilterAndMaskPass;
 pub use hybrid_sdf::{HybridSdfPass, SdfRaymarchKind, SdfViewportUniform};
 pub use id_pick::{decode_pick_pixel_r32uint, PickTargetId, ID_PICK_WGSL};
 pub use layer_compute::GpuLayerArrayCompositor;
@@ -54,6 +57,7 @@ pub use painter_compute::{
     BrushComputeUniform, GpuBrushCanvas, PainterComputePass, PAINTER_BRUSH_COMPUTE_WGSL,
 };
 pub use pbr_compute::GpuPbrComputePipeline;
+pub use udim_array::{GpuUdimTextureArray, UDIM_TILE_SAMPLE_WGSL};
 pub use reference_render::ReferenceImageDrawItem;
 pub use rendered_blit::RenderedBlitPass;
 pub use renderer::ViewportRenderer;
