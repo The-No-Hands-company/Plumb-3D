@@ -2,6 +2,7 @@
 
 mod adjustments;
 mod brush_alphas;
+mod curve_stroke;
 mod export;
 mod filter_stack;
 mod gpu_compositor;
@@ -25,6 +26,7 @@ mod stencil;
 mod stroke_3d;
 mod tile_history;
 mod triplanar;
+mod udim_atlas_sync;
 mod udim_set;
 mod ui;
 mod weathering_brush;
@@ -41,7 +43,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.176.0 — Node-Graph Materials · Weathering · GPU Readback · Symmetry · Auto-Reproject"
+        "Plumb Painter v1.177.0 — GPU Layer Array · Multi-UDIM · Node Graph · Curve Brush · Bloom"
     }
 
     fn profile(&self) -> AppProfile {

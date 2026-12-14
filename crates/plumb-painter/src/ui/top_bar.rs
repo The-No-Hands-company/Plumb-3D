@@ -35,13 +35,18 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
     let mut pending_save_smat = false;
     let mut pending_load_smat = false;
 
-    let (can_undo, can_redo, has_baked, mut uv_open, tile_steps) = with_session(|s| {
+    let (can_undo, can_redo, has_baked, mut uv_open, tile_steps, mut mask_open, mut node_open, mut shelf_open, mut udim_atlas, mut live_bloom) = with_session(|s| {
         (
             s.tile_history.can_undo() || s.history.can_undo(),
             s.tile_history.can_redo() || s.history.can_redo(),
             s.baked_maps.is_some(),
             s.show_uv_canvas,
             s.tile_history.undo_len(),
+            s.show_mask_editor,
+            s.show_node_graph_editor,
+            s.show_asset_shelf,
+            s.show_udim_atlas,
+            s.live_bloom,
         )
     });
 
@@ -157,6 +162,29 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
                 }
                 if ui.toggle_value(&mut uv_open, "2D UV").changed() {
                     with_session(|s| s.show_uv_canvas = uv_open);
+                }
+                if ui.toggle_value(&mut mask_open, "Masks").changed() {
+                    with_session(|s| s.show_mask_editor = mask_open);
+                }
+                if ui.toggle_value(&mut node_open, "Nodes").changed() {
+                    with_session(|s| s.show_node_graph_editor = node_open);
+                }
+                if ui.toggle_value(&mut shelf_open, "Shelf").changed() {
+                    with_session(|s| s.show_asset_shelf = shelf_open);
+                }
+                if ui.toggle_value(&mut udim_atlas, "UDIMs").changed() {
+                    with_session(|s| {
+                        s.show_udim_atlas = udim_atlas;
+                        s.last_live_pbr_revision = 0;
+                        sync_full_pbr_to_viewport(state, s);
+                    });
+                }
+                if ui.toggle_value(&mut live_bloom, "Bloom").changed() {
+                    with_session(|s| {
+                        s.live_bloom = live_bloom;
+                        s.last_live_pbr_revision = 0;
+                        sync_full_pbr_to_viewport(state, s);
+                    });
                 }
                 let mut ray_on = state.viewport_shading == ViewportShadingMode::Rendered;
                 if ui.toggle_value(&mut ray_on, "Plumb Ray").changed() {

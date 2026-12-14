@@ -17,6 +17,7 @@ pub mod gizmo_render;
 pub mod glyph_render;
 pub mod hybrid_sdf;
 pub mod id_pick;
+pub mod layer_compute;
 pub mod meshlet;
 pub mod npr;
 pub mod overlay_render;
@@ -46,6 +47,7 @@ pub use gaussian_pipeline::{
 pub use gizmo::{GizmoAxis, GizmoMode, TransformGizmo, TransformOrientation};
 pub use hybrid_sdf::{HybridSdfPass, SdfRaymarchKind, SdfViewportUniform};
 pub use id_pick::{decode_pick_pixel_r32uint, PickTargetId, ID_PICK_WGSL};
+pub use layer_compute::GpuLayerArrayCompositor;
 pub use meshlet::{GpuMeshletMesh, MeshletPipeline, MeshletTelemetry};
 pub use npr::{NprPipeline, NprSettings};
 pub use painter_compute::{

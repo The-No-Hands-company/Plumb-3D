@@ -13,6 +13,7 @@ use crate::export::{generate_normal_map_from_height, pack_orm_texture};
 use crate::high_to_low::{bake_high_to_low_normal_texture, load_high_poly_mesh};
 use crate::history::PainterHistory;
 use crate::layer_stack::LayerStack;
+use crate::mask_stack::MaskStack;
 use crate::material_brush::MaterialBrushPreset;
 use crate::mesh_maps::{bake_mesh_maps, BakedMeshMaps};
 use crate::shader_fill::{ShaderFillParams, ShaderPatternKind};
@@ -38,10 +39,20 @@ pub struct PainterSession {
     pub shader_params: ShaderFillParams,
     pub gpu_canvas: Option<render_viewport::GpuBrushCanvas>,
     pub pbr_gpu: Option<render_viewport::GpuPbrComputePipeline>,
+    pub layer_array_gpu: Option<render_viewport::GpuLayerArrayCompositor>,
     pub gpu_resident_mode: bool,
     pub world_cache: Option<WorldPositionCache>,
     pub use_world_projection: bool,
     pub show_cage_preview: bool,
+    pub show_mask_editor: bool,
+    pub show_node_graph_editor: bool,
+    pub show_asset_shelf: bool,
+    pub show_udim_atlas: bool,
+    pub live_bloom: bool,
+    pub curve_mode: bool,
+    pub curve_points: Vec<core_math::Vec3>,
+    pub editable_mask_stack: MaskStack,
+    pub active_node_preset: graph_engine::material_presets::BuiltInPreset,
     pub cage_distance: f32,
     pub normal_strength: f32,
     pub export_stem: String,
@@ -83,10 +94,20 @@ impl Default for PainterSession {
             shader_params: ShaderFillParams::default(),
             gpu_canvas: None,
             pbr_gpu: None,
+            layer_array_gpu: None,
             gpu_resident_mode: false,
             world_cache: None,
             use_world_projection: true,
             show_cage_preview: false,
+            show_mask_editor: false,
+            show_node_graph_editor: false,
+            show_asset_shelf: true,
+            show_udim_atlas: false,
+            live_bloom: true,
+            curve_mode: false,
+            curve_points: Vec::new(),
+            editable_mask_stack: MaskStack::default(),
+            active_node_preset: graph_engine::material_presets::BuiltInPreset::Gold,
             cage_distance: 0.25,
             normal_strength: 2.0,
             export_stem: "prop".to_string(),
@@ -251,28 +272,18 @@ pub fn sync_active_channel_to_viewport(
     state.scene.mark_dirty(sel_id);
 }
 
-/// Binds the persistent GPU compute PBR storage textures directly into the viewport
-/// with zero CPU compositing or texture re-upload.
-pub fn sync_gpu_resident_pbr_to_viewport(state: &mut AppState, session: &mut PainterSession) {
-    let Some(sel_id) = state.selected_node else {
-        return;
-    };
-    let Some(ref pbr_gpu) = session.pbr_gpu else {
-        return;
-    };
-    let bg = pbr_gpu.create_viewport_bind_group(&state.renderer);
-    let albedo_key = "mem://plumb_painter/gpu_resident/albedo".to_string();
-    let normal_key = "mem://plumb_painter/gpu_resident/normal".to_string();
-    let orm_key = "mem://plumb_painter/gpu_resident/orm".to_string();
-
+fn bind_mem_pbr_to_node(
+    state: &mut AppState,
+    sel_id: graph_engine::NodeId,
+    albedo_key: String,
+    normal_key: String,
+    orm_key: String,
+    emissive: f32,
+) -> u64 {
     let mut hasher = DefaultHasher::new();
     Some(albedo_key.as_str()).hash(&mut hasher);
     Some(normal_key.as_str()).hash(&mut hasher);
     Some(orm_key.as_str()).hash(&mut hasher);
-    let key_hash = hasher.finish();
-
-    state.gpu_texture_bind_groups.clear();
-    state.gpu_texture_bind_groups.insert(key_hash, bg);
     if let Some(node) = state.scene.nodes.get_mut(sel_id) {
         if let NodeData::Mesh { materials, .. } = &mut node.data {
             if materials.is_empty() {
@@ -285,15 +296,40 @@ pub fn sync_gpu_resident_pbr_to_viewport(state: &mut AppState, session: &mut Pai
                 mat.base_color = [1.0, 1.0, 1.0, 1.0];
                 mat.metallic = 1.0;
                 mat.roughness = 1.0;
-                mat.emissive = if session.emissive_map.is_some() {
-                    session.shader_params.emissive_boost.max(0.5)
-                } else {
-                    0.0
-                };
+                mat.emissive = emissive;
             }
         }
     }
     state.scene.mark_dirty(sel_id);
+    hasher.finish()
+}
+
+fn emissive_for(session: &PainterSession) -> f32 {
+    if session.emissive_map.is_some() {
+        session.shader_params.emissive_boost.max(0.5)
+    } else {
+        0.0
+    }
+}
+
+/// Binds the persistent GPU compute PBR storage textures directly into the viewport
+/// with zero CPU compositing or texture re-upload.
+pub fn sync_gpu_resident_pbr_to_viewport(state: &mut AppState, session: &mut PainterSession) {
+    let (Some(sel_id), Some(ref pbr_gpu)) = (state.selected_node, &session.pbr_gpu) else {
+        return;
+    };
+    let bg = pbr_gpu.create_viewport_bind_group(&state.renderer);
+    let emissive = emissive_for(session);
+    let hash = bind_mem_pbr_to_node(
+        state,
+        sel_id,
+        "mem://plumb_painter/gpu_resident/albedo".to_string(),
+        "mem://plumb_painter/gpu_resident/normal".to_string(),
+        "mem://plumb_painter/gpu_resident/orm".to_string(),
+        emissive,
+    );
+    state.gpu_texture_bind_groups.clear();
+    state.gpu_texture_bind_groups.insert(hash, bg);
 }
 
 /// Uploads composited Albedo, Sobel Normal, and ORM maps straight to GPU memory
@@ -307,12 +343,26 @@ pub fn sync_full_pbr_to_viewport(state: &mut AppState, session: &mut PainterSess
     }
     let rev = session.stack.revision;
     let mut maps = session.stack.composite_all();
+    if session.show_udim_atlas && session.udim_tiles.tiles.len() > 1 {
+        let active_id = session.udim_tiles.active_tile;
+        session.udim_tiles.tiles.insert(active_id, session.stack.clone());
+        maps.albedo = crate::udim_atlas_sync::composite_udim_preview_atlas(&session.udim_tiles);
+    }
     if let Some(ref emi) = session.emissive_map {
-        let len = maps.albedo.data.len().min(emi.data.len());
-        for i in 0..len {
-            maps.albedo.data[i][0] = maps.albedo.data[i][0].saturating_add(emi.data[i][0]);
-            maps.albedo.data[i][1] = maps.albedo.data[i][1].saturating_add(emi.data[i][1]);
-            maps.albedo.data[i][2] = maps.albedo.data[i][2].saturating_add(emi.data[i][2]);
+        if session.live_bloom {
+            crate::udim_atlas_sync::apply_emissive_bloom_to_albedo(
+                &mut maps.albedo,
+                emi,
+                session.shader_params.emissive_boost,
+                0.75,
+            );
+        } else {
+            let len = maps.albedo.data.len().min(emi.data.len());
+            for i in 0..len {
+                maps.albedo.data[i][0] = maps.albedo.data[i][0].saturating_add(emi.data[i][0]);
+                maps.albedo.data[i][1] = maps.albedo.data[i][1].saturating_add(emi.data[i][1]);
+                maps.albedo.data[i][2] = maps.albedo.data[i][2].saturating_add(emi.data[i][2]);
+            }
         }
     }
     let normal = session
@@ -347,41 +397,18 @@ pub fn sync_full_pbr_to_viewport(state: &mut AppState, session: &mut PainterSess
         .renderer
         .create_pbr_texture_bind_group(&a_view, &n_view, &r_view);
 
-    let albedo_key = format!("mem://plumb_painter/albedo/{rev}");
-    let normal_key = format!("mem://plumb_painter/normal/{rev}");
-    let orm_key = format!("mem://plumb_painter/orm/{rev}");
-
-    let mut hasher = DefaultHasher::new();
-    Some(albedo_key.as_str()).hash(&mut hasher);
-    Some(normal_key.as_str()).hash(&mut hasher);
-    Some(orm_key.as_str()).hash(&mut hasher);
-    let key_hash = hasher.finish();
-
-    state.gpu_texture_bind_groups.clear();
-    state.gpu_texture_bind_groups.insert(key_hash, bg);
+    let emissive = emissive_for(session);
     session.last_live_pbr_revision = rev;
-
-    if let Some(node) = state.scene.nodes.get_mut(sel_id) {
-        if let NodeData::Mesh { materials, .. } = &mut node.data {
-            if materials.is_empty() {
-                materials.push(graph_engine::Material::default());
-            }
-            if let Some(mat) = materials.first_mut() {
-                mat.albedo_texture_path = Some(albedo_key);
-                mat.normal_texture_path = Some(normal_key);
-                mat.roughness_metallic_texture_path = Some(orm_key);
-                mat.base_color = [1.0, 1.0, 1.0, 1.0];
-                mat.metallic = 1.0;
-                mat.roughness = 1.0;
-                mat.emissive = if session.emissive_map.is_some() {
-                    session.shader_params.emissive_boost.max(0.5)
-                } else {
-                    0.0
-                };
-            }
-        }
-    }
-    state.scene.mark_dirty(sel_id);
+    let hash = bind_mem_pbr_to_node(
+        state,
+        sel_id,
+        format!("mem://plumb_painter/albedo/{rev}"),
+        format!("mem://plumb_painter/normal/{rev}"),
+        format!("mem://plumb_painter/orm/{rev}"),
+        emissive,
+    );
+    state.gpu_texture_bind_groups.clear();
+    state.gpu_texture_bind_groups.insert(hash, bg);
 }
 
 /// Pulls any direct 3D viewport brush edits back into the active painter layer or mask.

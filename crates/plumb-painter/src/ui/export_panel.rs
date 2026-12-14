@@ -27,7 +27,19 @@ pub(super) fn draw_export_controls(ui: &mut egui::Ui, state: &mut AppState) {
         let _compute_pass = render_viewport::PainterComputePass::new(&state.renderer.device);
         let pbr_gpu = render_viewport::GpuPbrComputePipeline::new(&state.renderer.device, 64, 64);
         let _bg = pbr_gpu.create_viewport_bind_group(&state.renderer);
-        state.set_status_message("Synced full composited PBR stack + GPU compute pipeline");
+        with_session(|session| {
+            let w = session.stack.width as u32;
+            let h = session.stack.height as u32;
+            let n = session.stack.layers.len().clamp(1, 8) as u32;
+            let arr = session.layer_array_gpu.get_or_insert_with(|| {
+                render_viewport::GpuLayerArrayCompositor::new(&state.renderer.device, w, h, 8)
+            });
+            for (idx, layer) in session.stack.layers.iter().take(8).enumerate() {
+                arr.upload_layer_slice(&state.renderer.queue, idx as u32, layer.albedo.as_rgba8_slice());
+            }
+            arr.dispatch_composite(&state.renderer.device, &state.renderer.queue, n, 0, 1.0, 1.0);
+        });
+        state.set_status_message("Synced full composited PBR stack + GPU layer-array pipeline");
     }
     if ui
         .add_sized([w, 24.0], egui::Button::new("Sync GPU → Layers (Readback)"))

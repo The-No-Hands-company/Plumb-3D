@@ -1,10 +1,13 @@
 //! Dedicated UI panels for Plumb Painter using shared `ThemeTokens`.
 
+mod asset_shelf;
 mod brush_panel;
 mod cage_preview;
 mod export_panel;
 mod layer_panel;
+mod mask_editor;
 mod node_brush_ui;
+mod node_graph_window;
 mod stencil_overlay;
 mod top_bar;
 mod uv_canvas;
@@ -27,6 +30,7 @@ pub fn draw_painter_frame(state: &mut AppState) {
     let active_channel = state.texture_paint_brush.channel;
     let ctx = state.egui_ctx.clone();
     let pointer_down = ctx.input(|i| i.pointer.primary_down());
+    let pointer_pressed = ctx.input(|i| i.pointer.primary_pressed());
     let pointer_released = ctx.input(|i| i.pointer.primary_released());
     let over_ui = ctx.is_pointer_over_area();
 
@@ -40,6 +44,15 @@ pub fn draw_painter_frame(state: &mut AppState) {
                 Some((base_mesh.clone(), local_hit))
             });
             if let Some((mesh, local_hit)) = mesh_and_hit {
+                let is_curve = with_session(|s| {
+                    if s.curve_mode && pointer_pressed {
+                        s.curve_points.push(local_hit);
+                    }
+                    s.curve_mode
+                });
+                if is_curve {
+                    // Curve mode collects anchor points on click; skip freehand dab
+                } else {
                 let pressure = if state.stylus_pressure_active {
                     state.stylus_pressure.clamp(0.05, 1.0)
                 } else {
@@ -136,6 +149,7 @@ pub fn draw_painter_frame(state: &mut AppState) {
                         }
                     }
                 });
+                }
             }
         }
     } else if pointer_released {
@@ -148,9 +162,12 @@ pub fn draw_painter_frame(state: &mut AppState) {
     });
 
     top_bar::draw_top_bar(state);
+    asset_shelf::draw_asset_shelf(state);
     brush_panel::draw_brush_panel(state);
     layer_panel::draw_layer_and_export_panel(state);
     uv_canvas::draw_uv_canvas_window(state);
+    mask_editor::draw_mask_stack_window(state);
+    node_graph_window::draw_node_graph_window(state);
     cage_preview::draw_cage_preview_overlay(state);
     stencil_overlay::draw_stencil_overlay(state);
 }
