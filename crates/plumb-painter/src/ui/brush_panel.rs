@@ -331,6 +331,8 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
                     }
                 }
                 ui.add_space(6.0);
+                ui.add_space(6.0);
+                super::node_brush_ui::draw_weathering_and_node_materials(ui, state);
                 ui.label(egui::RichText::new("Shader-Graph Fills (Emissive)").strong());
                 ui.horizontal_wrapped(|ui| {
                     for kind in ShaderPatternKind::ALL {

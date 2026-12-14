@@ -31,7 +31,8 @@ pub fn load_high_poly_mesh(path: &Path) -> Result<Mesh, String> {
     }
 }
 
-/// Bakes a high-poly normal map onto `low_mesh`'s UVs within `cage_distance`.
+/// Bakes a high-poly normal map onto `low_mesh`'s UVs within `cage_distance`,
+/// optionally steering normal rays by a painted `skew_map` (`[128, 128, 255]` = neutral).
 #[must_use]
 pub fn bake_high_to_low_normal_texture(
     low_mesh: &Mesh,
@@ -39,6 +40,7 @@ pub fn bake_high_to_low_normal_texture(
     size: u32,
     cage_distance: f32,
     dilation: u32,
+    skew_map: Option<&PaintTexture>,
 ) -> PaintTexture {
     let safe_size = size.clamp(64, 4096);
     let raw = low_mesh.bake_normal_map_high_to_low(
@@ -51,6 +53,26 @@ pub fn bake_high_to_low_normal_texture(
     let mut data = Vec::with_capacity((safe_size * safe_size) as usize);
     for &chunk in raw.as_chunks::<4>().0 {
         data.push(chunk);
+    }
+    if let Some(skew) = skew_map {
+        let sw = skew.width.max(1);
+        let sh = skew.height.max(1);
+        for (idx, px) in data.iter_mut().enumerate() {
+            let x = (idx % safe_size as usize) * sw / safe_size as usize;
+            let y = (idx / safe_size as usize) * sh / safe_size as usize;
+            let sk = skew.get_pixel(x.min(sw - 1), y.min(sh - 1));
+            let dx = (sk[0] as f32 / 255.0 - 0.5) * 0.6;
+            let dy = (sk[1] as f32 / 255.0 - 0.5) * 0.6;
+            if dx.abs() > 0.01 || dy.abs() > 0.01 {
+                let nx = (px[0] as f32 / 255.0 * 2.0 - 1.0) + dx;
+                let ny = (px[1] as f32 / 255.0 * 2.0 - 1.0) + dy;
+                let nz = (px[2] as f32 / 255.0 * 2.0 - 1.0).max(0.1);
+                let inv = 1.0 / (nx * nx + ny * ny + nz * nz).sqrt().max(1e-6);
+                px[0] = (((nx * inv) * 0.5 + 0.5) * 255.0).clamp(0.0, 255.0) as u8;
+                px[1] = (((ny * inv) * 0.5 + 0.5) * 255.0).clamp(0.0, 255.0) as u8;
+                px[2] = (((nz * inv) * 0.5 + 0.5) * 255.0).clamp(0.0, 255.0) as u8;
+            }
+        }
     }
     PaintTexture {
         width: safe_size as usize,
@@ -69,7 +91,7 @@ mod tests {
         let mut low = create_cube(1.0);
         low.generate_box_uv();
         let high = create_cube(1.0);
-        let tex = bake_high_to_low_normal_texture(&low, &high, 64, 0.5, 4);
+        let tex = bake_high_to_low_normal_texture(&low, &high, 64, 0.5, 4, None);
         assert_eq!(tex.width, 64);
         assert_eq!(tex.height, 64);
         assert_eq!(tex.data.len(), 64 * 64);

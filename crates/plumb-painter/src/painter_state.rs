@@ -20,6 +20,7 @@ use crate::stabilizer::StrokeStabilizer;
 use crate::stencil::StencilDecal;
 use crate::tile_history::SparseTileHistory;
 use crate::udim_set::UdimTileSet;
+use crate::weathering_brush::WeatheringBrushKind;
 use crate::world_brush::WorldPositionCache;
 
 /// Persistent domain state owned exclusively by `plumb-painter`.
@@ -50,6 +51,7 @@ pub struct PainterSession {
     pub active_stamp: BrushAlphaStamp,
     pub custom_alpha: Option<CustomAlphaImage>,
     pub active_material_brush: Option<MaterialBrushPreset>,
+    pub active_weathering: Option<WeatheringBrushKind>,
     pub stencil: Option<StencilDecal>,
     pub show_stencil_overlay: bool,
     pub triplanar_fill: bool,
@@ -94,6 +96,7 @@ impl Default for PainterSession {
             active_stamp: BrushAlphaStamp::SoftRound,
             custom_alpha: None,
             active_material_brush: None,
+            active_weathering: None,
             stencil: None,
             show_stencil_overlay: true,
             triplanar_fill: false,
@@ -194,8 +197,14 @@ pub fn bake_high_to_low_from_file(state: &mut AppState, path: &std::path::Path) 
     };
     let size = with_session(|session| {
         let dim = session.stack.width.clamp(128, 1024) as u32;
-        let normal =
-            bake_high_to_low_normal_texture(&low_mesh, &high_mesh, dim, session.cage_distance, 4);
+        let normal = bake_high_to_low_normal_texture(
+            &low_mesh,
+            &high_mesh,
+            dim,
+            session.cage_distance,
+            4,
+            session.skew_map.as_ref(),
+        );
         session.baked_high_to_low_normal = Some(normal);
         session.last_live_pbr_revision = 0;
         sync_full_pbr_to_viewport(state, session);
@@ -276,6 +285,11 @@ pub fn sync_gpu_resident_pbr_to_viewport(state: &mut AppState, session: &mut Pai
                 mat.base_color = [1.0, 1.0, 1.0, 1.0];
                 mat.metallic = 1.0;
                 mat.roughness = 1.0;
+                mat.emissive = if session.emissive_map.is_some() {
+                    session.shader_params.emissive_boost.max(0.5)
+                } else {
+                    0.0
+                };
             }
         }
     }
@@ -359,6 +373,11 @@ pub fn sync_full_pbr_to_viewport(state: &mut AppState, session: &mut PainterSess
                 mat.base_color = [1.0, 1.0, 1.0, 1.0];
                 mat.metallic = 1.0;
                 mat.roughness = 1.0;
+                mat.emissive = if session.emissive_map.is_some() {
+                    session.shader_params.emissive_boost.max(0.5)
+                } else {
+                    0.0
+                };
             }
         }
     }

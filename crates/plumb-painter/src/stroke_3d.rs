@@ -8,6 +8,7 @@ use crate::brush_alphas::{stamp_brush_2d_with_custom, BrushAlphaStamp, CustomAlp
 use crate::material_brush::{stamp_material_dab_2d, MaterialBrushPreset};
 use crate::painter_state::PainterSession;
 use crate::tile_history::TileTarget;
+use crate::weathering_brush::{stamp_weathering_dab, WeatheringBrushKind};
 use crate::world_brush::{
     stamp_world_space_dab, stamp_world_space_material_dab, WorldPositionCache,
 };
@@ -21,6 +22,8 @@ pub struct Dab3dParams {
     pub blend_mode: PaintBlendMode,
     pub channel: PaintChannel,
     pub editing_mask: bool,
+    pub symmetry: [bool; 3],
+    pub weathering: Option<WeatheringBrushKind>,
     pub stamp: BrushAlphaStamp,
     pub custom_alpha: Option<CustomAlphaImage>,
     pub material_brush: Option<MaterialBrushPreset>,
@@ -157,30 +160,42 @@ pub fn apply_unified_3d_dab(mesh: &Mesh, session: &mut PainterSession, params: &
             (session.world_cache.as_ref(), session.stack.active_layer_mut())
         {
             let radius_3d = (params.radius_uv * 4.0).clamp(0.04, 1.5);
-            if let Some(preset) = params.material_brush {
-                let (albedo, rough, metal, height) = preset.channels();
-                stamp_world_space_material_dab(
-                    cache,
-                    layer_mut,
-                    params.local_hit,
-                    radius_3d,
-                    params.strength,
-                    albedo,
-                    rough,
-                    metal,
-                    height,
-                    params.blend_mode,
-                );
-            } else {
-                stamp_world_space_dab(
-                    cache,
-                    layer_mut.channel_mut(params.channel),
-                    params.local_hit,
-                    radius_3d,
-                    params.strength,
-                    params.color_rgba,
-                    params.blend_mode,
-                );
+            let hits = collect_symmetrical_hits(params.local_hit, params.symmetry);
+            for hit in hits {
+                if let Some(w_kind) = params.weathering {
+                    stamp_weathering_dab(
+                        w_kind,
+                        cache,
+                        layer_mut,
+                        hit,
+                        radius_3d,
+                        params.strength,
+                    );
+                } else if let Some(preset) = params.material_brush {
+                    let (albedo, rough, metal, height) = preset.channels();
+                    stamp_world_space_material_dab(
+                        cache,
+                        layer_mut,
+                        hit,
+                        radius_3d,
+                        params.strength,
+                        albedo,
+                        rough,
+                        metal,
+                        height,
+                        params.blend_mode,
+                    );
+                } else {
+                    stamp_world_space_dab(
+                        cache,
+                        layer_mut.channel_mut(params.channel),
+                        hit,
+                        radius_3d,
+                        params.strength,
+                        params.color_rgba,
+                        params.blend_mode,
+                    );
+                }
             }
         }
     } else if let Some(preset) = params.material_brush {
@@ -228,6 +243,29 @@ pub fn apply_unified_3d_dab(mesh: &Mesh, session: &mut PainterSession, params: &
         }
     }
     true
+}
+
+fn collect_symmetrical_hits(hit: Vec3, sym: [bool; 3]) -> Vec<Vec3> {
+    let mut pts = vec![hit];
+    if sym[0] {
+        for i in 0..pts.len() {
+            let p = pts[i];
+            pts.push(Vec3::new(-p.x, p.y, p.z));
+        }
+    }
+    if sym[1] {
+        for i in 0..pts.len() {
+            let p = pts[i];
+            pts.push(Vec3::new(p.x, -p.y, p.z));
+        }
+    }
+    if sym[2] {
+        for i in 0..pts.len() {
+            let p = pts[i];
+            pts.push(Vec3::new(p.x, p.y, -p.z));
+        }
+    }
+    pts
 }
 
 fn collect_face_uvs(

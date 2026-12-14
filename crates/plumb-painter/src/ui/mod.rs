@@ -4,6 +4,7 @@ mod brush_panel;
 mod cage_preview;
 mod export_panel;
 mod layer_panel;
+mod node_brush_ui;
 mod stencil_overlay;
 mod top_bar;
 mod uv_canvas;
@@ -56,6 +57,11 @@ pub fn draw_painter_frame(state: &mut AppState) {
                         .clamp(0.005, 0.25);
                 let strength = (state.texture_paint_brush.strength * pressure).clamp(0.01, 1.0);
                 let blend_mode = state.texture_paint_brush.blend_mode;
+                let symmetry = [
+                    state.texture_paint_brush.symmetry_x,
+                    state.texture_paint_brush.symmetry_y,
+                    state.texture_paint_brush.symmetry_z,
+                ];
                 with_session(|session| {
                     let params = Dab3dParams {
                         local_hit,
@@ -65,6 +71,8 @@ pub fn draw_painter_frame(state: &mut AppState) {
                         blend_mode,
                         channel: active_channel,
                         editing_mask: session.editing_mask,
+                        symmetry,
+                        weathering: session.active_weathering,
                         stamp: session.active_stamp,
                         custom_alpha: session.custom_alpha.clone(),
                         material_brush: session.active_material_brush,

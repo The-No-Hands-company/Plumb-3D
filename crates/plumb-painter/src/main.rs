@@ -12,6 +12,7 @@ mod mask_stack;
 mod material_brush;
 mod material_preview;
 mod mesh_maps;
+mod node_material;
 mod painter_state;
 mod plmb_persistence;
 mod procedural_fills;
@@ -26,6 +27,7 @@ mod tile_history;
 mod triplanar;
 mod udim_set;
 mod ui;
+mod weathering_brush;
 mod world_brush;
 
 use std::path::PathBuf;
@@ -39,7 +41,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.175.0 — GPU Seeded PBR · 4-Ch World Brush · Bake Skew Paint"
+        "Plumb Painter v1.176.0 — Node-Graph Materials · Weathering · GPU Readback · Symmetry · Auto-Reproject"
     }
 
     fn profile(&self) -> AppProfile {

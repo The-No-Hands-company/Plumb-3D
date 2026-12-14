@@ -33,24 +33,55 @@ pub fn run_paint_batch(mesh: &Mesh, opts: &PaintBatchOptions) -> Result<(), Stri
     let mut metallic = PaintTexture::new(size, size, [0, 0, 0, 255]);
     let mut height = PaintTexture::new(size, size, [128, 128, 128, 255]);
 
-    for y in 0..size {
-        let v = y as f32 / size as f32;
-        for x in 0..size {
-            let u = x as f32 / size as f32;
-            let n = value_noise(u * 12.0, v * 12.0) * 0.65 + value_noise(u * 32.0, v * 32.0) * 0.35;
-            let mod_f = 1.0 + (n - 0.5) * grain_amp;
-            let idx = y * size + x;
-            albedo.data[idx] = [
-                (base_col[0] as f32 * mod_f).clamp(0.0, 255.0) as u8,
-                (base_col[1] as f32 * mod_f).clamp(0.0, 255.0) as u8,
-                (base_col[2] as f32 * mod_f).clamp(0.0, 255.0) as u8,
-                255,
-            ];
-            let r = (rough_val as f32 + (n - 0.5) * 42.0).clamp(15.0, 250.0) as u8;
-            roughness.data[idx] = [r, r, r, 255];
-            metallic.data[idx] = [metal_val, metal_val, metal_val, 255];
-            let h = (128.0 + (n - 0.5) * 180.0).clamp(0.0, 255.0) as u8;
-            height.data[idx] = [h, h, h, 255];
+    let pmat_layers = load_pmat_layers(&opts.material);
+    if !pmat_layers.is_empty() {
+        for (l_idx, layer) in pmat_layers.iter().enumerate() {
+            let op = layer.opacity.clamp(0.0, 1.0);
+            for y in 0..size {
+                let v = y as f32 / size as f32;
+                for x in 0..size {
+                    let u = x as f32 / size as f32;
+                    let idx = y * size + x;
+                    let mask_w = if l_idx == 0 {
+                        1.0
+                    } else {
+                        let edge = u.min(1.0 - u).min(v).min(1.0 - v);
+                        ((1.0 - edge * 8.0).clamp(0.0, 1.0) * op).clamp(0.0, 1.0)
+                    };
+                    let inv = 1.0 - mask_w;
+                    albedo.data[idx] = [
+                        (albedo.data[idx][0] as f32 * inv + layer.base_rgba[0] as f32 * mask_w) as u8,
+                        (albedo.data[idx][1] as f32 * inv + layer.base_rgba[1] as f32 * mask_w) as u8,
+                        (albedo.data[idx][2] as f32 * inv + layer.base_rgba[2] as f32 * mask_w) as u8,
+                        255,
+                    ];
+                    let rb = (roughness.data[idx][0] as f32 * inv + layer.roughness as f32 * mask_w) as u8;
+                    roughness.data[idx] = [rb, rb, rb, 255];
+                    let mb = (metallic.data[idx][0] as f32 * inv + layer.metallic as f32 * mask_w) as u8;
+                    metallic.data[idx] = [mb, mb, mb, 255];
+                }
+            }
+        }
+    } else {
+        for y in 0..size {
+            let v = y as f32 / size as f32;
+            for x in 0..size {
+                let u = x as f32 / size as f32;
+                let n = value_noise(u * 12.0, v * 12.0) * 0.65 + value_noise(u * 32.0, v * 32.0) * 0.35;
+                let mod_f = 1.0 + (n - 0.5) * grain_amp;
+                let idx = y * size + x;
+                albedo.data[idx] = [
+                    (base_col[0] as f32 * mod_f).clamp(0.0, 255.0) as u8,
+                    (base_col[1] as f32 * mod_f).clamp(0.0, 255.0) as u8,
+                    (base_col[2] as f32 * mod_f).clamp(0.0, 255.0) as u8,
+                    255,
+                ];
+                let r = (rough_val as f32 + (n - 0.5) * 42.0).clamp(15.0, 250.0) as u8;
+                roughness.data[idx] = [r, r, r, 255];
+                metallic.data[idx] = [metal_val, metal_val, metal_val, 255];
+                let h = (128.0 + (n - 0.5) * 180.0).clamp(0.0, 255.0) as u8;
+                height.data[idx] = [h, h, h, 255];
+            }
         }
     }
 
@@ -86,6 +117,50 @@ pub fn run_paint_batch(mesh: &Mesh, opts: &PaintBatchOptions) -> Result<(), Stri
         out_dir.display()
     );
     Ok(())
+}
+
+struct PmatLayerSpec {
+    base_rgba: [u8; 3],
+    roughness: u8,
+    metallic: u8,
+    opacity: f32,
+}
+
+fn load_pmat_layers(spec: &str) -> Vec<PmatLayerSpec> {
+    let p = Path::new(spec);
+    if !p.exists() {
+        return Vec::new();
+    }
+    let Ok(text) = std::fs::read_to_string(p) else {
+        return Vec::new();
+    };
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return Vec::new();
+    };
+    let Some(arr) = val.get("layers").and_then(|l| l.as_array()) else {
+        return Vec::new();
+    };
+    arr.iter()
+        .map(|item| {
+            let col = item
+                .get("base_rgba")
+                .and_then(|c| c.as_array())
+                .filter(|c| c.len() >= 3)
+                .map_or([140, 110, 80], |c| {
+                    [
+                        c[0].as_u64().unwrap_or(140) as u8,
+                        c[1].as_u64().unwrap_or(110) as u8,
+                        c[2].as_u64().unwrap_or(80) as u8,
+                    ]
+                });
+            PmatLayerSpec {
+                base_rgba: col,
+                roughness: item.get("roughness").and_then(|v| v.as_u64()).unwrap_or(178) as u8,
+                metallic: item.get("metallic").and_then(|v| v.as_u64()).unwrap_or(0) as u8,
+                opacity: item.get("opacity").and_then(|v| v.as_f64()).unwrap_or(1.0) as f32,
+            }
+        })
+        .collect()
 }
 
 fn resolve_material_params(spec: &str) -> ([u8; 3], u8, u8, f32) {

@@ -289,6 +289,73 @@ impl GpuPbrComputePipeline {
     pub fn create_viewport_bind_group(&self, renderer: &ViewportRenderer) -> wgpu::BindGroup {
         renderer.create_pbr_texture_bind_group(&self.albedo_view, &self.normal_view, &self.orm_view)
     }
+
+    /// Lazily reads back the GPU-resident `Albedo` storage texture into CPU RGBA8 bytes
+    /// for sparse tile undo snapshots or PNG/EXR/GLB export.
+    pub fn readback_albedo_rgba(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+    ) -> Result<Vec<u8>, String> {
+        let [w, h] = self.dims;
+        let unpadded_bpr = w * 4;
+        let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let padded_bpr = unpadded_bpr.div_ceil(align) * align;
+        let buf_size = u64::from(padded_bpr) * u64::from(h);
+
+        let staging = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Painter GPU Readback Staging"),
+            size: buf_size,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("Painter GPU Readback Encoder"),
+        });
+        encoder.copy_texture_to_buffer(
+            wgpu::ImageCopyTexture {
+                texture: &self._albedo_tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::ImageCopyBuffer {
+                buffer: &staging,
+                layout: wgpu::ImageDataLayout {
+                    offset: 0,
+                    bytes_per_row: Some(padded_bpr),
+                    rows_per_image: Some(h),
+                },
+            },
+            wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
+        );
+        queue.submit(std::iter::once(encoder.finish()));
+
+        let slice = staging.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |res| {
+            let _ = tx.send(res);
+        });
+        device.poll(wgpu::Maintain::Wait);
+        rx.recv()
+            .map_err(|_| "GPU readback channel closed".to_string())?
+            .map_err(|e| format!("GPU buffer map failed: {e:?}"))?;
+
+        let mapped = slice.get_mapped_range();
+        let mut out = Vec::with_capacity((w * h * 4) as usize);
+        for row in 0..h as usize {
+            let start = row * padded_bpr as usize;
+            out.extend_from_slice(&mapped[start..start + unpadded_bpr as usize]);
+        }
+        drop(mapped);
+        staging.unmap();
+        Ok(out)
+    }
 }
 
 #[cfg(test)]

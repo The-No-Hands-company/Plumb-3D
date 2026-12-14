@@ -249,12 +249,24 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
                         state.selected_nodes.clear();
                         state.selected_nodes.insert(node_id);
                         let ch = state.texture_paint_brush.channel;
-                        if let Some((udims, baked)) = painter_data {
+                        if let Some((udims, baked, mesh_changed)) = painter_data {
+                            let new_mesh = state.scene.nodes.get(node_id).and_then(|n| {
+                                if let graph_engine::NodeData::Mesh { base_mesh, .. } = &n.data {
+                                    Some(base_mesh.clone())
+                                } else {
+                                    None
+                                }
+                            });
                             with_session(|s| {
                                 s.export_stem = model_name.clone();
                                 s.udim_tiles = udims;
                                 if let Some(st) = s.udim_tiles.tiles.get(&s.udim_tiles.active_tile) {
                                     s.stack = st.clone();
+                                }
+                                if mesh_changed {
+                                    if let Some(ref nm) = new_mesh {
+                                        s.stack = reproject_layer_stack(nm, nm, &s.stack);
+                                    }
                                 }
                                 s.baked_maps = baked;
                                 s.preview_revision = 0;
@@ -262,9 +274,11 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
                                 sync_active_channel_to_viewport(state, s, ch);
                                 sync_full_pbr_to_viewport(state, s);
                             });
-                            state.set_status_message(format!(
-                                "Loaded .plmb with embedded Painter session: {model_name}"
-                            ));
+                            state.set_status_message(if mesh_changed {
+                                format!("Loaded .plmb & auto-reprojected Painter session: {model_name}")
+                            } else {
+                                format!("Loaded .plmb with embedded Painter session: {model_name}")
+                            });
                         } else {
                             open_plmb_file(state, &path);
                             bake_active_mesh_maps(state);

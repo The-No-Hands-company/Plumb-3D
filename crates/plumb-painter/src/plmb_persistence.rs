@@ -100,10 +100,31 @@ struct PainterManifest {
     active_tile: u32,
     tiles: BTreeMap<u32, StackDto>,
     baked_maps: Option<BakedMapsDto>,
+    #[serde(default)]
+    mesh_hash: Option<u64>,
+}
+
+/// Computes a fast deterministic topology+position hash for detecting mesh edits from `plumb-modeler`.
+#[must_use]
+pub fn compute_mesh_topology_hash(mesh: &Mesh) -> u64 {
+    use std::collections::hash_map::DefaultHasher;
+    use std::hash::{Hash, Hasher};
+    let mut h = DefaultHasher::new();
+    mesh.vertex_count().hash(&mut h);
+    mesh.face_count().hash(&mut h);
+    for v in mesh.vertices.values().take(64) {
+        v.position.x.to_bits().hash(&mut h);
+        v.position.y.to_bits().hash(&mut h);
+        v.position.z.to_bits().hash(&mut h);
+    }
+    h.finish()
 }
 
 /// Encodes `session` (synchronizing the active tile into `udim_tiles`) as a `"PBRP"` chunk payload.
-pub fn encode_painter_chunk(session: &PainterSession) -> Result<Vec<u8>, String> {
+pub fn encode_painter_chunk_with_mesh(
+    session: &PainterSession,
+    mesh_hash: Option<u64>,
+) -> Result<Vec<u8>, String> {
     let mut blob = Vec::new();
     let mut tiles_dto = BTreeMap::new();
 
@@ -156,6 +177,7 @@ pub fn encode_painter_chunk(session: &PainterSession) -> Result<Vec<u8>, String>
         active_tile: session.udim_tiles.active_tile.raw(),
         tiles: tiles_dto,
         baked_maps,
+        mesh_hash,
     };
     let manifest_bytes =
         serde_json::to_vec(&manifest).map_err(|e| format!("Painter manifest serialize: {e}"))?;
@@ -168,8 +190,10 @@ pub fn encode_painter_chunk(session: &PainterSession) -> Result<Vec<u8>, String>
     Ok(out)
 }
 
-/// Decodes a `"PBRP"` chunk payload back into `(UdimTileSet, Option<BakedMeshMaps>)`.
-pub fn decode_painter_chunk(bytes: &[u8]) -> Result<(UdimTileSet, Option<BakedMeshMaps>), String> {
+/// Decodes a `"PBRP"` chunk payload back into `(UdimTileSet, Option<BakedMeshMaps>, Option<u64>)`.
+pub fn decode_painter_chunk(
+    bytes: &[u8],
+) -> Result<(UdimTileSet, Option<BakedMeshMaps>, Option<u64>), String> {
     if bytes.len() < 8 || bytes[0..4] != PAYLOAD_MAGIC {
         return Err("Invalid PBRP chunk: bad magic or truncated header".into());
     }
@@ -242,7 +266,7 @@ pub fn decode_painter_chunk(bytes: &[u8]) -> Result<(UdimTileSet, Option<BakedMe
         None
     };
 
-    Ok((UdimTileSet { active_tile, tiles }, baked_maps))
+    Ok((UdimTileSet { active_tile, tiles }, baked_maps, manifest.mesh_hash))
 }
 
 /// Saves `mesh` together with the full Painter session natively inside a `.plmb` file.
@@ -253,19 +277,25 @@ pub fn save_session_to_plmb(
     path: &Path,
 ) -> Result<(), String> {
     let base_plmb = mesh.to_plmb(model_name);
-    let chunk = encode_painter_chunk(session)?;
+    let m_hash = compute_mesh_topology_hash(mesh);
+    let chunk = encode_painter_chunk_with_mesh(session, Some(m_hash))?;
     let combined = upsert_plmb_chunk(&base_plmb, PAINTER_PLMB_CHUNK_TAG, &chunk)?;
     write_bytes_atomic(path, &combined).map_err(|e| format!("Write .plmb failed: {e}"))
 }
 
-/// Loads a `.plmb` file and extracts its embedded Painter session if present.
+/// Loads a `.plmb` file and extracts its embedded Painter session + `mesh_changed` flag.
 pub fn load_session_from_plmb(
     path: &Path,
-) -> Result<(Mesh, String, Option<(UdimTileSet, Option<BakedMeshMaps>)>), String> {
+) -> Result<(Mesh, String, Option<(UdimTileSet, Option<BakedMeshMaps>, bool)>), String> {
     let bytes = std::fs::read(path).map_err(|e| format!("Read .plmb failed: {e}"))?;
     let (mesh, meta) = Mesh::from_plmb(&bytes)?;
+    let current_hash = compute_mesh_topology_hash(&mesh);
     let painter_data = match extract_plmb_chunk(&bytes, PAINTER_PLMB_CHUNK_TAG) {
-        Some(chunk) => Some(decode_painter_chunk(&chunk)?),
+        Some(chunk) => {
+            let (udims, baked, saved_hash) = decode_painter_chunk(&chunk)?;
+            let changed = saved_hash.is_some_and(|h| h != current_hash);
+            Some((udims, baked, changed))
+        }
         None => None,
     };
     Ok((mesh, meta.model_name, painter_data))
@@ -435,7 +465,7 @@ mod tests {
         }
         let cube = create_cube(1.0);
         let base = cube.to_plmb("Crate");
-        let encoded = encode_painter_chunk(&session);
+        let encoded = encode_painter_chunk_with_mesh(&session, Some(42));
         assert!(encoded.is_ok());
         let combined = upsert_plmb_chunk(
             &base,
@@ -447,7 +477,8 @@ mod tests {
         assert!(extracted.is_some());
         let decoded = decode_painter_chunk(&extracted.unwrap_or_default());
         assert!(decoded.is_ok());
-        let (udims, _) = decoded.unwrap_or_else(|_| (UdimTileSet::new(1, 1), None));
+        let (udims, _, mhash) = decoded.unwrap_or_else(|_| (UdimTileSet::new(1, 1), None, None));
+        assert_eq!(mhash, Some(42));
         let stack = udims.tiles.get(&udims.active_tile);
         let layer = stack.and_then(|s| s.layers.first());
         assert_eq!(layer.map(|l| l.anchor_name.as_str()), Some("rivets"));
