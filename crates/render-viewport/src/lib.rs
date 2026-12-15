@@ -27,6 +27,7 @@ pub mod overlay_render;
 pub mod painter_compute;
 pub mod pbr_compute;
 pub mod udim_array;
+pub mod udim_virtual;
 pub mod world_brush_gpu;
 pub mod viewport_overlays;
 pub mod pipeline;
@@ -69,6 +70,7 @@ pub use painter_compute::{
 };
 pub use pbr_compute::GpuPbrComputePipeline;
 pub use udim_array::{GpuUdimTextureArray, UDIM_TILE_SAMPLE_WGSL};
+pub use udim_virtual::VirtualUdimPageTable;
 pub use world_brush_gpu::{GpuWorldBrushPass, WORLD_BRUSH_COMPUTE_WGSL};
 pub use reference_render::ReferenceImageDrawItem;
 pub use rendered_blit::RenderedBlitPass;

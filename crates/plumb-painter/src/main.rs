@@ -13,10 +13,12 @@ mod gpu_sync;
 mod high_to_low;
 mod history;
 mod layer_stack;
+mod layered_export;
 mod mask_stack;
 mod material_brush;
 mod material_catalog;
 mod material_preview;
+mod materialx_io;
 mod mesh_maps;
 mod node_material;
 mod painter_state;
@@ -52,7 +54,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.185.0 — 3D PBR Brush Painting · Full GPU Pipeline · Production Ready"
+        "Plumb Painter v1.186.0 — MaterialX .mtlx · Multi-Layer EXR · Virtual UDIMs · Mat-ID Picker"
     }
 
     fn profile(&self) -> AppProfile {

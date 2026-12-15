@@ -48,13 +48,37 @@ pub fn draw_painter_frame(state: &mut AppState) {
                 Some((base_mesh.clone(), local_hit))
             });
             if let Some((mesh, local_hit)) = mesh_and_hit {
-                let is_curve = with_session(|s| {
+                let is_curve_or_pick = with_session(|s| {
+                    if s.extra_shelf.picking_material_id && pointer_pressed {
+                        if let Some(uv) = crate::stroke_3d::find_closest_uv_on_mesh(&mesh, local_hit) {
+                            if let Some(ref maps) = s.baked_maps {
+                                let px = ((uv.x.rem_euclid(1.0)) * (maps.material_id.width.saturating_sub(1)) as f32).round() as usize;
+                                let py = ((uv.y.rem_euclid(1.0)) * (maps.material_id.height.saturating_sub(1)) as f32).round() as usize;
+                                let rgb = maps.material_id.get_pixel(px, py);
+                                let mask = crate::smart_masks::generate_id_color_mask(
+                                    &maps.material_id,
+                                    [rgb[0], rgb[1], rgb[2]],
+                                    s.extra_shelf.id_pick_tolerance,
+                                );
+                                s.history.record(&s.stack);
+                                if let Some(layer) = s.stack.active_layer_mut() {
+                                    layer.mask = Some(mask);
+                                    layer.mask_enabled = true;
+                                    s.stack.mark_dirty();
+                                }
+                                s.extra_shelf.picking_material_id = false;
+                                s.last_live_pbr_revision = 0;
+                                sync_full_pbr_to_viewport(state, s);
+                            }
+                        }
+                        return true;
+                    }
                     if s.curve_mode && pointer_pressed {
                         s.curve_points.push(local_hit);
                     }
                     s.curve_mode
                 });
-                if is_curve {
+                if is_curve_or_pick {
                     // Curve mode collects anchor points on click; skip freehand dab
                 } else {
                 let pressure = if state.stylus_pressure_active {

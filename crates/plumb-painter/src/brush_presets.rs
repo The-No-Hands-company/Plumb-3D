@@ -121,4 +121,15 @@ pub(crate) fn draw_brush_presets_and_submesh_ui(
             }
         }
     }
+
+    ui.separator();
+    ui.horizontal(|ui| {
+        ui.toggle_value(&mut session.extra_shelf.picking_material_id, "Pick Mat-ID from 3D");
+        ui.add(
+            egui::DragValue::new(&mut session.extra_shelf.id_pick_tolerance)
+                .speed(0.01)
+                .range(0.02..=0.5)
+                .prefix("Tol "),
+        );
+    });
 }

@@ -28,7 +28,9 @@ pub fn sync_gpu_resident_pbr_to_viewport(state: &mut AppState, session: &mut Pai
                 render_viewport::GpuUdimTextureArray::new(&state.renderer.device, w, h, 8),
             ]
         });
-        for (slot, (&_tile_id, tile_stack)) in session.udim_tiles.tiles.iter().take(8).enumerate() {
+        for (&tile_id, tile_stack) in &session.udim_tiles.tiles {
+            let (slot, _alloc, _evicted) =
+                session.extra_shelf.virtual_udim_pages.touch_tile(tile_id.raw());
             let comp = tile_stack.composite_all();
             let norm = generate_normal_map_from_height(&comp.height, session.normal_strength);
             let orm = pack_orm_texture(
@@ -81,6 +83,26 @@ pub fn sync_gpu_resident_pbr_to_viewport(state: &mut AppState, session: &mut Pai
                     b,
                     c,
                 );
+            }
+            if layer.mask_enabled {
+                if let Some(ref mask_tex) = layer.mask {
+                    let (_m_tex, m_view) = state.renderer.create_texture_from_rgba(
+                        mask_tex.width as u32,
+                        mask_tex.height as u32,
+                        mask_tex.as_rgba8_slice(),
+                        "Painter GPU Layer Mask",
+                    );
+                    filter_gpu.dispatch(
+                        &state.renderer.device,
+                        &state.renderer.queue,
+                        &pbr_gpu.albedo_view,
+                        &m_view,
+                        4,
+                        1.0,
+                        0.0,
+                        0.0,
+                    );
+                }
             }
         }
     }

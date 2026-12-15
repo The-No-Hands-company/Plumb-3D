@@ -114,6 +114,20 @@ pub(super) fn draw_export_controls(ui: &mut egui::Ui, state: &mut AppState) {
     {
         trigger_glb_export(state);
     }
+    if ui
+        .add_sized([w, 24.0], egui::Button::new("Export Multi-Layer EXR (.exr)"))
+        .clicked()
+    {
+        trigger_multilayer_exr_export(state);
+    }
+    ui.horizontal(|ui| {
+        if ui.small_button("Export .mtlx").clicked() {
+            trigger_mtlx_export(state);
+        }
+        if ui.small_button("Import .mtlx").clicked() {
+            trigger_mtlx_import(state);
+        }
+    });
 }
 
 pub(super) fn trigger_pbr_map_export(state: &mut AppState, format: MapExportFormat) {
@@ -250,6 +264,96 @@ pub(super) fn trigger_save_plmb(state: &mut AppState) {
             )),
             Err(err) => state.set_status_message(format!("Save .plmb failed: {err}")),
         }
+    }
+}
+
+fn trigger_multilayer_exr_export(state: &mut AppState) {
+    let stem = with_session(|s| sanitize_stem(&s.export_stem));
+    let Some(path) = rfd::FileDialog::new()
+        .set_file_name(format!("{stem}_layered.exr"))
+        .add_filter("Multi-Layer OpenEXR", &["exr"])
+        .save_file()
+    else {
+        return;
+    };
+    let res = with_session(|s| {
+        if s.gpu_resident_mode && s.pbr_gpu.is_some() {
+            let _ = crate::gpu_sync::sync_gpu_readback_to_active_layer(state, s);
+        }
+        crate::layered_export::export_multilayer_exr(
+            &s.stack,
+            s.baked_maps.as_ref(),
+            &path,
+            s.normal_strength,
+        )
+    });
+    match res {
+        Ok(()) => state.set_status_message(format!("Exported Multi-Layer EXR to {}", path.display())),
+        Err(err) => state.set_status_message(format!("Multi-Layer EXR failed: {err}")),
+    }
+}
+
+fn trigger_mtlx_export(state: &mut AppState) {
+    let stem = with_session(|s| sanitize_stem(&s.export_stem));
+    let Some(path) = rfd::FileDialog::new()
+        .set_file_name(format!("{stem}.mtlx"))
+        .add_filter("MaterialX", &["mtlx"])
+        .save_file()
+    else {
+        return;
+    };
+    let res = with_session(|s| {
+        let comp = s.stack.composite_all();
+        let px = comp.albedo.get_pixel(comp.albedo.width / 2, comp.albedo.height / 2);
+        let r = comp.roughness.get_pixel(comp.roughness.width / 2, comp.roughness.height / 2)[0] as f32 / 255.0;
+        let m = comp.metallic.get_pixel(comp.metallic.width / 2, comp.metallic.height / 2)[0] as f32 / 255.0;
+        let doc = crate::materialx_io::MaterialXDocument {
+            name: stem.clone(),
+            base_color: [px[0] as f32 / 255.0, px[1] as f32 / 255.0, px[2] as f32 / 255.0],
+            metallic: m,
+            roughness: r,
+            emission: if s.emissive_map.is_some() { 1.0 } else { 0.0 },
+            albedo_file: Some(format!("{stem}_albedo.png")),
+            normal_file: Some(format!("{stem}_normal.png")),
+            roughness_file: Some(format!("{stem}_roughness.png")),
+            metallic_file: Some(format!("{stem}_metallic.png")),
+        };
+        crate::materialx_io::export_materialx_mtlx(&doc, &path)
+    });
+    match res {
+        Ok(()) => state.set_status_message(format!("Exported MaterialX to {}", path.display())),
+        Err(err) => state.set_status_message(format!("MaterialX export failed: {err}")),
+    }
+}
+
+fn trigger_mtlx_import(state: &mut AppState) {
+    let Some(path) = rfd::FileDialog::new()
+        .add_filter("MaterialX", &["mtlx"])
+        .pick_file()
+    else {
+        return;
+    };
+    let ch = state.texture_paint_brush.channel;
+    let base_dir = path.parent().unwrap_or_else(|| std::path::Path::new(".")).to_path_buf();
+    let res = match crate::materialx_io::import_materialx_mtlx(&path) {
+        Ok(doc) => {
+            with_session(|s| {
+                s.history.record(&s.stack);
+                if let Some(layer) = s.stack.active_layer_mut() {
+                    s.emissive_map = crate::materialx_io::apply_materialx_to_layer(&doc, &base_dir, layer);
+                    s.stack.mark_dirty();
+                }
+                s.last_live_pbr_revision = 0;
+                sync_active_channel_to_viewport(state, s, ch);
+                sync_full_pbr_to_viewport(state, s);
+            });
+            Ok(doc.name)
+        }
+        Err(e) => Err(e),
+    };
+    match res {
+        Ok(name) => state.set_status_message(format!("Imported MaterialX: {name}")),
+        Err(err) => state.set_status_message(format!("MaterialX import failed: {err}")),
     }
 }
 

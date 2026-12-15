@@ -30,6 +30,9 @@ pub struct ShelfCatalogState {
     pub stencil_preview: Option<(String, egui::TextureHandle)>,
     pub brush_presets: Vec<crate::brush_presets::BrushPreset>,
     pub active_submesh_slot: Option<usize>,
+    pub picking_material_id: bool,
+    pub id_pick_tolerance: f32,
+    pub virtual_udim_pages: render_viewport::VirtualUdimPageTable,
     pub dragging_material_id: Option<usize>,
     pub dragging_smart_mat_id: Option<usize>,
 }
@@ -58,6 +61,9 @@ impl Default for ShelfCatalogState {
             stencil_preview: None,
             brush_presets: crate::brush_presets::default_brush_presets(),
             active_submesh_slot: None,
+            picking_material_id: false,
+            id_pick_tolerance: 0.14,
+            virtual_udim_pages: render_viewport::VirtualUdimPageTable::new(8),
             dragging_material_id: None,
             dragging_smart_mat_id: None,
         }

@@ -92,6 +92,32 @@ pub fn generate_smart_mask(
     out
 }
 
+/// Generates a grayscale layer mask isolating pixels matching `target_rgb` in `id_map`.
+#[must_use]
+pub fn generate_id_color_mask(
+    id_map: &PaintTexture,
+    target_rgb: [u8; 3],
+    tolerance: f32,
+) -> PaintTexture {
+    let w = id_map.width.max(1);
+    let h = id_map.height.max(1);
+    let tol = (tolerance.clamp(0.01, 1.0) * 441.67).max(4.0);
+    let mut out = PaintTexture::new(w, h, [0, 0, 0, 255]);
+    for (dst, src) in out.data.iter_mut().zip(id_map.data.iter()) {
+        let dr = src[0] as f32 - target_rgb[0] as f32;
+        let dg = src[1] as f32 - target_rgb[1] as f32;
+        let db = src[2] as f32 - target_rgb[2] as f32;
+        let dist = (dr * dr + dg * dg + db * db).sqrt();
+        let m = if dist <= tol {
+            255
+        } else {
+            (255.0 * (1.0 - ((dist - tol) / (tol * 0.5)).clamp(0.0, 1.0))) as u8
+        };
+        *dst = [m, m, m, 255];
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -116,5 +142,14 @@ mod tests {
             generate_smart_mask(&maps, SmartMaskGenerator::BottomGrimeNormalY, 4, 4, 1.0, 1.0);
         assert!(top.get_pixel(0, 0)[0] > 240);
         assert_eq!(bot.get_pixel(0, 0)[0], 0);
+    }
+
+    #[test]
+    fn test_material_id_eyedropper_mask_isolation() {
+        let mut id_map = PaintTexture::new(4, 4, [20, 40, 200, 255]);
+        id_map.set_pixel(1, 1, [210, 50, 30, 255]);
+        let mask = generate_id_color_mask(&id_map, [210, 50, 30], 0.1);
+        assert_eq!(mask.get_pixel(1, 1)[0], 255);
+        assert_eq!(mask.get_pixel(0, 0)[0], 0);
     }
 }

@@ -16,6 +16,8 @@ egui = { workspace = true }
 winit = { workspace = true }
 rfd = { workspace = true }
 image = { workspace = true }
+exr = { workspace = true }
+smallvec = { workspace = true }
 rayon = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
