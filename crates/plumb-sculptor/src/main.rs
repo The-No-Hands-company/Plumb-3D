@@ -23,7 +23,7 @@ struct SculptorAppDelegate;
 
 impl StudioAppDelegate for SculptorAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Sculptor v1.189.0 — QuadFlow Retopo · Multires · Sculpt→Painter Bridge"
+        "Plumb Sculptor v1.190.0 — Zero-Retriangulate CornerTable · High→Low Bake"
     }
 
     fn profile(&self) -> AppProfile {

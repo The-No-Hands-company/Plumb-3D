@@ -72,6 +72,8 @@ pub fn send_sculpt_to_painter(state: &mut AppState, retopo_quads: Option<usize>)
         return;
     };
 
+    let high_mesh = mesh.clone();
+    let mut baked_normal_note = String::new();
     if let Some(q) = retopo_quads {
         let settings = QuadriflowSettings {
             target_quads: q.clamp(128, 32_000),
@@ -84,6 +86,16 @@ pub fn send_sculpt_to_painter(state: &mut AppState, retopo_quads: Option<usize>)
     mesh.update_normals();
     mesh.smart_uv_project(45.0, 0.02);
 
+    if retopo_quads.is_some() {
+        let norm_rgba = mesh.bake_normal_map_high_to_low(&high_mesh, 1024, 1024, 0.25, 8);
+        if let Some(img) = image::RgbaImage::from_raw(1024, 1024, norm_rgba) {
+            let norm_path = prepare_handoff_path(&name).with_extension("normal.png");
+            if img.save(&norm_path).is_ok() {
+                baked_normal_note = format!(" + baked normal {}", norm_path.display());
+            }
+        }
+    }
+
     let handoff_path = prepare_handoff_path(&name);
     let bytes = mesh.to_plmb(&name);
     if let Err(err) = geo_kernel::io::write_bytes_atomic(&handoff_path, &bytes) {
@@ -93,13 +105,15 @@ pub fn send_sculpt_to_painter(state: &mut AppState, retopo_quads: Option<usize>)
 
     match spawn_plumb_painter(&handoff_path) {
         Ok(()) => state.set_status_message(format!(
-            "Sent {} ({} faces) -> Plumb Painter",
+            "Sent {} ({} faces){} -> Plumb Painter",
             name,
-            mesh.faces.len()
+            mesh.faces.len(),
+            baked_normal_note,
         )),
         Err(err) => state.set_status_message(format!(
-            "Saved {} ({err})",
-            handoff_path.display()
+            "Saved {}{} ({err})",
+            handoff_path.display(),
+            baked_normal_note,
         )),
     }
 }

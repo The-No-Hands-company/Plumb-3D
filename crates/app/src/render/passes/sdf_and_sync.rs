@@ -60,6 +60,44 @@ impl AppState {
             self.sync_gpu_meshes();
             return;
         }
+        // Fast path: patch cached_render_mesh directly from CornerTable without HalfEdge re-triangulation
+        if let (Some(ct), Some(gpu_mesh)) = (
+            self.corner_table_sculpts.get(&node_id),
+            self.gpu_mesh_cache.get(&node_id),
+        ) {
+            if let Some(node) = self.scene.nodes.get_mut(node_id) {
+                if let NodeData::Mesh {
+                    cached_render_mesh: Some(rm),
+                    ..
+                } = &mut node.data
+                {
+                    if rm.vertices.len() == ct.positions.len() {
+                        let mut min_d = usize::MAX;
+                        let mut max_d = 0usize;
+                        for (i, v) in rm.vertices.iter_mut().enumerate() {
+                            let p = ct.positions[i];
+                            let n = ct.normals[i];
+                            let np = [p.x, p.y, p.z];
+                            let nn = [n.x, n.y, n.z];
+                            if v.position != np || v.normal != nn {
+                                v.position = np;
+                                v.normal = nn;
+                                min_d = min_d.min(i);
+                                max_d = max_d.max(i);
+                            }
+                        }
+                        if min_d <= max_d {
+                            let _ = self.renderer.update_mesh_vertex_slice(
+                                gpu_mesh,
+                                min_d,
+                                &rm.vertices[min_d..=max_d],
+                            );
+                        }
+                        return;
+                    }
+                }
+            }
+        }
         let prev_verts: Option<Vec<geo_kernel::GpuVertex>> = self
             .scene
             .nodes

@@ -136,7 +136,12 @@ impl AppState {
             if let Some(node) = self.scene.nodes.get_mut(sel_id) {
                 let world_mat = node.world_matrix;
                 let inv_mat = world_mat.inverse();
-                if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
+                if let NodeData::Mesh {
+                    base_mesh,
+                    cached_render_mesh,
+                    ..
+                } = &mut node.data
+                {
                     let hit_opt = if self.vdb_sculpt_enabled {
                         self.vdb_sculpt_grids.get(&sel_id).and_then(|vdb| {
                             let local_o = inv_mat.transform_point3(ray.origin);
@@ -376,8 +381,13 @@ impl AppState {
                                 }
                             }
                             if ct_touched > 0 {
-                                ct.sync_positions_and_normals_to_mesh(base_mesh);
-                                node.is_dirty = true;
+                                let can_fast_patch = cached_render_mesh
+                                    .as_ref()
+                                    .is_some_and(|rm| rm.vertices.len() == ct.positions.len());
+                                if !can_fast_patch {
+                                    ct.sync_positions_and_normals_to_mesh(base_mesh);
+                                    node.is_dirty = true;
+                                }
                             }
                             return;
                         }
