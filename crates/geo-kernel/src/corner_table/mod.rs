@@ -84,6 +84,7 @@ mod tests {
             drag_delta: Vec3::ZERO,
             dyntopo_enabled: true,
             detail_size: 0.5,
+            ..Default::default()
         };
 
         let affected = ct.apply_sculpt_brush(&brush);

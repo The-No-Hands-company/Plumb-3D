@@ -16,6 +16,10 @@ pub struct CornerTable {
     pub positions: Vec<Vec3>,
     /// Vertex index -> Surface normal
     pub normals: Vec<Vec3>,
+    /// Vertex index -> Sculpt mask (0.0 = unmasked, 1.0 = fully masked)
+    pub masks: Vec<f32>,
+    /// Vertex index -> Polypaint RGBA color
+    pub colors: Vec<[f32; 4]>,
     /// Active flag per triangle (3 corners per triangle: 3*t, 3*t+1, 3*t+2)
     pub active_triangles: Vec<bool>,
 }

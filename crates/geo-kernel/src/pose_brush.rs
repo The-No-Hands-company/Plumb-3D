@@ -8,6 +8,8 @@
 use core_math::Vec3;
 
 use crate::mesh::{Mesh, VertexKey};
+use std::cmp::Ordering;
+use std::collections::{BinaryHeap, HashMap};
 
 /// Pose brush for bone-free rotation and translation deformation around a pivot point.
 #[derive(Debug, Clone)]
@@ -22,6 +24,10 @@ pub struct PoseBrush {
     pub strength: f32,
     /// Principal rotation axis in world space (auto-normalized on use).
     pub rotation_axis: Vec3,
+    /// Use geodesic/topological mesh distance instead of Euclidean sphere radius.
+    pub topological_falloff: bool,
+    /// Stop topological propagation across Face Set / Polygroup boundaries.
+    pub respect_face_sets: bool,
 }
 
 impl Default for PoseBrush {
@@ -32,6 +38,8 @@ impl Default for PoseBrush {
             falloff_scale: 1.5,
             strength: 0.8,
             rotation_axis: Vec3::Y,
+            topological_falloff: true,
+            respect_face_sets: true,
         }
     }
 }
@@ -46,9 +54,9 @@ impl PoseBrush {
         }
     }
 
-    /// Computes per-vertex influence weight using smoothstep falloff from pivot.
-    pub fn weight_for_vertex(&self, pos: Vec3) -> f32 {
-        let dist = (pos - self.pivot).length();
+    /// Computes per-vertex influence weight using smoothstep falloff from a distance value.
+    #[inline]
+    fn weight_from_distance(&self, dist: f32) -> f32 {
         let outer = (self.radius * self.falloff_scale).max(self.radius + 1e-4);
         if dist <= self.radius {
             1.0
@@ -61,15 +69,127 @@ impl PoseBrush {
         }
     }
 
+    /// Computes per-vertex influence weight using Euclidean smoothstep falloff from pivot.
+    pub fn weight_for_vertex(&self, pos: Vec3) -> f32 {
+        self.weight_from_distance((pos - self.pivot).length())
+    }
+
+    /// Computes `(VertexKey, weight)` pairs using either topological Dijkstra distance
+    /// (stopping at `outer` and optionally Face Set boundaries) or Euclidean distance.
+    fn compute_pose_weights(&self, mesh: &Mesh) -> Vec<(VertexKey, f32)> {
+        if !self.topological_falloff || mesh.vertices.is_empty() {
+            return mesh
+                .vertices
+                .iter()
+                .map(|(k, v)| (k, self.weight_for_vertex(v.position)))
+                .filter(|(_, w)| *w > 1e-5)
+                .collect();
+        }
+
+        let Some((seed_vk, seed_pos)) = mesh
+            .vertices
+            .iter()
+            .min_by(|(_, a), (_, b)| {
+                a.position
+                    .distance_squared(self.pivot)
+                    .total_cmp(&b.position.distance_squared(self.pivot))
+            })
+            .map(|(k, v)| (k, v.position))
+        else {
+            return Vec::new();
+        };
+
+        let outer = (self.radius * self.falloff_scale).max(self.radius + 1e-4);
+        let seed_dist = seed_pos.distance(self.pivot);
+        if seed_dist > outer {
+            return Vec::new();
+        }
+
+        // Determine seed face material/polygroup ID if respect_face_sets is enabled
+        let seed_face_set: Option<u32> = if self.respect_face_sets {
+            mesh.faces
+                .iter()
+                .find(|(fk, _)| mesh.face_vertices(*fk).contains(&seed_vk))
+                .map(|(_, f)| f.material_id)
+        } else {
+            None
+        };
+
+        // Build adjacency list limited to vertices that are allowed by face_set
+        let mut allowed_v: HashMap<VertexKey, bool> = HashMap::with_capacity(mesh.vertices.len());
+        if let Some(target_fs) = seed_face_set {
+            for (fk, f) in &mesh.faces {
+                if f.material_id == target_fs {
+                    for vk in mesh.face_vertices(fk) {
+                        allowed_v.insert(vk, true);
+                    }
+                }
+            }
+        }
+
+        #[derive(Clone, Copy)]
+        struct State {
+            dist: f32,
+            vk: VertexKey,
+        }
+        impl PartialEq for State {
+            fn eq(&self, other: &Self) -> bool {
+                self.dist == other.dist
+            }
+        }
+        impl Eq for State {}
+        impl Ord for State {
+            fn cmp(&self, other: &Self) -> Ordering {
+                other.dist.total_cmp(&self.dist)
+            }
+        }
+        impl PartialOrd for State {
+            fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+                Some(self.cmp(other))
+            }
+        }
+
+        let mut dists: HashMap<VertexKey, f32> = HashMap::with_capacity(256);
+        let mut heap = BinaryHeap::new();
+        dists.insert(seed_vk, seed_dist);
+        heap.push(State {
+            dist: seed_dist,
+            vk: seed_vk,
+        });
+
+        while let Some(State { dist, vk }) = heap.pop() {
+            if dist > *dists.get(&vk).unwrap_or(&f32::INFINITY) {
+                continue;
+            }
+            let p0 = mesh.vertices[vk].position;
+            for nb in mesh.vertex_neighbors(vk) {
+                if seed_face_set.is_some() && !allowed_v.contains_key(&nb) {
+                    continue;
+                }
+                let next_d = dist + p0.distance(mesh.vertices[nb].position);
+                if next_d <= outer && next_d < *dists.get(&nb).unwrap_or(&f32::INFINITY) {
+                    dists.insert(nb, next_d);
+                    heap.push(State {
+                        dist: next_d,
+                        vk: nb,
+                    });
+                }
+            }
+        }
+
+        dists
+            .into_iter()
+            .filter_map(|(vk, d)| {
+                let w = self.weight_from_distance(d);
+                (w > 1e-5).then_some((vk, w))
+            })
+            .collect()
+    }
+
     /// Applies a rotation of `angle` radians around the pose pivot+axis to the mesh.
     pub fn apply_rotation(&self, mesh: &mut Mesh, angle: f32) -> usize {
         let axis = self.rotation_axis.normalize_or_zero();
-        let pairs: Vec<(VertexKey, f32)> = mesh
-            .vertices
-            .iter()
-            .map(|(k, v)| (k, self.weight_for_vertex(v.position)))
-            .filter(|(_, w)| *w > 1e-5)
-            .collect();
+        let pairs = self.compute_pose_weights(mesh);
 
         let mut count = 0;
         for (vk, weight) in pairs {
@@ -94,12 +214,7 @@ impl PoseBrush {
 
     /// Applies a translation offset to affected vertices, weighted by pose influence.
     pub fn apply_translation(&self, mesh: &mut Mesh, delta: Vec3) -> usize {
-        let pairs: Vec<(VertexKey, f32)> = mesh
-            .vertices
-            .iter()
-            .map(|(k, v)| (k, self.weight_for_vertex(v.position)))
-            .filter(|(_, w)| *w > 1e-5)
-            .collect();
+        let pairs = self.compute_pose_weights(mesh);
 
         let mut count = 0;
         for (vk, weight) in pairs {
@@ -224,6 +339,7 @@ mod tests {
             falloff_scale: 1.5,
             strength: 1.0,
             rotation_axis: Vec3::Y,
+            ..Default::default()
         };
         let affected = pose.apply_rotation(&mut mesh, std::f32::consts::FRAC_PI_4);
         assert!(affected > 0);

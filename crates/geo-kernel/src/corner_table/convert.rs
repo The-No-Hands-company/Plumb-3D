@@ -13,6 +13,8 @@ impl CornerTable {
             let idx = ct.positions.len() as u32;
             ct.positions.push(v.position);
             ct.normals.push(v.normal);
+            ct.masks.push(v.sculpt_mask);
+            ct.colors.push(v.color);
             vk_to_idx.insert(vk, idx);
         }
 
@@ -90,13 +92,20 @@ impl CornerTable {
         if self.positions.len() != mesh.vertices.len() {
             return false;
         }
-        for ((_, v), (&pos, &norm)) in mesh
+        for (i, ((_, v), (&pos, &norm))) in mesh
             .vertices
             .iter_mut()
             .zip(self.positions.iter().zip(self.normals.iter()))
+            .enumerate()
         {
             v.position = pos;
             v.normal = norm;
+            if let Some(&m) = self.masks.get(i) {
+                v.sculpt_mask = m;
+            }
+            if let Some(&c) = self.colors.get(i) {
+                v.color = c;
+            }
         }
         true
     }

@@ -19,6 +19,8 @@ pub enum CornerBrushType {
     Grab,
     SnakeHook,
     Polish,
+    Mask,
+    Paint,
 }
 
 /// Configuration for a dynamic topology sculpting stroke
@@ -30,6 +32,10 @@ pub struct CornerSculptBrush {
     pub strength: f32,
     pub normal: Vec3,
     pub drag_delta: Vec3,
+    pub paint_color: [f32; 4],
+    pub automask_backface: bool,
+    pub automask_cavity: bool,
+    pub invert: bool,
     pub dyntopo_enabled: bool,
     pub detail_size: f32,
 }
@@ -43,6 +49,10 @@ impl Default for CornerSculptBrush {
             strength: 0.25,
             normal: Vec3::Y,
             drag_delta: Vec3::ZERO,
+            paint_color: [0.85, 0.35, 0.25, 1.0],
+            automask_backface: false,
+            automask_cavity: false,
+            invert: false,
             dyntopo_enabled: true,
             detail_size: 0.1,
         }
@@ -84,6 +94,9 @@ impl CornerSculptBrush {
             SculptBrush::Grab | SculptBrush::ElasticMove => CornerBrushType::Grab,
             SculptBrush::SnakeHook => CornerBrushType::SnakeHook,
             SculptBrush::Polish => CornerBrushType::Polish,
+            SculptBrush::Mask | SculptBrush::GradientMask | SculptBrush::FloodFillMask => {
+                CornerBrushType::Mask
+            }
             _ => return None,
         };
         let sign = if settings.invert { -1.0 } else { 1.0 };
@@ -94,6 +107,10 @@ impl CornerSculptBrush {
             strength: settings.strength * sign * 0.12,
             normal: normal.normalize_or_zero(),
             drag_delta,
+            paint_color: [0.85, 0.35, 0.25, 1.0],
+            automask_backface: settings.automask_backface,
+            automask_cavity: settings.automask_cavity,
+            invert: settings.invert,
             dyntopo_enabled: false,
             detail_size: 0.1,
         })
@@ -118,18 +135,73 @@ impl CornerTable {
         let normal = brush.normal;
         let drag_delta = brush.drag_delta;
         let brush_type = brush.brush_type;
+        let paint_color = brush.paint_color;
+        let automask_backface = brush.automask_backface;
+        let automask_cavity = brush.automask_cavity;
+        let invert = brush.invert;
 
-        // 2. Vertex deformation pass (parallelized via rayon for high-poly meshes)
-        let displace = |(idx, (pos, norm)): (usize, (&mut Vec3, &Vec3))| -> Option<usize> {
+        if self.normals.len() < self.positions.len() {
+            self.normals.resize(self.positions.len(), normal);
+        }
+        if self.masks.len() < self.positions.len() {
+            self.masks.resize(self.positions.len(), 0.0);
+        }
+        if self.colors.len() < self.positions.len() {
+            self.colors.resize(self.positions.len(), [1.0, 1.0, 1.0, 1.0]);
+        }
+
+        // 2. Vertex deformation / mask / polypaint pass (parallelized via rayon)
+        let displace = |(idx, (((pos, norm), mask), col)): (
+            usize,
+            (((&mut Vec3, &Vec3), &mut f32), &mut [f32; 4]),
+        )|
+         -> Option<usize> {
             let p = *pos;
             let dist_sq = p.distance_squared(center);
             if dist_sq > r_sq {
                 return None;
             }
+            let n_vert = *norm;
+            if automask_backface && n_vert.dot(normal) <= 0.05 {
+                return None;
+            }
             let dist = dist_sq.sqrt();
             let factor = (1.0 - (dist / r) * (dist / r)).max(0.0);
-            let falloff = factor * factor * factor * strength;
-            let n_vert = *norm;
+            let mut weight = factor * factor * factor;
+            if automask_cavity {
+                let align = n_vert.dot(normal).clamp(0.0, 1.0);
+                weight *= 0.2 + 0.8 * align;
+            }
+
+            match brush_type {
+                CornerBrushType::Mask => {
+                    let amt = (weight * strength.abs() * 6.0).clamp(0.0, 1.0);
+                    *mask = if invert {
+                        (*mask - amt).clamp(0.0, 1.0)
+                    } else {
+                        (*mask + amt).clamp(0.0, 1.0)
+                    };
+                    return Some(idx);
+                }
+                CornerBrushType::Paint => {
+                    let unmasked = 1.0 - *mask;
+                    if unmasked <= 1e-4 {
+                        return None;
+                    }
+                    let amt = (weight * strength.abs() * 6.0 * unmasked).clamp(0.0, 1.0);
+                    for c in 0..3 {
+                        col[c] += (paint_color[c] - col[c]) * amt;
+                    }
+                    return Some(idx);
+                }
+                _ => {}
+            }
+
+            let unmasked = 1.0 - *mask;
+            if unmasked <= 1e-4 {
+                return None;
+            }
+            let falloff = weight * strength * unmasked;
             let delta = match brush_type {
                 CornerBrushType::Draw => normal * falloff,
                 CornerBrushType::Clay => (normal * 0.8 + n_vert * 0.2) * falloff,
@@ -151,16 +223,13 @@ impl CornerTable {
                     pinch + groove
                 }
                 CornerBrushType::Grab | CornerBrushType::SnakeHook => {
-                    drag_delta * (factor * factor)
+                    drag_delta * (factor * factor * unmasked)
                 }
+                CornerBrushType::Mask | CornerBrushType::Paint => Vec3::ZERO,
             };
             *pos += delta;
             Some(idx)
         };
-
-        if self.normals.len() < self.positions.len() {
-            self.normals.resize(self.positions.len(), normal);
-        }
 
         let (affected_vertices, min_idx, max_idx): (usize, usize, usize) =
             if self.positions.len() > 2_000 {
@@ -168,6 +237,8 @@ impl CornerTable {
                 self.positions
                     .par_iter_mut()
                     .zip(self.normals.par_iter())
+                    .zip(self.masks.par_iter_mut())
+                    .zip(self.colors.par_iter_mut())
                     .enumerate()
                     .filter_map(displace)
                     .fold(
@@ -182,6 +253,8 @@ impl CornerTable {
                 self.positions
                     .iter_mut()
                     .zip(self.normals.iter())
+                    .zip(self.masks.iter_mut())
+                    .zip(self.colors.iter_mut())
                     .enumerate()
                     .filter_map(displace)
                     .fold((0usize, usize::MAX, 0usize), |(cnt, mn, mx), i| {
@@ -189,8 +262,8 @@ impl CornerTable {
                     })
             };
 
-        // 3. Update surface normals locally around the brush radius
-        if affected_vertices > 0 {
+        // 3. Update surface normals locally around the brush radius (skip for Mask/Paint)
+        if affected_vertices > 0 && !matches!(brush_type, CornerBrushType::Mask | CornerBrushType::Paint) {
             self.recalculate_normals_region(center, r * 1.5);
         }
 

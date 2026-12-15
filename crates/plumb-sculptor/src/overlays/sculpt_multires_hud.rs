@@ -56,6 +56,10 @@ pub fn multires_subdivide(state: &mut AppState) {
                 "Multires Subdivide: Level {} ({} verts, {} faces)",
                 state.sculpt_multires_level, v_cnt, f_cnt
             ));
+            state.sculpt_multires_compact.sync_from_meshes(
+                &state.sculpt_multires_levels,
+                &state.sculpt_multires_base_levels,
+            );
             state.sync_gpu_meshes();
             state.window.request_redraw();
         }
@@ -113,6 +117,10 @@ pub fn multires_go_to_level(state: &mut AppState, target: usize) {
         state.sculpt_multires_levels.len(),
         v_cnt
     ));
+    state.sculpt_multires_compact.sync_from_meshes(
+        &state.sculpt_multires_levels,
+        &state.sculpt_multires_base_levels,
+    );
     state.sync_gpu_meshes();
     state.window.request_redraw();
 }
@@ -200,17 +208,12 @@ pub fn render(state: &mut AppState) {
 
                         ui.add_space(4.0);
 
-                        if !state.sculpt_multires_levels.is_empty() {
-                            let mut compact = geo_kernel::CompactMultiresStack::default();
-                            compact.sync_from_meshes(
-                                &state.sculpt_multires_levels,
-                                &state.sculpt_multires_base_levels,
-                            );
+                        if !state.sculpt_multires_compact.levels.is_empty() {
                             ui.label(
                                 egui::RichText::new(format!(
                                     "Tangent-Delta Cache: {:.2} MB (vs {:.2} MB HalfEdge)",
-                                    compact.total_ram_mb(),
-                                    compact.estimated_halfedge_ram_mb()
+                                    state.sculpt_multires_compact.total_ram_mb(),
+                                    state.sculpt_multires_compact.estimated_halfedge_ram_mb()
                                 ))
                                 .size(9.0)
                                 .color(egui::Color32::from_rgb(130, 210, 170)),

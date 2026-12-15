@@ -318,12 +318,21 @@ fn apply_drag_rect_stamp(state: &mut AppState, dr: DragRectAnchor) {
         if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
             let old_mesh = base_mesh.clone();
             base_mesh.apply_vdm_stamp(lp, ln, dr.radius, strength, &stamp);
-            cmd_opt = Some(Box::new(SculptStrokeCommand {
-                node_id: sel_id,
-                brush_name: format!("DragRect VDM ({:?})", state.active_vdm_preset),
-                old_mesh,
-                new_mesh: base_mesh.clone(),
-            }));
+            cmd_opt = app::commands::DeltaVertexCommand::from_mesh_diff(
+                sel_id,
+                format!("DragRect VDM ({:?})", state.active_vdm_preset),
+                &old_mesh,
+                base_mesh,
+            )
+            .map(|c| Box::new(c) as Box<dyn graph_engine::Command>)
+            .or_else(|| {
+                Some(Box::new(SculptStrokeCommand {
+                    node_id: sel_id,
+                    brush_name: format!("DragRect VDM ({:?})", state.active_vdm_preset),
+                    old_mesh,
+                    new_mesh: base_mesh.clone(),
+                }))
+            });
         }
     }
     if let Some(cmd) = cmd_opt {
@@ -391,12 +400,21 @@ fn apply_line_stroke_dabs(state: &mut AppState, ls: LineStrokeAnchor) {
             }
             base_mesh.update_normals();
             node.is_dirty = true;
-            cmd_opt = Some(Box::new(SculptStrokeCommand {
-                node_id: sel_id,
-                brush_name: "Line Stroke".to_string(),
-                old_mesh,
-                new_mesh: base_mesh.clone(),
-            }));
+            cmd_opt = app::commands::DeltaVertexCommand::from_mesh_diff(
+                sel_id,
+                "Line Stroke".to_string(),
+                &old_mesh,
+                base_mesh,
+            )
+            .map(|c| Box::new(c) as Box<dyn graph_engine::Command>)
+            .or_else(|| {
+                Some(Box::new(SculptStrokeCommand {
+                    node_id: sel_id,
+                    brush_name: "Line Stroke".to_string(),
+                    old_mesh,
+                    new_mesh: base_mesh.clone(),
+                }))
+            });
         }
     }
     if let Some(cmd) = cmd_opt {

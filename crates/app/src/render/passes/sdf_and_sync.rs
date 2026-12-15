@@ -72,26 +72,44 @@ impl AppState {
                 } = &mut node.data
                 {
                     if rm.vertices.len() == ct.positions.len() {
-                        let mut min_d = usize::MAX;
-                        let mut max_d = 0usize;
-                        for (i, v) in rm.vertices.iter_mut().enumerate() {
-                            let p = ct.positions[i];
-                            let n = ct.normals[i];
-                            let np = [p.x, p.y, p.z];
-                            let nn = [n.x, n.y, n.z];
-                            if v.position != np || v.normal != nn {
-                                v.position = np;
-                                v.normal = nn;
-                                min_d = min_d.min(i);
-                                max_d = max_d.max(i);
+                        let (scan_start, scan_end) = self
+                            .corner_table_dirty_ranges
+                            .remove(&node_id)
+                            .map(|(mn, mx)| (mn.min(rm.vertices.len().saturating_sub(1)), mx.min(rm.vertices.len().saturating_sub(1))))
+                            .unwrap_or((0, rm.vertices.len().saturating_sub(1)));
+                        if scan_start <= scan_end {
+                            let mut min_d = usize::MAX;
+                            let mut max_d = 0usize;
+                            for i in scan_start..=scan_end {
+                                let v = &mut rm.vertices[i];
+                                let p = ct.positions[i];
+                                let n = ct.normals[i];
+                                let np = [p.x, p.y, p.z];
+                                let nn = [n.x, n.y, n.z];
+                                let base_c = ct.colors.get(i).copied().unwrap_or([1.0, 1.0, 1.0, 1.0]);
+                                let mask = ct.masks.get(i).copied().unwrap_or(0.0);
+                                let shade = 1.0 - mask * 0.65;
+                                let nc = [
+                                    base_c[0] * shade,
+                                    base_c[1] * shade,
+                                    base_c[2] * shade,
+                                    base_c[3],
+                                ];
+                                if v.position != np || v.normal != nn || v.color != nc {
+                                    v.position = np;
+                                    v.normal = nn;
+                                    v.color = nc;
+                                    min_d = min_d.min(i);
+                                    max_d = max_d.max(i);
+                                }
                             }
-                        }
-                        if min_d <= max_d {
-                            let _ = self.renderer.update_mesh_vertex_slice(
-                                gpu_mesh,
-                                min_d,
-                                &rm.vertices[min_d..=max_d],
-                            );
+                            if min_d <= max_d {
+                                let _ = self.renderer.update_mesh_vertex_slice(
+                                    gpu_mesh,
+                                    min_d,
+                                    &rm.vertices[min_d..=max_d],
+                                );
+                            }
                         }
                         return;
                     }

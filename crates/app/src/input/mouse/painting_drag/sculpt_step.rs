@@ -345,48 +345,66 @@ impl AppState {
                                 *ct = geo_kernel::CornerTable::from_mesh(base_mesh);
                             }
                             let mut ct_touched = 0usize;
-                            for world_dab in dab_points.into_iter() {
-                                let lp = inv_mat.transform_point3(world_dab);
+                            let mut ct_min = usize::MAX;
+                            let mut ct_max = 0usize;
+                            let mut apply_ct = |pt: Vec3, nrm: Vec3, delta: Vec3| {
                                 if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings_with_delta(
-                                    lp,
-                                    local_hit_normal,
-                                    local_drag_delta,
+                                    pt,
+                                    nrm,
+                                    delta,
                                     &active_settings,
                                 ) {
-                                    ct_touched += ct.apply_sculpt_brush(&b);
+                                    let (cnt, mn, mx) = ct.apply_sculpt_brush_range(&b);
+                                    if cnt > 0 {
+                                        ct_touched += cnt;
+                                        ct_min = ct_min.min(mn);
+                                        ct_max = ct_max.max(mx);
+                                    }
                                 }
+                            };
+                            for world_dab in dab_points.into_iter() {
+                                let lp = inv_mat.transform_point3(world_dab);
+                                apply_ct(lp, local_hit_normal, local_drag_delta);
                                 if self.sculpt_symmetry_x {
-                                    if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings_with_delta(
+                                    apply_ct(
                                         Vec3::new(-lp.x, lp.y, lp.z),
                                         Vec3::new(-local_hit_normal.x, local_hit_normal.y, local_hit_normal.z),
                                         Vec3::new(-local_drag_delta.x, local_drag_delta.y, local_drag_delta.z),
-                                        &active_settings,
-                                    ) {
-                                        ct_touched += ct.apply_sculpt_brush(&b);
-                                    }
+                                    );
                                 }
                                 if self.sculpt_symmetry_y {
-                                    if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings_with_delta(
+                                    apply_ct(
                                         Vec3::new(lp.x, -lp.y, lp.z),
                                         Vec3::new(local_hit_normal.x, -local_hit_normal.y, local_hit_normal.z),
                                         Vec3::new(local_drag_delta.x, -local_drag_delta.y, local_drag_delta.z),
-                                        &active_settings,
-                                    ) {
-                                        ct_touched += ct.apply_sculpt_brush(&b);
-                                    }
+                                    );
                                 }
                                 if self.sculpt_symmetry_z {
-                                    if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings_with_delta(
+                                    apply_ct(
                                         Vec3::new(lp.x, lp.y, -lp.z),
                                         Vec3::new(local_hit_normal.x, local_hit_normal.y, -local_hit_normal.z),
                                         Vec3::new(local_drag_delta.x, local_drag_delta.y, -local_drag_delta.z),
-                                        &active_settings,
-                                    ) {
-                                        ct_touched += ct.apply_sculpt_brush(&b);
+                                    );
+                                }
+                                if self.radial_symmetry.enabled && self.radial_symmetry.count > 1 {
+                                    let radial_hits = self
+                                        .radial_symmetry
+                                        .transform_hit(lp, local_hit_normal);
+                                    for (rad_point, rad_norm) in radial_hits.into_iter().skip(1) {
+                                        apply_ct(rad_point, rad_norm, local_drag_delta);
                                     }
                                 }
                             }
                             if ct_touched > 0 {
+                                if ct_min <= ct_max {
+                                    self.corner_table_dirty_ranges
+                                        .entry(sel_id)
+                                        .and_modify(|(mn, mx)| {
+                                            *mn = (*mn).min(ct_min);
+                                            *mx = (*mx).max(ct_max);
+                                        })
+                                        .or_insert((ct_min, ct_max));
+                                }
                                 if let Some((_, _, bvh)) = self.sculpt_bvh_cache.get_mut(&sel_id) {
                                     bvh.refit_from_positions(&ct.positions);
                                 }

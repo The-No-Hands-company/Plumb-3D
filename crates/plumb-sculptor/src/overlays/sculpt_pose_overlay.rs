@@ -165,6 +165,10 @@ pub fn render(state: &mut AppState) {
                         });
 
                         ui.add_space(2.0);
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut state.pose_brush.topological_falloff, "Topological");
+                            ui.checkbox(&mut state.pose_brush.respect_face_sets, "FaceSet Stop");
+                        });
                         TRANSPOSE_LINE.with(|cell| {
                             let mut tl = cell.borrow_mut();
                             let lbl = if tl.active {
