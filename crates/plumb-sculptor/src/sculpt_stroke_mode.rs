@@ -162,7 +162,25 @@ pub fn draw_and_handle_modal_and_drag_rect(state: &mut AppState) {
         }
     }
 
-    // 2. DragRect & Line Stroke Modes
+    // 2. ZBrush-style Alt+Click SubTool pick in viewport
+    if state.alt_pressed && primary_pressed && !over_ui && state.interaction_mode == InteractionMode::Sculpt {
+        if let Some(p) = pointer {
+            let screen = ctx.screen_rect();
+            let sw = screen.width().max(1.0);
+            let sh = screen.height().max(1.0);
+            let ray = state.camera.screen_to_ray(vec2((p.x - screen.left()) / sw, (p.y - screen.top()) / sh));
+            if let Some((picked_id, picked_name)) = pick_subtool_node(state, ray.origin, ray.direction) {
+                if Some(picked_id) != state.selected_node {
+                    state.selected_node = Some(picked_id);
+                    state.set_status_message(format!("Switched SubTool: {} [Alt+Click]", picked_name));
+                    state.window.request_redraw();
+                    return;
+                }
+            }
+        }
+    }
+
+    // 3. DragRect & Line Stroke Modes
     let mode = with_stroke_ui(|s| s.mode);
     if state.interaction_mode != InteractionMode::Sculpt {
         with_stroke_ui(|s| {
@@ -422,6 +440,35 @@ fn apply_line_stroke_dabs(state: &mut AppState, ls: LineStrokeAnchor) {
     }
     state.sculpt_bvh_cache.remove(&sel_id);
     state.sync_gpu_meshes();
+}
+
+fn pick_subtool_node(state: &AppState, origin: Vec3, dir: Vec3) -> Option<(graph_engine::NodeId, String)> {
+    let mut best_t = f32::INFINITY;
+    let mut best: Option<(graph_engine::NodeId, String)> = None;
+    for (nid, node) in &state.scene.nodes {
+        if !node.visible {
+            continue;
+        }
+        let NodeData::Mesh { ref base_mesh, .. } = node.data else {
+            continue;
+        };
+        let inv = node.world_matrix.inverse();
+        let lo = inv.transform_point3(origin);
+        let ld = inv.transform_vector3(dir).normalize_or_zero();
+        let hit_t = if let Some((_, _, ref bvh)) = state.sculpt_bvh_cache.get(&nid) {
+            bvh.raycast_local(lo, ld, false).map(|(t, _, _)| t)
+        } else {
+            let world_ray = core_math::Ray::new(origin, dir);
+            base_mesh.raycast(&world_ray, &node.world_matrix).map(|h| h.distance)
+        };
+        if let Some(t) = hit_t {
+            if t < best_t {
+                best_t = t;
+                best = Some((nid, node.name.clone()));
+            }
+        }
+    }
+    best
 }
 
 pub fn raycast_sculpt(state: &AppState, origin: Vec3, dir: Vec3) -> Option<(Vec3, Vec3)> {

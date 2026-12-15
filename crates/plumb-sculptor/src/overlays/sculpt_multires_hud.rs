@@ -107,7 +107,12 @@ pub fn multires_go_to_level(state: &mut AppState, target: usize) {
     );
 
     state.sculpt_multires_level = target;
-    *base_mesh = state.sculpt_multires_levels[target_idx].clone();
+    if !state
+        .sculpt_multires_compact
+        .apply_to_mesh_positions(target_idx, base_mesh)
+    {
+        *base_mesh = state.sculpt_multires_levels[target_idx].clone();
+    }
     node.is_dirty = true;
 
     let v_cnt = base_mesh.vertices.len();

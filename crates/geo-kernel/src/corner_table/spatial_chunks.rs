@@ -115,6 +115,44 @@ impl CornerSpatialGrid {
             }
         }
     }
+
+    /// Incrementally inserts newly subdivided vertices `[start_v..]` and triangles `[start_t..]`
+    /// into existing spatial cells without rebuilding the entire grid.
+    pub fn insert_new_range(
+        &mut self,
+        positions: &[Vec3],
+        v: &[u32],
+        active_triangles: &[bool],
+        start_v: usize,
+        start_t: usize,
+    ) {
+        if self.cell_bounds.is_empty() {
+            return;
+        }
+        for (vi, &p) in positions.iter().enumerate().skip(start_v) {
+            let ci = cell_index_for(p, self.bounds_min, self.cell_size, self.dims);
+            self.vert_cells[ci].push(vi as u32);
+            self.cell_bounds[ci].extend_point(p);
+        }
+        let tri_count = v.len() / 3;
+        for t in start_t..tri_count {
+            if !active_triangles.get(t).copied().unwrap_or(true) {
+                continue;
+            }
+            let i0 = v[t * 3] as usize;
+            let i1 = v[t * 3 + 1] as usize;
+            let i2 = v[t * 3 + 2] as usize;
+            if i0 >= positions.len() || i1 >= positions.len() || i2 >= positions.len() {
+                continue;
+            }
+            let centroid = (positions[i0] + positions[i1] + positions[i2]) * (1.0 / 3.0);
+            let ci = cell_index_for(centroid, self.bounds_min, self.cell_size, self.dims);
+            self.tri_cells[ci].push(t as u32);
+            self.cell_bounds[ci].extend_point(positions[i0]);
+            self.cell_bounds[ci].extend_point(positions[i1]);
+            self.cell_bounds[ci].extend_point(positions[i2]);
+        }
+    }
 }
 
 #[inline]

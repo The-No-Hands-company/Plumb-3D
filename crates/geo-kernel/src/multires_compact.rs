@@ -124,6 +124,25 @@ impl CompactMultiresStack {
         // ~280 bytes/vertex for SlotMap vertex + 4 half-edges + 1 face
         (verts * 280) as f32 / (1024.0 * 1024.0)
     }
+
+    /// Copies compact positions and normals for `level_idx` onto `mesh` in O(V) without cloning topology.
+    pub fn apply_to_mesh_positions(&self, level_idx: usize, mesh: &mut Mesh) -> bool {
+        let Some(lvl) = self.levels.get(level_idx) else {
+            return false;
+        };
+        if lvl.positions.len() != mesh.vertices.len() {
+            return false;
+        }
+        for ((_, v), (&p, &n)) in mesh
+            .vertices
+            .iter_mut()
+            .zip(lvl.positions.iter().zip(lvl.normals.iter()))
+        {
+            v.position = p;
+            v.normal = n;
+        }
+        true
+    }
 }
 
 #[inline]

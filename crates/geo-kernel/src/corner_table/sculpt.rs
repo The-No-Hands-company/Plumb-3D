@@ -132,7 +132,17 @@ impl CornerTable {
             let max_edge = brush.detail_size;
             let min_edge = brush.detail_size * 0.4;
             self.refine_brush_region(brush.center, brush.radius, max_edge, min_edge);
-            if self.positions.len() != prev_v || self.v.len() != prev_t {
+            if self.positions.len() > prev_v || self.v.len() > prev_t {
+                if let Some(ref mut grid) = self.spatial_grid {
+                    grid.insert_new_range(
+                        &self.positions,
+                        &self.v,
+                        &self.active_triangles,
+                        prev_v,
+                        prev_t / 3,
+                    );
+                }
+            } else if self.positions.len() < prev_v || self.v.len() < prev_t {
                 self.spatial_grid = None;
             }
         }
