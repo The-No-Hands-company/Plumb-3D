@@ -14,6 +14,7 @@ pub fn draw_sculptor_frame(state: &mut AppState) {
     crate::manual::draw_sculptor_manual(state);
     execute_ui_actions(state, actions);
     crate::overlays::draw_sculptor_overlays(state);
+    crate::sculpt_cursor_3d::draw_sculpt_3d_surface_cursor(state);
 }
 
 pub fn draw_sculptor_ui(state: &mut AppState, actions: &mut UiActions) {

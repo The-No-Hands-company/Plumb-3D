@@ -1,6 +1,7 @@
 mod brush_palette;
 mod manual;
 mod overlays;
+mod sculpt_cursor_3d;
 mod sculpt_input;
 mod studio_tabs;
 mod subtools;
@@ -20,7 +21,7 @@ struct SculptorAppDelegate;
 
 impl StudioAppDelegate for SculptorAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Sculptor v1.186.0 — Digital Sculpting · Dynamic Topology · Polypaint"
+        "Plumb Sculptor v1.187.0 — Dirty-Slice GPU Sculpt · 3D Surface Ring · DynTopo"
     }
 
     fn profile(&self) -> AppProfile {

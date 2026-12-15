@@ -60,12 +60,43 @@ impl AppState {
             self.sync_gpu_meshes();
             return;
         }
+        let prev_verts: Option<Vec<geo_kernel::GpuVertex>> = self
+            .scene
+            .nodes
+            .get(node_id)
+            .and_then(|node| match &node.data {
+                NodeData::Mesh {
+                    cached_render_mesh: Some(rm),
+                    ..
+                } => Some(rm.vertices.clone()),
+                _ => None,
+            });
         let updated = if let (Some(gpu_mesh), Some(render_mesh)) = (
             self.gpu_mesh_cache.get(&node_id),
             self.scene.evaluate_mesh_with_weights(node_id, None),
         ) {
-            self.renderer
-                .update_mesh_vertices(gpu_mesh, &render_mesh.vertices)
+            if let Some(prev) = prev_verts.filter(|p| p.len() == render_mesh.vertices.len()) {
+                let mut min_d = usize::MAX;
+                let mut max_d = 0usize;
+                for (i, (a, b)) in prev.iter().zip(render_mesh.vertices.iter()).enumerate() {
+                    if a.position != b.position || a.normal != b.normal || a.color != b.color {
+                        min_d = min_d.min(i);
+                        max_d = max_d.max(i);
+                    }
+                }
+                if min_d <= max_d {
+                    self.renderer.update_mesh_vertex_slice(
+                        gpu_mesh,
+                        min_d,
+                        &render_mesh.vertices[min_d..=max_d],
+                    )
+                } else {
+                    true
+                }
+            } else {
+                self.renderer
+                    .update_mesh_vertices(gpu_mesh, &render_mesh.vertices)
+            }
         } else {
             false
         };

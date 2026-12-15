@@ -394,6 +394,20 @@ impl ViewportRenderer {
         true
     }
 
+    /// Streams only the modified `[start_vertex .. start_vertex + slice.len()]` vertex range to GPU.
+    pub fn update_mesh_vertex_slice(
+        &self,
+        gpu_mesh: &GpuMesh,
+        start_vertex: usize,
+        slice: &[geo_kernel::GpuVertex],
+    ) -> bool {
+        if slice.is_empty() || start_vertex + slice.len() > gpu_mesh.vertex_count as usize {
+            return false;
+        }
+        crate::stream_dirty_slice(&self.queue, &gpu_mesh.vertex_buffer, start_vertex, slice);
+        true
+    }
+
     /// Render the viewport scene
     #[allow(clippy::too_many_arguments)]
     pub fn render_scene(
