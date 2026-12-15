@@ -3,11 +3,18 @@
 use app::state::AppState;
 use app::ui::theme::{ThemePreset, ThemeTokens};
 
-use crate::brush_alphas::BrushAlphaStamp;
 use crate::material_catalog::{fill_layer_with_catalog_material, MaterialCategory};
 use crate::material_preview::render_material_sphere_thumbnail;
 use crate::painter_state::{
     sync_active_channel_to_viewport, sync_full_pbr_to_viewport, with_session,
+};
+use crate::smart_material::instantiate_smart_material;
+use crate::smart_material_catalog::to_manifest;
+use crate::stencil::project_stencil_onto_texture;
+
+use super::shelf_tabs::{
+    draw_alphas_header, draw_alphas_strip, draw_decals_header, draw_decals_strip,
+    draw_smart_mats_header, draw_smart_mats_strip,
 };
 
 pub(super) fn draw_asset_shelf(state: &mut AppState) {
@@ -18,6 +25,8 @@ pub(super) fn draw_asset_shelf(state: &mut AppState) {
     let tokens = ThemeTokens::from_preset(ThemePreset::default());
     let ctx = state.egui_ctx.clone();
     let mut fill_id: Option<usize> = None;
+    let mut stamp_decal = false;
+    let mut apply_smart_id: Option<usize> = None;
 
     egui::TopBottomPanel::bottom("plumb_painter_asset_shelf")
         .exact_height(108.0)
@@ -31,64 +40,109 @@ pub(super) fn draw_asset_shelf(state: &mut AppState) {
                 ui.horizontal(|ui| {
                     for (idx, lbl) in [
                         (0usize, "Materials (3,150)"),
-                        (1, "Alphas"),
-                        (2, "Decals"),
-                        (3, "Smart Mats"),
+                        (1, "Alphas (120)"),
+                        (2, "Decals (120)"),
+                        (3, "Smart Mats (120)"),
                     ] {
                         ui.selectable_value(&mut session.shelf_tab, idx, lbl);
                     }
                     ui.separator();
 
-                    if session.shelf_tab == 0 {
-                        ui.add(
-                            egui::TextEdit::singleline(&mut session.catalog_query)
-                                .desired_width(140.0)
-                                .hint_text("Search 3,150 materials..."),
-                        );
-                        if ui
-                            .selectable_label(session.catalog_category.is_none(), "All")
-                            .clicked()
-                        {
-                            session.catalog_category = None;
-                        }
-                        for cat in MaterialCategory::ALL {
+                    match session.shelf_tab {
+                        0 => {
+                            ui.add(
+                                egui::TextEdit::singleline(&mut session.catalog_query)
+                                    .desired_width(140.0)
+                                    .hint_text("Search 3,150 materials..."),
+                            );
                             if ui
-                                .selectable_label(session.catalog_category == Some(cat), cat.label())
+                                .selectable_label(session.catalog_category.is_none(), "All")
                                 .clicked()
                             {
-                                session.catalog_category = Some(cat);
+                                session.catalog_category = None;
+                            }
+                            for cat in MaterialCategory::ALL {
+                                if ui
+                                    .selectable_label(
+                                        session.catalog_category == Some(cat),
+                                        cat.label(),
+                                    )
+                                    .clicked()
+                                {
+                                    session.catalog_category = Some(cat);
+                                }
+                            }
+                            if let Some(active_id) = session.active_catalog_id {
+                                if ui.small_button("Fill Active Layer").clicked() {
+                                    fill_id = Some(active_id);
+                                }
                             }
                         }
-                        if let Some(active_id) = session.active_catalog_id {
-                            if ui.small_button("Fill Active Layer").clicked() {
-                                fill_id = Some(active_id);
-                            }
-                        }
+                        1 => draw_alphas_header(ui, session),
+                        2 => draw_decals_header(ui, session, &mut stamp_decal),
+                        _ => draw_smart_mats_header(ui, session, &mut apply_smart_id),
                     }
                 });
 
                 ui.add_space(4.0);
                 match session.shelf_tab {
                     0 => draw_materials_tab(ui, &ctx, state, session, &mut fill_id),
-                    1 => draw_alphas_tab(ui, session),
-                    2 => {
-                        ui.horizontal(|ui| {
-                            ui.label(
-                                session.stencil.as_ref().map_or_else(
-                                    || "No decal loaded — use Brush Panel → Load Decal…".to_string(),
-                                    |st| format!("Active Decal: {} ({:.0}°)", st.label, st.rotation_rad.to_degrees()),
-                                ),
-                            );
-                        });
-                    }
-                    _ => {
-                        ui.horizontal(|ui| {
-                            ui.label("Smart Materials: save/load .pmat recipes from File → Save/Load Smart Material (.pmat)...");
-                        });
-                    }
+                    1 => draw_alphas_strip(ui, &ctx, session),
+                    2 => draw_decals_strip(ui, &ctx, session, &mut stamp_decal),
+                    _ => draw_smart_mats_strip(ui, &ctx, session, &mut apply_smart_id),
                 }
             });
         });
+
+    if stamp_decal {
+        let ch = state.texture_paint_brush.channel;
+        let blend = state.texture_paint_brush.blend_mode;
+        let label = with_session(|session| {
+            let Some(stencil) = session.stencil.clone() else {
+                return String::new();
+            };
+            session.history.record(&session.stack);
+            if let Some(layer) = session.stack.active_layer_mut() {
+                project_stencil_onto_texture(layer.channel_mut(ch), &stencil, blend);
+                session.stack.mark_dirty();
+                session.preview_revision = 0;
+                session.last_live_pbr_revision = 0;
+            }
+            sync_active_channel_to_viewport(state, session, ch);
+            sync_full_pbr_to_viewport(state, session);
+            stencil.label
+        });
+        if !label.is_empty() {
+            state.set_status_message(format!("Stamped decal {label}"));
+        }
+    }
+
+    if let Some(sid) = apply_smart_id {
+        let ch = state.texture_paint_brush.channel;
+        let name = with_session(|session| {
+            let Some(item) = session.extra_shelf.smart_mats.get(sid).cloned() else {
+                return String::new();
+            };
+            session.history.record(&session.stack);
+            let manifest = to_manifest(&item);
+            session.stack = instantiate_smart_material(
+                &manifest,
+                session.stack.width,
+                session.stack.height,
+                session.baked_maps.as_ref(),
+            );
+            session.emissive_map = None;
+            session.stack.mark_dirty();
+            session.preview_revision = 0;
+            session.last_live_pbr_revision = 0;
+            sync_active_channel_to_viewport(state, session, ch);
+            sync_full_pbr_to_viewport(state, session);
+            item.name
+        });
+        if !name.is_empty() {
+            state.set_status_message(format!("Applied Smart Material: {name}"));
+        }
+    }
 
     if let Some(mat_id) = fill_id {
         let ch = state.texture_paint_brush.channel;
@@ -190,21 +244,4 @@ fn draw_materials_tab(
                 cell_ui.label(egui::RichText::new(short).size(9.5));
             }
         });
-}
-
-fn draw_alphas_tab(ui: &mut egui::Ui, session: &mut crate::painter_state::PainterSession) {
-    ui.horizontal_wrapped(|ui| {
-        for stamp in BrushAlphaStamp::ALL {
-            if ui
-                .selectable_label(session.custom_alpha.is_none() && session.active_stamp == stamp, stamp.label())
-                .clicked()
-            {
-                session.active_stamp = stamp;
-                session.custom_alpha = None;
-            }
-        }
-        if let Some(ref custom) = session.custom_alpha {
-            ui.label(format!("Custom: {}", custom.label));
-        }
-    });
 }

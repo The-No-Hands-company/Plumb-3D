@@ -9,6 +9,7 @@ mod layer_panel;
 mod mask_editor;
 mod node_brush_ui;
 mod node_graph_window;
+mod shelf_tabs;
 mod stencil_overlay;
 mod top_bar;
 mod uv_canvas;

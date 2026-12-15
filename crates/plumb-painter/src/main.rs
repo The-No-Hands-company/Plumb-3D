@@ -1,8 +1,10 @@
 //! Plumb Painter — standalone 3D PBR texture painting studio app.
 
 mod adjustments;
+mod alpha_catalog;
 mod brush_alphas;
 mod curve_stroke;
+mod decal_catalog;
 mod export;
 mod filter_stack;
 mod gpu_compositor;
@@ -21,8 +23,10 @@ mod procedural_fills;
 mod procedural_ops;
 mod reproject;
 mod shader_fill;
+mod shelf_state;
 mod smart_masks;
 mod smart_material;
+mod smart_material_catalog;
 mod stabilizer;
 mod stencil;
 mod stroke_3d;
@@ -45,7 +49,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.180.0 — Per-Pixel ShaderNodeGraph · UDIM Texture2dArray · PBR Studio"
+        "Plumb Painter v1.181.0 — 3,150 Materials · 120 Alphas · 120 Decals · 120 Smart Mats"
     }
 
     fn profile(&self) -> AppProfile {
