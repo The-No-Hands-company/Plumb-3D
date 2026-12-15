@@ -1,6 +1,7 @@
 //! Plumb CAD Solid Features, Part Generators & Engineering Calculators UI.
 
 mod calculators;
+mod categories;
 mod parts_gen;
 mod solid_ops;
 mod drives_springs_ui;

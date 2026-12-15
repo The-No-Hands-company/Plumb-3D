@@ -110,6 +110,36 @@ pub fn register_extended_rhai_api(engine: &mut Engine, transform_mesh: fn(&mut M
         let _ = out.triangles_to_quads(45.0, 35.0);
         out
     });
+    engine.register_fn("twist", |mesh: &mut Mesh, deg: f64| -> Mesh {
+        let mut out = mesh.clone();
+        let rad = (deg as f32).to_radians();
+        for v in out.vertices.values_mut() {
+            let a = v.position.y * rad;
+            let (s, c) = a.sin_cos();
+            let x = v.position.x * c - v.position.z * s;
+            let z = v.position.x * s + v.position.z * c;
+            v.position.x = x;
+            v.position.z = z;
+        }
+        let _ = out.recalculate_face_normals(false);
+        out
+    });
+    engine.register_fn("taper", |mesh: &mut Mesh, factor: f64| -> Mesh {
+        let mut out = mesh.clone();
+        let f = factor as f32;
+        for v in out.vertices.values_mut() {
+            let s = (1.0 + v.position.y * f).max(0.05);
+            v.position.x *= s;
+            v.position.z *= s;
+        }
+        let _ = out.recalculate_face_normals(false);
+        out
+    });
+    engine.register_fn("smooth", |mesh: &mut Mesh, iters: i64| -> Mesh {
+        let mut out = mesh.clone();
+        out.hc_laplacian_smooth(iters.clamp(0, 10) as u32, 0.5, 0.5);
+        out
+    });
     engine.register_fn("paint_color", |mesh: &mut Mesh, r: f64, g: f64, b: f64| -> Mesh {
         let mut out = mesh.clone();
         let c = [

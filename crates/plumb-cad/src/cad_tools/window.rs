@@ -2,7 +2,14 @@
 
 use app::state::AppState;
 use super::{advanced_drives_ui, aerospace_uav_ui, automation_robotics_ui, bearings_shafts_ui, calculators, drives_springs_ui, fluid_bodies_ui, gear_couplings_ui, linear_motion_ui, mechatronics_enclosures_ui, optics_vacuum_ui, parts_gen, pneumatics_fixtures_ui, precision_hardware_ui, sheet_metal_chassis_ui, solid_ops, springs_splines_ui, structural_joinery_ui, thermal_valves_ui, CadToolTab};
+use super::categories::{category_for_tab, CadCategory};
 use super::state::CAD_TOOLS;
+use std::cell::RefCell;
+
+thread_local! {
+    static CAD_UI_FILTER: RefCell<(CadCategory, String)> =
+        const { RefCell::new((CadCategory::SolidOps, String::new())) };
+}
 
 pub fn draw_cad_tools_window(state: &mut AppState) {
     let is_open = CAD_TOOLS.with(|cell| cell.borrow().open);
@@ -16,17 +23,57 @@ pub fn draw_cad_tools_window(state: &mut AppState) {
 
     egui::Window::new("CAD Solid Features & BOM")
         .open(&mut keep_open)
-        .default_width(370.0)
+        .default_width(390.0)
         .resizable(true)
         .frame(tokens.floating_frame(&ctx, egui::Margin::same(8.0)))
         .show(&ctx, |ui| {
             CAD_TOOLS.with(|cell| {
                 let mut tool = cell.borrow_mut();
 
-                ui.horizontal_wrapped(|ui| {
-                    for t in CadToolTab::ALL {
-                        ui.selectable_value(&mut tool.tab, t, t.label());
+                CAD_UI_FILTER.with(|fcell| {
+                    let (ref mut active_cat, ref mut query) = *fcell.borrow_mut();
+                    // Sync category to active tab when opened via dock shortcut
+                    if *active_cat != CadCategory::All
+                        && query.is_empty()
+                        && category_for_tab(tool.tab) != *active_cat
+                    {
+                        *active_cat = category_for_tab(tool.tab);
                     }
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new("Search:").small().color(tokens.text_muted));
+                        ui.add(
+                            egui::TextEdit::singleline(query)
+                                .desired_width(180.0)
+                                .hint_text("Filter 135+ CAD tools..."),
+                        );
+                        if !query.is_empty() && ui.small_button("✕").clicked() {
+                            query.clear();
+                        }
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        for cat in CadCategory::ALL {
+                            ui.selectable_value(active_cat, cat, cat.label());
+                        }
+                    });
+                    ui.separator();
+
+                    let q_lower = query.trim().to_ascii_lowercase();
+                    egui::ScrollArea::vertical()
+                        .max_height(104.0)
+                        .show(ui, |ui| {
+                            ui.horizontal_wrapped(|ui| {
+                                for t in CadToolTab::ALL {
+                                    let cat_ok = *active_cat == CadCategory::All
+                                        || !q_lower.is_empty()
+                                        || category_for_tab(t) == *active_cat;
+                                    let q_ok = q_lower.is_empty()
+                                        || t.label().to_ascii_lowercase().contains(&q_lower);
+                                    if cat_ok && q_ok {
+                                        ui.selectable_value(&mut tool.tab, t, t.label());
+                                    }
+                                }
+                            });
+                        });
                 });
                 ui.separator();
 

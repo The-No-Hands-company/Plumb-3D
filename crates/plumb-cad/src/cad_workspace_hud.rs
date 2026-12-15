@@ -230,6 +230,29 @@ pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
                         state.frame_selected();
                         state.window.request_redraw();
                     }
+                    if ui
+                        .small_button("STEP")
+                        .on_hover_text("Export selected solid as ISO 10303-21 STEP (.step)")
+                        .clicked()
+                    {
+                        if let Some(sel_id) = state.selected_node {
+                            if let Some(node) = state.scene.nodes.get(sel_id) {
+                                if let graph_engine::NodeData::Mesh { base_mesh, .. } = &node.data {
+                                    let path = std::env::temp_dir()
+                                        .join(format!("{}.step", node.name.replace(' ', "_")));
+                                    match base_mesh.export_step_file(&path) {
+                                        Ok(()) => state.set_status_message(format!(
+                                            "Exported STEP -> {}",
+                                            path.display()
+                                        )),
+                                        Err(e) => state.set_status_message(format!(
+                                            "STEP export failed: {e}"
+                                        )),
+                                    }
+                                }
+                            }
+                        }
+                    }
                     ui.separator();
                     let is_ortho =
                         state.camera.projection == render_viewport::CameraProjection::Orthographic;
