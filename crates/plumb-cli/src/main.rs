@@ -1,7 +1,11 @@
+mod api_cmd;
+mod bake_cmd;
+mod cad_cmd;
 mod mod_cmd;
 mod nodes_cmd;
 mod paint_cmd;
 mod render_cmd;
+mod rhai_std;
 mod script_cmd;
 
 use geo_kernel::io::{write_bytes_atomic, write_str_atomic};
@@ -18,9 +22,12 @@ fn print_usage() {
     eprintln!("  plumb-cli render <mesh> [--views 8] [--samples 16] [--size 320] --out <sheet.png>");
     eprintln!("  plumb-cli lod <input> <out_prefix> [--levels 3]");
     eprintln!("  plumb-cli paint --in <prop> [--material oak|iron|stone|moss|gold|plaster|file.pmat] [--size 1024] [--bake] --out <dir>");
+    eprintln!("  plumb-cli bake --in <low> [--high <high>] [--size 1024] --out <prefix>");
+    eprintln!("  plumb-cli cad --part <gear|bolt|nut|flange|bracket> [--teeth N] [--radius R] [--height H] --out <file>");
     eprintln!("  plumb-cli script <art.rhai> [--render <sheet.png>] --out <prop.(glb|obj|stl)>");
     eprintln!("  plumb-cli mod <in> [--bevel w] [--subd n] [--uv smart|box] [--remesh voxel] [--decimate ratio] [--ground] --out <out>");
     eprintln!("  plumb-cli nodes <graph.json> --out <prop.(glb|obj|stl)>");
+    eprintln!("  plumb-cli api [--json]");
 }
 
 fn load_mesh(path: &Path) -> Result<Mesh, String> {
@@ -382,6 +389,24 @@ fn run(args: &[String]) -> Result<(), String> {
                 mesh.face_count()
             );
             Ok(())
+        }
+        "api" => {
+            let _ = api_cmd::run_api(&args[2..]);
+            Ok(())
+        }
+        "bake" => {
+            if bake_cmd::run_bake(&args[2..]) == ExitCode::SUCCESS {
+                Ok(())
+            } else {
+                Err("bake command failed".to_string())
+            }
+        }
+        "cad" => {
+            if cad_cmd::run_cad(&args[2..]) == ExitCode::SUCCESS {
+                Ok(())
+            } else {
+                Err("cad command failed".to_string())
+            }
         }
         "--help" | "-h" => {
             print_usage();

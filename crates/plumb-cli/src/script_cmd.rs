@@ -124,6 +124,8 @@ pub fn create_headless_art_engine() -> Engine {
         out
     });
 
+    crate::rhai_std::register_extended_rhai_api(&mut engine, transform_mesh);
+
     engine
 }
 

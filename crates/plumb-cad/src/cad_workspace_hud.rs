@@ -104,6 +104,24 @@ pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
                         let mesh = geo_kernel::Primitives::create_cylinder(1.0, 2.0, 32);
                         spawn_cad_mesh(state, "CAD_Cylinder", mesh, "Created CAD Cylinder");
                     }
+                    if ui.button("+ Spur Gear").clicked() {
+                        let mesh = geo_kernel::cad_features::generate_spur_gear_solid(
+                            &geo_kernel::cad_features::SpurGearParams::default(),
+                        );
+                        spawn_cad_mesh(state, "Spur_Gear", mesh, "Created Parametric Spur Gear");
+                    }
+                    if ui.button("+ Flange").clicked() {
+                        let mesh = geo_kernel::cad_features::generate_bolted_flange_solid(
+                            &geo_kernel::cad_features::BoltedFlangeParams::default(),
+                        );
+                        spawn_cad_mesh(state, "Bolted_Flange", mesh, "Created Bolted Flange");
+                    }
+                    if ui.button("+ Bracket").clicked() {
+                        let mesh = geo_kernel::cad_features::generate_flanged_bracket(
+                            &geo_kernel::cad_features::FlangedBracketParams::default(),
+                        );
+                        spawn_cad_mesh(state, "Flanged_Bracket", mesh, "Created Flanged Bracket");
+                    }
                 });
             });
         });
@@ -157,15 +175,22 @@ pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
                             if let graph_engine::NodeData::Mesh { base_mesh, .. } = &node.data {
                                 let (mn, mx) = base_mesh.bounding_box();
                                 let d = (mx - mn) * state.unit_scale();
+                                let mp = base_mesh.compute_certified_mass_properties();
+                                let dfm_tag = if mp.is_watertight && mp.invariants_ok {
+                                    "Solid"
+                                } else {
+                                    "Open"
+                                };
                                 ui.separator();
                                 ui.label(
                                     egui::RichText::new(format!(
-                                        "{:.1}×{:.1}×{:.1}{} ({}F)",
+                                        "{:.1}×{:.1}×{:.1}{} ({}F · {})",
                                         d.x,
                                         d.y,
                                         d.z,
                                         state.unit_suffix(),
-                                        base_mesh.faces.len()
+                                        base_mesh.faces.len(),
+                                        dfm_tag
                                     ))
                                     .small()
                                     .color(tokens.text_primary),

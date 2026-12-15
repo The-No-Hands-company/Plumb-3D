@@ -23,7 +23,7 @@ struct SculptorAppDelegate;
 
 impl StudioAppDelegate for SculptorAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Sculptor v1.194.0 — Incremental DynTopo Grid · Compact Multires · Alt+Click SubTool"
+        "Plumb Sculptor v1.195.0 — Incremental DynTopo Grid · Compact Multires · Alt+Click SubTool"
     }
 
     fn profile(&self) -> AppProfile {
