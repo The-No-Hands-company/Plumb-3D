@@ -326,8 +326,7 @@ impl AppState {
                         }
 
                         let local_drag_delta = local_motion_delta.unwrap_or(Vec3::ZERO);
-                        let use_corner_table = !self.dyntopo.enabled
-                            && base_mesh.faces.len() > geo_kernel::CORNER_TABLE_AUTO_TIER_FACES
+                        let use_corner_table = base_mesh.faces.len() > geo_kernel::CORNER_TABLE_AUTO_TIER_FACES
                             && geo_kernel::CornerSculptBrush::from_sculpt_settings_with_delta(
                                 Vec3::ZERO,
                                 local_hit_normal,
@@ -344,16 +343,21 @@ impl AppState {
                             if ct.positions.len() != base_mesh.vertices.len() {
                                 *ct = geo_kernel::CornerTable::from_mesh(base_mesh);
                             }
+                            let prev_ct_verts = ct.positions.len();
+                            let dyntopo_on = self.dyntopo.enabled;
+                            let dyntopo_detail = self.dyntopo.detail_size;
                             let mut ct_touched = 0usize;
                             let mut ct_min = usize::MAX;
                             let mut ct_max = 0usize;
                             let mut apply_ct = |pt: Vec3, nrm: Vec3, delta: Vec3| {
-                                if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings_with_delta(
+                                if let Some(mut b) = geo_kernel::CornerSculptBrush::from_sculpt_settings_with_delta(
                                     pt,
                                     nrm,
                                     delta,
                                     &active_settings,
                                 ) {
+                                    b.dyntopo_enabled = dyntopo_on;
+                                    b.detail_size = dyntopo_detail;
                                     let (cnt, mn, mx) = ct.apply_sculpt_brush_range(&b);
                                     if cnt > 0 {
                                         ct_touched += cnt;
@@ -396,6 +400,12 @@ impl AppState {
                                 }
                             }
                             if ct_touched > 0 {
+                                if ct.positions.len() != prev_ct_verts {
+                                    *base_mesh = ct.to_mesh();
+                                    node.is_dirty = true;
+                                    self.sculpt_bvh_cache.remove(&sel_id);
+                                    return;
+                                }
                                 if ct_min <= ct_max {
                                     self.corner_table_dirty_ranges
                                         .entry(sel_id)

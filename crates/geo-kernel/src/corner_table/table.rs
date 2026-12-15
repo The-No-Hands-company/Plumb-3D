@@ -22,6 +22,8 @@ pub struct CornerTable {
     pub colors: Vec<[f32; 4]>,
     /// Active flag per triangle (3 corners per triangle: 3*t, 3*t+1, 3*t+2)
     pub active_triangles: Vec<bool>,
+    /// Optional 3D spatial chunk grid for O(affected) high-poly sculpt queries
+    pub spatial_grid: Option<crate::corner_table::spatial_chunks::CornerSpatialGrid>,
 }
 
 impl CornerTable {

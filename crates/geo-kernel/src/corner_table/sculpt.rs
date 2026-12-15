@@ -1,5 +1,6 @@
+use crate::corner_table::spatial_chunks::CornerSpatialGrid;
 use crate::corner_table::table::CornerTable;
-use crate::sculpt::{SculptBrush, SculptSettings};
+use crate::sculpt::{BrushAlphaTexture, SculptBrush, SculptSettings};
 use core_math::Vec3;
 
 /// Face-count threshold above which sculpt meshes automatically promote to the
@@ -36,6 +37,7 @@ pub struct CornerSculptBrush {
     pub automask_backface: bool,
     pub automask_cavity: bool,
     pub invert: bool,
+    pub alpha: BrushAlphaTexture,
     pub dyntopo_enabled: bool,
     pub detail_size: f32,
 }
@@ -53,6 +55,7 @@ impl Default for CornerSculptBrush {
             automask_backface: false,
             automask_cavity: false,
             invert: false,
+            alpha: BrushAlphaTexture::None,
             dyntopo_enabled: true,
             detail_size: 0.1,
         }
@@ -111,6 +114,7 @@ impl CornerSculptBrush {
             automask_backface: settings.automask_backface,
             automask_cavity: settings.automask_cavity,
             invert: settings.invert,
+            alpha: settings.alpha,
             dyntopo_enabled: false,
             detail_size: 0.1,
         })
@@ -123,9 +127,14 @@ impl CornerTable {
     pub fn apply_sculpt_brush_range(&mut self, brush: &CornerSculptBrush) -> (usize, usize, usize) {
         // 1. Dynamic topology refinement pass if enabled
         if brush.dyntopo_enabled && brush.detail_size > 1e-4 {
+            let prev_v = self.positions.len();
+            let prev_t = self.v.len();
             let max_edge = brush.detail_size;
             let min_edge = brush.detail_size * 0.4;
             self.refine_brush_region(brush.center, brush.radius, max_edge, min_edge);
+            if self.positions.len() != prev_v || self.v.len() != prev_t {
+                self.spatial_grid = None;
+            }
         }
 
         let r = brush.radius.max(1e-4);
@@ -139,6 +148,10 @@ impl CornerTable {
         let automask_backface = brush.automask_backface;
         let automask_cavity = brush.automask_cavity;
         let invert = brush.invert;
+        let alpha = brush.alpha;
+        let up_ref = if normal.y.abs() < 0.9 { Vec3::Y } else { Vec3::X };
+        let t_dir = up_ref.cross(normal).normalize_or_zero();
+        let b_dir = normal.cross(t_dir).normalize_or_zero();
 
         if self.normals.len() < self.positions.len() {
             self.normals.resize(self.positions.len(), normal);
@@ -150,26 +163,34 @@ impl CornerTable {
             self.colors.resize(self.positions.len(), [1.0, 1.0, 1.0, 1.0]);
         }
 
-        // 2. Vertex deformation / mask / polypaint pass (parallelized via rayon)
-        let displace = |(idx, (((pos, norm), mask), col)): (
-            usize,
-            (((&mut Vec3, &Vec3), &mut f32), &mut [f32; 4]),
-        )|
-         -> Option<usize> {
+        if self.positions.len() > 16_000 && self.spatial_grid.is_none() {
+            self.spatial_grid = Some(CornerSpatialGrid::build(
+                &self.positions,
+                &self.v,
+                &self.active_triangles,
+            ));
+        }
+
+        let apply_vertex = |pos: &mut Vec3, norm: Vec3, mask: &mut f32, col: &mut [f32; 4]| -> bool {
             let p = *pos;
             let dist_sq = p.distance_squared(center);
             if dist_sq > r_sq {
-                return None;
+                return false;
             }
-            let n_vert = *norm;
-            if automask_backface && n_vert.dot(normal) <= 0.05 {
-                return None;
+            if automask_backface && norm.dot(normal) <= 0.05 {
+                return false;
             }
             let dist = dist_sq.sqrt();
             let factor = (1.0 - (dist / r) * (dist / r)).max(0.0);
             let mut weight = factor * factor * factor;
+            if alpha != BrushAlphaTexture::None {
+                let rel = p - center;
+                let u = (rel.dot(t_dir) / r) * 0.5 + 0.5;
+                let v = (rel.dot(b_dir) / r) * 0.5 + 0.5;
+                weight *= alpha.evaluate(u, v);
+            }
             if automask_cavity {
-                let align = n_vert.dot(normal).clamp(0.0, 1.0);
+                let align = norm.dot(normal).clamp(0.0, 1.0);
                 weight *= 0.2 + 0.8 * align;
             }
 
@@ -181,31 +202,31 @@ impl CornerTable {
                     } else {
                         (*mask + amt).clamp(0.0, 1.0)
                     };
-                    return Some(idx);
+                    return true;
                 }
                 CornerBrushType::Paint => {
                     let unmasked = 1.0 - *mask;
                     if unmasked <= 1e-4 {
-                        return None;
+                        return false;
                     }
                     let amt = (weight * strength.abs() * 6.0 * unmasked).clamp(0.0, 1.0);
                     for c in 0..3 {
                         col[c] += (paint_color[c] - col[c]) * amt;
                     }
-                    return Some(idx);
+                    return true;
                 }
                 _ => {}
             }
 
             let unmasked = 1.0 - *mask;
             if unmasked <= 1e-4 {
-                return None;
+                return false;
             }
             let falloff = weight * strength * unmasked;
             let delta = match brush_type {
                 CornerBrushType::Draw => normal * falloff,
-                CornerBrushType::Clay => (normal * 0.8 + n_vert * 0.2) * falloff,
-                CornerBrushType::Inflate => n_vert * falloff,
+                CornerBrushType::Clay => (normal * 0.8 + norm * 0.2) * falloff,
+                CornerBrushType::Inflate => norm * falloff,
                 CornerBrushType::Pinch => (center - p) * (falloff * 0.5),
                 CornerBrushType::Smooth => (center - p) * (falloff * 0.2),
                 CornerBrushType::Flatten | CornerBrushType::Polish => {
@@ -228,11 +249,32 @@ impl CornerTable {
                 CornerBrushType::Mask | CornerBrushType::Paint => Vec3::ZERO,
             };
             *pos += delta;
-            Some(idx)
+            true
         };
 
         let (affected_vertices, min_idx, max_idx): (usize, usize, usize) =
-            if self.positions.len() > 2_000 {
+            if let Some(ref grid) = self.spatial_grid {
+                let candidates = grid.query_sphere_vertices(center, r);
+                let mut cnt = 0usize;
+                let mut mn = usize::MAX;
+                let mut mx = 0usize;
+                for vi in candidates {
+                    let idx = vi as usize;
+                    if idx < self.positions.len()
+                        && apply_vertex(
+                            &mut self.positions[idx],
+                            self.normals[idx],
+                            &mut self.masks[idx],
+                            &mut self.colors[idx],
+                        )
+                    {
+                        cnt += 1;
+                        mn = mn.min(idx);
+                        mx = mx.max(idx);
+                    }
+                }
+                (cnt, mn, mx)
+            } else if self.positions.len() > 2_000 {
                 use rayon::prelude::*;
                 self.positions
                     .par_iter_mut()
@@ -240,7 +282,9 @@ impl CornerTable {
                     .zip(self.masks.par_iter_mut())
                     .zip(self.colors.par_iter_mut())
                     .enumerate()
-                    .filter_map(displace)
+                    .filter_map(|(idx, (((pos, norm), mask), col))| {
+                        apply_vertex(pos, *norm, mask, col).then_some(idx)
+                    })
                     .fold(
                         || (0usize, usize::MAX, 0usize),
                         |(cnt, mn, mx), i| (cnt + 1, mn.min(i), mx.max(i)),
@@ -256,15 +300,22 @@ impl CornerTable {
                     .zip(self.masks.iter_mut())
                     .zip(self.colors.iter_mut())
                     .enumerate()
-                    .filter_map(displace)
+                    .filter_map(|(idx, (((pos, norm), mask), col))| {
+                        apply_vertex(pos, *norm, mask, col).then_some(idx)
+                    })
                     .fold((0usize, usize::MAX, 0usize), |(cnt, mn, mx), i| {
                         (cnt + 1, mn.min(i), mx.max(i))
                     })
             };
 
-        // 3. Update surface normals locally around the brush radius (skip for Mask/Paint)
-        if affected_vertices > 0 && !matches!(brush_type, CornerBrushType::Mask | CornerBrushType::Paint) {
-            self.recalculate_normals_region(center, r * 1.5);
+        if affected_vertices > 0 {
+            if let Some(ref mut grid) = self.spatial_grid {
+                let pad = strength.abs() + drag_delta.length() + 1e-3;
+                grid.expand_for_sphere_move(center, r, pad);
+            }
+            if !matches!(brush_type, CornerBrushType::Mask | CornerBrushType::Paint) {
+                self.recalculate_normals_region(center, r * 1.5);
+            }
         }
 
         (affected_vertices, min_idx, max_idx)
@@ -285,9 +336,9 @@ impl CornerTable {
         let mut accum: std::collections::HashMap<usize, Vec3> =
             std::collections::HashMap::with_capacity(512);
 
-        for t in 0..self.triangle_count() {
+        let mut accum_tri = |t: usize| {
             if !self.active_triangles[t] {
-                continue;
+                return;
             }
             let i0 = self.v[t * 3] as usize;
             let i1 = self.v[t * 3 + 1] as usize;
@@ -299,12 +350,22 @@ impl CornerTable {
                 && p1.distance_squared(center) > r2
                 && p2.distance_squared(center) > r2
             {
-                continue;
+                return;
             }
             let fn_dir = (p1 - p0).cross(p2 - p0);
             *accum.entry(i0).or_insert(Vec3::ZERO) += fn_dir;
             *accum.entry(i1).or_insert(Vec3::ZERO) += fn_dir;
             *accum.entry(i2).or_insert(Vec3::ZERO) += fn_dir;
+        };
+
+        if let Some(ref grid) = self.spatial_grid {
+            for t in grid.query_sphere_triangles(center, radius) {
+                accum_tri(t as usize);
+            }
+        } else {
+            for t in 0..self.triangle_count() {
+                accum_tri(t);
+            }
         }
 
         for (i, sum_n) in accum {

@@ -252,7 +252,9 @@ pub fn handle_mouse_left_up(state: &mut AppState) {
                         state.vdb_dirty = false;
                     } else {
                         if let Some(ct) = state.corner_table_sculpts.get(&sel_id) {
-                            ct.sync_positions_and_normals_to_mesh(base_mesh);
+                            if !ct.sync_positions_and_normals_to_mesh(base_mesh) {
+                                *base_mesh = ct.to_mesh();
+                            }
                         }
                         base_mesh.update_normals();
                     }

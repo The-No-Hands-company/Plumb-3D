@@ -1,9 +1,11 @@
 pub mod convert;
 pub mod dyntopo;
 pub mod sculpt;
+pub mod spatial_chunks;
 pub mod table;
 
 pub use sculpt::{CornerBrushType, CornerSculptBrush, CORNER_TABLE_AUTO_TIER_FACES};
+pub use spatial_chunks::CornerSpatialGrid;
 pub use table::CornerTable;
 
 #[cfg(test)]

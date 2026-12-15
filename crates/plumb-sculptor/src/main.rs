@@ -23,7 +23,7 @@ struct SculptorAppDelegate;
 
 impl StudioAppDelegate for SculptorAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Sculptor v1.192.0 — CornerTable Parity · Geodesic Transpose · Sparse Undo"
+        "Plumb Sculptor v1.193.0 — Spatial-Chunked CornerTable · Live DynTopo · Alpha Stamps"
     }
 
     fn profile(&self) -> AppProfile {
