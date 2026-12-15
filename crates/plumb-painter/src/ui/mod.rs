@@ -13,6 +13,7 @@ mod node_graph_window;
 mod shelf_tabs;
 mod stencil_overlay;
 mod top_bar;
+mod user_shelf_items;
 mod uv_canvas;
 
 use app::state::AppState;

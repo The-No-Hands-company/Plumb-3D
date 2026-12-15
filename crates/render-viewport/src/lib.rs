@@ -16,6 +16,7 @@ pub mod gizmo;
 pub mod gizmo_render;
 pub mod glyph_render;
 pub mod gpu_filter_pass;
+pub mod hdri_ibl;
 pub mod hybrid_sdf;
 pub mod id_pick;
 pub mod layer_compute;
@@ -49,6 +50,7 @@ pub use gaussian_pipeline::{
 };
 pub use gizmo::{GizmoAxis, GizmoMode, TransformGizmo, TransformOrientation};
 pub use gpu_filter_pass::GpuFilterAndMaskPass;
+pub use hdri_ibl::{config_from_hdri, load_equirectangular_hdri, LoadedHdriSummary};
 pub use hybrid_sdf::{HybridSdfPass, SdfRaymarchKind, SdfViewportUniform};
 pub use id_pick::{decode_pick_pixel_r32uint, PickTargetId, ID_PICK_WGSL};
 pub use layer_compute::GpuLayerArrayCompositor;

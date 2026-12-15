@@ -16,6 +16,10 @@ use super::shelf_tabs::{
     draw_alphas_header, draw_alphas_strip, draw_decals_header, draw_decals_strip,
     draw_smart_mats_header, draw_smart_mats_strip,
 };
+use super::user_shelf_items::{
+    apply_user_material_set, apply_user_smart_manifest, draw_user_alphas_row,
+    draw_user_decals_row, draw_user_materials_row, draw_user_smart_mats_row,
+};
 
 pub(super) fn draw_asset_shelf(state: &mut AppState) {
     let show = with_session(|s| s.show_asset_shelf);
@@ -27,6 +31,8 @@ pub(super) fn draw_asset_shelf(state: &mut AppState) {
     let mut fill_id: Option<usize> = None;
     let mut stamp_decal = false;
     let mut apply_smart_id: Option<usize> = None;
+    let mut apply_user_mat: Option<crate::user_library::UserMaterialSet> = None;
+    let mut apply_user_smat: Option<crate::smart_material::SmartMaterialManifest> = None;
 
     egui::TopBottomPanel::bottom("plumb_painter_asset_shelf")
         .exact_height(108.0)
@@ -102,10 +108,30 @@ pub(super) fn draw_asset_shelf(state: &mut AppState) {
 
                 ui.add_space(4.0);
                 match session.shelf_tab {
-                    0 => draw_materials_tab(ui, &ctx, state, session, &mut fill_id),
-                    1 => draw_alphas_strip(ui, &ctx, session),
-                    2 => draw_decals_strip(ui, &ctx, session, &mut stamp_decal),
-                    _ => draw_smart_mats_strip(ui, &ctx, session, &mut apply_smart_id),
+                    0 => {
+                        ui.horizontal(|ui| {
+                            draw_user_materials_row(ui, session, &mut apply_user_mat);
+                            draw_materials_tab(ui, &ctx, state, session, &mut fill_id);
+                        });
+                    }
+                    1 => {
+                        ui.horizontal(|ui| {
+                            draw_user_alphas_row(ui, &ctx, session);
+                            draw_alphas_strip(ui, &ctx, session);
+                        });
+                    }
+                    2 => {
+                        ui.horizontal(|ui| {
+                            draw_user_decals_row(ui, &ctx, session, &mut stamp_decal);
+                            draw_decals_strip(ui, &ctx, session, &mut stamp_decal);
+                        });
+                    }
+                    _ => {
+                        ui.horizontal(|ui| {
+                            draw_user_smart_mats_row(ui, session, &mut apply_user_smat);
+                            draw_smart_mats_strip(ui, &ctx, session, &mut apply_smart_id);
+                        });
+                    }
                 }
             });
         });
@@ -158,6 +184,13 @@ pub(super) fn draw_asset_shelf(state: &mut AppState) {
         if !name.is_empty() {
             state.set_status_message(format!("Applied Smart Material: {name}"));
         }
+    }
+
+    if let Some(ref set) = apply_user_mat {
+        with_session(|session| apply_user_material_set(state, session, set));
+    }
+    if let Some(ref manifest) = apply_user_smat {
+        with_session(|session| apply_user_smart_manifest(state, session, manifest));
     }
 
     if let Some(mat_id) = fill_id {

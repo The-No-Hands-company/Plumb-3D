@@ -111,7 +111,7 @@ impl Default for PainterSession {
             layer_array_gpu: None,
             filter_gpu: None,
             udim_array_gpu: None,
-            gpu_resident_mode: false,
+            gpu_resident_mode: true,
             world_cache: None,
             stabilizer_3d: None,
             use_world_projection: true,

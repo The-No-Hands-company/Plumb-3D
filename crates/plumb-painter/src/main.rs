@@ -51,7 +51,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.182.1 — Live UDIM Array · 3D Surface Ring · LookDev HDRI · User Library"
+        "Plumb Painter v1.183.0 — GPU-Resident PBR · Live UDIMs · HDRI IBL · User Library"
     }
 
     fn profile(&self) -> AppProfile {

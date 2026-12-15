@@ -16,6 +16,25 @@ pub(super) fn draw_stencil_overlay(state: &mut AppState) {
         if !session.show_stencil_overlay {
             return;
         }
+        let key = format!("{}_{}x{}", stencil.label, stencil.image.width, stencil.image.height);
+        let needs_upload = session
+            .extra_shelf
+            .stencil_preview
+            .as_ref()
+            .is_none_or(|(k, _)| k != &key);
+        if needs_upload && stencil.image.width > 0 && stencil.image.height > 0 {
+            let img = egui::ColorImage::from_rgba_unmultiplied(
+                [stencil.image.width, stencil.image.height],
+                stencil.image.as_rgba8_slice(),
+            );
+            let handle = ctx.load_texture(
+                format!("stencil_preview_{key}"),
+                img,
+                egui::TextureOptions::LINEAR,
+            );
+            session.extra_shelf.stencil_preview = Some((key, handle));
+        }
+        let preview_tex_id = session.extra_shelf.stencil_preview.as_ref().map(|(_, h)| h.id());
         let side = (screen.height().min(screen.width()) * 0.42 * stencil.scale.clamp(0.15, 2.0))
             .max(64.0);
         let center = egui::pos2(
@@ -59,11 +78,31 @@ pub(super) fn draw_stencil_overlay(state: &mut AppState) {
                     }
                 }
                 let alpha = (stencil.opacity.clamp(0.05, 1.0) * 145.0).round() as u8;
-                painter.rect_filled(
-                    resp.rect,
-                    egui::Rounding::same(4.0),
-                    egui::Color32::from_rgba_unmultiplied(255, 200, 120, alpha / 4),
-                );
+                if let Some(tex_id) = preview_tex_id {
+                    let c = resp.rect.center();
+                    let half = side * 0.46;
+                    let (sin_r, cos_r) = stencil.rotation_rad.sin_cos();
+                    let rot_pt = |dx: f32, dy: f32| {
+                        egui::pos2(c.x + dx * cos_r - dy * sin_r, c.y + dx * sin_r + dy * cos_r)
+                    };
+                    let img_alpha = (stencil.opacity.clamp(0.05, 1.0) * 225.0).round() as u8;
+                    let tint = egui::Color32::from_rgba_unmultiplied(255, 255, 255, img_alpha);
+                    let mut mesh = egui::Mesh::with_texture(tex_id);
+                    mesh.vertices = vec![
+                        egui::epaint::Vertex { pos: rot_pt(-half, -half), uv: egui::pos2(0.0, 0.0), color: tint },
+                        egui::epaint::Vertex { pos: rot_pt(half, -half), uv: egui::pos2(1.0, 0.0), color: tint },
+                        egui::epaint::Vertex { pos: rot_pt(half, half), uv: egui::pos2(1.0, 1.0), color: tint },
+                        egui::epaint::Vertex { pos: rot_pt(-half, half), uv: egui::pos2(0.0, 1.0), color: tint },
+                    ];
+                    mesh.indices = vec![0, 1, 2, 0, 2, 3];
+                    painter.add(egui::Shape::mesh(mesh));
+                } else {
+                    painter.rect_filled(
+                        resp.rect,
+                        egui::Rounding::same(4.0),
+                        egui::Color32::from_rgba_unmultiplied(255, 200, 120, alpha / 4),
+                    );
+                }
                 painter.rect_stroke(
                     resp.rect,
                     egui::Rounding::same(4.0),

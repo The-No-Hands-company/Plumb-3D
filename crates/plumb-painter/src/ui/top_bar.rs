@@ -211,6 +211,29 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
                         egui::Slider::new(&mut state.renderer.lookdev_env.bloom_strength, 0.0..=3.0)
                             .text("Bloom"),
                     );
+                    ui.separator();
+                    if let Some(ref hdri) = state.renderer.loaded_hdri {
+                        ui.label(egui::RichText::new(format!("HDRI: {}", hdri.label)).small());
+                    }
+                    if ui.button("Load HDRI (.hdr/.exr)...").clicked() {
+                        if let Some(path) = rfd::FileDialog::new()
+                            .add_filter("HDRI Environment", &["hdr", "exr", "png", "jpg"])
+                            .pick_file()
+                        {
+                            match render_viewport::load_equirectangular_hdri(&path) {
+                                Ok(summary) => {
+                                    state.renderer.lookdev_env = render_viewport::config_from_hdri(
+                                        &summary,
+                                        state.renderer.lookdev_env,
+                                    );
+                                    state.set_status_message(format!("Loaded HDRI: {}", summary.label));
+                                    state.renderer.loaded_hdri = Some(summary);
+                                }
+                                Err(err) => state.set_status_message(err),
+                            }
+                        }
+                        ui.close_menu();
+                    }
                 });
                 let mut ray_on = state.viewport_shading == ViewportShadingMode::Rendered;
                 if ui.toggle_value(&mut ray_on, "Plumb Ray").changed() {

@@ -26,6 +26,8 @@ pub struct ShelfCatalogState {
     pub active_smart_mat_id: Option<usize>,
     pub smart_mat_thumbs: HashMap<usize, egui::TextureHandle>,
     pub user_lib: UserLibraryIndex,
+    pub user_thumbs: HashMap<String, egui::TextureHandle>,
+    pub stencil_preview: Option<(String, egui::TextureHandle)>,
     pub dragging_material_id: Option<usize>,
     pub dragging_smart_mat_id: Option<usize>,
 }
@@ -50,6 +52,8 @@ impl Default for ShelfCatalogState {
             active_smart_mat_id: None,
             smart_mat_thumbs: HashMap::new(),
             user_lib: scan_user_library(&root),
+            user_thumbs: HashMap::new(),
+            stencil_preview: None,
             dragging_material_id: None,
             dragging_smart_mat_id: None,
         }

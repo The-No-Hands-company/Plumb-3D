@@ -33,6 +33,8 @@ pub struct ViewportRenderer {
     pub floating_origin_scratch: crate::FloatingOriginScratch,
     pub clip_region: Option<([f32; 3], [f32; 3])>,
     pub lookdev_env: crate::LookDevEnvConfig,
+    pub loaded_hdri: Option<crate::LoadedHdriSummary>,
+    udim_mesh_bind_groups: std::collections::HashMap<usize, wgpu::BindGroup>,
 }
 
 impl ViewportRenderer {
@@ -275,6 +277,8 @@ impl ViewportRenderer {
             floating_origin_scratch: crate::FloatingOriginScratch::with_capacity(64),
             clip_region: None,
             lookdev_env: crate::LookDevEnvConfig::default(),
+            loaded_hdri: None,
+            udim_mesh_bind_groups: std::collections::HashMap::new(),
         }
     }
 
@@ -649,14 +653,22 @@ impl ViewportRenderer {
             for (idx, item) in meshes.iter().enumerate() {
                 let mesh = item.mesh;
 
-                // Shaded Pass
-                pass.set_pipeline(&self.mesh_pipeline);
-                pass.set_bind_group(0, &self.camera_bind_group, &[]);
-                pass.set_bind_group(2, &self.lights_bind_group, &[]);
-                let tex_bg = item
-                    .texture_bind_group
-                    .unwrap_or(&self.default_texture_bind_group);
-                pass.set_bind_group(3, tex_bg, &[]);
+                // Shaded Pass (route UDIM multi-tile meshes through udim_mesh_pipeline)
+                let mesh_ptr = (mesh as *const GpuMesh) as usize;
+                if let Some(udim_bg) = self.udim_mesh_bind_groups.get(&mesh_ptr) {
+                    pass.set_pipeline(&self.udim_mesh_pipeline);
+                    pass.set_bind_group(0, &self.camera_bind_group, &[]);
+                    pass.set_bind_group(2, &self.lights_bind_group, &[]);
+                    pass.set_bind_group(3, udim_bg, &[]);
+                } else {
+                    pass.set_pipeline(&self.mesh_pipeline);
+                    pass.set_bind_group(0, &self.camera_bind_group, &[]);
+                    pass.set_bind_group(2, &self.lights_bind_group, &[]);
+                    let tex_bg = item
+                        .texture_bind_group
+                        .unwrap_or(&self.default_texture_bind_group);
+                    pass.set_bind_group(3, tex_bg, &[]);
+                }
                 pass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
                 pass.set_index_buffer(mesh.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
 
@@ -739,6 +751,18 @@ impl ViewportRenderer {
             normal_array,
             rm_array,
         )
+    }
+
+    /// Registers a multi-tile UDIM `texture_2d_array` bind group for `mesh` so `render_scene`
+    /// renders it natively through `udim_mesh_pipeline`.
+    pub fn set_udim_bind_group_for_mesh(&mut self, mesh: &GpuMesh, bg: wgpu::BindGroup) {
+        self.udim_mesh_bind_groups
+            .insert((mesh as *const GpuMesh) as usize, bg);
+    }
+
+    /// Clears all per-mesh UDIM bind group overrides.
+    pub fn clear_udim_bind_groups(&mut self) {
+        self.udim_mesh_bind_groups.clear();
     }
 
     /// Returns the live `texture_2d_array<f32>` UDIM render pipeline.
