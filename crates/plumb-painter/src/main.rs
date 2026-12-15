@@ -18,6 +18,7 @@ mod node_material;
 mod painter_state;
 mod plmb_persistence;
 mod procedural_fills;
+mod procedural_ops;
 mod reproject;
 mod shader_fill;
 mod smart_masks;
@@ -44,7 +45,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.179.0 — GPU Filter/Mask · Visual Node Graph · UDIM Array · 3D Curve"
+        "Plumb Painter v1.180.0 — Per-Pixel ShaderNodeGraph · UDIM Texture2dArray · PBR Studio"
     }
 
     fn profile(&self) -> AppProfile {

@@ -679,6 +679,45 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 }
 "#;
 
+#[must_use]
+pub fn build_udim_mesh_shader() -> String {
+    let mut wgsl = MESH_SHADER.replace(
+        "@group(3) @binding(0) var albedo_tex: texture_2d<f32>;
+@group(3) @binding(1) var albedo_samp: sampler;
+@group(3) @binding(2) var normal_tex: texture_2d<f32>;
+@group(3) @binding(3) var normal_samp: sampler;
+@group(3) @binding(4) var rm_tex: texture_2d<f32>;
+@group(3) @binding(5) var rm_samp: sampler;",
+        "@group(3) @binding(0) var albedo_tex: texture_2d_array<f32>;
+@group(3) @binding(1) var albedo_samp: sampler;
+@group(3) @binding(2) var normal_tex: texture_2d_array<f32>;
+@group(3) @binding(3) var normal_samp: sampler;
+@group(3) @binding(4) var rm_tex: texture_2d_array<f32>;
+@group(3) @binding(5) var rm_samp: sampler;
+
+fn sample_udim_layer(tex: texture_2d_array<f32>, samp: sampler, uv: vec2<f32>) -> vec4<f32> {
+    let tile_u = clamp(i32(floor(uv.x)), 0, 9);
+    let tile_v = clamp(i32(floor(uv.y)), 0, 9);
+    let layer = tile_v * 10 + tile_u;
+    return textureSample(tex, samp, fract(uv), layer);
+}",
+    );
+    wgsl = wgsl
+        .replace(
+            "textureSample(normal_tex, normal_samp, in.uv)",
+            "sample_udim_layer(normal_tex, normal_samp, in.uv)",
+        )
+        .replace(
+            "textureSample(albedo_tex, albedo_samp, in.uv)",
+            "sample_udim_layer(albedo_tex, albedo_samp, in.uv)",
+        )
+        .replace(
+            "textureSample(rm_tex, rm_samp, in.uv)",
+            "sample_udim_layer(rm_tex, rm_samp, in.uv)",
+        );
+    wgsl
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -691,5 +730,16 @@ mod tests {
         assert!(MESH_SHADER.contains("fn compute_selection_rim("));
         assert!(MESH_SHADER.contains("fn vs_main("));
         assert!(MESH_SHADER.contains("fn fs_main("));
+    }
+
+    #[test]
+    fn test_build_udim_mesh_shader_binds_texture_2d_array() {
+        let wgsl = build_udim_mesh_shader();
+        assert!(wgsl.contains("var albedo_tex: texture_2d_array<f32>;"));
+        assert!(wgsl.contains("var normal_tex: texture_2d_array<f32>;"));
+        assert!(wgsl.contains("var rm_tex: texture_2d_array<f32>;"));
+        assert!(wgsl.contains("sample_udim_layer(albedo_tex, albedo_samp, in.uv)"));
+        assert!(wgsl.contains("sample_udim_layer(normal_tex, normal_samp, in.uv)"));
+        assert!(wgsl.contains("sample_udim_layer(rm_tex, rm_samp, in.uv)"));
     }
 }

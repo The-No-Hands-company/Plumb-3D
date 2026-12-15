@@ -1,7 +1,6 @@
 //! Interactive visual Node-Wire Editor for `graph-engine` [`ShaderNodeGraph`].
 
 use app::state::AppState;
-use geo_kernel::PaintTexture;
 use graph_engine::material_presets::BuiltInPreset;
 use graph_engine::shader_nodes::{MixBlendType, ShaderNodeKind, VoronoiFeature};
 
@@ -47,6 +46,31 @@ pub(super) fn draw_node_graph_window(state: &mut AppState) {
                             factor: 0.5,
                         });
                         session.node_positions.push([260.0, 170.0]);
+                    }
+                    if ui.small_button("+ ColorRamp").clicked() {
+                        session.custom_shader_graph.add_node(ShaderNodeKind::ColorRamp {
+                            stops: vec![
+                                (0.15, [0.12, 0.14, 0.22, 1.0]),
+                                (0.85, [0.88, 0.56, 0.24, 1.0]),
+                            ],
+                        });
+                        session.node_positions.push([140.0, 220.0]);
+                    }
+                    if ui.small_button("+ Bump").clicked() {
+                        session.custom_shader_graph.add_node(ShaderNodeKind::Bump {
+                            strength: 1.0,
+                            distance: 0.1,
+                        });
+                        session.node_positions.push([250.0, 220.0]);
+                    }
+                    if ui.small_button("+ AO").clicked() {
+                        session
+                            .custom_shader_graph
+                            .add_node(ShaderNodeKind::AmbientOcclusion {
+                                samples: 16,
+                                distance: 1.0,
+                            });
+                        session.node_positions.push([40.0, 220.0]);
                     }
                     if ui.small_button("Reset Graph").clicked() {
                         session.custom_shader_graph =
@@ -170,19 +194,18 @@ pub(super) fn draw_node_graph_window(state: &mut AppState) {
             let w = session.stack.width;
             let h = session.stack.height;
             if apply_custom {
-                let mat = session.custom_shader_graph.evaluate_to_pbr();
-                let col = [
-                    (mat.base_color[0].clamp(0.0, 1.0) * 255.0) as u8,
-                    (mat.base_color[1].clamp(0.0, 1.0) * 255.0) as u8,
-                    (mat.base_color[2].clamp(0.0, 1.0) * 255.0) as u8,
-                    255,
-                ];
-                let rb = (mat.roughness.clamp(0.04, 1.0) * 255.0) as u8;
-                let mb = (mat.metallic.clamp(0.0, 1.0) * 255.0) as u8;
+                let (albedo, roughness, metallic, height) =
+                    crate::node_material::evaluate_custom_graph_per_pixel(
+                        &session.custom_shader_graph,
+                        w,
+                        h,
+                        session.baked_maps.as_ref(),
+                    );
                 if let Some(layer) = session.stack.active_layer_mut() {
-                    layer.albedo = PaintTexture::new(w, h, col);
-                    layer.roughness = PaintTexture::new(w, h, [rb, rb, rb, 255]);
-                    layer.metallic = PaintTexture::new(w, h, [mb, mb, mb, 255]);
+                    layer.albedo = albedo;
+                    layer.roughness = roughness;
+                    layer.metallic = metallic;
+                    layer.height = height;
                     session.stack.mark_dirty();
                 }
             } else {
@@ -212,6 +235,9 @@ fn node_label(kind: &ShaderNodeKind) -> &'static str {
         ShaderNodeKind::NoiseTexture { .. } => "Noise",
         ShaderNodeKind::VoronoiTexture { .. } => "Voronoi",
         ShaderNodeKind::MixRgb { .. } => "Mix RGB",
+        ShaderNodeKind::ColorRamp { .. } => "ColorRamp",
+        ShaderNodeKind::Bump { .. } => "Bump",
+        ShaderNodeKind::AmbientOcclusion { .. } => "AO",
         _ => "Node",
     }
 }
