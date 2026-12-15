@@ -299,7 +299,7 @@ pub fn sync_active_channel_to_viewport(
     state.scene.mark_dirty(sel_id);
 }
 
-fn bind_mem_pbr_to_node(
+pub(crate) fn bind_mem_pbr_to_node(
     state: &mut AppState,
     sel_id: graph_engine::NodeId,
     albedo_key: String,
@@ -331,7 +331,7 @@ fn bind_mem_pbr_to_node(
     hasher.finish()
 }
 
-fn emissive_for(session: &PainterSession) -> f32 {
+pub(crate) fn emissive_for(session: &PainterSession) -> f32 {
     if session.emissive_map.is_some() {
         session.shader_params.emissive_boost.max(0.5)
     } else {
@@ -339,25 +339,7 @@ fn emissive_for(session: &PainterSession) -> f32 {
     }
 }
 
-/// Binds the persistent GPU compute PBR storage textures directly into the viewport
-/// with zero CPU compositing or texture re-upload.
-pub fn sync_gpu_resident_pbr_to_viewport(state: &mut AppState, session: &mut PainterSession) {
-    let (Some(sel_id), Some(ref pbr_gpu)) = (state.selected_node, &session.pbr_gpu) else {
-        return;
-    };
-    let bg = pbr_gpu.create_viewport_bind_group(&state.renderer);
-    let emissive = emissive_for(session);
-    let hash = bind_mem_pbr_to_node(
-        state,
-        sel_id,
-        "mem://plumb_painter/gpu_resident/albedo".to_string(),
-        "mem://plumb_painter/gpu_resident/normal".to_string(),
-        "mem://plumb_painter/gpu_resident/orm".to_string(),
-        emissive,
-    );
-    state.gpu_texture_bind_groups.clear();
-    state.gpu_texture_bind_groups.insert(hash, bg);
-}
+pub use crate::gpu_sync::sync_gpu_resident_pbr_to_viewport;
 
 /// Uploads composited Albedo, Sobel Normal, and ORM maps straight to GPU memory
 /// (zero disk I/O / zero temp PNG encoding) and binds them onto `materials[0]`.

@@ -9,6 +9,7 @@ pub struct ViewportRenderer {
     pub device: Arc<wgpu::Device>,
     pub queue: Arc<wgpu::Queue>,
     mesh_pipeline: wgpu::RenderPipeline,
+    udim_mesh_pipeline: wgpu::RenderPipeline,
     wireframe_pipeline: wgpu::RenderPipeline,
     pub(crate) gizmo_pipeline: wgpu::RenderPipeline,
     pub(crate) gizmo_solid_pipeline: wgpu::RenderPipeline,
@@ -17,6 +18,7 @@ pub struct ViewportRenderer {
     pub(crate) camera_bind_group_layout: wgpu::BindGroupLayout,
     pub(crate) model_bind_group_layout: wgpu::BindGroupLayout,
     pub texture_bind_group_layout: wgpu::BindGroupLayout,
+    pub udim_texture_bind_group_layout: wgpu::BindGroupLayout,
     pub default_texture_bind_group: wgpu::BindGroup,
     camera_buffer: wgpu::Buffer,
     pub(crate) camera_bind_group: wgpu::BindGroup,
@@ -30,6 +32,7 @@ pub struct ViewportRenderer {
     id_pick_pass: crate::IdPickPass,
     pub floating_origin_scratch: crate::FloatingOriginScratch,
     pub clip_region: Option<([f32; 3], [f32; 3])>,
+    pub lookdev_env: crate::LookDevEnvConfig,
 }
 
 impl ViewportRenderer {
@@ -42,6 +45,7 @@ impl ViewportRenderer {
             pipeline::create_camera_resources(&device);
         let model_bind_group_layout = pipeline::create_model_layout(&device);
         let texture_bind_group_layout = pipeline::create_texture_layout(&device);
+        let udim_texture_bind_group_layout = crate::lookdev_udim::create_udim_texture_layout(&device);
         let vertex_layout = pipeline::create_vertex_layout();
 
         // High-resolution 2048x2048 shadow depth map & PCF comparison sampler
@@ -83,6 +87,15 @@ impl ViewportRenderer {
             &model_bind_group_layout,
             &lights_layout,
             &texture_bind_group_layout,
+            &vertex_layout,
+        );
+        let udim_mesh_pipeline = crate::lookdev_udim::create_udim_mesh_pipeline(
+            &device,
+            surface_format,
+            &camera_layout,
+            &model_bind_group_layout,
+            &lights_layout,
+            &udim_texture_bind_group_layout,
             &vertex_layout,
         );
 
@@ -238,6 +251,7 @@ impl ViewportRenderer {
             device,
             queue,
             mesh_pipeline,
+            udim_mesh_pipeline,
             wireframe_pipeline,
             gizmo_pipeline,
             gizmo_solid_pipeline,
@@ -246,6 +260,7 @@ impl ViewportRenderer {
             camera_bind_group_layout: camera_layout,
             model_bind_group_layout,
             texture_bind_group_layout,
+            udim_texture_bind_group_layout,
             default_texture_bind_group,
             camera_buffer,
             camera_bind_group,
@@ -259,6 +274,7 @@ impl ViewportRenderer {
             id_pick_pass,
             floating_origin_scratch: crate::FloatingOriginScratch::with_capacity(64),
             clip_region: None,
+            lookdev_env: crate::LookDevEnvConfig::default(),
         }
     }
 
@@ -461,6 +477,9 @@ impl ViewportRenderer {
         let num_lights = lights.len().min(MAX_SCENE_LIGHTS);
         lights_data.light_count[0] = num_lights as u32;
         lights_data.light_count[1] = lighting_mode.as_shader_id();
+        let [lz, lw] = self.lookdev_env.pack_to_light_zw();
+        lights_data.light_count[2] = lz;
+        lights_data.light_count[3] = lw;
         for (i, &l) in lights.iter().take(MAX_SCENE_LIGHTS).enumerate() {
             lights_data.lights[i] = l;
         }
@@ -703,6 +722,29 @@ impl ViewportRenderer {
         );
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         (texture, view)
+    }
+
+    /// Creates a UDIM `texture_2d_array<f32>` bind group for full-res multi-tile PBR rendering.
+    #[must_use]
+    pub fn create_udim_texture_bind_group(
+        &self,
+        albedo_array: &wgpu::TextureView,
+        normal_array: &wgpu::TextureView,
+        rm_array: &wgpu::TextureView,
+    ) -> wgpu::BindGroup {
+        crate::lookdev_udim::create_udim_texture_bind_group(
+            &self.device,
+            &self.udim_texture_bind_group_layout,
+            albedo_array,
+            normal_array,
+            rm_array,
+        )
+    }
+
+    /// Returns the live `texture_2d_array<f32>` UDIM render pipeline.
+    #[must_use]
+    pub fn udim_mesh_pipeline(&self) -> &wgpu::RenderPipeline {
+        &self.udim_mesh_pipeline
     }
 
     /// Creates a PBR texture bind group for custom albedo, normal, and roughness/metallic views.

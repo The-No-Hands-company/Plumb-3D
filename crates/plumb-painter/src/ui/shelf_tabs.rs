@@ -272,7 +272,11 @@ pub(super) fn draw_smart_mats_strip(
                 let active = session.extra_shelf.active_smart_mat_id == Some(sid);
                 let resp = cell_ui
                     .add(egui::ImageButton::new((tex.id(), egui::vec2(34.0, 34.0))).selected(active))
-                    .on_hover_text(&item.name);
+                    .interact(egui::Sense::click_and_drag())
+                    .on_hover_text(format!("{} (Drag onto 3D mesh or double-click)", item.name));
+                if resp.drag_started() {
+                    session.extra_shelf.dragging_smart_mat_id = Some(sid);
+                }
                 if resp.clicked() {
                     session.extra_shelf.active_smart_mat_id = Some(sid);
                 }

@@ -104,10 +104,41 @@ fn fresnel_schlick_roughness(cos_theta: f32, f0: vec3<f32>, roughness: f32) -> v
 }
 
 fn sample_studio_env(dir: vec3<f32>, roughness: f32) -> vec3<f32> {
-    let y = clamp(dir.y, -1.0, 1.0);
-    let floor_col = vec3<f32>(0.10, 0.11, 0.13);
-    let horizon_col = vec3<f32>(0.26, 0.29, 0.35);
-    let zenith_col = vec3<f32>(0.46, 0.54, 0.66);
+    let packed_zw = scene_lights.light_count.zw;
+    let rot_deg = f32(packed_zw.x & 0xFFFFu);
+    let preset = (packed_zw.x >> 16u) & 0xFu;
+    let inten_raw = packed_zw.y >> 16u;
+    let env_intensity = select(f32(inten_raw) / 100.0, 1.0, inten_raw == 0u);
+    let rad = rot_deg * 0.0174532925;
+    let ca = cos(rad);
+    let sa = sin(rad);
+    let rdir = vec3<f32>(dir.x * ca - dir.z * sa, dir.y, dir.x * sa + dir.z * ca);
+
+    let y = clamp(rdir.y, -1.0, 1.0);
+    var floor_col = vec3<f32>(0.10, 0.11, 0.13);
+    var horizon_col = vec3<f32>(0.26, 0.29, 0.35);
+    var zenith_col = vec3<f32>(0.46, 0.54, 0.66);
+    var box1_col = vec3<f32>(1.0, 0.96, 0.90);
+    var box2_col = vec3<f32>(0.60, 0.76, 1.0);
+    if (preset == 1u) {
+        floor_col = vec3<f32>(0.16, 0.14, 0.10);
+        horizon_col = vec3<f32>(0.55, 0.68, 0.85);
+        zenith_col = vec3<f32>(0.24, 0.48, 0.92);
+        box1_col = vec3<f32>(1.35, 1.18, 0.92);
+        box2_col = vec3<f32>(0.45, 0.65, 0.95);
+    } else if (preset == 2u) {
+        floor_col = vec3<f32>(0.06, 0.05, 0.05);
+        horizon_col = vec3<f32>(0.22, 0.12, 0.08);
+        zenith_col = vec3<f32>(0.09, 0.11, 0.18);
+        box1_col = vec3<f32>(1.45, 0.68, 0.24);
+        box2_col = vec3<f32>(0.28, 0.42, 0.72);
+    } else if (preset == 3u) {
+        floor_col = vec3<f32>(0.15, 0.16, 0.17);
+        horizon_col = vec3<f32>(0.42, 0.46, 0.50);
+        zenith_col = vec3<f32>(0.55, 0.60, 0.66);
+        box1_col = vec3<f32>(0.85, 0.88, 0.92);
+        box2_col = vec3<f32>(0.72, 0.78, 0.84);
+    }
 
     let sky = mix(horizon_col, zenith_col, pow(max(y, 0.0), 0.65));
     var env = select(mix(horizon_col, floor_col, pow(max(-y, 0.0), 0.55)), sky, y >= 0.0);
@@ -117,10 +148,10 @@ fn sample_studio_env(dir: vec3<f32>, roughness: f32) -> vec3<f32> {
     let box_gain = mix(1.45, 0.35, roughness);
     let box1_dir = normalize(vec3<f32>(0.55, 0.72, 0.42));
     let box2_dir = normalize(vec3<f32>(-0.68, 0.45, -0.58));
-    let box1 = pow(max(dot(dir, box1_dir), 0.0), box_pow) * vec3<f32>(1.0, 0.96, 0.90) * box_gain;
-    let box2 = pow(max(dot(dir, box2_dir), 0.0), box_pow * 0.75) * vec3<f32>(0.60, 0.76, 1.0) * (box_gain * 0.72);
+    let box1 = pow(max(dot(rdir, box1_dir), 0.0), box_pow) * box1_col * box_gain;
+    let box2 = pow(max(dot(rdir, box2_dir), 0.0), box_pow * 0.75) * box2_col * (box_gain * 0.72);
     env += box1 + box2;
-    return env;
+    return env * env_intensity;
 }
 
 fn env_brdf_approx(f0: vec3<f32>, roughness: f32, n_dot_v: f32) -> vec3<f32> {
@@ -459,7 +490,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         }
 
         let ambient = eval_pbr_ibl(normal, geom_normal, v, n_dot_v, albedo, metallic, roughness, f0);
-        let final_pbr = ambient + lo + albedo * emissive + sel_rim;
+        let bloom_raw = scene_lights.light_count.w & 0xFFFFu;
+        let bloom_gain = select(f32(bloom_raw) / 100.0, 0.35, scene_lights.light_count.w == 0u);
+        let emi_glow = albedo * emissive * (1.0 + bloom_gain * 1.8);
+        let final_pbr = ambient + lo + emi_glow + sel_rim;
         return vec4<f32>(apply_tonemapping(final_pbr, normal, exposure, tonemap_mode, cavity), in.color.a);
     }
 

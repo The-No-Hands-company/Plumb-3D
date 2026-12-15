@@ -82,6 +82,22 @@ pub(super) fn draw_asset_shelf(state: &mut AppState) {
                         2 => draw_decals_header(ui, session, &mut stamp_decal),
                         _ => draw_smart_mats_header(ui, session, &mut apply_smart_id),
                     }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let lib_count = session.extra_shelf.user_lib.alphas.len()
+                            + session.extra_shelf.user_lib.decals.len()
+                            + session.extra_shelf.user_lib.smart_mats.len()
+                            + session.extra_shelf.user_lib.materials.len();
+                        if ui
+                            .small_button(format!("Refresh Lib ({lib_count})"))
+                            .on_hover_text(format!(
+                                "Scan {}",
+                                session.extra_shelf.user_lib.root.display()
+                            ))
+                            .clicked()
+                        {
+                            session.extra_shelf.refresh_user_library();
+                        }
+                    });
                 });
 
                 ui.add_space(4.0);
@@ -226,7 +242,13 @@ fn draw_materials_tab(
                 );
                 let active = session.active_catalog_id == Some(mat_id);
                 let btn = egui::ImageButton::new((tex.id(), egui::vec2(34.0, 34.0))).selected(active);
-                let resp = cell_ui.add(btn).on_hover_text(&mat.name);
+                let resp = cell_ui
+                    .add(btn)
+                    .interact(egui::Sense::click_and_drag())
+                    .on_hover_text(format!("{} (Drag onto 3D mesh or double-click)", mat.name));
+                if resp.drag_started() {
+                    session.extra_shelf.dragging_material_id = Some(mat_id);
+                }
                 if resp.clicked() {
                     session.active_catalog_id = Some(mat_id);
                     session.active_material_brush = None;

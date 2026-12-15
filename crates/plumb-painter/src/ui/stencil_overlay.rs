@@ -33,8 +33,12 @@ pub(super) fn draw_stencil_overlay(state: &mut AppState) {
                 if resp.dragged() {
                     let delta = resp.drag_delta();
                     let shift = ui.input(|i| i.modifiers.shift);
-                    if shift {
-                        stencil.rotation_rad += delta.x * 0.01;
+                    let r_held = ui.input(|i| i.key_down(egui::Key::R));
+                    let s_held = ui.input(|i| i.key_down(egui::Key::S));
+                    if shift || r_held {
+                        stencil.rotation_rad += delta.x * 0.012;
+                    } else if s_held {
+                        stencil.scale = (stencil.scale + (delta.x - delta.y) * 0.003).clamp(0.08, 1.8);
                     } else {
                         stencil.offset_u =
                             (stencil.offset_u + delta.x / screen.width().max(1.0)).clamp(0.0, 1.0);
@@ -45,7 +49,13 @@ pub(super) fn draw_stencil_overlay(state: &mut AppState) {
                 if resp.hovered() {
                     let scroll = ui.input(|i| i.raw_scroll_delta.y);
                     if scroll.abs() > 0.1 {
-                        stencil.scale = (stencil.scale + scroll * 0.0015).clamp(0.08, 1.5);
+                        stencil.scale = (stencil.scale + scroll * 0.0015).clamp(0.08, 1.8);
+                    }
+                    if ui.input(|i| i.key_pressed(egui::Key::OpenBracket)) {
+                        stencil.opacity = (stencil.opacity - 0.1).clamp(0.05, 1.0);
+                    }
+                    if ui.input(|i| i.key_pressed(egui::Key::CloseBracket)) {
+                        stencil.opacity = (stencil.opacity + 0.1).clamp(0.05, 1.0);
                     }
                 }
                 let alpha = (stencil.opacity.clamp(0.05, 1.0) * 145.0).round() as u8;
@@ -73,9 +83,10 @@ pub(super) fn draw_stencil_overlay(state: &mut AppState) {
                     c,
                     egui::Align2::CENTER_CENTER,
                     format!(
-                        "STENCIL: {} ({:.0}°)\n(Drag Move · Shift+Drag Rotate · Scroll Scale)",
+                        "STENCIL: {} ({:.0}° · {:.0}%)\n(Drag Move · R/Shift+Drag Rotate · S+Drag/Scroll Scale · [/] Opacity)",
                         stencil.label,
-                        stencil.rotation_rad.to_degrees()
+                        stencil.rotation_rad.to_degrees(),
+                        stencil.opacity * 100.0
                     ),
                     egui::FontId::proportional(11.5),
                     egui::Color32::from_rgba_unmultiplied(255, 235, 195, alpha),

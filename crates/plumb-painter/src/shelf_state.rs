@@ -7,6 +7,7 @@ use crate::decal_catalog::{build_decal_catalog, CatalogDecal, DecalCategory};
 use crate::smart_material_catalog::{
     build_smart_material_catalog, CatalogSmartMaterial, SmartMatCategory,
 };
+use crate::user_library::{default_library_root, scan_user_library, UserLibraryIndex};
 
 pub struct ShelfCatalogState {
     pub alphas: Vec<CatalogAlpha>,
@@ -24,10 +25,14 @@ pub struct ShelfCatalogState {
     pub smart_mat_query: String,
     pub active_smart_mat_id: Option<usize>,
     pub smart_mat_thumbs: HashMap<usize, egui::TextureHandle>,
+    pub user_lib: UserLibraryIndex,
+    pub dragging_material_id: Option<usize>,
+    pub dragging_smart_mat_id: Option<usize>,
 }
 
 impl Default for ShelfCatalogState {
     fn default() -> Self {
+        let root = default_library_root();
         Self {
             alphas: build_alpha_catalog(),
             alpha_category: None,
@@ -44,6 +49,16 @@ impl Default for ShelfCatalogState {
             smart_mat_query: String::new(),
             active_smart_mat_id: None,
             smart_mat_thumbs: HashMap::new(),
+            user_lib: scan_user_library(&root),
+            dragging_material_id: None,
+            dragging_smart_mat_id: None,
         }
+    }
+}
+
+impl ShelfCatalogState {
+    pub fn refresh_user_library(&mut self) {
+        let root = default_library_root();
+        self.user_lib = scan_user_library(&root);
     }
 }

@@ -186,6 +186,32 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
                         sync_full_pbr_to_viewport(state, s);
                     });
                 }
+                ui.menu_button("LookDev", |ui| {
+                    for preset in render_viewport::StudioHdriPreset::ALL {
+                        if ui
+                            .selectable_label(
+                                state.renderer.lookdev_env.preset == preset,
+                                preset.label(),
+                            )
+                            .clicked()
+                        {
+                            state.renderer.lookdev_env.preset = preset;
+                        }
+                    }
+                    ui.separator();
+                    ui.add(
+                        egui::Slider::new(&mut state.renderer.lookdev_env.rotation_deg, 0.0..=360.0)
+                            .text("Env Rot°"),
+                    );
+                    ui.add(
+                        egui::Slider::new(&mut state.renderer.lookdev_env.intensity, 0.2..=3.0)
+                            .text("Env Int"),
+                    );
+                    ui.add(
+                        egui::Slider::new(&mut state.renderer.lookdev_env.bloom_strength, 0.0..=3.0)
+                            .text("Bloom"),
+                    );
+                });
                 let mut ray_on = state.viewport_shading == ViewportShadingMode::Rendered;
                 if ui.toggle_value(&mut ray_on, "Plumb Ray").changed() {
                     state.viewport_shading = if ray_on {

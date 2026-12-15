@@ -177,12 +177,26 @@ pub(super) fn draw_node_graph_window(state: &mut AppState) {
                     if ui.button("Evaluate Custom Graph → Layer").clicked() {
                         apply_custom = true;
                     }
+                    if ui.small_button("Save → .pmat Lib").clicked() {
+                        let lib_dir = crate::user_library::default_library_root().join("smart_mats");
+                        let _ = std::fs::create_dir_all(&lib_dir);
+                        let manifest = crate::smart_material::capture_smart_material(
+                            format!("Graph_{}", session.custom_shader_graph.nodes.len()),
+                            &session.stack,
+                        );
+                        let p = lib_dir.join(format!("{}.pmat", manifest.name.to_lowercase()));
+                        if crate::smart_material::save_smart_material(&manifest, &p).is_ok() {
+                            session.extra_shelf.refresh_user_library();
+                        }
+                    }
                     ui.label(
                         egui::RichText::new("(Click node A then node B to wire)")
                             .small()
                             .weak(),
                     );
                 });
+                ui.separator();
+                draw_selected_node_params(ui, session);
             });
         });
 
@@ -226,6 +240,64 @@ pub(super) fn draw_node_graph_window(state: &mut AppState) {
         });
         state.set_status_message("Evaluated ShaderNodeGraph into active layer");
     }
+}
+
+fn draw_selected_node_params(
+    ui: &mut egui::Ui,
+    session: &mut crate::painter_state::PainterSession,
+) {
+    let idx = session
+        .pending_wire_from
+        .unwrap_or_else(|| session.custom_shader_graph.nodes.len().saturating_sub(1));
+    let Some(node) = session.custom_shader_graph.nodes.get_mut(idx) else {
+        return;
+    };
+    ui.horizontal_wrapped(|ui| {
+        ui.label(egui::RichText::new(format!("Node #{idx}:")).strong());
+        match node {
+            ShaderNodeKind::NoiseTexture {
+                scale,
+                detail,
+                distortion,
+                ..
+            } => {
+                ui.add(egui::DragValue::new(scale).speed(0.1).range(0.5..=32.0).prefix("Scale "));
+                ui.add(egui::DragValue::new(detail).speed(0.1).range(1.0..=6.0).prefix("Detail "));
+                ui.add(egui::DragValue::new(distortion).speed(0.05).range(0.0..=3.0).prefix("Dist "));
+            }
+            ShaderNodeKind::VoronoiTexture { scale, .. } => {
+                ui.add(egui::DragValue::new(scale).speed(0.1).range(0.5..=32.0).prefix("Scale "));
+            }
+            ShaderNodeKind::MixRgb { factor, .. } => {
+                ui.add(egui::Slider::new(factor, 0.0..=1.0).text("Mix"));
+            }
+            ShaderNodeKind::Bump { strength, .. } => {
+                ui.add(egui::Slider::new(strength, 0.0..=2.0).text("Strength"));
+            }
+            ShaderNodeKind::AmbientOcclusion { distance, .. } => {
+                ui.add(egui::Slider::new(distance, 0.1..=2.0).text("AO Dist"));
+            }
+            ShaderNodeKind::PrincipledBsdf {
+                metallic,
+                roughness,
+                ..
+            } => {
+                ui.add(egui::Slider::new(metallic, 0.0..=1.0).text("Metal"));
+                ui.add(egui::Slider::new(roughness, 0.04..=1.0).text("Rough"));
+            }
+            ShaderNodeKind::ColorRamp { stops } => {
+                if let Some((pos, _)) = stops.first_mut() {
+                    ui.add(egui::Slider::new(pos, 0.0..=0.9).text("Stop 0"));
+                }
+                if let Some((pos, _)) = stops.get_mut(1) {
+                    ui.add(egui::Slider::new(pos, 0.1..=1.0).text("Stop 1"));
+                }
+            }
+            _ => {
+                ui.label("No editable parameters");
+            }
+        }
+    });
 }
 
 fn node_label(kind: &ShaderNodeKind) -> &'static str {

@@ -19,6 +19,7 @@ pub mod gpu_filter_pass;
 pub mod hybrid_sdf;
 pub mod id_pick;
 pub mod layer_compute;
+pub mod lookdev_udim;
 pub mod meshlet;
 pub mod npr;
 pub mod overlay_render;
@@ -51,6 +52,10 @@ pub use gpu_filter_pass::GpuFilterAndMaskPass;
 pub use hybrid_sdf::{HybridSdfPass, SdfRaymarchKind, SdfViewportUniform};
 pub use id_pick::{decode_pick_pixel_r32uint, PickTargetId, ID_PICK_WGSL};
 pub use layer_compute::GpuLayerArrayCompositor;
+pub use lookdev_udim::{
+    create_udim_mesh_pipeline, create_udim_texture_bind_group, create_udim_texture_layout,
+    LookDevEnvConfig, StudioHdriPreset,
+};
 pub use meshlet::{GpuMeshletMesh, MeshletPipeline, MeshletTelemetry};
 pub use npr::{NprPipeline, NprSettings};
 pub use painter_compute::{

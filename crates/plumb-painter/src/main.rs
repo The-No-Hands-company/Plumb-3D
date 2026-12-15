@@ -8,6 +8,7 @@ mod decal_catalog;
 mod export;
 mod filter_stack;
 mod gpu_compositor;
+mod gpu_sync;
 mod high_to_low;
 mod history;
 mod layer_stack;
@@ -35,6 +36,7 @@ mod triplanar;
 mod udim_atlas_sync;
 mod udim_set;
 mod ui;
+mod user_library;
 mod weathering_brush;
 mod world_brush;
 
@@ -49,7 +51,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.181.0 — 3,150 Materials · 120 Alphas · 120 Decals · 120 Smart Mats"
+        "Plumb Painter v1.182.0 — Live UDIM Array · 3D Surface Ring · LookDev HDRI · User Library"
     }
 
     fn profile(&self) -> AppProfile {
