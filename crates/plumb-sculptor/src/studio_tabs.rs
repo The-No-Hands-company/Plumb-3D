@@ -94,6 +94,23 @@ pub fn draw_topology_tools(state: &mut AppState, ui: &mut egui::Ui) {
     });
 
     ui.separator();
+    ui.label(egui::RichText::new("Flow-Aligned Auto-Retopo & Painter").strong());
+    ui.horizontal_wrapped(|ui| {
+        if ui.button("QuadFlow 1.5k").clicked() {
+            crate::painter_bridge::run_quadflow_auto_retopo(state, 1500);
+        }
+        if ui.button("QuadFlow 4k").clicked() {
+            crate::painter_bridge::run_quadflow_auto_retopo(state, 4000);
+        }
+        if ui.button("Send → Painter").clicked() {
+            crate::painter_bridge::send_sculpt_to_painter(state, None);
+        }
+        if ui.button("Retopo + Send → Painter").clicked() {
+            crate::painter_bridge::send_sculpt_to_painter(state, Some(2000));
+        }
+    });
+
+    ui.separator();
     ui.label(egui::RichText::new("Mesh Cleanup & Repair").strong());
     if ui.button("Repair & Fill Holes").clicked() {
         let mut summary = String::new();

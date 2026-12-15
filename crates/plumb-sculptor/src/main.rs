@@ -1,6 +1,7 @@
 mod brush_palette;
 mod manual;
 mod overlays;
+mod painter_bridge;
 mod sculpt_cursor_3d;
 mod sculpt_input;
 mod sculpt_stroke_mode;
@@ -22,7 +23,7 @@ struct SculptorAppDelegate;
 
 impl StudioAppDelegate for SculptorAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Sculptor v1.188.0 — Cached BVH Sculpt · DragRect VDM · F/Shift+F Modal"
+        "Plumb Sculptor v1.189.0 — QuadFlow Retopo · Multires · Sculpt→Painter Bridge"
     }
 
     fn profile(&self) -> AppProfile {
