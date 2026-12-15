@@ -748,6 +748,10 @@ fn sample_udim_layer(tex: texture_2d_array<f32>, samp: sampler, uv: vec2<f32>) -
         .replace(
             "textureSample(rm_tex, rm_samp, in.uv)",
             "sample_udim_layer(rm_tex, rm_samp, in.uv)",
+        )
+        .replace(
+            "textureSampleLevel(albedo_tex, albedo_samp, matcap_uv, 0.0)",
+            "textureSampleLevel(albedo_tex, albedo_samp, matcap_uv, 0, 0.0)",
         );
     wgsl
 }
