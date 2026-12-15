@@ -200,6 +200,24 @@ pub fn render(state: &mut AppState) {
 
                         ui.add_space(4.0);
 
+                        if !state.sculpt_multires_levels.is_empty() {
+                            let mut compact = geo_kernel::CompactMultiresStack::default();
+                            compact.sync_from_meshes(
+                                &state.sculpt_multires_levels,
+                                &state.sculpt_multires_base_levels,
+                            );
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "Tangent-Delta Cache: {:.2} MB (vs {:.2} MB HalfEdge)",
+                                    compact.total_ram_mb(),
+                                    compact.estimated_halfedge_ram_mb()
+                                ))
+                                .size(9.0)
+                                .color(egui::Color32::from_rgb(130, 210, 170)),
+                            );
+                            ui.add_space(2.0);
+                        }
+
                         // Navigation and Subdivide row
                         ui.horizontal(|ui| {
                             let step_down_enabled = cur_level > 1;

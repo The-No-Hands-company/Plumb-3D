@@ -23,7 +23,7 @@ struct SculptorAppDelegate;
 
 impl StudioAppDelegate for SculptorAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Sculptor v1.190.0 — Zero-Retriangulate CornerTable · High→Low Bake"
+        "Plumb Sculptor v1.191.0 — Live BVH Refit · Guided ZRemesh · Transpose"
     }
 
     fn profile(&self) -> AppProfile {

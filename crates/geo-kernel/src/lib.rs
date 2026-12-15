@@ -60,6 +60,7 @@ pub mod meshlet;
 pub mod modifiers;
 pub mod mold;
 pub mod multires;
+pub mod multires_compact;
 pub mod openvdb;
 pub mod operators;
 pub mod path_deform;
@@ -67,6 +68,7 @@ pub mod pivot_ops;
 pub mod plugin;
 pub mod primitives;
 pub mod quadriflow;
+pub mod retopo_guides;
 pub mod radial_edge;
 pub mod raycast;
 pub mod render_turntable;
@@ -287,6 +289,7 @@ pub use mold::{
     PartingLoop, PlasticShrinkageMaterial,
 };
 pub use multires::{MultiresLevel, MultiresMesh};
+pub use multires_compact::{CompactMultiresLevel, CompactMultiresStack};
 pub use openvdb::{
     create_level_set_box, create_level_set_capsule, create_level_set_sphere,
     create_level_set_torus, mesh_to_level_set, vdb_close_gaps, vdb_crop_plane, vdb_csg_boolean,
@@ -307,6 +310,10 @@ pub use plugin::{
 };
 pub use primitives::{CapFillType, Primitives};
 pub use quadriflow::{CrossField4RoSy, QuadriflowSettings};
+pub use retopo_guides::{
+    compute_target_quad_count, retopologize_with_guides, GuideRetopoSettings, RetopoGuideCurve,
+    RetopoTargetDensity,
+};
 pub use radial_edge::{
     RadialEdge, RadialEdgeAudit, RadialEdgeBuilder, RadialEdgeHandle, RadialEdgeMesh,
     RadialEdgeUse, RadialEdgeUseHandle, RadialFace, RadialFaceHandle, RadialLoop, RadialLoopHandle,

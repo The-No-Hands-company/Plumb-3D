@@ -50,11 +50,18 @@ struct DragRectAnchor {
     radius: f32,
 }
 
+#[derive(Debug, Clone, Copy)]
+struct LineStrokeAnchor {
+    start_world: Vec3,
+    end_world: Vec3,
+}
+
 #[derive(Default)]
 struct SculptStrokeUiState {
     mode: SculptStrokeMode,
     modal: ModalResize,
     drag_rect: Option<DragRectAnchor>,
+    line_stroke: Option<LineStrokeAnchor>,
 }
 
 static STATE: OnceLock<Mutex<SculptStrokeUiState>> = OnceLock::new();
@@ -155,16 +162,62 @@ pub fn draw_and_handle_modal_and_drag_rect(state: &mut AppState) {
         }
     }
 
-    // 2. DragRect Stroke Mode
-    let is_drag_rect = with_stroke_ui(|s| s.mode == SculptStrokeMode::DragRect);
-    if !is_drag_rect || state.interaction_mode != InteractionMode::Sculpt {
-        with_stroke_ui(|s| s.drag_rect = None);
+    // 2. DragRect & Line Stroke Modes
+    let mode = with_stroke_ui(|s| s.mode);
+    if state.interaction_mode != InteractionMode::Sculpt {
+        with_stroke_ui(|s| {
+            s.drag_rect = None;
+            s.line_stroke = None;
+        });
         return;
     }
 
     let screen = ctx.screen_rect();
     let sw = screen.width().max(1.0);
     let sh = screen.height().max(1.0);
+
+    if mode == SculptStrokeMode::Line {
+        with_stroke_ui(|s| s.drag_rect = None);
+        if primary_pressed && !over_ui {
+            if let Some(p) = pointer {
+                let ray = state.camera.screen_to_ray(vec2((p.x - screen.left()) / sw, (p.y - screen.top()) / sh));
+                if let Some((hit_w, _)) = raycast_sculpt(state, ray.origin, ray.direction) {
+                    with_stroke_ui(|s| {
+                        s.line_stroke = Some(LineStrokeAnchor {
+                            start_world: hit_w,
+                            end_world: hit_w,
+                        });
+                    });
+                }
+            }
+        } else if primary_down {
+            if let Some(p) = pointer {
+                let ray = state.camera.screen_to_ray(vec2((p.x - screen.left()) / sw, (p.y - screen.top()) / sh));
+                let hit_opt = raycast_sculpt(state, ray.origin, ray.direction);
+                let line_opt = with_stroke_ui(|s| {
+                    if let (Some(ref mut ls), Some((hw, _))) = (&mut s.line_stroke, hit_opt) {
+                        ls.end_world = hw;
+                    }
+                    s.line_stroke
+                });
+                if let Some(ls) = line_opt {
+                    draw_line_stroke_preview(state, &ctx, ls, sw, sh);
+                }
+            }
+        } else if primary_released {
+            let line_opt = with_stroke_ui(|s| s.line_stroke.take());
+            if let Some(ls) = line_opt {
+                apply_line_stroke_dabs(state, ls);
+            }
+        }
+        return;
+    }
+
+    with_stroke_ui(|s| s.line_stroke = None);
+    if mode != SculptStrokeMode::DragRect {
+        with_stroke_ui(|s| s.drag_rect = None);
+        return;
+    }
     if primary_pressed && !over_ui {
         if let Some(p) = pointer {
             let ray = state.camera.screen_to_ray(vec2((p.x - screen.left()) / sw, (p.y - screen.top()) / sh));
@@ -280,7 +333,80 @@ fn apply_drag_rect_stamp(state: &mut AppState, dr: DragRectAnchor) {
     state.sync_gpu_meshes();
 }
 
-fn raycast_sculpt(state: &AppState, origin: Vec3, dir: Vec3) -> Option<(Vec3, Vec3)> {
+fn draw_line_stroke_preview(
+    state: &AppState,
+    ctx: &egui::Context,
+    ls: LineStrokeAnchor,
+    sw: f32,
+    sh: f32,
+) {
+    let (Some(a), Some(b)) = (
+        state.camera.world_to_screen(ls.start_world, sw, sh),
+        state.camera.world_to_screen(ls.end_world, sw, sh),
+    ) else {
+        return;
+    };
+    let painter = ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Foreground,
+        egui::Id::new("plumb_sculptor_line_stroke"),
+    ));
+    let pa = egui::pos2(a.x, a.y);
+    let pb = egui::pos2(b.x, b.y);
+    painter.line_segment(
+        [pa, pb],
+        egui::Stroke::new(2.5_f32, egui::Color32::from_rgb(255, 200, 80)),
+    );
+    painter.circle_filled(pa, 4.0, egui::Color32::from_rgb(100, 225, 255));
+    painter.circle_filled(pb, 4.0, egui::Color32::from_rgb(255, 140, 60));
+}
+
+fn apply_line_stroke_dabs(state: &mut AppState, ls: LineStrokeAnchor) {
+    let Some(sel_id) = state.selected_node else {
+        return;
+    };
+    let dist = ls.start_world.distance(ls.end_world);
+    let spacing = (state.sculpt_settings.radius * state.sculpt_settings.stroke_spacing.clamp(0.05, 1.0))
+        .max(0.02);
+    let steps = ((dist / spacing).ceil() as usize).clamp(1, 128);
+    let settings = state.sculpt_settings;
+
+    let mut cmd_opt: Option<Box<dyn graph_engine::Command>> = None;
+    if let Some(node) = state.scene.nodes.get_mut(sel_id) {
+        let world_mat = node.world_matrix;
+        let inv = world_mat.inverse();
+        if let NodeData::Mesh { base_mesh, .. } = &mut node.data {
+            let old_mesh = base_mesh.clone();
+            let bvh = geo_kernel::MeshBvh::build(base_mesh);
+            for i in 0..=steps {
+                let t = i as f32 / steps as f32;
+                let w_pt = ls.start_world.lerp(ls.end_world, t);
+                let l_pt = inv.transform_point3(w_pt);
+                let ray_dir = state.camera.screen_to_ray(core_math::vec2(0.5, 0.5)).direction;
+                let l_dir = inv.transform_vector3(ray_dir).normalize_or_zero();
+                let hit_n = bvh
+                    .raycast_local(l_pt - l_dir * 0.2, l_dir, false)
+                    .map(|(_, n, _)| n)
+                    .unwrap_or(Vec3::Y);
+                base_mesh.apply_sculpt_brush(l_pt, hit_n, &settings, None);
+            }
+            base_mesh.update_normals();
+            node.is_dirty = true;
+            cmd_opt = Some(Box::new(SculptStrokeCommand {
+                node_id: sel_id,
+                brush_name: "Line Stroke".to_string(),
+                old_mesh,
+                new_mesh: base_mesh.clone(),
+            }));
+        }
+    }
+    if let Some(cmd) = cmd_opt {
+        state.execute_command(cmd);
+    }
+    state.sculpt_bvh_cache.remove(&sel_id);
+    state.sync_gpu_meshes();
+}
+
+pub fn raycast_sculpt(state: &AppState, origin: Vec3, dir: Vec3) -> Option<(Vec3, Vec3)> {
     let sel_id = state.selected_node?;
     let node = state.scene.nodes.get(sel_id)?;
     let mat = node.world_matrix;

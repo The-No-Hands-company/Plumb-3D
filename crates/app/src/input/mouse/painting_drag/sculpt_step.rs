@@ -325,11 +325,13 @@ impl AppState {
                             return;
                         }
 
+                        let local_drag_delta = local_motion_delta.unwrap_or(Vec3::ZERO);
                         let use_corner_table = !self.dyntopo.enabled
                             && base_mesh.faces.len() > geo_kernel::CORNER_TABLE_AUTO_TIER_FACES
-                            && geo_kernel::CornerSculptBrush::from_sculpt_settings(
+                            && geo_kernel::CornerSculptBrush::from_sculpt_settings_with_delta(
                                 Vec3::ZERO,
                                 local_hit_normal,
+                                local_drag_delta,
                                 &active_settings,
                             )
                             .is_some();
@@ -345,35 +347,39 @@ impl AppState {
                             let mut ct_touched = 0usize;
                             for world_dab in dab_points.into_iter() {
                                 let lp = inv_mat.transform_point3(world_dab);
-                                if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings(
+                                if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings_with_delta(
                                     lp,
                                     local_hit_normal,
+                                    local_drag_delta,
                                     &active_settings,
                                 ) {
                                     ct_touched += ct.apply_sculpt_brush(&b);
                                 }
                                 if self.sculpt_symmetry_x {
-                                    if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings(
+                                    if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings_with_delta(
                                         Vec3::new(-lp.x, lp.y, lp.z),
                                         Vec3::new(-local_hit_normal.x, local_hit_normal.y, local_hit_normal.z),
+                                        Vec3::new(-local_drag_delta.x, local_drag_delta.y, local_drag_delta.z),
                                         &active_settings,
                                     ) {
                                         ct_touched += ct.apply_sculpt_brush(&b);
                                     }
                                 }
                                 if self.sculpt_symmetry_y {
-                                    if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings(
+                                    if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings_with_delta(
                                         Vec3::new(lp.x, -lp.y, lp.z),
                                         Vec3::new(local_hit_normal.x, -local_hit_normal.y, local_hit_normal.z),
+                                        Vec3::new(local_drag_delta.x, -local_drag_delta.y, local_drag_delta.z),
                                         &active_settings,
                                     ) {
                                         ct_touched += ct.apply_sculpt_brush(&b);
                                     }
                                 }
                                 if self.sculpt_symmetry_z {
-                                    if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings(
+                                    if let Some(b) = geo_kernel::CornerSculptBrush::from_sculpt_settings_with_delta(
                                         Vec3::new(lp.x, lp.y, -lp.z),
                                         Vec3::new(local_hit_normal.x, local_hit_normal.y, -local_hit_normal.z),
+                                        Vec3::new(local_drag_delta.x, local_drag_delta.y, -local_drag_delta.z),
                                         &active_settings,
                                     ) {
                                         ct_touched += ct.apply_sculpt_brush(&b);
@@ -381,6 +387,9 @@ impl AppState {
                                 }
                             }
                             if ct_touched > 0 {
+                                if let Some((_, _, bvh)) = self.sculpt_bvh_cache.get_mut(&sel_id) {
+                                    bvh.refit_from_positions(&ct.positions);
+                                }
                                 let can_fast_patch = cached_render_mesh
                                     .as_ref()
                                     .is_some_and(|rm| rm.vertices.len() == ct.positions.len());
@@ -473,6 +482,15 @@ impl AppState {
                                         local_motion_delta,
                                         refine_dyntopo,
                                     );
+                                }
+                            }
+                        }
+                        if !self.dyntopo.enabled {
+                            if let Some((f_cnt, v_cnt, bvh)) = self.sculpt_bvh_cache.get_mut(&sel_id) {
+                                if *f_cnt == base_mesh.faces.len()
+                                    && *v_cnt == base_mesh.vertices.len()
+                                {
+                                    bvh.refit_from_mesh(base_mesh);
                                 }
                             }
                         }

@@ -6,8 +6,34 @@
 //! - **Topology Info**: live tri/quad/ngon face count display.
 
 use graph_engine::NodeData;
+use std::cell::RefCell;
 
 use app::state::AppState;
+
+struct GuidedRetopoUiState {
+    density: geo_kernel::RetopoTargetDensity,
+    detect_hard_edges: bool,
+    symmetry_x: bool,
+    drawing_guide: bool,
+    guides: Vec<geo_kernel::RetopoGuideCurve>,
+}
+
+impl Default for GuidedRetopoUiState {
+    fn default() -> Self {
+        Self {
+            density: geo_kernel::RetopoTargetDensity::Same,
+            detect_hard_edges: true,
+            symmetry_x: true,
+            drawing_guide: false,
+            guides: Vec::new(),
+        }
+    }
+}
+
+thread_local! {
+    static GUIDED_RETOPO_UI: RefCell<GuidedRetopoUiState> =
+        RefCell::new(GuidedRetopoUiState::default());
+}
 
 pub fn render(state: &mut AppState) {
     if !state.sculpt_retopo_hud_active {
@@ -145,12 +171,96 @@ pub fn render(state: &mut AppState) {
                                 op = Some("edge_flip");
                             }
                         });
+
+                        ui.separator();
+                        egui::CollapsingHeader::new(
+                            egui::RichText::new("⬡ ZRemesher (Guide Curves)").size(10.0),
+                        )
+                        .default_open(true)
+                        .show(ui, |ui| {
+                            GUIDED_RETOPO_UI.with(|cell| {
+                                let mut g = cell.borrow_mut();
+                                ui.horizontal(|ui| {
+                                    ui.selectable_value(&mut g.density, geo_kernel::RetopoTargetDensity::Half, "Half");
+                                    ui.selectable_value(&mut g.density, geo_kernel::RetopoTargetDensity::Same, "Same");
+                                    ui.selectable_value(&mut g.density, geo_kernel::RetopoTargetDensity::Double, "2x");
+                                });
+                                ui.horizontal(|ui| {
+                                    ui.checkbox(&mut g.detect_hard_edges, "Creases");
+                                    ui.checkbox(&mut g.symmetry_x, "Sym X");
+                                });
+                                ui.horizontal(|ui| {
+                                    let label = if g.drawing_guide {
+                                        "Drawing Guide..."
+                                    } else {
+                                        "+ Draw Guide"
+                                    };
+                                    if ui.selectable_label(g.drawing_guide, label).clicked() {
+                                        g.drawing_guide = !g.drawing_guide;
+                                    }
+                                    if ui.button(format!("Clear ({})", g.guides.len())).clicked() {
+                                        g.guides.clear();
+                                    }
+                                });
+                            });
+                            if ui
+                                .button(
+                                    egui::RichText::new("ZRemesh (Guided)")
+                                        .strong()
+                                        .color(egui::Color32::from_rgb(120, 235, 110)),
+                                )
+                                .clicked()
+                            {
+                                op = Some("zremesh_guided");
+                            }
+                        });
                     });
                 });
         });
 
+    let drawing_guide = GUIDED_RETOPO_UI.with(|c| c.borrow().drawing_guide);
+    if drawing_guide && !state.egui_ctx.wants_pointer_input() {
+        handle_guide_curve_input(state);
+    }
+
     if let Some(op_name) = op { exec_op(state, op_name); }
-    if close_hud { state.sculpt_retopo_hud_active = false; }
+    if close_hud {
+        GUIDED_RETOPO_UI.with(|c| c.borrow_mut().drawing_guide = false);
+        state.sculpt_retopo_hud_active = false;
+    }
+}
+
+fn handle_guide_curve_input(state: &mut AppState) {
+    let ctx = state.egui_ctx.clone();
+    let (primary_down, ptr_pos) = ctx.input(|i| (i.pointer.primary_down(), i.pointer.interact_pos()));
+    let Some(pos) = ptr_pos else { return };
+    if !primary_down {
+        return;
+    }
+    let screen = ctx.screen_rect();
+    let sw = screen.width().max(1.0);
+    let sh = screen.height().max(1.0);
+    let ray = state.camera.screen_to_ray(core_math::vec2(
+        (pos.x - screen.left()) / sw,
+        (pos.y - screen.top()) / sh,
+    ));
+    let Some((hit, _)) = crate::sculpt_stroke_mode::raycast_sculpt(state, ray.origin, ray.direction) else {
+        return;
+    };
+    GUIDED_RETOPO_UI.with(|cell| {
+        let mut g = cell.borrow_mut();
+        if g.guides.is_empty()
+            || g.guides
+                .last()
+                .is_some_and(|c| c.points.last().is_some_and(|p| p.distance(hit) > 0.25))
+        {
+            g.guides.push(geo_kernel::RetopoGuideCurve { points: vec![hit] });
+        } else if let Some(last) = g.guides.last_mut() {
+            if last.points.last().is_none_or(|p| p.distance(hit) > 0.03) {
+                last.points.push(hit);
+            }
+        }
+    });
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -208,6 +318,29 @@ fn exec_op(state: &mut AppState, op: &str) {
             let Some(mesh) = get_mesh_mut(state) else { return };
             let flipped = mesh.isotropic_edge_flip(valence);
             format!("Flipped {flipped} edge(s) for valence {valence}")
+        }
+        "zremesh_guided" => {
+            let (guides, settings) = GUIDED_RETOPO_UI.with(|cell| {
+                let g = cell.borrow();
+                (
+                    g.guides.clone(),
+                    geo_kernel::GuideRetopoSettings {
+                        density: g.density,
+                        detect_hard_edges: g.detect_hard_edges,
+                        symmetry_x: g.symmetry_x,
+                        ..Default::default()
+                    },
+                )
+            });
+            let Some(mesh) = get_mesh_mut(state) else { return };
+            match geo_kernel::retopologize_with_guides(mesh, &guides, &settings) {
+                Ok(new_mesh) => {
+                    let f = new_mesh.faces.len();
+                    *mesh = new_mesh;
+                    format!("ZRemesher (Guided): {f} quads ({} guide curves)", guides.len())
+                }
+                Err(e) => format!("ZRemesher failed: {:?}", e),
+            }
         }
         _ => return,
     };

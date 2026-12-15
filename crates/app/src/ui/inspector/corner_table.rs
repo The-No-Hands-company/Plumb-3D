@@ -170,6 +170,7 @@ pub fn draw_corner_table_panel(
                     radius: ct_state.radius,
                     strength: ct_state.strength,
                     normal: Vec3::Y,
+                    drag_delta: Vec3::ZERO,
                     dyntopo_enabled: ct_state.dyntopo_enabled,
                     detail_size: ct_state.detail_size,
                 };

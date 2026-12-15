@@ -81,6 +81,7 @@ mod tests {
             radius: 1.5,
             strength: 0.5,
             normal: Vec3::Y,
+            drag_delta: Vec3::ZERO,
             dyntopo_enabled: true,
             detail_size: 0.5,
         };

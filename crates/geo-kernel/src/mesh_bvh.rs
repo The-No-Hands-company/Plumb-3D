@@ -3,13 +3,20 @@
 
 use core_math::{Aabb, Ray, Vec3};
 
-use crate::mesh::{FaceKey, Mesh};
+use crate::mesh::{FaceKey, Mesh, VertexKey};
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy)]
 struct BvhTri {
     v0: Vec3,
     v1: Vec3,
     v2: Vec3,
+    vi0: usize,
+    vi1: usize,
+    vi2: usize,
+    vk0: VertexKey,
+    vk1: VertexKey,
+    vk2: VertexKey,
     normal: Vec3,
     face_key: FaceKey,
     centroid: Vec3,
@@ -36,16 +43,26 @@ impl MeshBvh {
     /// Builds a `MeshBvh` from a Half-Edge `Mesh`.
     #[must_use]
     pub fn build(mesh: &Mesh) -> Self {
+        let mut vk_to_idx: HashMap<VertexKey, usize> = HashMap::with_capacity(mesh.vertices.len());
+        for (idx, (vk, _)) in mesh.vertices.iter().enumerate() {
+            vk_to_idx.insert(vk, idx);
+        }
         let mut tris = Vec::with_capacity(mesh.faces.len());
         for (fk, face) in &mesh.faces {
             let v_keys = mesh.face_vertices(fk);
             if v_keys.len() < 3 {
                 continue;
             }
-            let p0 = mesh.vertices[v_keys[0]].position;
+            let vk0 = v_keys[0];
+            let p0 = mesh.vertices[vk0].position;
+            let vi0 = vk_to_idx.get(&vk0).copied().unwrap_or(0);
             for i in 1..(v_keys.len() - 1) {
-                let p1 = mesh.vertices[v_keys[i]].position;
-                let p2 = mesh.vertices[v_keys[i + 1]].position;
+                let vk1 = v_keys[i];
+                let vk2 = v_keys[i + 1];
+                let p1 = mesh.vertices[vk1].position;
+                let p2 = mesh.vertices[vk2].position;
+                let vi1 = vk_to_idx.get(&vk1).copied().unwrap_or(0);
+                let vi2 = vk_to_idx.get(&vk2).copied().unwrap_or(0);
                 let mut aabb = Aabb::EMPTY;
                 aabb.extend_point(p0);
                 aabb.extend_point(p1);
@@ -59,6 +76,12 @@ impl MeshBvh {
                     v0: p0,
                     v1: p1,
                     v2: p2,
+                    vi0,
+                    vi1,
+                    vi2,
+                    vk0,
+                    vk1,
+                    vk2,
                     normal,
                     face_key: fk,
                     centroid: (p0 + p1 + p2) * (1.0 / 3.0),
@@ -134,6 +157,85 @@ impl MeshBvh {
 
         self.build_recursive(left_idx, start, mid);
         self.build_recursive(left_idx + 1, mid, end);
+    }
+
+    /// O(N) bottom-up BVH refit from dense `CornerTable` vertex positions (zero allocations).
+    pub fn refit_from_positions(&mut self, positions: &[Vec3]) {
+        if self.nodes.is_empty() || positions.is_empty() {
+            return;
+        }
+        for tri in &mut self.tris {
+            if tri.vi0 < positions.len() && tri.vi1 < positions.len() && tri.vi2 < positions.len() {
+                tri.v0 = positions[tri.vi0];
+                tri.v1 = positions[tri.vi1];
+                tri.v2 = positions[tri.vi2];
+                let mut aabb = Aabb::EMPTY;
+                aabb.extend_point(tri.v0);
+                aabb.extend_point(tri.v1);
+                aabb.extend_point(tri.v2);
+                tri.aabb = aabb;
+                tri.centroid = (tri.v0 + tri.v1 + tri.v2) * (1.0 / 3.0);
+                let n = (tri.v1 - tri.v0).cross(tri.v2 - tri.v0).normalize_or_zero();
+                if n.length_squared() > 1e-6 {
+                    tri.normal = n;
+                }
+            }
+        }
+        self.refit_nodes_bottom_up();
+    }
+
+    /// O(N) bottom-up BVH refit from a Half-Edge `Mesh` whose topology is unchanged.
+    pub fn refit_from_mesh(&mut self, mesh: &Mesh) {
+        if self.nodes.is_empty() {
+            return;
+        }
+        for tri in &mut self.tris {
+            if let (Some(v0), Some(v1), Some(v2)) = (
+                mesh.vertices.get(tri.vk0),
+                mesh.vertices.get(tri.vk1),
+                mesh.vertices.get(tri.vk2),
+            ) {
+                tri.v0 = v0.position;
+                tri.v1 = v1.position;
+                tri.v2 = v2.position;
+                let mut aabb = Aabb::EMPTY;
+                aabb.extend_point(tri.v0);
+                aabb.extend_point(tri.v1);
+                aabb.extend_point(tri.v2);
+                tri.aabb = aabb;
+                tri.centroid = (tri.v0 + tri.v1 + tri.v2) * (1.0 / 3.0);
+                let n = (tri.v1 - tri.v0).cross(tri.v2 - tri.v0).normalize_or_zero();
+                if n.length_squared() > 1e-6 {
+                    tri.normal = n;
+                }
+            }
+        }
+        self.refit_nodes_bottom_up();
+    }
+
+    fn refit_nodes_bottom_up(&mut self) {
+        for idx in (0..self.nodes.len()).rev() {
+            let node = self.nodes[idx];
+            if node.count > 0 {
+                let start = node.left_or_start as usize;
+                let end = start + node.count as usize;
+                let mut bounds = Aabb::EMPTY;
+                for tri in &self.tris[start..end] {
+                    bounds.extend_point(tri.aabb.min);
+                    bounds.extend_point(tri.aabb.max);
+                }
+                self.nodes[idx].aabb = bounds;
+            } else {
+                let left = node.left_or_start as usize;
+                let right = left + 1;
+                if right < self.nodes.len() {
+                    let mut bounds = self.nodes[left].aabb;
+                    bounds.extend_point(self.nodes[right].aabb.min);
+                    bounds.extend_point(self.nodes[right].aabb.max);
+                    self.nodes[idx].aabb = bounds;
+                }
+            }
+        }
     }
 
     /// Intersects a local-space ray against the BVH, returning `(t, normal, face_key)`.
