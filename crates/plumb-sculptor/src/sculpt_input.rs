@@ -41,6 +41,12 @@ pub fn handle_sculpt_key(state: &mut AppState, key_code: KeyCode) -> bool {
             state.window.request_redraw();
             true
         }
+        // Alt+F / Alt+Shift+F: On-Canvas Modal Radius / Strength Resize
+        KeyCode::KeyF if state.alt_pressed => {
+            crate::sculpt_stroke_mode::trigger_modal_resize(state, state.shift_pressed);
+            state.window.request_redraw();
+            true
+        }
         // Multiresolution Navigation (PgUp/PgDn + Ctrl/Shift+D) & Draw Brush
         KeyCode::PageUp => {
             crate::overlays::sculpt_multires_hud::multires_step_up(state);

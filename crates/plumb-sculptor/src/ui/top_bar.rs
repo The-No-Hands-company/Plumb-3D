@@ -96,6 +96,7 @@ pub(super) fn draw_sculptor_top_bar(state: &mut AppState, actions: &mut UiAction
                 });
 
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    crate::sculpt_stroke_mode::draw_stroke_mode_bar(ui);
                     ui.menu_button("File", |ui| {
                         if ui.button("New Clay Sphere").clicked() {
                             reset_sculpt_canvas(state, false);

@@ -354,6 +354,7 @@ impl AppState {
             brush_dynamics: BrushDynamics::default(),
             active_vdm_preset: geo_kernel::VdmPreset::Horn,
             corner_table_sculpts: HashMap::new(),
+            sculpt_bvh_cache: HashMap::new(),
             sculpt_transpose_active: false,
             stylus_pressure: 1.0,
             stylus_pressure_active: false,

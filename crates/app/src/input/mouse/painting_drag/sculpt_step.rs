@@ -149,9 +149,22 @@ impl AppState {
                             })
                         })
                     } else {
-                        base_mesh
-                            .raycast(&ray, &world_mat)
-                            .map(|h| (h.point, h.normal))
+                        let f_cnt = base_mesh.faces.len();
+                        let v_cnt = base_mesh.vertices.len();
+                        let bvh_entry = self.sculpt_bvh_cache.entry(sel_id).or_insert_with(|| {
+                            (f_cnt, v_cnt, geo_kernel::MeshBvh::build(base_mesh))
+                        });
+                        if bvh_entry.0 != f_cnt || bvh_entry.1 != v_cnt {
+                            *bvh_entry = (f_cnt, v_cnt, geo_kernel::MeshBvh::build(base_mesh));
+                        }
+                        let local_o = inv_mat.transform_point3(ray.origin);
+                        let local_d = inv_mat.transform_vector3(ray.direction).normalize_or_zero();
+                        bvh_entry.2.raycast_local(local_o, local_d, false).map(|(t, ln, _)| {
+                            (
+                                world_mat.transform_point3(local_o + local_d * t),
+                                world_mat.transform_vector3(ln).normalize_or_zero(),
+                            )
+                        })
                     };
                     if let Some((hit_point, hit_normal)) = hit_opt {
                         self.last_sculpt_hit = Some((hit_point, hit_normal));

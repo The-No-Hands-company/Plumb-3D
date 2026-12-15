@@ -55,6 +55,7 @@ pub mod metaball;
 pub mod ocean_sim;
 pub mod mesh;
 pub mod mesh_bvh;
+pub use mesh_bvh::MeshBvh;
 pub mod meshlet;
 pub mod modifiers;
 pub mod mold;

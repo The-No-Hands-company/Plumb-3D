@@ -138,6 +138,15 @@ fn raycast_active_sculpt_mesh(state: &AppState, origin: Vec3, dir: Vec3) -> Opti
         }
     }
 
+    if let Some((_, _, ref bvh)) = state.sculpt_bvh_cache.get(&sel_id) {
+        if let Some((t, ln, _)) = bvh.raycast_local(local_o, local_d, false) {
+            return Some((
+                mat.transform_point3(local_o + local_d * t),
+                mat.transform_vector3(ln).normalize_or_zero(),
+            ));
+        }
+    }
+
     let NodeData::Mesh { ref base_mesh, .. } = node.data else {
         return None;
     };

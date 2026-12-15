@@ -207,7 +207,10 @@ pub fn handle_mouse_left_down(state: &mut AppState) {
             if hit_found {
                 state.is_sculpting = true;
                 state.sculpt_step(mx, my, None);
-                state.sync_gpu_meshes();
+                if let Some(sel_id) = state.selected_node {
+            state.sculpt_bvh_cache.remove(&sel_id);
+        }
+        state.sync_gpu_meshes();
                 state.window.request_redraw();
                 return;
             }
@@ -283,6 +286,9 @@ pub fn handle_mouse_left_up(state: &mut AppState) {
             if let Some(cmd) = undo_cmd {
                 state.execute_command(cmd);
             }
+        }
+        if let Some(sel_id) = state.selected_node {
+            state.sculpt_bvh_cache.remove(&sel_id);
         }
         state.sync_gpu_meshes();
         state.window.request_redraw();

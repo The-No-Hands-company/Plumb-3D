@@ -261,6 +261,7 @@ pub struct AppState {
     pub brush_dynamics: BrushDynamics,
     pub active_vdm_preset: geo_kernel::VdmPreset,
     pub corner_table_sculpts: HashMap<NodeId, geo_kernel::CornerTable>,
+    pub sculpt_bvh_cache: HashMap<NodeId, (usize, usize, geo_kernel::MeshBvh)>,
     pub sculpt_transpose_active: bool,
     pub stylus_pressure: f32,
     pub stylus_pressure_active: bool,
