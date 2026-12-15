@@ -93,6 +93,7 @@ pub fn draw_painter_frame(state: &mut AppState) {
                         stamp: session.active_stamp,
                         custom_alpha: session.custom_alpha.clone(),
                         material_brush: session.active_material_brush,
+                        submesh_filter: session.extra_shelf.active_submesh_slot.map(|s| s as u32),
                     };
                     if apply_unified_3d_dab(&mesh, session, &params) {
                         let canvas = session.gpu_canvas.get_or_insert_with(|| {
@@ -148,10 +149,16 @@ pub fn draw_painter_frame(state: &mut AppState) {
                             if session.use_world_projection {
                                 let w = session.stack.width;
                                 let h = session.stack.height;
+                                let submesh_f = session.extra_shelf.active_submesh_slot.map(|s| s as u32);
                                 let wb = session.world_brush_gpu.get_or_insert_with(|| {
-                                    let cache = session
-                                        .world_cache
-                                        .get_or_insert_with(|| crate::world_brush::WorldPositionCache::build(&mesh, w, h));
+                                    let cache = session.world_cache.get_or_insert_with(|| {
+                                        crate::world_brush::WorldPositionCache::build_filtered(
+                                            &mesh,
+                                            w,
+                                            h,
+                                            submesh_f,
+                                        )
+                                    });
                                     let pos_buf: Vec<[f32; 4]> = cache
                                         .positions
                                         .iter()
@@ -164,14 +171,33 @@ pub fn draw_painter_frame(state: &mut AppState) {
                                         &pos_buf,
                                     )
                                 });
-                                wb.stamp(
+                                let alpha_slice = session
+                                    .custom_alpha
+                                    .as_ref()
+                                    .filter(|a| a.width == 64 && a.height == 64)
+                                    .map(|a| a.data.as_slice());
+                                let (rough_f, metal_f) = session
+                                    .active_catalog_id
+                                    .and_then(|id| session.catalog.get(id))
+                                    .map_or((0.5, 0.0), |m| {
+                                        (m.roughness as f32 / 255.0, m.metallic as f32 / 255.0)
+                                    });
+                                wb.stamp_pbr(
                                     &state.renderer.device,
                                     &state.renderer.queue,
                                     &pbr_gpu.albedo_view,
+                                    &pbr_gpu.height_view,
+                                    &pbr_gpu.orm_view,
                                     [local_hit.x, local_hit.y, local_hit.z],
                                     (state.texture_paint_brush.radius * 0.015).clamp(0.02, 1.5),
                                     strength,
                                     col,
+                                    symmetry,
+                                    rough_f,
+                                    metal_f,
+                                    0.65,
+                                    session.multi_channel_brush,
+                                    alpha_slice,
                                 );
                             }
                         }

@@ -52,7 +52,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.184.0 — GPU HDRI IBL · 3-Array UDIMs · World Brush Compute · Presets"
+        "Plumb Painter v1.185.0 — 3D PBR Brush Painting · Full GPU Pipeline · Production Ready"
     }
 
     fn profile(&self) -> AppProfile {

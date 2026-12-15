@@ -27,15 +27,31 @@ pub struct Dab3dParams {
     pub stamp: BrushAlphaStamp,
     pub custom_alpha: Option<CustomAlphaImage>,
     pub material_brush: Option<MaterialBrushPreset>,
+    pub submesh_filter: Option<u32>,
 }
 
 /// Resolves the UV coordinate `[u, v]` on `mesh` closest to `local_hit` using triangle barycentrics.
 #[must_use]
 pub fn find_closest_uv_on_mesh(mesh: &Mesh, local_hit: Vec3) -> Option<Vec2> {
+    find_closest_uv_on_mesh_filtered(mesh, local_hit, None)
+}
+
+/// Resolves the UV coordinate `[u, v]` on `mesh` closest to `local_hit`, optionally restricted to `material_filter`.
+#[must_use]
+pub fn find_closest_uv_on_mesh_filtered(
+    mesh: &Mesh,
+    local_hit: Vec3,
+    material_filter: Option<u32>,
+) -> Option<Vec2> {
     let mut best_dist_sq = f32::MAX;
     let mut best_uv = None;
 
     for face_key in mesh.faces.keys() {
+        if let Some(slot) = material_filter {
+            if mesh.faces.get(face_key).is_some_and(|f| f.material_id != slot) {
+                continue;
+            }
+        }
         let verts = mesh.face_vertices(face_key);
         if verts.len() < 3 {
             continue;
@@ -61,7 +77,9 @@ pub fn find_closest_uv_on_mesh(mesh: &Mesh, local_hit: Vec3) -> Option<Vec2> {
 /// Applies one unified dab to `session` at `params.local_hit`, routing across UDIM tiles
 /// and recording sparse `64x64` dirty-tile undo patches.
 pub fn apply_unified_3d_dab(mesh: &Mesh, session: &mut PainterSession, params: &Dab3dParams) -> bool {
-    let Some(raw_uv) = find_closest_uv_on_mesh(mesh, params.local_hit) else {
+    let Some(raw_uv) =
+        find_closest_uv_on_mesh_filtered(mesh, params.local_hit, params.submesh_filter)
+    else {
         return false;
     };
 
@@ -154,7 +172,12 @@ pub fn apply_unified_3d_dab(mesh: &Mesh, session: &mut PainterSession, params: &
             .as_ref()
             .is_none_or(|c| c.width != w || c.height != h);
         if cache_needs_rebuild {
-            session.world_cache = Some(WorldPositionCache::build(mesh, w, h));
+            session.world_cache = Some(WorldPositionCache::build_filtered(
+                mesh,
+                w,
+                h,
+                params.submesh_filter,
+            ));
         }
         let catalog_channels = session
             .active_catalog_id

@@ -16,11 +16,27 @@ impl WorldPositionCache {
     /// Rasterizes `mesh`'s triangles in UV space to record the 3D position of every covered texel.
     #[must_use]
     pub fn build(mesh: &Mesh, width: usize, height: usize) -> Self {
+        Self::build_filtered(mesh, width, height, None)
+    }
+
+    /// Rasterizes `mesh`'s triangles filtered by optional `material_filter` slot.
+    #[must_use]
+    pub fn build_filtered(
+        mesh: &Mesh,
+        width: usize,
+        height: usize,
+        material_filter: Option<u32>,
+    ) -> Self {
         let w = width.max(1);
         let h = height.max(1);
         let mut positions = vec![None; w * h];
 
         for face_key in mesh.faces.keys() {
+            if let Some(slot) = material_filter {
+                if mesh.faces.get(face_key).is_some_and(|f| f.material_id != slot) {
+                    continue;
+                }
+            }
             let verts = mesh.face_vertices(face_key);
             if verts.len() < 3 {
                 continue;

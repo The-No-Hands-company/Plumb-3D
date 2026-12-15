@@ -12,7 +12,7 @@ use crate::painter_state::{
     bake_active_mesh_maps, reset_canvas, sync_active_channel_to_viewport,
     sync_full_pbr_to_viewport, with_session,
 };
-use crate::plmb_persistence::{load_session_from_plmb, save_session_to_plmb};
+use crate::plmb_persistence::load_session_from_plmb;
 use crate::reproject::reproject_layer_stack;
 use crate::smart_material::{
     capture_smart_material, instantiate_smart_material, load_smart_material, save_smart_material,
@@ -283,6 +283,10 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
     if pending_undo || pending_redo {
         let ch = state.texture_paint_brush.channel;
         with_session(|session| {
+            if session.gpu_resident_mode && session.pbr_gpu.is_some() {
+                let _ = crate::gpu_sync::sync_gpu_readback_to_active_layer(state, session);
+                session.pbr_gpu = None;
+            }
             let changed = if pending_undo {
                 if session.tile_history.can_undo() {
                     session.tile_history.undo(&mut session.stack)
@@ -366,31 +370,7 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
         }
     }
     if pending_save_plmb {
-        if let Some(path) = rfd::FileDialog::new()
-            .set_file_name("painted_prop.plmb")
-            .add_filter("Plumb Project", &["plmb"])
-            .save_file()
-        {
-            let mesh_opt = state.selected_node.and_then(|id| {
-                state.scene.nodes.get(id).and_then(|n| {
-                    if let graph_engine::NodeData::Mesh { base_mesh, .. } = &n.data {
-                        Some((n.name.clone(), base_mesh.clone()))
-                    } else {
-                        None
-                    }
-                })
-            });
-            if let Some((name, mesh)) = mesh_opt {
-                let res = with_session(|s| save_session_to_plmb(&mesh, &name, s, &path));
-                match res {
-                    Ok(()) => state.set_status_message(format!(
-                        "Saved native .plmb session to {}",
-                        path.display()
-                    )),
-                    Err(err) => state.set_status_message(format!("Save .plmb failed: {err}")),
-                }
-            }
-        }
+        crate::ui::export_panel::trigger_save_plmb(state);
     }
     if pending_reproject {
         if let Some(path) = rfd::FileDialog::new()

@@ -95,6 +95,8 @@ pub(crate) fn draw_brush_presets_and_submesh_ui(
                             .clicked()
                         {
                             session.extra_shelf.active_submesh_slot = None;
+                            session.world_cache = None;
+                            session.world_brush_gpu = None;
                         }
                         for (idx, mat) in materials.iter().enumerate() {
                             let lbl = if mat.name.is_empty() {
@@ -110,6 +112,8 @@ pub(crate) fn draw_brush_presets_and_submesh_ui(
                                 .clicked()
                             {
                                 session.extra_shelf.active_submesh_slot = Some(idx);
+                                session.world_cache = None;
+                                session.world_brush_gpu = None;
                             }
                         }
                     });

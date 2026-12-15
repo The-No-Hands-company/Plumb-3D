@@ -121,6 +121,9 @@ pub(super) fn trigger_pbr_map_export(state: &mut AppState, format: MapExportForm
         return;
     };
     let result = with_session(|session| {
+        if session.gpu_resident_mode && session.pbr_gpu.is_some() {
+            let _ = crate::gpu_sync::sync_gpu_readback_to_active_layer(state, session);
+        }
         let stem = sanitize_stem(&session.export_stem);
         let mut paths = export_pbr_maps(
             &session.stack,
@@ -153,6 +156,9 @@ pub(super) fn trigger_udim_export(state: &mut AppState, format: MapExportFormat)
         return;
     };
     let result = with_session(|session| {
+        if session.gpu_resident_mode && session.pbr_gpu.is_some() {
+            let _ = crate::gpu_sync::sync_gpu_readback_to_active_layer(state, session);
+        }
         let active_id = session.udim_tiles.active_tile;
         session
             .udim_tiles
@@ -202,11 +208,48 @@ pub(super) fn trigger_glb_export(state: &mut AppState) {
         return;
     };
     let result = with_session(|session| {
+        if session.gpu_resident_mode && session.pbr_gpu.is_some() {
+            let _ = crate::gpu_sync::sync_gpu_readback_to_active_layer(state, session);
+        }
         export_glb_with_painted_maps(&mesh, &session.stack, &stem, &path, session.normal_strength)
     });
     match result {
         Ok(()) => state.set_status_message(format!("Exported painted GLB to {}", path.display())),
         Err(err) => state.set_status_message(format!("GLB export failed: {err}")),
+    }
+}
+
+pub(super) fn trigger_save_plmb(state: &mut AppState) {
+    let Some(path) = rfd::FileDialog::new()
+        .set_file_name("painted_prop.plmb")
+        .add_filter("Plumb Project", &["plmb"])
+        .save_file()
+    else {
+        return;
+    };
+    let mesh_opt = state.selected_node.and_then(|id| {
+        state.scene.nodes.get(id).and_then(|n| {
+            if let NodeData::Mesh { base_mesh, .. } = &n.data {
+                Some((n.name.clone(), base_mesh.clone()))
+            } else {
+                None
+            }
+        })
+    });
+    if let Some((name, mesh)) = mesh_opt {
+        let res = with_session(|s| {
+            if s.gpu_resident_mode && s.pbr_gpu.is_some() {
+                let _ = crate::gpu_sync::sync_gpu_readback_to_active_layer(state, s);
+            }
+            crate::plmb_persistence::save_session_to_plmb(&mesh, &name, s, &path)
+        });
+        match res {
+            Ok(()) => state.set_status_message(format!(
+                "Saved native .plmb session to {}",
+                path.display()
+            )),
+            Err(err) => state.set_status_message(format!("Save .plmb failed: {err}")),
+        }
     }
 }
 
