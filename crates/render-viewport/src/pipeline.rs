@@ -141,11 +141,13 @@ pub fn create_model_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     })
 }
 
-/// Creates the scene lights uniform buffer, layout, and bind group with directional shadow resources.
+/// Creates the scene lights uniform buffer, layout, and bind group with directional shadow + HDRI resources.
 pub fn create_lights_resources(
     device: &wgpu::Device,
     shadow_view: &wgpu::TextureView,
     shadow_sampler: &wgpu::Sampler,
+    env_view: &wgpu::TextureView,
+    env_sampler: &wgpu::Sampler,
 ) -> (wgpu::BindGroupLayout, wgpu::Buffer, wgpu::BindGroup) {
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Lights Bind Group Layout"),
@@ -176,6 +178,22 @@ pub fn create_lights_resources(
                 ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
                 count: None,
             },
+            wgpu::BindGroupLayoutEntry {
+                binding: 3,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    multisampled: false,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 4,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
         ],
     });
 
@@ -186,9 +204,32 @@ pub fn create_lights_resources(
         mapped_at_creation: false,
     });
 
-    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+    let bind_group = build_lights_bind_group(
+        device,
+        &layout,
+        &buffer,
+        shadow_view,
+        shadow_sampler,
+        env_view,
+        env_sampler,
+    );
+
+    (layout, buffer, bind_group)
+}
+
+/// Builds the lights + shadow + HDRI bind group.
+pub fn build_lights_bind_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    buffer: &wgpu::Buffer,
+    shadow_view: &wgpu::TextureView,
+    shadow_sampler: &wgpu::Sampler,
+    env_view: &wgpu::TextureView,
+    env_sampler: &wgpu::Sampler,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("Lights Bind Group"),
-        layout: &layout,
+        layout,
         entries: &[
             wgpu::BindGroupEntry {
                 binding: 0,
@@ -202,10 +243,16 @@ pub fn create_lights_resources(
                 binding: 2,
                 resource: wgpu::BindingResource::Sampler(shadow_sampler),
             },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(env_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: wgpu::BindingResource::Sampler(env_sampler),
+            },
         ],
-    });
-
-    (layout, buffer, bind_group)
+    })
 }
 
 /// Builds the depth-only shadow map pipeline with hardware slope-scale depth bias.

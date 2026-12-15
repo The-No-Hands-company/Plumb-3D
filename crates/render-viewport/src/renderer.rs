@@ -23,10 +23,14 @@ pub struct ViewportRenderer {
     camera_buffer: wgpu::Buffer,
     pub(crate) camera_bind_group: wgpu::BindGroup,
     lights_buffer: wgpu::Buffer,
+    lights_bind_group_layout: wgpu::BindGroupLayout,
     lights_bind_group: wgpu::BindGroup,
     grid_vertex_buffer: wgpu::Buffer,
     _shadow_texture: wgpu::Texture,
     shadow_view: wgpu::TextureView,
+    shadow_sampler: wgpu::Sampler,
+    _env_texture: wgpu::Texture,
+    env_sampler: wgpu::Sampler,
     pub(crate) reference_pipeline: crate::reference_render::ReferenceImagePipeline,
     model_uniform_pool: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
     id_pick_pass: crate::IdPickPass,
@@ -79,8 +83,25 @@ impl ViewportRenderer {
             ..Default::default()
         });
 
-        let (lights_layout, lights_buffer, lights_bind_group) =
-            pipeline::create_lights_resources(&device, &shadow_view, &shadow_sampler);
+        let (_env_texture, env_view) = crate::hdri_ibl::create_default_hdri_texture(&device, &queue);
+        let env_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("LookDev HDRI Sampler"),
+            address_mode_u: wgpu::AddressMode::Repeat,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            address_mode_w: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+
+        let (lights_layout, lights_buffer, lights_bind_group) = pipeline::create_lights_resources(
+            &device,
+            &shadow_view,
+            &shadow_sampler,
+            &env_view,
+            &env_sampler,
+        );
 
         let mesh_pipeline = pipeline::create_mesh_pipeline(
             &device,
@@ -267,10 +288,14 @@ impl ViewportRenderer {
             camera_buffer,
             camera_bind_group,
             lights_buffer,
+            lights_bind_group_layout: lights_layout,
             lights_bind_group,
             grid_vertex_buffer,
             _shadow_texture: shadow_texture,
             shadow_view,
+            shadow_sampler,
+            _env_texture,
+            env_sampler,
             reference_pipeline,
             model_uniform_pool: Vec::with_capacity(64),
             id_pick_pass,
@@ -751,6 +776,26 @@ impl ViewportRenderer {
             normal_array,
             rm_array,
         )
+    }
+
+    /// Uploads an equirectangular `.hdr`/`.exr` texture to GPU IBL and binds it into LookDev.
+    pub fn load_hdri_environment(&mut self, path: &std::path::Path) -> Result<String, String> {
+        let (tex, view, summary) =
+            crate::hdri_ibl::upload_equirectangular_hdri_texture(&self.device, &self.queue, path)?;
+        self.lights_bind_group = pipeline::build_lights_bind_group(
+            &self.device,
+            &self.lights_bind_group_layout,
+            &self.lights_buffer,
+            &self.shadow_view,
+            &self.shadow_sampler,
+            &view,
+            &self.env_sampler,
+        );
+        self._env_texture = tex;
+        self.lookdev_env = crate::hdri_ibl::config_from_hdri(&summary, self.lookdev_env);
+        let label = summary.label.clone();
+        self.loaded_hdri = Some(summary);
+        Ok(label)
     }
 
     /// Registers a multi-tile UDIM `texture_2d_array` bind group for `mesh` so `render_scene`

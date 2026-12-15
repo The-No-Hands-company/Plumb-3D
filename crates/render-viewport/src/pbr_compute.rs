@@ -290,12 +290,47 @@ impl GpuPbrComputePipeline {
         renderer.create_pbr_texture_bind_group(&self.albedo_view, &self.normal_view, &self.orm_view)
     }
 
-    /// Lazily reads back the GPU-resident `Albedo` storage texture into CPU RGBA8 bytes
-    /// for sparse tile undo snapshots or PNG/EXR/GLB export.
+    /// Lazily reads back the GPU-resident `Albedo` storage texture into CPU RGBA8 bytes.
     pub fn readback_albedo_rgba(
         &self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+    ) -> Result<Vec<u8>, String> {
+        self.readback_texture_rgba(device, queue, &self._albedo_tex)
+    }
+
+    /// Lazily reads back the GPU-resident `Height` storage texture into CPU RGBA8 bytes.
+    pub fn readback_height_rgba(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+    ) -> Result<Vec<u8>, String> {
+        self.readback_texture_rgba(device, queue, &self._height_tex)
+    }
+
+    /// Lazily reads back the GPU-resident `Normal` storage texture into CPU RGBA8 bytes.
+    pub fn readback_normal_rgba(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+    ) -> Result<Vec<u8>, String> {
+        self.readback_texture_rgba(device, queue, &self._normal_tex)
+    }
+
+    /// Lazily reads back the GPU-resident `ORM` storage texture into CPU RGBA8 bytes.
+    pub fn readback_orm_rgba(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+    ) -> Result<Vec<u8>, String> {
+        self.readback_texture_rgba(device, queue, &self._orm_tex)
+    }
+
+    fn readback_texture_rgba(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        tex: &wgpu::Texture,
     ) -> Result<Vec<u8>, String> {
         let [w, h] = self.dims;
         let unpadded_bpr = w * 4;
@@ -315,7 +350,7 @@ impl GpuPbrComputePipeline {
         });
         encoder.copy_texture_to_buffer(
             wgpu::ImageCopyTexture {
-                texture: &self._albedo_tex,
+                texture: tex,
                 mip_level: 0,
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,

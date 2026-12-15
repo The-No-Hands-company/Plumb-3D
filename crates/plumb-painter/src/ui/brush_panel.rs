@@ -42,6 +42,7 @@ pub(super) fn draw_brush_panel(state: &mut AppState) {
                 ui.separator();
 
                 with_session(|session| {
+                    crate::brush_presets::draw_brush_presets_and_submesh_ui(ui, state, session);
                     ui.label(egui::RichText::new("Paint Target").strong());
                     ui.horizontal(|ui| {
                         if ui

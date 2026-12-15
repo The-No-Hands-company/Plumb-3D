@@ -27,6 +27,7 @@ pub mod overlay_render;
 pub mod painter_compute;
 pub mod pbr_compute;
 pub mod udim_array;
+pub mod world_brush_gpu;
 pub mod viewport_overlays;
 pub mod pipeline;
 pub mod reference_render;
@@ -50,7 +51,10 @@ pub use gaussian_pipeline::{
 };
 pub use gizmo::{GizmoAxis, GizmoMode, TransformGizmo, TransformOrientation};
 pub use gpu_filter_pass::GpuFilterAndMaskPass;
-pub use hdri_ibl::{config_from_hdri, load_equirectangular_hdri, LoadedHdriSummary};
+pub use hdri_ibl::{
+    config_from_hdri, create_default_hdri_texture, load_equirectangular_hdri,
+    upload_equirectangular_hdri_texture, LoadedHdriSummary,
+};
 pub use hybrid_sdf::{HybridSdfPass, SdfRaymarchKind, SdfViewportUniform};
 pub use id_pick::{decode_pick_pixel_r32uint, PickTargetId, ID_PICK_WGSL};
 pub use layer_compute::GpuLayerArrayCompositor;
@@ -65,6 +69,7 @@ pub use painter_compute::{
 };
 pub use pbr_compute::GpuPbrComputePipeline;
 pub use udim_array::{GpuUdimTextureArray, UDIM_TILE_SAMPLE_WGSL};
+pub use world_brush_gpu::{GpuWorldBrushPass, WORLD_BRUSH_COMPUTE_WGSL};
 pub use reference_render::ReferenceImageDrawItem;
 pub use rendered_blit::RenderedBlitPass;
 pub use renderer::ViewportRenderer;

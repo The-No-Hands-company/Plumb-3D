@@ -32,6 +32,8 @@ struct LightsUniform {
 @group(2) @binding(0) var<uniform> scene_lights: LightsUniform;
 @group(2) @binding(1) var shadow_texture: texture_depth_2d;
 @group(2) @binding(2) var shadow_sampler: sampler_comparison;
+@group(2) @binding(3) var env_texture: texture_2d<f32>;
+@group(2) @binding(4) var env_sampler: sampler;
 @group(3) @binding(0) var albedo_tex: texture_2d<f32>;
 @group(3) @binding(1) var albedo_samp: sampler;
 @group(3) @binding(2) var normal_tex: texture_2d<f32>;
@@ -107,12 +109,19 @@ fn sample_studio_env(dir: vec3<f32>, roughness: f32) -> vec3<f32> {
     let packed_zw = scene_lights.light_count.zw;
     let rot_deg = f32(packed_zw.x & 0xFFFFu);
     let preset = (packed_zw.x >> 16u) & 0xFu;
+    let has_hdri = ((packed_zw.x >> 20u) & 1u) != 0u;
     let inten_raw = packed_zw.y >> 16u;
     let env_intensity = select(f32(inten_raw) / 100.0, 1.0, inten_raw == 0u);
     let rad = rot_deg * 0.0174532925;
     let ca = cos(rad);
     let sa = sin(rad);
-    let rdir = vec3<f32>(dir.x * ca - dir.z * sa, dir.y, dir.x * sa + dir.z * ca);
+    let rdir = normalize(vec3<f32>(dir.x * ca - dir.z * sa, dir.y, dir.x * sa + dir.z * ca));
+
+    if (has_hdri) {
+        let u = atan2(rdir.z, rdir.x) * 0.15915494 + 0.5;
+        let v = acos(clamp(rdir.y, -1.0, 1.0)) * 0.31830989;
+        return textureSampleLevel(env_texture, env_sampler, vec2<f32>(u, v), roughness * 3.0).rgb * env_intensity;
+    }
 
     let y = clamp(rdir.y, -1.0, 1.0);
     var floor_col = vec3<f32>(0.10, 0.11, 0.13);

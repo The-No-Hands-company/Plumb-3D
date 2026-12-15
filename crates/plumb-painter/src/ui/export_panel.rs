@@ -51,10 +51,14 @@ pub(super) fn draw_export_controls(ui: &mut egui::Ui, state: &mut AppState) {
                 1.0,
                 1.0,
             );
-            let udim_arr = session.udim_array_gpu.get_or_insert_with(|| {
-                render_viewport::GpuUdimTextureArray::new(&state.renderer.device, w, h, 4)
+            let udim_arrs = session.udim_arrays_gpu.get_or_insert_with(|| {
+                [
+                    render_viewport::GpuUdimTextureArray::new(&state.renderer.device, w, h, 8),
+                    render_viewport::GpuUdimTextureArray::new(&state.renderer.device, w, h, 8),
+                    render_viewport::GpuUdimTextureArray::new(&state.renderer.device, w, h, 8),
+                ]
             });
-            udim_arr.upload_tile(
+            udim_arrs[0].upload_tile(
                 &state.renderer.queue,
                 0,
                 session.stack.composite_all().albedo.as_rgba8_slice(),
@@ -67,24 +71,12 @@ pub(super) fn draw_export_controls(ui: &mut egui::Ui, state: &mut AppState) {
         .clicked()
     {
         let ch = state.texture_paint_brush.channel;
-        let readback_res = with_session(|session| {
-            let Some(ref pbr_gpu) = session.pbr_gpu else {
-                return Err("GPU compute canvas not initialized yet (paint in 3D first)".to_string());
-            };
-            let bytes = pbr_gpu.readback_albedo_rgba(&state.renderer.device, &state.renderer.queue)?;
-            let expected = session.stack.width * session.stack.height * 4;
-            if bytes.len() == expected {
-                if let Some(layer) = session.stack.active_layer_mut() {
-                    for (dst, src) in layer.albedo.data.iter_mut().zip(bytes.as_chunks::<4>().0) {
-                        *dst = *src;
-                    }
-                    session.stack.mark_dirty();
-                }
-                session.preview_revision = 0;
-                session.last_live_pbr_revision = 0;
-                sync_active_channel_to_viewport(state, session, ch);
-                sync_full_pbr_to_viewport(state, session);
-            }
+        let readback_res: Result<(), String> = with_session(|session| {
+            crate::gpu_sync::sync_gpu_readback_to_active_layer(state, session)?;
+            session.preview_revision = 0;
+            session.last_live_pbr_revision = 0;
+            sync_active_channel_to_viewport(state, session, ch);
+            sync_full_pbr_to_viewport(state, session);
             Ok(())
         });
         match readback_res {

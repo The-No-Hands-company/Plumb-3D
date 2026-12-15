@@ -3,6 +3,7 @@
 mod adjustments;
 mod alpha_catalog;
 mod brush_alphas;
+mod brush_presets;
 mod curve_stroke;
 mod decal_catalog;
 mod export;
@@ -51,7 +52,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.183.0 — GPU-Resident PBR · Live UDIMs · HDRI IBL · User Library"
+        "Plumb Painter v1.184.0 — GPU HDRI IBL · 3-Array UDIMs · World Brush Compute · Presets"
     }
 
     fn profile(&self) -> AppProfile {

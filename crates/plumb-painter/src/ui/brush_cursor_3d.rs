@@ -64,6 +64,7 @@ pub(super) fn draw_surface_brush_cursor_and_dnd(state: &mut AppState) {
     let screen = ctx.screen_rect();
     let sw = screen.width().max(1.0);
     let sh = screen.height().max(1.0);
+    draw_symmetry_planes(state, &ctx, sw, sh);
     let uv = vec2((pos.x - screen.left()) / sw, (pos.y - screen.top()) / sh);
     let ray = state.camera.screen_to_ray(uv);
 
@@ -266,5 +267,53 @@ fn draw_world_circle(
     }
     if pts.len() >= 2 {
         painter.add(egui::Shape::line(pts, stroke));
+    }
+}
+
+fn draw_symmetry_planes(state: &AppState, ctx: &egui::Context, sw: f32, sh: f32) {
+    let sym = [
+        state.texture_paint_brush.symmetry_x,
+        state.texture_paint_brush.symmetry_y,
+        state.texture_paint_brush.symmetry_z,
+    ];
+    if !sym[0] && !sym[1] && !sym[2] {
+        return;
+    }
+    let painter = ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Background,
+        egui::Id::new("plumb_painter_symmetry_planes"),
+    ));
+    let e = 1.1_f32;
+    let axes: [(bool, [Vec3; 4], egui::Color32); 3] = [
+        (
+            sym[0],
+            [vec3(0.0, -e, -e), vec3(0.0, e, -e), vec3(0.0, e, e), vec3(0.0, -e, e)],
+            egui::Color32::from_rgba_unmultiplied(235, 95, 95, 110),
+        ),
+        (
+            sym[1],
+            [vec3(-e, 0.0, -e), vec3(e, 0.0, -e), vec3(e, 0.0, e), vec3(-e, 0.0, e)],
+            egui::Color32::from_rgba_unmultiplied(95, 225, 120, 110),
+        ),
+        (
+            sym[2],
+            [vec3(-e, -e, 0.0), vec3(e, -e, 0.0), vec3(e, e, 0.0), vec3(-e, e, 0.0)],
+            egui::Color32::from_rgba_unmultiplied(95, 165, 245, 110),
+        ),
+    ];
+    for (enabled, corners, col) in axes {
+        if !enabled {
+            continue;
+        }
+        let mut pts = Vec::with_capacity(5);
+        for c in corners {
+            if let Some(sp) = state.camera.world_to_screen(c, sw, sh) {
+                pts.push(egui::pos2(sp.x, sp.y));
+            }
+        }
+        if pts.len() == 4 {
+            pts.push(pts[0]);
+            painter.add(egui::Shape::line(pts, egui::Stroke::new(1.3_f32, col)));
+        }
     }
 }

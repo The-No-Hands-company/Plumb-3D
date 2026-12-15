@@ -190,12 +190,14 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
                     for preset in render_viewport::StudioHdriPreset::ALL {
                         if ui
                             .selectable_label(
-                                state.renderer.lookdev_env.preset == preset,
+                                !state.renderer.lookdev_env.use_custom_hdri_tex
+                                    && state.renderer.lookdev_env.preset == preset,
                                 preset.label(),
                             )
                             .clicked()
                         {
                             state.renderer.lookdev_env.preset = preset;
+                            state.renderer.lookdev_env.use_custom_hdri_tex = false;
                         }
                     }
                     ui.separator();
@@ -220,15 +222,8 @@ pub(super) fn draw_top_bar(state: &mut AppState) {
                             .add_filter("HDRI Environment", &["hdr", "exr", "png", "jpg"])
                             .pick_file()
                         {
-                            match render_viewport::load_equirectangular_hdri(&path) {
-                                Ok(summary) => {
-                                    state.renderer.lookdev_env = render_viewport::config_from_hdri(
-                                        &summary,
-                                        state.renderer.lookdev_env,
-                                    );
-                                    state.set_status_message(format!("Loaded HDRI: {}", summary.label));
-                                    state.renderer.loaded_hdri = Some(summary);
-                                }
+                            match state.renderer.load_hdri_environment(&path) {
+                                Ok(label) => state.set_status_message(format!("Loaded GPU HDRI: {label}")),
                                 Err(err) => state.set_status_message(err),
                             }
                         }

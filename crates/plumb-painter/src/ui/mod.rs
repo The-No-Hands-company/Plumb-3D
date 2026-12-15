@@ -145,6 +145,35 @@ pub fn draw_painter_frame(state: &mut AppState) {
                                 0.65,
                                 session.normal_strength,
                             );
+                            if session.use_world_projection {
+                                let w = session.stack.width;
+                                let h = session.stack.height;
+                                let wb = session.world_brush_gpu.get_or_insert_with(|| {
+                                    let cache = session
+                                        .world_cache
+                                        .get_or_insert_with(|| crate::world_brush::WorldPositionCache::build(&mesh, w, h));
+                                    let pos_buf: Vec<[f32; 4]> = cache
+                                        .positions
+                                        .iter()
+                                        .map(|op| op.map_or([0.0; 4], |p| [p.x, p.y, p.z, 1.0]))
+                                        .collect();
+                                    render_viewport::GpuWorldBrushPass::new(
+                                        &state.renderer.device,
+                                        w as u32,
+                                        h as u32,
+                                        &pos_buf,
+                                    )
+                                });
+                                wb.stamp(
+                                    &state.renderer.device,
+                                    &state.renderer.queue,
+                                    &pbr_gpu.albedo_view,
+                                    [local_hit.x, local_hit.y, local_hit.z],
+                                    (state.texture_paint_brush.radius * 0.015).clamp(0.02, 1.5),
+                                    strength,
+                                    col,
+                                );
+                            }
                         }
                         if session.gpu_resident_mode {
                             sync_gpu_resident_pbr_to_viewport(state, session);

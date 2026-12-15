@@ -28,6 +28,8 @@ pub struct ShelfCatalogState {
     pub user_lib: UserLibraryIndex,
     pub user_thumbs: HashMap<String, egui::TextureHandle>,
     pub stencil_preview: Option<(String, egui::TextureHandle)>,
+    pub brush_presets: Vec<crate::brush_presets::BrushPreset>,
+    pub active_submesh_slot: Option<usize>,
     pub dragging_material_id: Option<usize>,
     pub dragging_smart_mat_id: Option<usize>,
 }
@@ -54,6 +56,8 @@ impl Default for ShelfCatalogState {
             user_lib: scan_user_library(&root),
             user_thumbs: HashMap::new(),
             stencil_preview: None,
+            brush_presets: crate::brush_presets::default_brush_presets(),
+            active_submesh_slot: None,
             dragging_material_id: None,
             dragging_smart_mat_id: None,
         }

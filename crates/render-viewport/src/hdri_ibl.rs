@@ -102,6 +102,168 @@ pub fn config_from_hdri(summary: &LoadedHdriSummary, current: LookDevEnvConfig) 
         rotation_deg: summary.peak_azimuth_deg,
         intensity: summary.recommended_intensity,
         bloom_strength: current.bloom_strength,
+        use_custom_hdri_tex: true,
+    }
+}
+
+/// Creates a compact 4x2 default `Rgba16Float` environment texture at startup.
+#[must_use]
+pub fn create_default_hdri_texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+) -> (wgpu::Texture, wgpu::TextureView) {
+    let w = 4_u32;
+    let h = 2_u32;
+    let mut bytes = Vec::with_capacity((w * h * 8) as usize);
+    for y in 0..h {
+        let rgb = if y == 0 { [0.45, 0.52, 0.64] } else { [0.14, 0.15, 0.18] };
+        for _ in 0..w {
+            for c in rgb {
+                bytes.extend_from_slice(&f32_to_f16(c).to_le_bytes());
+            }
+            bytes.extend_from_slice(&f32_to_f16(1.0).to_le_bytes());
+        }
+    }
+    let tex = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("Default LookDev HDRI"),
+        size: wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba16Float,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    queue.write_texture(
+        wgpu::ImageCopyTexture {
+            texture: &tex,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        &bytes,
+        wgpu::ImageDataLayout {
+            offset: 0,
+            bytes_per_row: Some(w * 8),
+            rows_per_image: Some(h),
+        },
+        wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
+    );
+    let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+    (tex, view)
+}
+
+/// Uploads an equirectangular `.hdr`/`.exr` file as a mipmapped `Rgba16Float` GPU texture.
+pub fn upload_equirectangular_hdri_texture(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    path: &Path,
+) -> Result<(wgpu::Texture, wgpu::TextureView, LoadedHdriSummary), String> {
+    let summary = load_equirectangular_hdri(path)?;
+    let img = image::open(path)
+        .map_err(|err| format!("Failed to open HDRI {}: {err}", path.display()))?;
+    let base_w = img.width().clamp(8, 1024);
+    let base_h = img.height().clamp(4, 512);
+    let resized = img.resize_exact(base_w, base_h, image::imageops::FilterType::Triangle);
+    let rgb = resized.to_rgb32f();
+
+    let mips = 4_u32;
+    let tex = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("Equirectangular HDRI IBL"),
+        size: wgpu::Extent3d {
+            width: base_w,
+            height: base_h,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: mips,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba16Float,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+
+    let mut cur_w = base_w as usize;
+    let mut cur_h = base_h as usize;
+    let mut cur_rgb: Vec<[f32; 3]> = rgb.pixels().map(|p| p.0).collect();
+
+    for mip in 0..mips {
+        let mut bytes = Vec::with_capacity(cur_w * cur_h * 8);
+        for px in &cur_rgb {
+            bytes.extend_from_slice(&f32_to_f16(px[0]).to_le_bytes());
+            bytes.extend_from_slice(&f32_to_f16(px[1]).to_le_bytes());
+            bytes.extend_from_slice(&f32_to_f16(px[2]).to_le_bytes());
+            bytes.extend_from_slice(&f32_to_f16(1.0).to_le_bytes());
+        }
+        queue.write_texture(
+            wgpu::ImageCopyTexture {
+                texture: &tex,
+                mip_level: mip,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &bytes,
+            wgpu::ImageDataLayout {
+                offset: 0,
+                bytes_per_row: Some((cur_w * 8) as u32),
+                rows_per_image: Some(cur_h as u32),
+            },
+            wgpu::Extent3d {
+                width: cur_w as u32,
+                height: cur_h as u32,
+                depth_or_array_layers: 1,
+            },
+        );
+        if mip + 1 < mips {
+            let nw = (cur_w / 2).max(1);
+            let nh = (cur_h / 2).max(1);
+            let mut next = vec![[0.0_f32; 3]; nw * nh];
+            for y in 0..nh {
+                for x in 0..nw {
+                    let sx = (x * 2).min(cur_w - 1);
+                    let sy = (y * 2).min(cur_h - 1);
+                    let sx1 = (sx + 1).min(cur_w - 1);
+                    let sy1 = (sy + 1).min(cur_h - 1);
+                    let c0 = cur_rgb[sy * cur_w + sx];
+                    let c1 = cur_rgb[sy * cur_w + sx1];
+                    let c2 = cur_rgb[sy1 * cur_w + sx];
+                    let c3 = cur_rgb[sy1 * cur_w + sx1];
+                    next[y * nw + x] = [
+                        (c0[0] + c1[0] + c2[0] + c3[0]) * 0.25,
+                        (c0[1] + c1[1] + c2[1] + c3[1]) * 0.25,
+                        (c0[2] + c1[2] + c2[2] + c3[2]) * 0.25,
+                    ];
+                }
+            }
+            cur_w = nw;
+            cur_h = nh;
+            cur_rgb = next;
+        }
+    }
+
+    let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+    Ok((tex, view, summary))
+}
+
+fn f32_to_f16(val: f32) -> u16 {
+    let bits = val.to_bits();
+    let sign = ((bits >> 16) & 0x8000) as u16;
+    let exp = ((bits >> 23) & 0xFF) as i32 - 127 + 15;
+    let mant = (bits >> 13) & 0x03FF;
+    if exp <= 0 {
+        sign
+    } else if exp >= 31 {
+        sign | 0x7C00
+    } else {
+        sign | ((exp as u16) << 10) | (mant as u16)
     }
 }
 

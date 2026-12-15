@@ -48,6 +48,7 @@ pub struct LookDevEnvConfig {
     pub rotation_deg: f32,
     pub intensity: f32,
     pub bloom_strength: f32,
+    pub use_custom_hdri_tex: bool,
 }
 
 impl Default for LookDevEnvConfig {
@@ -57,6 +58,7 @@ impl Default for LookDevEnvConfig {
             rotation_deg: 0.0,
             intensity: 1.0,
             bloom_strength: 0.45,
+            use_custom_hdri_tex: false,
         }
     }
 }
@@ -66,7 +68,8 @@ impl LookDevEnvConfig {
     #[must_use]
     pub fn pack_to_light_zw(self) -> [u32; 2] {
         let deg = (self.rotation_deg.rem_euclid(360.0)).round() as u32;
-        let z = (deg & 0xFFFF) | ((self.preset.id() & 0xF) << 16);
+        let hdri_bit = u32::from(self.use_custom_hdri_tex) << 20;
+        let z = (deg & 0xFFFF) | ((self.preset.id() & 0xF) << 16) | hdri_bit;
         let bloom = (self.bloom_strength.clamp(0.0, 4.0) * 100.0).round() as u32;
         let inten = (self.intensity.clamp(0.1, 4.0) * 100.0).round() as u32;
         let w = (bloom & 0xFFFF) | ((inten & 0xFFFF) << 16);
@@ -234,6 +237,7 @@ mod tests {
             rotation_deg: 135.0,
             intensity: 1.5,
             bloom_strength: 0.8,
+            use_custom_hdri_tex: false,
         };
         let [z, w] = cfg.pack_to_light_zw();
         assert_eq!(z & 0xFFFF, 135);

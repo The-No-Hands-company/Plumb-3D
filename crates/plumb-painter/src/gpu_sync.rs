@@ -1,11 +1,13 @@
-//! GPU-resident PBR, Filter/Mask compute dispatch, and UDIM `Texture2dArray` sync.
+//! GPU-resident PBR, Filter/Mask compute dispatch, full-channel readback,
+//! and multi-tile Albedo+Normal+ORM UDIM `Texture2dArray` sync.
 
 use app::state::AppState;
 
+use crate::export::{generate_normal_map_from_height, pack_orm_texture};
 use crate::painter_state::{bind_mem_pbr_to_node, emissive_for, PainterSession};
 
 /// Binds the persistent GPU compute PBR storage textures directly into the viewport
-/// and dispatches GPU filter/mask + UDIM array updates without CPU compositing roundtrips.
+/// and registers 3-array UDIM `texture_2d_array` pipelines when multi-tile UDIMs exist.
 pub fn sync_gpu_resident_pbr_to_viewport(state: &mut AppState, session: &mut PainterSession) {
     let Some(sel_id) = state.selected_node else {
         return;
@@ -19,14 +21,37 @@ pub fn sync_gpu_resident_pbr_to_viewport(state: &mut AppState, session: &mut Pai
         ));
     }
     if session.udim_tiles.tiles.len() > 1 {
-        let arr = session.udim_array_gpu.get_or_insert_with(|| {
-            render_viewport::GpuUdimTextureArray::new(&state.renderer.device, w, h, 8)
+        let arrays = session.udim_arrays_gpu.get_or_insert_with(|| {
+            [
+                render_viewport::GpuUdimTextureArray::new(&state.renderer.device, w, h, 8),
+                render_viewport::GpuUdimTextureArray::new(&state.renderer.device, w, h, 8),
+                render_viewport::GpuUdimTextureArray::new(&state.renderer.device, w, h, 8),
+            ]
         });
         for (slot, (&_tile_id, tile_stack)) in session.udim_tiles.tiles.iter().take(8).enumerate() {
             let comp = tile_stack.composite_all();
-            arr.upload_tile(&state.renderer.queue, slot as u32, comp.albedo.as_rgba8_slice());
+            let norm = generate_normal_map_from_height(&comp.height, session.normal_strength);
+            let orm = pack_orm_texture(
+                session.baked_maps.as_ref().map(|b| &b.ao),
+                &comp.roughness,
+                &comp.metallic,
+            );
+            arrays[0].upload_tile(&state.renderer.queue, slot as u32, comp.albedo.as_rgba8_slice());
+            arrays[1].upload_tile(&state.renderer.queue, slot as u32, norm.as_rgba8_slice());
+            arrays[2].upload_tile(&state.renderer.queue, slot as u32, orm.as_rgba8_slice());
         }
+        if let Some(gpu_mesh) = state.gpu_mesh_cache.get(&sel_id) {
+            let udim_bg = state.renderer.create_udim_texture_bind_group(
+                &arrays[0].view,
+                &arrays[1].view,
+                &arrays[2].view,
+            );
+            state.renderer.set_udim_bind_group_for_mesh(gpu_mesh, udim_bg);
+        }
+    } else {
+        state.renderer.clear_udim_bind_groups();
     }
+
     let Some(ref pbr_gpu) = session.pbr_gpu else {
         return;
     };
@@ -71,4 +96,40 @@ pub fn sync_gpu_resident_pbr_to_viewport(state: &mut AppState, session: &mut Pai
     );
     state.gpu_texture_bind_groups.clear();
     state.gpu_texture_bind_groups.insert(hash, bg);
+}
+
+/// Lazily reads back Albedo, Height, Roughness, and Metallic from `pbr_gpu` into the active layer.
+pub fn sync_gpu_readback_to_active_layer(
+    state: &AppState,
+    session: &mut PainterSession,
+) -> Result<(), String> {
+    let Some(ref pbr_gpu) = session.pbr_gpu else {
+        return Ok(());
+    };
+    let albedo = pbr_gpu.readback_albedo_rgba(&state.renderer.device, &state.renderer.queue)?;
+    let height = pbr_gpu.readback_height_rgba(&state.renderer.device, &state.renderer.queue)?;
+    let orm = pbr_gpu.readback_orm_rgba(&state.renderer.device, &state.renderer.queue)?;
+    let Some(layer) = session.stack.active_layer_mut() else {
+        return Ok(());
+    };
+    for (i, &px) in albedo.as_chunks::<4>().0.iter().enumerate() {
+        if let Some(dst) = layer.albedo.data.get_mut(i) {
+            *dst = px;
+        }
+    }
+    for (i, &px) in height.as_chunks::<4>().0.iter().enumerate() {
+        if let Some(dst) = layer.height.data.get_mut(i) {
+            *dst = px;
+        }
+    }
+    for (i, &px) in orm.as_chunks::<4>().0.iter().enumerate() {
+        if let Some(dst) = layer.roughness.data.get_mut(i) {
+            *dst = [px[1], px[1], px[1], 255];
+        }
+        if let Some(dst) = layer.metallic.data.get_mut(i) {
+            *dst = [px[2], px[2], px[2], 255];
+        }
+    }
+    session.stack.mark_dirty();
+    Ok(())
 }
