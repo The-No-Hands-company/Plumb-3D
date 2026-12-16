@@ -54,7 +54,7 @@ struct PainterAppDelegate;
 
 impl StudioAppDelegate for PainterAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb Painter v1.196.0 — MaterialX .mtlx · Multi-Layer EXR · Virtual UDIMs · Mat-ID Picker"
+        "Plumb Painter v1.197.0 — MaterialX .mtlx · Multi-Layer EXR · Virtual UDIMs · Mat-ID Picker"
     }
 
     fn profile(&self) -> AppProfile {

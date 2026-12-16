@@ -23,7 +23,7 @@ struct CadAppDelegate;
 
 impl StudioAppDelegate for CadAppDelegate {
     fn window_title(&self) -> &str {
-        "Plumb CAD v1.196.0 — Categorized Solid Features · STEP Export · Parametric Parts"
+        "Plumb CAD v1.197.0 — Workplane Sketcher · Direct Fillet/Chamfer · STEP/IGES"
     }
 
     fn profile(&self) -> AppProfile {

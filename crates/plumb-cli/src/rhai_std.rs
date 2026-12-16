@@ -6,9 +6,9 @@ use geo_kernel::cad_features::{
     generate_spur_gear_solid, generate_tslot_nut, BoltedFlangeParams, FastenerParams,
     FlangedBracketParams, SpurGearParams, TSlotNutParams,
 };
+use geo_kernel::lsystem::LSystem;
 use geo_kernel::primitives::{create_cube, create_icosphere, create_plane};
-use geo_kernel::{merge_meshes, QuadriflowSettings};
-use geo_kernel::Mesh;
+use geo_kernel::{merge_meshes, Mesh, QuadriflowSettings};
 use rhai::Engine;
 
 pub fn register_extended_rhai_api(engine: &mut Engine, transform_mesh: fn(&mut Mesh, &Mat4)) {
@@ -50,6 +50,13 @@ pub fn register_extended_rhai_api(engine: &mut Engine, transform_mesh: fn(&mut M
     });
     engine.register_fn("bracket", || -> Mesh {
         generate_flanged_bracket(&FlangedBracketParams::default())
+    });
+    engine.register_fn("l_system_tree", |iters: i64, step: f64, angle_deg: f64| -> Mesh {
+        let mut lsys = LSystem::default();
+        lsys.iterations = iters.clamp(1, 6) as usize;
+        lsys.initial_length = (step as f32).clamp(0.05, 5.0);
+        lsys.angle_deg = (angle_deg as f32).clamp(5.0, 85.0);
+        lsys.generate_mesh().unwrap_or_else(|_| create_cube(0.5))
     });
 
     // Full 3D Rotations, Mirrors, Alignment & Merge
@@ -138,6 +145,34 @@ pub fn register_extended_rhai_api(engine: &mut Engine, transform_mesh: fn(&mut M
     engine.register_fn("smooth", |mesh: &mut Mesh, iters: i64| -> Mesh {
         let mut out = mesh.clone();
         out.hc_laplacian_smooth(iters.clamp(0, 10) as u32, 0.5, 0.5);
+        out
+    });
+    engine.register_fn("bend", |mesh: &mut Mesh, deg: f64| -> Mesh {
+        let mut out = mesh.clone();
+        let rad = (deg as f32).to_radians();
+        if rad.abs() > 1e-4 {
+            for v in out.vertices.values_mut() {
+                let a = v.position.y * rad;
+                let (s, c) = a.sin_cos();
+                let r = (1.0 / rad) - v.position.x;
+                v.position.x = (1.0 / rad) - r * c;
+                v.position.y = r * s;
+            }
+            let _ = out.recalculate_face_normals(false);
+        }
+        out
+    });
+    engine.register_fn("noise_displace", |mesh: &mut Mesh, amp: f64, freq: f64, seed: i64| -> Mesh {
+        let mut out = mesh.clone();
+        let a = amp as f32;
+        let f = freq as f32;
+        let s = seed as f32 * 17.31;
+        for v in out.vertices.values_mut() {
+            let p = v.position * f + Vec3::splat(s);
+            let n = (p.x.sin() * p.y.cos() + p.z.sin() * 0.5).clamp(-1.0, 1.0);
+            v.position += v.normal * (n * a);
+        }
+        let _ = out.recalculate_face_normals(false);
         out
     });
     engine.register_fn("paint_color", |mesh: &mut Mesh, r: f64, g: f64, b: f64| -> Mesh {

@@ -119,15 +119,15 @@ impl ApplicationHandler for App {
             } else {
                 match self.profile {
                     AppProfile::Modeler => {
-                        "Plumb Modeler v1.196.0 — Polygon Mesh Modeling · SubD · UV & Geo-Nodes"
+                        "Plumb Modeler v1.197.0 — Polygon Mesh Modeling · SubD · UV & Geo-Nodes"
                     }
                     AppProfile::Cad => {
-                        "Plumb CAD v1.196.0 — Categorized Solid Features · STEP Export · Parametric Parts"
+                        "Plumb CAD v1.197.0 — Workplane Sketcher · Direct Fillet/Chamfer · STEP/IGES"
                     }
                     AppProfile::Sculptor => {
-                        "Plumb Sculptor v1.196.0 — Incremental DynTopo Grid · Compact Multires · Alt+Click SubTool"
+                        "Plumb Sculptor v1.197.0 — Incremental DynTopo Grid · Compact Multires · Alt+Click SubTool"
                     }
-                    AppProfile::CompleteSuite => "Plumb 3D v1.196.0 — Complete 3D Creation Suite",
+                    AppProfile::CompleteSuite => "Plumb 3D v1.197.0 — Complete 3D Creation Suite",
                 }
             };
             let window_attributes = Window::default_attributes()

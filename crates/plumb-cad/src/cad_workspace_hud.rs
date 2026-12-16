@@ -53,6 +53,30 @@ pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
                         };
                         state.window.request_redraw();
                     }
+                    ui.horizontal(|ui| {
+                        for (lbl, wp) in [
+                            ("XY", geo_kernel::Workplane::xy()),
+                            ("XZ", geo_kernel::Workplane::xz()),
+                            ("YZ", geo_kernel::Workplane::yz()),
+                        ] {
+                            if ui
+                                .small_button(lbl)
+                                .on_hover_text(format!("Create 2D Sketch on {lbl} workplane"))
+                                .clicked()
+                            {
+                                let sk = geo_kernel::Sketch::new(format!("Sketch_{lbl}"), wp);
+                                let id = state.scene.add_node(graph_engine::SceneNode::new_sketch(
+                                    format!("Sketch_{lbl}"),
+                                    core_math::Transform::IDENTITY,
+                                    sk,
+                                ));
+                                state.selected_node = Some(id);
+                                state.interaction_mode = InteractionMode::Sketch;
+                                state.set_status_message(format!("New {lbl} Sketch active"));
+                                state.window.request_redraw();
+                            }
+                        }
+                    });
                     if ui.button("Push-Pull").clicked() {
                         open_cad_tool_tab(CadToolTab::DraftExtrude);
                     }
@@ -71,6 +95,28 @@ pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
                     if ui.button("Fillet/Chamfer").clicked() {
                         open_cad_tool_tab(CadToolTab::ChamferFillet);
                     }
+                    ui.horizontal(|ui| {
+                        for (btn_lbl, segs, op_name) in [("Fillet", 2usize, "Filleted"), ("Chamfer", 1usize, "Chamfered")] {
+                            if ui
+                                .small_button(btn_lbl)
+                                .on_hover_text(format!("1-click 0.05 {btn_lbl} on sharp edges of selected solid"))
+                                .clicked()
+                            {
+                                if let Some((_, name, mesh)) = crate::cad_tools::selected_mesh_clone(state) {
+                                    if let Ok(out_mesh) = geo_kernel::cad_features::chamfer_or_fillet_sharp_edges(
+                                        &mesh, 0.05, 30.0, segs,
+                                    ) {
+                                        spawn_cad_mesh(
+                                            state,
+                                            format!("{name}_{op_name}"),
+                                            out_mesh,
+                                            "Applied sharp-edge operation",
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    });
                     if ui.button("Shell").clicked() {
                         open_cad_tool_tab(CadToolTab::Shell);
                     }
@@ -252,6 +298,32 @@ pub(crate) fn draw_cad_workspace_hud(state: &mut AppState) {
                                 }
                             }
                         }
+                    }
+                    if ui
+                        .small_button("IGES")
+                        .on_hover_text("Export selected solid as IGES (.igs)")
+                        .clicked()
+                    {
+                        if let Some(sel_id) = state.selected_node {
+                            if let Some(node) = state.scene.nodes.get(sel_id) {
+                                if let graph_engine::NodeData::Mesh { base_mesh, .. } = &node.data {
+                                    let path = std::env::temp_dir()
+                                        .join(format!("{}.igs", node.name.replace(' ', "_")));
+                                    match base_mesh.export_iges_file(&path) {
+                                        Ok(()) => state.set_status_message(format!(
+                                            "Exported IGES -> {}",
+                                            path.display()
+                                        )),
+                                        Err(e) => state.set_status_message(format!(
+                                            "IGES export failed: {e}"
+                                        )),
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if ui.toggle_value(&mut state.show_wireframe, "Wire").changed() {
+                        state.window.request_redraw();
                     }
                     ui.separator();
                     let is_ortho =
